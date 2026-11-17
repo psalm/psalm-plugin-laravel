@@ -6,7 +6,13 @@ namespace Psalm\LaravelPlugin\Handlers\Support;
 
 use Illuminate\Support\Arr;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ClassConstFetch;
+use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use PhpParser\Node\Scalar;
 use Psalm\CodeLocation;
 use Psalm\Context;
 use Psalm\IssueBuffer;
@@ -164,7 +170,8 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface, AfterMet
             return;
         }
 
-        $bound = self::arrayAndKey($expr->getArgs());
+        $args = \array_values($expr->getArgs());
+        $bound = self::arrayAndKey($args);
         if ($bound === null) {
             return;
         }
@@ -175,6 +182,18 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface, AfterMet
         // owner by Psalm, and narrowing a typed property below its declared type is not modelled here.
         if (!$variable instanceof Variable || !\is_string($variable->name)) {
             return;
+        }
+
+        // The `$array` node type is recorded before the args written after it are analysed, so one of them that
+        // can write the variable (`Arr::pull($d, 'a', Arr::pull($d, 'b'))`, `..., $d = []`) would make the
+        // rebuilt shape stale. Only args that cannot have side effects keep it valid.
+        $afterArray = false;
+        foreach ($args as $arg) {
+            if ($afterArray && !self::isSideEffectFree($arg->value)) {
+                return;
+            }
+
+            $afterArray = $afterArray || $arg === $arrayArg;
         }
 
         $varId = '$' . $variable->name;
@@ -230,6 +249,19 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface, AfterMet
         }
 
         return new Union([$atomic->setProperties($properties)]);
+    }
+
+    /**
+     * @psalm-capabilities read-props
+     */
+    private static function isSideEffectFree(Expr $expr): bool
+    {
+        return $expr instanceof Scalar\String_
+            || $expr instanceof Scalar\Int_
+            || $expr instanceof Scalar\Float_
+            || $expr instanceof ConstFetch
+            || $expr instanceof Variable && \is_string($expr->name)
+            || $expr instanceof ClassConstFetch && $expr->class instanceof Name && $expr->name instanceof Identifier;
     }
 
     /**
