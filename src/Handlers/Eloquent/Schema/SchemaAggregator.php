@@ -87,7 +87,7 @@ final class SchemaAggregator
         // Psalm 6's name resolver skips arrow function signatures, so their param types carry no `resolvedName`
         // (Psalm 7 resolves them). PhpParser's resolver adds it without replacing nodes, as a Name object where
         // Psalm stores the class name string, so every attribute it wrote is turned back into Psalm's form.
-        if ($nodeFinder->findFirstInstanceOf($stmts, PhpParser\Node\Expr\ArrowFunction::class) !== null) {
+        if ($nodeFinder->findFirstInstanceOf($stmts, PhpParser\Node\Expr\ArrowFunction::class) instanceof \PhpParser\Node) {
             (new PhpParser\NodeTraverser(new PhpParser\NodeVisitor\NameResolver(null, ['replaceNodes' => false])))->traverse($stmts);
 
             foreach ($nodeFinder->findInstanceOf($stmts, PhpParser\Node\Name::class) as $name) {

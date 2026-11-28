@@ -59,7 +59,7 @@ final class UpgradeRelationAnnotationsTest extends TestCase
         // BelongsToMany defaults to Pivot; MorphToMany defaults to MorphPivot.
         $pivotRelations = [
             'BelongsToMany' => '\Illuminate\Database\Eloquent\Relations\Pivot',
-            'MorphToMany'   => '\Illuminate\Database\Eloquent\Relations\MorphPivot',
+            'MorphToMany' => '\Illuminate\Database\Eloquent\Relations\MorphPivot',
         ];
 
         foreach ($pivotRelations as $relation => $pivot) {
@@ -93,7 +93,7 @@ final class UpgradeRelationAnnotationsTest extends TestCase
     {
         $pivotRelations = [
             'BelongsToMany' => '\Illuminate\Database\Eloquent\Relations\Pivot',
-            'MorphToMany'   => '\Illuminate\Database\Eloquent\Relations\MorphPivot',
+            'MorphToMany' => '\Illuminate\Database\Eloquent\Relations\MorphPivot',
         ];
 
         foreach ($pivotRelations as $relation => $pivot) {

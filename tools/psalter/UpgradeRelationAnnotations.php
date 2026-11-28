@@ -87,7 +87,7 @@ final class UpgradeRelationAnnotations implements AfterFunctionLikeAnalysisInter
      */
     private const FOUR_PARAM_RELATIONS = [
         'BelongsToMany' => '\Illuminate\Database\Eloquent\Relations\Pivot',
-        'MorphToMany'   => '\Illuminate\Database\Eloquent\Relations\MorphPivot',
+        'MorphToMany' => '\Illuminate\Database\Eloquent\Relations\MorphPivot',
     ];
 
     /**
