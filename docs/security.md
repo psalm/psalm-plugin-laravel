@@ -37,6 +37,7 @@ Recommendations:
 | Shell Injection | A03:2021 | `Process::run()`, `Process::command()`                        |
 | XSS             | A03:2021 | `Response::make()` with unescaped content                     |
 | XSS (Blade templates) | A03:2021 | 4.x only (Psalm 7): unescaped `{!! $userInput !!}` output, view data and class-component properties. See [Blade coverage](blade.md#security-coverage) |
+| Unsafe reflection (CWE-470) | A03:2021 | Request input used as an Eloquent relation name (`with()`, `load()`, `loadMissing()`, `whereHas()`, `withCount()`, ...) or as a container class (`app()`, `make()`), reported as `TaintedCallable`. See [Relation names](#relation-names-cwe-470) |
 | Header Injection | A03:2021 | `Response::make()`, `response()`, and `new Response()` with user-controlled header values; mail sender/recipient addresses (`Mailable` `from()`, `to()`, `cc()`, `bcc()`, `replyTo()`; `MailMessage` `from()`, `cc()`, `bcc()`, `replyTo()`) |
 | SSRF            | A10:2021 | `Http::get()`, `head()`, `post()`, `put()`, `patch()`, `delete()`, `send()` and `query()` (Laravel 13.19+) with user-controlled URLs, on the facade and on `PendingRequest` |
 | File Traversal  | A01:2021 | `Storage::get()`, `File::delete()` with user-controlled paths |
@@ -51,6 +52,45 @@ Recommendations:
 `UploadedFile::clientExtension()` is deliberately not a taint source. The client chooses the MIME lookup key, but Symfony returns a value from the application's configured MIME registry. This avoids false positives for generated upload filenames; applications that populate that registry from untrusted data must model that boundary separately.
 
 On this branch (Psalm 6), `echo`/`print` output of artisan commands, migrations and seeders is reported like any other `TaintedHtml`: the 4.x line exempts it through Psalm 7's `@psalm-cli-only`, which Psalm 6 does not have.
+
+## Relation names (CWE-470)
+
+Eloquent calls every relation name as a method on a new model, and only afterwards checks that the result is a `Relation`. A name that is not a relation falls through `Model::__call()` to the query builder, so a request that picks the name picks the builder method: `?include=truncate` passed to `with()` runs `TRUNCATE TABLE` before Laravel throws. This is the mechanism behind [GHSA-5wcm-3v2w-8362](https://github.com/laravel/framework/security/advisories/GHSA-5wcm-3v2w-8362) in `JsonApiResource`. Laravel fixed that resource, not the eager loader, so application code that passes request input to these methods is still exposed on every Laravel version.
+
+```php
+$query->with((string) $request->input('include'));  // TaintedCallable
+```
+
+On this branch (Psalm 6) a name list built with `explode()` from request input is not reported: Psalm 6 does not carry the taint through `explode()` into the array sink.
+
+Every relation-name parameter is a `callable` sink:
+
+* Eager loading: `with()` (also a string second argument), `withOnly()`, `getRelation()`, the keys of `setEagerLoads()`, and `load()`, `loadMissing()`, `loadCount()`, `loadAggregate()`, `loadMax()`, `loadMin()`, `loadSum()`, `loadAvg()`, `loadExists()`, `fresh()` on a model or an Eloquent collection.
+* Polymorphic loading: `loadMorph()` and `loadMorphCount()` (model and collection), `loadMorphAggregate()`, `loadMorphMax()`, `loadMorphMin()`, `loadMorphSum()`, `loadMorphAvg()`. Both the morph relation name and the nested names are sinks. The morph relation is read like a property, which calls the method of that name when the model's own class or a trait declares one (not a method of the `Model` base class or of the query builder). Known false positive: the nested names come in an array keyed by morph class, and a request-chosen key is reported too, although Laravel only uses it to look up the class.
+* Existence queries: `has()`, `whereHas()`, `doesntHave()`, `whereDoesntHave()`, `withWhereHas()`, the `*Morph()` variants, `whereRelation()`, `withWhereRelation()`, `whereDoesntHaveRelation()`, `whereMorphRelation()`, `whereMorphDoesntHaveRelation()`, `whereMorphedTo()`, `whereNotMorphedTo()`, and their `or*` forms.
+* Aggregates: `withCount()`, `withAggregate()`, `withMax()`, `withMin()`, `withSum()`, `withAvg()`, `withExists()`.
+* Named relations: the `$relationshipName` of `whereBelongsTo()` and `orWhereBelongsTo()`, and `$model->through()`.
+
+The sinks apply on a builder, through `Model::query()`, static model calls (`Post::with()`), and relation calls (`$user->posts()->with()`).
+
+Fix it with an allowlist the analyzer can read. Each of these narrows the value to names the code wrote, which clears the taint:
+
+```php
+in_array($include, ['author', 'comments'], true)  // then with($include)
+match ($include) { 'author' => 'author', 'comments' => 'comments', default => abort(400) }
+Include::from($include)->value                    // a backed enum of relation names
+$request->validate(['include' => 'in:author,comments'])
+array_intersect(['author', 'comments'], $requested) // allowlist first: the result keeps its values
+```
+
+`array_intersect($requested, $allowlist)` is still reported, because the result keeps the values of its first argument, the request input. Packages that validate includes for you, such as `spatie/laravel-query-builder` (`allowedIncludes()`), keep the request out of these calls in your code, so nothing is reported.
+
+Not covered:
+
+* A relation name in the second or later positional argument of `load()`, `loadMissing()`, `loadCount()`, `fresh()`, static `Model::with()`, `withCount()`, `Eloquent\Collection::load()`, `loadMissing()` and `fresh()`, and the third or later one of `Builder::with()` (`$author->load('comments', $name)`). Laravel reads extra arguments as more names, but they have no parameter to carry the sink.
+* `whereAttachedTo()` / `orWhereAttachedTo()` and `PendingHasThroughRelationship::has()` (`$user->through('posts')->has($name)`): their signatures changed within the supported Laravel versions.
+* `MorphTo::morphWith()` / `morphWithCount()` (`morphWith([Post::class => $includes])`): Laravel passes the stored names to `with()` / `withCount()`, but a sink there would report the morph-class keys too (see the false positive above).
+* Attribute reads that resolve relations: `$model->{$name}`, `$model->getAttribute($name)`, `$model[$name]`, `data_get($model, $name)`, `$model->only($names)`, and collection key paths over models (`pluck()`, `sortBy()`, `groupBy()`). A name that is not an attribute calls the model method of that name, unless the `Model` class itself declares it (a trait method such as `markEmailAsVerified()` runs). Psalm has no sink for a dynamic property name, and does not pass a dynamic name to the `$name` of `__get()` / `__call()` ([vimeo/psalm#15122](https://github.com/vimeo/psalm/issues/15122)). <!-- @todo-by https://github.com/vimeo/psalm/issues/15122 sink the $name of Model::__get() / __call() in the stubs once dynamic names reach it -->
 
 ## HTTP response exceptions: `ResponseFactory::make()` and `new Response()`
 
