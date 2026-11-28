@@ -23,7 +23,8 @@ To go deeper with PHPT syntax, please check [PHPT](https://qa.php.net/phpt_detai
   by one). Psalm 6 builds one taint graph for the whole run, so fixtures calling the same sink can add duplicate
   findings to each other or hide each other's flows. Fixtures that interfere get a variant string
   (`--taint-analysis --threads=1`, `--no-cache`, ...) to run in their own group; check a new taint fixture with
-  `vendor/bin/phpunit --testsuite=type --filter Taint`, which batches like CI.
+  `TMPDIR=/tmp vendor/bin/phpunit --testsuite=type --filter Taint`, which batches like CI. Which duplicate survives
+  depends on the scratch path, so the macOS default `TMPDIR` can pass what fails on CI.
 - A phpt that needs `laravel/ai` runs only in the laravel/ai CI jobs, which select it with `LARAVEL_AI_PHPT_FILTER` in
   `.github/workflows/tests.yml` (currently the `PromptInjection/` directory plus `Collection/TextResponseCollectionTypesTest`).
   The main type cells skip it because `laravel/ai` is not installed there. Add a new laravel/ai phpt outside
