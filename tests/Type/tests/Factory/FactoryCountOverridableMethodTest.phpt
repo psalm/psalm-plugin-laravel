@@ -176,7 +176,6 @@ class StateOverride extends Base
     #[\Override]
     public function state($state)
     {
-        /** @psalm-suppress LessSpecificReturnStatement */
         return $this->count(2);
     }
 }

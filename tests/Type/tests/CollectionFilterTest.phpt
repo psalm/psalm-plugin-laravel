@@ -118,13 +118,13 @@ final class CollectionFilterTest
     }
 
     /**
-     * non-empty-string stays non-empty-string (already a TString subclass, not narrowed further).
+     * non-empty-string narrows to non-falsy-string: it still admits "0", which filter() removes.
      * @param Collection<int, non-empty-string|null> $collection
      */
-    public function filterPreservesNonEmptyString(Collection $collection): void
+    public function filterNarrowsNonEmptyStringToNonFalsy(Collection $collection): void
     {
         $_filtered = $collection->filter();
-        /** @psalm-check-type-exact $_filtered = Collection<int, non-empty-string> */
+        /** @psalm-check-type-exact $_filtered = Collection<int, non-falsy-string> */
     }
 
     /**

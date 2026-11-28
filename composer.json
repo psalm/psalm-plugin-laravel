@@ -44,6 +44,7 @@
     ],
     "require-dev": {
         "alies-dev/psalm-tester": "^0.4",
+        "boundwize/structarmed": "^0.21",
         "brianium/paratest": "^7.7",
         "friendsofphp/php-cs-fixer": "^3.94",
         "laravel/framework": "^11.35 || ^12.14 || ^13.3",
@@ -73,6 +74,15 @@
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true
+        },
+        "policy": {
+            "cooldown": {
+                "period": "1 day",
+                "ignore": {
+                    "psalm/*": "Releases from the Psalm org are adopted the day they ship",
+                    "vimeo/psalm": "Plugin releases track new Psalm releases the day they ship"
+                }
+            }
         },
         "sort-packages": true
     },

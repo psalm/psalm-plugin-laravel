@@ -52,6 +52,7 @@ composer test:app                                                      # plugin 
 composer psalm -- --no-progress --no-suggestions --output-format=compact  # self-analysis
 composer cs                                                            # auto-fix code style (quiet flags baked in)
 composer rector -- --no-progress-bar --no-ansi                         # rector refactoring
+vendor/bin/structarmed analyse --no-progress                           # architecture rules (PSR-4, layer ruleset)
 
 # single test file, cheaper than the suite
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
@@ -61,7 +62,9 @@ composer rector -- --no-progress-bar --no-ansi                         # rector 
 Gotchas:
 
 - The final pre-commit psalm gate must DROP `--no-suggestions` to match CI, which runs bare `psalm` (`.github/workflows/psalm.yml`) and reports what the flag hides locally. Keep the flag for iteration only.
+- `structarmed.php` maps each `src/` directory (plus `src/Plugin.php`) to a layer and lists the layers it may depend on. A new cross-directory dependency fails the `StructArmed` workflow: add it to the ruleset only when the direction is intended, and register a layer for any new top-level `src/` directory.
 - Before citing Psalm source or defaults, confirm `vendor/composer/installed.json` carries the Psalm major that composer.json requires: a stale vendor from an interrupted install answers every source read and probe with the PREVIOUS major's behavior, convincingly.
+- `composer.json` sets a one-day Composer cooldown (`config.policy.cooldown`, Composer 2.11+), with `vimeo/psalm` and `psalm/*` exempt. A requirement floor that only a release younger than a day satisfies fails to resolve, both locally and in CI (no `composer.lock` is committed). Wait out the cooldown, or exempt the package in `config.policy.cooldown.ignore` when it must land the same day.
 
 ## Git and PRs
 
@@ -81,6 +84,7 @@ Each rule exists because violating it shipped a bug. The pointer holds the full 
 5. A regression test must fail before the fix. For trivial stub syncs a write-then-delete throwaway test suffices; commit a type test for the fragile cases (conditional returns, template tricks, version-gated behavior). New narrowing handlers need positive AND negative coverage (handler declines, fallback stays intact).
 6. Plugin self-analysis has no baseline and must never gain one. The only baseline is the Application-fixture snapshot `tests/Application/laravel-test-psalm-baseline.xml` (refresh via `tests/Application/laravel-test.sh -u`). Never `@psalm-suppress` before trying hard to fix the issue at its source.
 7. Grep the diff for `CLAUDE` before committing. Comments and docs state facts directly and never cite agent instruction files.
+8. Fix upstream first. When a bug or gap lives in vimeo/psalm, laravel/framework or another dependency, fix or report it there (a psalm.dev reproduction for Psalm) before writing plugin code, and say which layer owns it. A plugin-level workaround is the exception, for when upstream cannot fix it in time or declines. Every workaround links its upstream issue or PR with `@todo-by <URL> <what to remove or change once it lands>` next to the workaround code (handler docblock, stub method or the line itself). The `todo-by` CI workflow fails once that issue or PR closes, so the workaround is revisited instead of left behind.
 
 ## Writing code
 
@@ -129,7 +133,6 @@ Regression phpts use minimal abstracted fixtures (house style), but reduce towar
 
 ## Policies
 
-- Upstream first: when plugin work reveals a bug in vimeo/psalm, laravel/framework, or another dependency, say so and name the correct layer BEFORE attempting a plugin-level workaround.
 - Doc pairing: any change to `Plugin::registerHandlers()`, `Plugin::registerStubs()`, or the stub directory layout updates `docs/contributing/README.md` in the same PR. A change to which Blade handlers register, or on which gate, updates the handler table in `docs/contributing/blade.md` ("Handler registration").
 - Every new class in `src/Issues/` ships its `docs/issues/<Name>.md` page plus an entry in `docs/issues/index.md` in the same PR. Opt-in issues also document their `PluginConfig` flag in `docs/config.md`; severity defaults go through the experimental lifecycle (contributing README).
 - Taint source/sink/escape changes update the detection table in `docs/security.md` in the same PR.

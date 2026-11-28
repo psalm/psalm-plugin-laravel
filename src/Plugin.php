@@ -426,6 +426,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Handlers/Eloquent/ModelToArrayShapeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderSubclassQueryMixinHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderNativeStaticReturnTypeHandler.php';
+        require_once __DIR__ . '/Handlers/Eloquent/BuilderFluentReturnHandler.php';
         // ModelPropertyHandler is loaded unconditionally because BuilderAggregateHandler
         // calls ModelPropertyHandler::resolveColumnType() to narrow aggregate returns
         // even when migrations are disabled (the @property branch still applies).
@@ -454,6 +455,7 @@ final class Plugin implements PluginEntryPointInterface
         // Types `Model::freshTimestamp()` (`Date::now()` at runtime) as the app's configured date class.
         require_once __DIR__ . '/Handlers/Eloquent/FreshTimestampHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\FreshTimestampHandler::class);
+        $registration->registerHooksFromClass(Handlers\Eloquent\BuilderFluentReturnHandler::class);
         // Types the closure-literal callback of whereHas()/has()/withWhereHas()/whereHasMorph()/... per call site.
         require_once __DIR__ . '/Handlers/Eloquent/RelationCallbackParamsHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\RelationCallbackParamsHandler::class);
@@ -962,6 +964,8 @@ final class Plugin implements PluginEntryPointInterface
             return;
         }
 
+        // ContainerHandler types this as Translator, but an application may rebind 'translator' to any class.
+        /** @psalm-var mixed $translator */
         $translator = $app->make('translator');
 
         if (!$translator instanceof \Illuminate\Translation\Translator) {
@@ -1065,6 +1069,8 @@ final class Plugin implements PluginEntryPointInterface
         }
 
         try {
+            // ContainerHandler types this as Factory, but an application may rebind 'view' to any class.
+            /** @psalm-var mixed $factory */
             $factory = $app->make('view');
         } catch (\Throwable $throwable) {
             // A throwing 'view' binding (e.g. a closure needing runtime-only state a
