@@ -25,8 +25,9 @@ use Psalm\Type\Union;
  * stays native (it feeds MethodComparator). `: self` is not late-static-bound and must NOT be
  * rewritten. Retire once TypeExpander carries `is_static` through the rebuild.
  *
- * Scoped to every class transitively extending Eloquent\Builder, which also catches abstract
- * intermediate builders no model references directly.
+ * Scoped to every class transitively extending Eloquent\Builder (matches
+ * {@see BuilderSubclassQueryMixinHandler}), which also catches abstract intermediate builders no
+ * model references directly.
  *
  * 3.x (Psalm 6) port of the master handler (#1219). The bug reproduces identically on Psalm 6
  * (verified: without this handler the chain collapses to `FavoriteableBuilder<Model>` and the subclass
