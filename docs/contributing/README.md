@@ -30,14 +30,16 @@ flowchart TD
     H --- stubs["
         stubs/common/ (types + taint annotations)
         versioned dirs, ascending (e.g. stubs/12.42.0/, stubs/13.5.0/, stubs/13.8.0/)
-        stubs/integrations/carbon/ (gated on installed nesbot/carbon version)
+        stubs/integrations/carbon/ (when nesbot/carbon is installed)
         aliases.phpstub (generated here from AliasLoader: one class_alias() line per alias)
     "]
 
     I["Psalm scans all project files"] -.->|afterCodebasePopulated| J["ModelRegistrationHandler"]
     I -.->|afterCodebasePopulated| K["Eloquent Builder subclass fix-ups:\nBuilderSubclassQueryMixinHandler (restores dropped Query Builder @mixin)\nBuilderNativeStaticReturnTypeHandler (native ': static' return becomes docblock 'static')"]
     I -.->|afterCodebasePopulated| RCP["RelationCallbackParamsHandler (registers a params provider per Eloquent Builder subclass, #1676)"]
-    I -.->|afterCodebasePopulated| FMB["FactoryModelBindingHandler (injects @extends Factory&lt;TModel&gt; on bare factory subclasses, #780)"]
+    I -.->|afterCodebasePopulated| FMB["FactoryModelBindingHandler (injects @extends Factory&lt;TModel&gt; on bare factory subclasses, #780, then synthesizes a TCount template on every user factory subclass that keeps Laravel count semantics, so the count rides the concrete class, and marks it in the shared FactoryCount service, #2188)"]
+    I -.->|afterCodebasePopulated| FUM["FactoryUserMethodCountProvider (registered after FactoryModelBindingHandler, so it sees the marks: attaches the user-method count answers to every marked class, #2188)"]
+    I -.->|afterCodebasePopulated| FRM["FactoryRelationMethodProvider (registers its has{Relation}() / for{Relation}() return-type + params closures on Factory and every descendant, #2215)"]
     I -.->|afterCodebasePopulated| FSP["FacadeStubPrecedenceHandler (drops conflicting facade @method pseudos when the plugin ships a real stubbed static method)"]
     I -.->|afterCodebasePopulated| FTF["FacadeTaintForwardingHandler (copies taint sinks from a facade's forwarding target onto its @method pseudo-methods)"]
     I -.->|afterCodebasePopulated| RCS["RedeclaredClassSealHandler (restores the sealAllMethods default on stub-re-declared classes with a throwing __call)"]
@@ -121,7 +123,7 @@ Stubs override Laravel's type signatures. Place them in:
 
 - `stubs/common/`: shared across Laravel versions (includes both type stubs and taint annotations)
 - `stubs/<version>/`: version-specific overrides, loaded when the installed Laravel is `>=` the dir name (`version_compare`). Both major-only (`stubs/13/`) and patch-level (`stubs/13.8.0/`) names work
-- `stubs/integrations/<package>/`: optional stubs for third-party packages, gated on the package being installed. Carbon uses the `shared/` + `pre-3.12/` conditional-directory pattern in `src/Stubs/CarbonStubProvider.php`; `laravel-ai/` is one flat directory, see [the gate](#the-laravelai-integration-gate).
+- `stubs/integrations/<package>/`: optional stubs for third-party packages, gated on the package being installed. Carbon's stubs load on every installed Carbon version (`src/Stubs/CarbonStubProvider.php`); `laravel-ai/` is one flat directory, see [the gate](#the-laravelai-integration-gate).
 
 Rules:
 - Verify signatures against actual Laravel code (not against Laravel PHPDoc or method signatures)
@@ -145,16 +147,16 @@ A new gated site calls `laravelAiIntegrationEnabled()` instead of copying the ve
 When **multiple stub files declare the same method on the same class**, Psalm reuses a single MethodStorage object and re-applies docblock parsing. The merging rules differ by annotation kind:
 
 - **Type annotations** (`@return`, `@param`): last-loaded file wins (direct assignment `=`).
-- **Parameter-level taint annotations** (`@psalm-taint-sink`, `@psalm-assert-untainted`): last-loaded file wins. Each re-declaration rebuilds the parameter storages (`FunctionLikeNodeScanner` calls `setParams([])`), so sinks from an earlier file are dropped, not OR-ed. Verified on Psalm 7.0.0-rc1: an `html` sink in one stub plus an `sql` sink on the same parameter in a later stub reports only `TaintedSql`.
+- **Parameter-level taint annotations** (`@psalm-taint-sink`, `@psalm-assert-untainted`): carry over for a re-declared method only onto a parameter of the SAME NAME (vimeo/psalm#12479). `FunctionLikeNodeScanner` rebuilds the parameter storages (`setParams([])`) and copies `sinks`, `value_sinks` and `assert_untainted` from the earlier declaration, keyed by parameter name, so an `html` sink in one stub plus an `sql` sink on the same parameter in a later stub reports both `TaintedHtml` and `TaintedSql`, and a later stub that omits the annotation keeps the sink. A parameter renamed in the later stub starts empty: the earlier sink and `@psalm-assert-untainted` are dropped (probed on Psalm 7.2.1). A re-declared free function is not merged this way: its last-loaded declaration replaces the earlier sinks.
 - **Method-level taint annotations** (`@psalm-taint-source`, `@psalm-taint-escape`, `@psalm-taint-unescape`): all files accumulate (bitwise OR `|=` on the reused MethodStorage).
 
-Splitting annotations for the same method across two stub files is therefore fragile: which type and which sinks survive depends on load order. Always put all of them in the same file, and have an override restate every `@psalm-taint-sink` of the declaration it replaces.
+Splitting annotations for the same method across two stub files is therefore fragile: which type survives depends on load order, and a later stub cannot drop a parameter sink of an earlier one unless it renames the parameter. Always put all of them in the same file, and restate every `@psalm-taint-sink` and `@psalm-assert-untainted` when a re-declaration renames a parameter and for every re-declared free function.
 
 When a **class stub and a trait stub** both declare the same method, Psalm creates **separate** MethodStorage objects, one per class/trait. There is no cross-merging: if `Connection.phpstub` overrides a method defined in `ManagesTransactions.phpstub`, the trait's annotations (including taints) are ignored for that method. To keep both type and taint annotations, put them on the class stub.
 
 Registration order (`Plugin::registerStubs()`): all `common` files, then version dirs ascending (`array_merge`). Since type annotations are last-loaded-wins, this order (not alphabetical path) decides overrides.
 
-A stub that re-declares a class merges into the class's vendor file only when Psalm scans the vendor file first. Psalm records a scanned stub as the class's file and then never queues the vendor file. A class that nothing names before stubs load therefore ends up with only its stubbed members (#1616, upstream vimeo/psalm#12075). `Plugin::registerStubs()` queues every class a plugin stub declares (`StubFileFinder::declaredClassLikes()`) during plugin init, which runs before Psalm's main scan, so a partial stub can rely on its unstubbed vendor members resolving. The same init window queues the classes the container's bindings resolve to (`ContainerResolver::queueBoundClassesForScanning()`, once, after stub registration, results discarded so analysis reads the live container), because `app()` narrowing names them; the former scan hook on the Application/Container interfaces re-ran every `make()` on each visit (2-5 times per run) and queued the classes while stubs were registering, so Psalm scanned them as stubs.
+A stub that re-declares a class merges into the class's vendor file only when Psalm scans the vendor file first. Psalm records a scanned stub as the class's file and then never queues the vendor file. A class that nothing names before stubs load therefore ends up with only its stubbed members (#1616, upstream vimeo/psalm#12075). `Plugin::registerStubs()` queues every class a plugin stub declares (`StubFileFinder::declaredClassLikes()`) during plugin init, which runs before Psalm's main scan, so a partial stub can rely on its unstubbed vendor members resolving. The same init window queues the classes the container's bindings resolve to (`ContainerResolver::queueBoundClassesForScanning()`, once, after stub registration, results discarded so analysis reads the live container), because `app()` narrowing names them; the former scan hook on the Application/Container interfaces re-ran every `make()` on each visit (2-5 times per run) and queued the classes while stubs were registering, so Psalm scanned them as stubs. <!-- @todo-by https://github.com/vimeo/psalm/issues/12075 drop the class-queueing workaround description once Psalm queues the vendor file itself -->
 
 #### `laravel/ai` parity checker, `@since` and `@stub-waive`
 
@@ -179,7 +181,7 @@ Authoring an override:
 
 - Declare only the changed methods; the rest merge from `common`.
 - Repeat the `implements` clause (interface stubs: the `extends` list) verbatim, because a re-declaration resets Psalm's `class_implements` / `parent_interfaces` and silently strips contracts. Class `extends` and trait `use` survive, but copy the full header anyway to stay diffable against Laravel source.
-- Types and parameter sinks replace, method-level taints accumulate (see "Stub merging"), so restate every `@psalm-taint-sink` of the method you override.
+- Types replace, parameter sinks and method-level taints accumulate (see "Stub merging"), so a version-dir override keeps the sinks of the method it overrides on parameters that keep their name; restate every `@psalm-taint-sink` and `@psalm-assert-untainted` when the override renames a parameter, and for a free function.
 
 **Common vs version dir.** Return narrowing that holds across all versions (Laravel only improved its annotation) goes in `common`. A parameter widened by behavior present only in a newer Laravel (e.g. `firstOrNew`'s `values` taking `\Closure|array` only on 13) must go in the version dir: widening `common` would tell Psalm a call is valid that fatals at runtime on older versions (silent false negative).
 
@@ -215,6 +217,7 @@ Most taint handlers live under the Laravel feature directory whose API they cove
 
 `BelongsToManyWithPivotHandler` adds the literal `withPivot()` and `withTimestamps()` columns to TPivotModel (`Pivot&object{role: string}`), typed from the pivot table's migration (`mixed` when unknown) through `Support\PivotColumnResolver`, which `RelationMethodParser` shares so callers of a relation method see the same shape. The parent's timestamp columns are dates only when the chain provably keeps the plain pivot and the app's `Date::use()` class is known. Behind `using(X::class)` it builds `X&object{...}` from X's own types first (#1998). It declines for a union receiver, a `$table` argument that may name a model class, and a factory called on another model (#1944). `ModelRelationReturnTypeHandler` keeps a relation method's own declared pivot shape for its callers.
 
+`FreshTimestampHandler` types `Model::freshTimestamp()` (`Date::now()` at runtime) as the app's configured date class (`Internal\ConfiguredDateClass`, shared with model casts, pivot timestamps and the `Date` facade), `mixed` when that class is no Carbon. It is registered for `Model` and the `HasTimestamps` trait (Psalm asks for the class declaring the method, which is the trait for a model), so a model that overrides the method keeps its own declared type.
 ### Experimental issue lifecycle
 
 Experimental status changes an issue's default severity, never whether its handler or type inference runs. Keep the experimental policy list in `ExperimentalIssuePolicy` as the single source of truth; `PromptInjectionIssuePolicy` is a separate, integration-gated opt-out for the stable `TaintedLlmPrompt` issue. Both policies delegate to `Internal\DefaultIssueLevels`, which implements the safe setter Psalm lacks: it applies a default only when the project has no handler for that issue, and recognizes its own earlier default by object identity so a later invocation can refresh it when the flag flips. Any explicit issue handler owns the complete reporting policy, including its base level and scoped filters.

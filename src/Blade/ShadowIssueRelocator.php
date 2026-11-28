@@ -11,7 +11,6 @@ use Psalm\Issue\CodeIssue;
 use Psalm\Issue\DocblockTypeContradiction;
 use Psalm\Issue\ImplicitToStringCast;
 use Psalm\Issue\InvalidArrayOffset;
-use Psalm\Issue\InvalidCast;
 use Psalm\Issue\InvalidMethodCall;
 use Psalm\Issue\InvalidScope;
 use Psalm\Issue\MissingClosureParamType;
@@ -168,6 +167,14 @@ final class ShadowIssueRelocator
         // dropped — the relocator has only the message and location, never scope info, so the two
         // cannot be told apart there either.
         if ($issue instanceof InvalidScope && $issue->message === 'Use of $this in non-class context') {
+            return false;
+        }
+
+        // A Livewire view's `$this` is its component (#1935), whose `__get()` answers `#[Computed]`,
+        // `getXProperty()` and Filament `$this->form` reads that Psalm 7's sealed magic properties
+        // would newly report. Scoped to the component: `$this` in a template-declared class keeps
+        // reporting. Methods need no drop: `__call()` serves only macros, which MacroHandler declares.
+        if ($issue instanceof UndefinedThisPropertyFetch && self::isComponentProperty($issue)) {
             return false;
         }
 
@@ -422,9 +429,9 @@ final class ShadowIssueRelocator
         // compileAware()). Psalm does not correlate that ternary with the key it narrowed, so any
         // keyed non-string default (`null`, `false`, `0`, `[]`, an enum) reaches the list-form arm,
         // which only runs for an int key (#1695). Every argument issue on that selection is the
-        // same artifact, plus the string casts Psalm reports alongside it. The mirror image: an
-        // all-int-key list (`@aware(['color'])`) narrows `$__key` to `never` in the keyed arm, and
-        // Psalm reports `NoValue` on it.
+        // same artifact (Psalm no longer adds an InvalidCast next to an argument issue,
+        // vimeo/psalm#13036). The mirror image: an all-int-key list (`@aware(['color'])`) narrows
+        // `$__key` to `never` in the keyed arm, and Psalm reports `NoValue` on it.
         if (self::isGeneratedAwareArgument($issue, $target)) {
             return false;
         }
@@ -493,6 +500,14 @@ final class ShadowIssueRelocator
         }
 
         return self::rebuild($issue, $overrides);
+    }
+
+    /** An undefined property of the Livewire component the issue's view is bound to (its seed's `$this`). */
+    private static function isComponentProperty(UndefinedThisPropertyFetch $issue): bool
+    {
+        $component = ComponentViewRegistry::seedFor($issue->getFilePath())['this'] ?? null;
+
+        return $component !== null && \str_starts_with(\strtolower($issue->property_id), \strtolower($component->getId()) . '::');
     }
 
     /**
@@ -695,7 +710,7 @@ final class ShadowIssueRelocator
 
     /**
      * Whether an issue points at an argument of a call `@aware`'s compiled loop makes: an argument
-     * or string-cast issue on `$__value` in the list-form call, or `NoValue` on `$__key` in the
+     * or `ImplicitToStringCast` on `$__value` in the list-form call, or `NoValue` on `$__key` in the
      * keyed call. The call text cut out of the shadow must be absent from the template, the same
      * discriminator {@see self::isGeneratedEchoArgument()} uses, so an author's own call with the
      * same arguments inside `@php` keeps reporting.
@@ -728,7 +743,7 @@ final class ShadowIssueRelocator
             }
 
             $argument = '$__value';
-        } elseif ($issue instanceof InvalidCast || $issue instanceof ImplicitToStringCast) {
+        } elseif ($issue instanceof ImplicitToStringCast) {
             $argument = '$__value';
         } else {
             return false;

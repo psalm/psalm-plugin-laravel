@@ -2,8 +2,9 @@ name: Psalm delta
 
 # Comment-triggered, opt-in PR check: runs the plugin on curated real-world
 # Laravel apps (bin/ci/test-apps.yml) for PR base AND head, then posts one sticky
-# comment with per-app issue deltas. Informational only, never fails the PR (a
-# delta is often intended: fixing FPs REMOVES issues, new narrowing ADDS some).
+# comment in the vimeo/psalm perf-report layout: per-app wall time, peak memory,
+# issue deltas, weighted issues and type coverage. Informational only, never fails
+# the PR (a delta is often intended: fixing FPs REMOVES issues, new narrowing ADDS some).
 #
 # `/psalm-delta [group|app|--flag ...]` (grammar: bin/ci/delta-select-apps.php,
 # groups + allowed flags: bin/ci/test-apps.yml); `help`/unknown tokens get a
@@ -250,6 +251,12 @@ jobs:
       # is warranted. delta-app.sh re-validates the sig on reuse, so a poisoned
       # cache self-heals even on a key hit.
       #
+      # restore-keys: when the plugin's deps changed (every app misses at once),
+      # restore the newest vendor for the same app ref instead of starting cold.
+      # delta-app.sh sees the stale sig and runs `composer update --minimal-changes`
+      # over it, which downloads only the packages that moved, not ~200 GitHub
+      # zipballs per app.
+      #
       # RESTORE-ONLY; matching save is a separate non-fork-gated step (see below).
       - name: Restore app source cache
         id: cache
@@ -257,8 +264,11 @@ jobs:
         with:
           path: app-cache/${{ matrix.name }}
           key: psalm-delta-app-${{ matrix.name }}-${{ matrix.ref }}-php${{ matrix.php }}-${{ hashFiles('plugin-base/composer.json') }}-v1
+          restore-keys: |
+            psalm-delta-app-${{ matrix.name }}-${{ matrix.ref }}-php${{ matrix.php }}-
 
       - name: Run delta for ${{ matrix.name }}
+        id: run
         # Interpolated values go through env, not inline ${{ }}, so a linter can
         # confirm no template-injection sink. Registry values are trusted but
         # env-izing keeps the pattern uniform.
@@ -290,6 +300,21 @@ jobs:
           # Harness (default branch) owns measurement; the PR cannot alter it.
           bash "$GITHUB_WORKSPACE/harness/bin/ci/delta-app.sh" "${args[@]}"
 
+      # always(): a timeout or failure before Psalm writes anything leaves only
+      # <app>--setup.log; the outcome and end time let the report say "timed out
+      # after N min while <stage>" instead of "not run". Fixed values only (outcome
+      # enum, registry timeout), written as data into out/, never $GITHUB_OUTPUT.
+      - name: Record job outcome
+        if: always()
+        env:
+          NAME: ${{ matrix.name }}
+          OUTCOME: ${{ steps.run.outcome }}
+          TIMEOUT_MINUTES: ${{ matrix.timeout || 12 }}
+        run: |
+          mkdir -p "out/$NAME"
+          printf '{"outcome": "%s", "timeout_minutes": %d, "ended": %d}\n' \
+            "$OUTCOME" "$TIMEOUT_MINUTES" "$(date +%s)" > "out/$NAME/$NAME--job.json"
+
       # Save ONLY on a same-repo head. A fork's composer install could write into
       # the app cache pre-save, and since issue_comment runs on the default ref that
       # entry lands in the scope TRUSTED runs restore — a backdoored-vendor vector
@@ -317,7 +342,7 @@ jobs:
       # report. The per-side app copy (a full vendor tree) stays out.
       - name: Upload per-app JSON
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: delta-${{ matrix.name }}
           path: |
@@ -357,7 +382,7 @@ jobs:
           coverage: none
 
       - name: Download all per-app JSON
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: delta-*
           merge-multiple: true  # reconstructs out/<app>/... from every artifact
@@ -385,6 +410,7 @@ jobs:
             php bin/ci/delta-report.php out "$BASE_LABEL" "$HEAD_LABEL" \
               --apps="$APPS" --base-sha="$BASE_SHA" --head-sha="$HEAD_SHA" \
               --details --selection="$SELECTION" --flags="$FLAGS" \
+              --run-url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
               || echo "Delta failed to produce a report. Check the workflow logs."
           } > comment.md
           # Quoted heredoc: literal backticks for the inline code span, no expansion.

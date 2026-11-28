@@ -10,15 +10,11 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Config;
 use Psalm\LaravelPlugin\Internal\ExperimentalIssuePolicy;
-use Tests\Psalm\LaravelPlugin\Unit\Concerns\LoadsPsalmConfigFromXml;
 
 #[CoversClass(ExperimentalIssuePolicy::class)]
 final class ExperimentalIssuePolicyTest extends TestCase
 {
-    use LoadsPsalmConfigFromXml;
-
     private const EXPERIMENTAL_ISSUES = [
-        'UnknownModelAttribute',
         'UndefinedModelRelation',
         'MissingViewData',
         'InvalidViewData',
@@ -58,12 +54,12 @@ final class ExperimentalIssuePolicyTest extends TestCase
     {
         foreach ([Config::REPORT_ERROR, Config::REPORT_INFO, Config::REPORT_SUPPRESS] as $level) {
             $config = $this->loadConfig(
-                '<issueHandlers><PluginIssue name="UnknownModelAttribute" errorLevel="' . $level . '" /></issueHandlers>',
+                '<issueHandlers><PluginIssue name="UndefinedModelRelation" errorLevel="' . $level . '" /></issueHandlers>',
             );
 
             ExperimentalIssuePolicy::apply($enforced);
 
-            $this->assertSame($level, $config->getReportingLevelForFile('UnknownModelAttribute', __FILE__));
+            $this->assertSame($level, $config->getReportingLevelForFile('UndefinedModelRelation', __FILE__));
         }
     }
 
@@ -109,7 +105,7 @@ final class ExperimentalIssuePolicyTest extends TestCase
 
     private function loadConfig(string $body = ''): Config
     {
-        return self::loadPsalmConfigFromXml(
+        return Config::loadFromXML(
             \dirname(__DIR__, 3),
             '<?xml version="1.0"?><psalm xmlns="https://getpsalm.org/schema/config">' . $body . '</psalm>',
         );

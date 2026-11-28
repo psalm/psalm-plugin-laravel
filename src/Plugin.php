@@ -15,6 +15,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaStateProvider;
 use Psalm\LaravelPlugin\Internal\ExperimentalIssuePolicy;
 use Psalm\LaravelPlugin\Internal\InternalErrorReporter;
 use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
+use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
 use Psalm\LaravelPlugin\Stubs\AliasStubProvider;
 use Psalm\LaravelPlugin\Stubs\CarbonStubProvider;
@@ -53,6 +54,10 @@ final class Plugin implements PluginEntryPointInterface
         }
 
         $output = $this->getProgress($registration);
+        foreach ($pluginConfig->deprecations as $deprecation) {
+            PluginWarning::emit($output, $deprecation);
+        }
+
         $this->loadInitializationHandlers();
         $this->resetInvocationState();
 
@@ -135,6 +140,7 @@ final class Plugin implements PluginEntryPointInterface
             $this->registerHandlers($registration, $pluginConfig, $bladeActive, $annotate);
             $this->registerStubs($registration, $pluginConfig, $output);
 
+            // @todo-by https://github.com/vimeo/psalm/pull/12313 only the 6.x PR exists; once it lands, check whether the bound-class queue can move back into registerStubs()
             // Last: make()ing every binding runs provider and binding closures, so it must follow every other
             // init step, and it stays outside registerStubs() so the classes are queued as ordinary vendor scans.
             if ($registration instanceof \Psalm\PluginRegistrationSocket) {
@@ -179,6 +185,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Handlers/References/IndirectMethodReferenceHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/RelationMethodParser.php';
         require_once __DIR__ . '/Handlers/Eloquent/Schema/SchemaStateProvider.php';
+        require_once __DIR__ . '/Handlers/Eloquent/Support/FactoryCount.php';
         require_once __DIR__ . '/Handlers/Eloquent/Support/RelationResolver.php';
         require_once __DIR__ . '/Handlers/Facades/AppFacadeRegistrationHandler.php';
         require_once __DIR__ . '/Handlers/Facades/DateFacadeHandler.php';
@@ -231,6 +238,7 @@ final class Plugin implements PluginEntryPointInterface
         Handlers\Eloquent\ModelRegistrationHandler::reset();
         Handlers\References\IndirectMethodReferenceHandler::reset();
         Handlers\Eloquent\RelationMethodParser::reset();
+        Handlers\Eloquent\Support\FactoryCount::reset();
         Handlers\Eloquent\Support\RelationResolver::reset();
         SchemaStateProvider::reset();
         Handlers\Facades\AppFacadeRegistrationHandler::reset();
@@ -288,10 +296,10 @@ final class Plugin implements PluginEntryPointInterface
         $this->queueStubbedClassesForScanning($registration, [...$stubs, ...$carbonStubs]);
     }
 
+    // @todo-by https://github.com/vimeo/psalm/issues/12075 remove queueStubbedClassesForScanning(), Psalm then merges stubs order-independently
     /**
-     * Workaround for #1616 / vimeo/psalm#12075 (reproduces on Psalm 6 and 7); remove once Psalm
-     * merges stubs order-independently. Scanning a stub records it as the file of every class it
-     * declares, after which Scanner::queueClassLikeForScanning() never queues the class's vendor
+     * Workaround for #1616 (reproduces on Psalm 6 and 7). Scanning a stub records it as the file of
+     * every class it declares, after which Scanner::queueClassLikeForScanning() never queues the class's vendor
      * file. A stubbed class that nothing queues during the main scan (e.g. reached only through
      * `app('events')` narrowing) then holds only its stubbed members, and with `__call` every
      * other method silently resolves to `mixed`.
@@ -372,6 +380,8 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Application\OffsetHandler::class);
         require_once __DIR__ . '/Handlers/Application/ContractMethodBridgeHandler.php';
         $registration->registerHooksFromClass(Handlers\Application\ContractMethodBridgeHandler::class);
+        require_once __DIR__ . '/Handlers/Application/BootstrapAppIncludeHandler.php';
+        $registration->registerHooksFromClass(Handlers\Application\BootstrapAppIncludeHandler::class);
 
         require_once __DIR__ . '/Handlers/Auth/AuthMethodHandler.php';
         $registration->registerHooksFromClass(Handlers\Auth\AuthMethodHandler::class);
@@ -407,6 +417,8 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Handlers/Eloquent/ModelFactoryTypeProvider.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelFactoryMethodTypeProvider.php';
         require_once __DIR__ . '/Handlers/Eloquent/FactoryCountTypeProvider.php';
+        require_once __DIR__ . '/Handlers/Eloquent/FactoryUserMethodCountProvider.php';
+        require_once __DIR__ . '/Handlers/Eloquent/FactoryRelationMethodProvider.php';
         require_once __DIR__ . '/Handlers/Eloquent/FactoryModelBindingHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelPropertyAccessorHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelAttributeSubsetHandler.php';
@@ -438,6 +450,9 @@ final class Plugin implements PluginEntryPointInterface
 
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderSubclassQueryMixinHandler::class);
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderNativeStaticReturnTypeHandler::class);
+        // Types `Model::freshTimestamp()` (`Date::now()` at runtime) as the app's configured date class.
+        require_once __DIR__ . '/Handlers/Eloquent/FreshTimestampHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\FreshTimestampHandler::class);
         // Types the closure-literal callback of whereHas()/has()/withWhereHas()/whereHasMorph()/... per call site.
         require_once __DIR__ . '/Handlers/Eloquent/RelationCallbackParamsHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\RelationCallbackParamsHandler::class);
@@ -454,8 +469,14 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Eloquent\FactoryCountTypeProvider::class);
         // Injects `@extends Factory<TModel>` on bare factory subclasses that follow Laravel's
         // naming convention but omit the docblock — binds TModel so create()/make() resolve the
-        // concrete model (and silences `MissingTemplateParam` on Psalm 6). See #780.
+        // concrete model (and silences the `MissingTemplateParam` for the omitted TModel). See #780.
         $registration->registerHooksFromClass(Handlers\Eloquent\FactoryModelBindingHandler::class);
+        // Registers the user-method count provider on every class the binding handler synthesized a `TCount` for,
+        // so it MUST be registered after it: AfterCodebasePopulated handlers run in registration order.
+        $registration->registerHooksFromClass(Handlers\Eloquent\FactoryUserMethodCountProvider::class);
+        // Serves `has{Relation}()` / `for{Relation}()` (Factory::__call) on `Factory` and, per class, on every
+        // user factory subclass (providers dispatch on the receiver's exact class). See #2215.
+        $registration->registerHooksFromClass(Handlers\Eloquent\FactoryRelationMethodProvider::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
         // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
@@ -923,7 +944,8 @@ final class Plugin implements PluginEntryPointInterface
             // Only warn when the user explicitly opted into missing translation detection —
             // without it, they just lose the bonus type narrowing, which isn't worth a warning
             if ($reportMissing) {
-                $output->warning(
+                PluginWarning::emit(
+                    $output,
                     'Laravel plugin: findMissingTranslations is enabled but the translator service is not bound. '
                     . 'The MissingTranslation check will be skipped.',
                 );
@@ -936,7 +958,8 @@ final class Plugin implements PluginEntryPointInterface
 
         if (!$translator instanceof \Illuminate\Translation\Translator) {
             if ($reportMissing) {
-                $output->warning(
+                PluginWarning::emit(
+                    $output,
                     'Laravel plugin: findMissingTranslations is enabled but the translator is not an instance of '
                     . 'Illuminate\Translation\Translator. The MissingTranslation check will be skipped.',
                 );
@@ -987,7 +1010,8 @@ final class Plugin implements PluginEntryPointInterface
 
         if (!$finder instanceof \Illuminate\View\FileViewFinder) {
             if ($report) {
-                $output->warning(
+                PluginWarning::emit(
+                    $output,
                     'Laravel plugin: findMissingViews is enabled but '
                     . ($problem ?? 'the view finder is not an instance of Illuminate\View\FileViewFinder.')
                     . ' The MissingView check will be skipped.',

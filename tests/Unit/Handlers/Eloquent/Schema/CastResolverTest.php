@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent\Schema;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\ArrayObject as EloquentArrayObject;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
 use Illuminate\Database\Eloquent\Casts\AsCollection;
 use Illuminate\Database\Eloquent\Casts\AsStringable;
 use Illuminate\Support\Collection as IlluminateCollection;
+use Illuminate\Support\DateFactory;
 use Illuminate\Support\Stringable as IlluminateStringable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -35,6 +37,9 @@ final class CastResolverTest extends TestCase
 {
     private Codebase $codebase;
 
+    /** @var list<string> */
+    private const DATE_STORAGE_CLASSES = ['DateCastCarbon', 'DateCastPlain'];
+
     #[\Override]
     protected function setUp(): void
     {
@@ -42,6 +47,16 @@ final class CastResolverTest extends TestCase
         $this->codebase = (new \ReflectionClass(Codebase::class))->newInstanceWithoutConstructor();
         $this->codebase->classlike_storage_provider = new ClassLikeStorageProvider();
         $this->codebase->classlikes = (new \ReflectionClass(ClassLikes::class))->newInstanceWithoutConstructor();
+    }
+
+    #[\Override]
+    protected function tearDown(): void
+    {
+        // `Date::use()` is a static of the framework, and ClassLikeStorageProvider keeps its storage in a static too.
+        DateFactory::useDefault();
+        foreach (self::DATE_STORAGE_CLASSES as $class) {
+            $this->codebase->classlike_storage_provider->remove($class);
+        }
     }
 
     /** @return iterable<string, array{0: string, 1: string}> */
@@ -178,6 +193,42 @@ final class CastResolverTest extends TestCase
         );
 
         $this->assertSame(CastResolverBackedEnum::class, (string) $union);
+    }
+
+    /** @return iterable<string, array{0: string}> */
+    public static function dateCastProvider(): iterable
+    {
+        yield 'date' => ['date'];
+        yield 'datetime' => ['datetime'];
+        yield 'custom_datetime' => ['custom_datetime'];
+    }
+
+    /**
+     * `Date::use()` decides what a `date` cast hands back (#1999); {@see \Tests\Psalm\LaravelPlugin\Unit\Internal\ConfiguredDateClassTest}
+     * owns the resolver matrix. Here only the cast level: nullability, `mixed` when the resolver has no class, and
+     * `immutable_*` casts ignoring `Date::use()`.
+     */
+    #[Test]
+    #[DataProvider('dateCastProvider')]
+    public function it_types_date_casts_as_the_configured_date_class(string $cast): void
+    {
+        $storage = $this->codebase->classlike_storage_provider;
+        $storage->create('DateCastCarbon')->class_implements = [\strtolower(CarbonInterface::class) => CarbonInterface::class];
+        $storage->create('DateCastPlain');
+
+        DateFactory::useClass('DateCastCarbon');
+        $this->assertSame('DateCastCarbon|null', (string) CastResolver::resolve($this->codebase, $cast, nullable: true));
+        $this->assertSame('DateCastCarbon', (string) CastResolver::resolve($this->codebase, $cast, nullable: false));
+
+        // The resolver has no class: `mixed`, nullable or not.
+        DateFactory::useClass('DateCastPlain');
+        $this->assertSame('mixed', (string) CastResolver::resolve($this->codebase, $cast, nullable: true));
+        $this->assertSame('mixed', (string) CastResolver::resolve($this->codebase, $cast, nullable: false));
+
+        $this->assertSame(
+            \Carbon\CarbonImmutable::class . '|null',
+            (string) CastResolver::resolve($this->codebase, 'immutable_' . $cast, nullable: true),
+        );
     }
 
     #[Test]

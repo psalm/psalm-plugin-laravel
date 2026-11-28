@@ -8,6 +8,7 @@ use Illuminate\Contracts\Database\Eloquent\Castable;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Concerns\AsPivot;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Psalm\Codebase;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
@@ -19,7 +20,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumn;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaStateProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
-use Psalm\Progress\VoidProgress;
+use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Storage\MethodStorage;
@@ -108,17 +109,11 @@ final class ModelMetadataRegistryBuilder
             // Safety net: warm-up must never crash the plugin. Log and skip this model — but a
             // dropped model silently disables every registry-backed handler and rule for it
             // (BuilderScopeHandler, ModelPropertyAccessorHandler, UnknownModelAttribute, ...), so
-            // the failure must reach the user. Progress::warning() writes to STDERR by default, but
-            // VoidProgress (selected by --no-progress, a common quiet-CI flag) makes write() a total
-            // no-op, silently swallowing the warning rather than merely hiding a progress bar. Write
-            // directly to STDERR in that case so the failure is never fully invisible.
-            $message = "Laravel plugin: ModelMetadataRegistry warm-up failed for '{$modelFqcn}': {$throwable->getMessage()} at {$throwable->getFile()}:{$throwable->getLine()}";
-
-            $codebase->progress->warning($message);
-
-            if ($codebase->progress instanceof VoidProgress) {
-                \fwrite(\STDERR, 'Warning: ' . $message . \PHP_EOL);
-            }
+            // the failure must reach the user, --no-progress included.
+            PluginWarning::emit(
+                $codebase->progress,
+                "Laravel plugin: ModelMetadataRegistry warm-up failed for '{$modelFqcn}': {$throwable->getMessage()} at {$throwable->getFile()}:{$throwable->getLine()}",
+            );
 
             return;
         }
@@ -395,6 +390,8 @@ final class ModelMetadataRegistryBuilder
                     $instance,
                     $tableSchema,
                     $schemaComplete,
+                    $accessors,
+                    ($completeSections & ModelMetadata::SECTION_METHODS) !== 0,
                 ),
                 [],
             )
@@ -763,11 +760,7 @@ final class ModelMetadataRegistryBuilder
             $message .= '; withheld sections: ' . \implode(', ', $withheld);
         }
 
-        $codebase->progress->warning($message);
-
-        if ($codebase->progress instanceof VoidProgress) {
-            \fwrite(\STDERR, 'Warning: ' . $message . \PHP_EOL);
-        }
+        PluginWarning::emit($codebase->progress, $message);
     }
 
     /**
@@ -1424,6 +1417,8 @@ final class ModelMetadataRegistryBuilder
 
     /**
      * @param class-string<Model> $modelFqcn
+     * @param array<non-empty-lowercase-string, AccessorInfo> $accessors
+     * @param bool $accessorsKnown whether the accessor classification is trustworthy (SECTION_METHODS complete)
      * @return array<non-empty-string, CastInfo>
      */
     private static function computeCasts(
@@ -1432,6 +1427,8 @@ final class ModelMetadataRegistryBuilder
         Model $instance,
         TableSchema $schema,
         bool $schemaComplete,
+        array $accessors,
+        bool $accessorsKnown,
     ): array {
         // 1. Laravel's base getCasts() returns $this->casts, prepending an implicit key cast when
         //    the model is incrementing. initializeHasAttributes() normally merges casts() during
@@ -1478,6 +1475,38 @@ final class ModelMetadataRegistryBuilder
         // alongside it. Coerce instead of dropping the key so the map — and SECTION_CASTS — stay
         // honest; 'mixed' matches CastsMethodParser's own `$value ?? 'mixed'` convention.
         $merged = \array_map(self::asCastString(...), $merged);
+
+        // 3. Laravel date-converts every getDates() column on read (transformModelValue() runs asDateTime()
+        //    for it, and Builder::pluck() does the same), so such a column reads as the app's date class
+        //    although no cast declares it. Today that is the created/updated pair of a timestamped model,
+        //    sourced from the trait initializers the caller replayed (`$timestamps`, #[WithoutTimestamps],
+        //    #[Table(timestamps:)]) and from a user getDates() override. An explicit cast wins: the cast
+        //    branch precedes the date branch there. `const UPDATED_AT = null` puts a null in the list.
+        //    Not for a pivot model: a relation hydrates it through AsPivot::fromRawAttributes(), which
+        //    overwrites `$timestamps` per row from the selected columns, so this instance's value proves
+        //    nothing. PivotColumnResolver types a pivot's dates from the relation call instead.
+        //    Not for a column with a GETTER either: transformModelValue() calls it with the RAW value before any
+        //    date conversion, so the date never surfaces, and leaving no cast keeps pluck()/aggregates/groupBy()
+        //    on the schema type. Read from the classified accessors (storage only): a set-only `Attribute` is
+        //    no accessor, so it keeps the date. Never from the instance: hasAttributeGetMutator() would INVOKE the
+        //    user's Attribute factory here, and one that throws would withhold the whole casts section.
+        if (!\in_array(AsPivot::class, \class_uses_recursive($instance), true)) {
+            foreach ($instance->getDates() as $dateColumn) {
+                if (!\is_string($dateColumn) || $dateColumn === '' || \array_key_exists($dateColumn, $merged)) {
+                    continue;
+                }
+
+                // Unknown accessors cannot prove the column uncast: withhold the section, as for getDates().
+                if (!$accessorsKnown) {
+                    throw new \LogicException('accessor classification unavailable');
+                }
+
+                $accessorKey = EloquentModelMethods::accessorPropertyKey($dateColumn);
+                if ($accessorKey === null || !isset($accessors[$accessorKey])) {
+                    $merged[$dateColumn] = 'datetime';
+                }
+            }
+        }
 
         $result = [];
         foreach ($merged as $columnName => $castString) {

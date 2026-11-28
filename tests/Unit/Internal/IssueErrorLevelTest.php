@@ -12,9 +12,13 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\CodeLocation;
 use Psalm\Config;
+use Psalm\Issue\PluginIssue;
+use Psalm\LaravelPlugin\Issues\MissingView;
 use Psalm\LaravelPlugin\Issues\MissingViewData;
+use Psalm\LaravelPlugin\Issues\SerializedQueuedModel;
+use Psalm\LaravelPlugin\Issues\UnconfiguredFilesystemDisk;
+use Psalm\LaravelPlugin\Issues\UnknownModelAttribute;
 use Psalm\StatementsSource;
-use Tests\Psalm\LaravelPlugin\Unit\Concerns\LoadsPsalmConfigFromXml;
 
 /**
  * An experimental issue is `info` by default through
@@ -24,25 +28,30 @@ use Tests\Psalm\LaravelPlugin\Unit\Concerns\LoadsPsalmConfigFromXml;
 #[CoversNothing]
 final class IssueErrorLevelTest extends TestCase
 {
-    use LoadsPsalmConfigFromXml;
-
     protected function tearDown(): void
     {
         (new \ReflectionClass(Config::class))->getProperty('instance')->setValue(null, null);
     }
 
-    /** @return iterable<string, array{int, 'error'|'info'}> */
+    /** @return iterable<string, array{class-string<PluginIssue>, int, 'error'|'info'}> */
     public static function projectLevels(): iterable
     {
-        yield 'errorLevel 7 is more lenient than the issue' => [7, Config::REPORT_INFO];
-        yield 'errorLevel 4 is stricter than the issue' => [4, Config::REPORT_ERROR];
+        yield 'MissingViewData at errorLevel 7' => [MissingViewData::class, 7, Config::REPORT_INFO];
+        yield 'MissingViewData at errorLevel 6' => [MissingViewData::class, 6, Config::REPORT_ERROR];
+
+        foreach ([MissingView::class, UnconfiguredFilesystemDisk::class, SerializedQueuedModel::class, UnknownModelAttribute::class] as $issueClass) {
+            $name = $issueClass::getIssueType();
+            yield "{$name} at errorLevel 5" => [$issueClass, 5, Config::REPORT_INFO];
+            yield "{$name} at errorLevel 4" => [$issueClass, 4, Config::REPORT_ERROR];
+        }
     }
 
+    /** @param class-string<PluginIssue> $issueClass */
     #[Test]
     #[DataProvider('projectLevels')]
-    public function a_graduated_issue_reports_at_its_error_level_like_a_psalm_issue(int $projectLevel, string $expected): void
+    public function a_graduated_issue_reports_at_its_error_level_like_a_psalm_issue(string $issueClass, int $projectLevel, string $expected): void
     {
-        $config = self::loadPsalmConfigFromXml(
+        $config = Config::loadFromXML(
             \dirname(__DIR__, 3),
             '<?xml version="1.0"?><psalm xmlns="https://getpsalm.org/schema/config" errorLevel="' . $projectLevel . '" />',
         );
@@ -54,7 +63,7 @@ final class IssueErrorLevelTest extends TestCase
         $node->setAttribute('startFilePos', 0);
         $node->setAttribute('endFilePos', 10);
 
-        $issue = new MissingViewData('message', new CodeLocation($source, $node));
+        $issue = new $issueClass('message', new CodeLocation($source, $node));
 
         $this->assertSame($expected, $config->getReportingLevelForIssue($issue));
     }

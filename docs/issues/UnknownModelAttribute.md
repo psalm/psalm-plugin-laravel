@@ -59,7 +59,7 @@ Correct the key to the intended attribute name. If the attribute is genuinely dy
 
 ## When it stays silent (false-positive guards)
 
-Because the rule is registered by default, it errs toward silence whenever it cannot be certain a key is wrong:
+The rule is on by default and reported at error levels 1 to 4 (like Psalm's `UndefinedMagicPropertyFetch`), `info` at looser levels. Because it runs everywhere, it errs toward silence whenever it cannot be certain a key is wrong:
 
 - **No column schema.** When migrations are disabled, or a model's table is not parsed, the column set is unknown, so the rule skips that model entirely rather than flag valid columns. With the default `columnFallback="migrations"` the columns come from your migration files.
 - **Non-literal arrays.** A variable array, a spread (`[...$attributes]`), or a dynamic key carries no statically known key names, so it is never inspected.
@@ -73,4 +73,3 @@ Because the rule is registered by default, it errs toward silence whenever it ca
 
 - Relations inherited from a parent class or a trait are not part of a model's own recognized set, so a key naming such an inherited relation may be flagged. Declare it with a `@property` annotation on the model to resolve this.
 - A model that widens mass assignment only through `setAttribute()` (a `__set`-style override that accepts extra keys) is not detected and is still checked against its recognized attributes. Suppress the issue at that call site.
-- The model scan reads Psalm's declaring-method map, which is wrong under trait `insteadof` conflicts ([vimeo/psalm#12113](https://github.com/vimeo/psalm/issues/12113): the first-listed trait's method always wins). A model that selects a custom trait's `isFillable()` / `fillableFromArray()` through `insteadof` may still be checked, and one that selects Laravel's may be skipped.

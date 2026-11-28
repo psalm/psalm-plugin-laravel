@@ -186,4 +186,4 @@ Syntax that parses without the meaning its name suggests. Do not use it in stubs
 | `Closure[pure](...)`, `iterable[pure]<K, V>` | Psalm 7 only: `InvalidDocblock`, the type becomes `mixed` |
 | `object{a: int, ...}` | Unsealed marker silently dropped |
 | `callable(int &$x): void` | `InvalidDocblock`, the whole type is lost |
-| `callable(string $name=): void`, `callable(string... $rest): void` | Uncaught exception, Psalm aborts the run |
+| `callable(string $name=): void` | Uncaught exception, Psalm aborts the run |
