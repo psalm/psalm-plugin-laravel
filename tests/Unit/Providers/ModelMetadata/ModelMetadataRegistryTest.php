@@ -958,8 +958,12 @@ final class ModelMetadataRegistryTest extends TestCase
         $this->assertTrue($metadata->isComplete(ModelMetadata::SECTION_CASTS | ModelMetadata::SECTION_RUNTIME_CONFIGURATION));
         $this->assertTrue($metadata->casts()['meta']->shape->isClassCastable());
         // `via_attr` comes from a `#[Initialize]`-tagged, non-conventionally-named initializer: reachable only
-        // through the replay's attribute-discovery branch.
-        $this->assertTrue($metadata->casts()['via_attr']->shape->isClassCastable());
+        // through the replay's attribute-discovery branch, which Laravel honors from 12.22 (the class is absent before).
+        if (\class_exists(\Illuminate\Database\Eloquent\Attributes\Initialize::class)) {
+            $this->assertTrue($metadata->casts()['via_attr']->shape->isClassCastable());
+        } else {
+            $this->assertArrayNotHasKey('via_attr', $metadata->casts());
+        }
         // The trait's mergeFillable() unions onto the class-level $fillable instead of replacing it.
         $this->assertSame(['class_fillable', 'trait_fillable'], $metadata->fillable);
     }
