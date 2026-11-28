@@ -178,6 +178,9 @@ jobs:
       - name: Install dependencies from composer.json
         env:
           LARAVEL_CONSTRAINT: ${{ matrix.laravel }}
+          # Every laravel/framework 11.x release is covered by a security advisory, which Composer
+          # blocks by default; the plugin still supports Laravel 11, so the L11 cells must install it.
+          COMPOSER_NO_SECURITY_BLOCKING: ${{ startsWith(matrix.laravel, '^11') && '1' || '' }}
         run: composer update --with="laravel/framework:$LARAVEL_CONSTRAINT" --no-interaction --no-progress --prefer-dist --prefer-stable
 
       - name: Run Psalm/Type tests
