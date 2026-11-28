@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Util;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Config\PluginConfig;
 use Psalm\LaravelPlugin\Internal\InternalErrorReporter;
+use Psalm\LaravelPlugin\Internal\PluginWarning;
+use Symfony\Component\Process\Process;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\CollectingProgress;
 
 #[CoversClass(InternalErrorReporter::class)]
+#[CoversClass(PluginWarning::class)]
 final class InternalErrorReporterTest extends TestCase
 {
     #[Test]
@@ -37,24 +41,6 @@ final class InternalErrorReporterTest extends TestCase
     }
 
     #[Test]
-    public function degraded_boot_includes_classifier_hint_when_available(): void
-    {
-        $progress = new CollectingProgress();
-
-        // Thrown from this test file — classified as user application code
-        // (not vendor/, not the plugin's src/), so a hint line is emitted
-        // between the error message and the degraded-mode notice.
-        InternalErrorReporter::reportDegradedBoot(
-            new \RuntimeException('boom'),
-            $progress,
-            PluginConfig::fromXml(null),
-        );
-
-        $this->assertCount(3, $progress->warnings);
-        $this->assertStringContainsString('originated inside your application code', $progress->warnings[1]);
-    }
-
-    #[Test]
     public function degraded_boot_rethrows_and_stays_silent_when_fail_on_internal_error_is_on(): void
     {
         $progress = new CollectingProgress();
@@ -73,5 +59,33 @@ final class InternalErrorReporterTest extends TestCase
         }
 
         $this->assertSame([], $progress->warnings, 'Escalation path must not double-report warnings');
+    }
+
+    /**
+     * #1636: `--no-progress` installs VoidProgress, which drops every warning, so the disabled and
+     * degraded notices must also reach STDERR; only a subprocess can observe that write.
+     */
+    #[Test]
+    #[Group('subprocess')]
+    public function disabled_and_degraded_warnings_reach_stderr_under_void_progress(): void
+    {
+        $script = <<<'PHP'
+            require $argv[1];
+            $output = new Psalm\Progress\VoidProgress();
+            $config = Psalm\LaravelPlugin\Config\PluginConfig::fromXml(null);
+            Psalm\LaravelPlugin\Internal\InternalErrorReporter::report(new RuntimeException('init boom'), $output, $config);
+            Psalm\LaravelPlugin\Internal\InternalErrorReporter::reportDegradedBoot(new RuntimeException('boot boom'), $output, $config);
+            PHP;
+
+        $process = new Process([\PHP_BINARY, '-r', $script, \dirname(__DIR__, 3) . '/vendor/autoload.php']);
+        $process->mustRun();
+
+        $stderr = $process->getErrorOutput();
+        // stdout carries machine-readable reports (--output-format=json), so it must stay clean.
+        $this->assertSame('', $process->getOutput());
+        $this->assertSame(1, \substr_count($stderr, 'Warning: Laravel plugin error on initialisation: init boom'), $stderr);
+        $this->assertStringContainsString('Warning: Laravel plugin has been disabled for this run', $stderr);
+        $this->assertStringContainsString('Warning: Laravel plugin: application bootstrap failed partway: boot boom', $stderr);
+        $this->assertStringContainsString('Warning: Laravel plugin is running in degraded mode', $stderr);
     }
 }

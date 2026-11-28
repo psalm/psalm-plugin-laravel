@@ -16,9 +16,10 @@ use Psalm\Type\Union;
 
 /**
  * Shared relation lookups for the relation-name validation rule (`with()`,
- * `load()`, `has()`, `whereHas()`, ...). See {@see \Psalm\LaravelPlugin\Handlers\Rules\UndefinedModelRelationHandler}.
+ * `load()`, `has()`, `whereHas()`, ...). See {@see \Psalm\LaravelPlugin\Handlers\Rules\UndefinedModelRelationHandler},
+ * and for the factory `has{Relation}()` / `for{Relation}()` forwarders.
  *
- * Two distinct questions are answered here:
+ * Three distinct questions are answered here:
  *
  *  - {@see relationMethodExists()} — "is there a method with this name at all?".
  *    This is intentionally an *existence* check, not an *is-a-relation* check:
@@ -31,6 +32,10 @@ use Psalm\Type\Union;
  *    dot-notation chains (`with('posts.comments')`). Null means "cannot resolve
  *    deeper" (polymorphic `morphTo`, dynamic class-string argument, or no
  *    declared generic), and the caller stops validating the remaining segments.
+ *
+ *  - {@see isRelationMethod()} — "is this method a relation?", type-aware. The
+ *    factory forwarders need it because their answer silences an issue Psalm
+ *    reports: an existing non-relation method throws at runtime there.
  *
  * This is a separate predicate from {@see \Psalm\LaravelPlugin\Handlers\Eloquent\ModelRelationshipPropertyHandler}'s
  * private `relationExists()`, which is *type-aware* (it must confirm a Relation
@@ -47,10 +52,59 @@ final class RelationResolver
     /** @var array<string, ?string> Cache for relatedModel() keyed by "class::lowername" */
     private static array $relatedModelCache = [];
 
+    /** @var array<string, bool> Cache for isRelationMethod() keyed by "class::lowername" */
+    private static array $isRelationCache = [];
+
     public static function reset(): void
     {
         self::$methodExistsCache = [];
         self::$relatedModelCache = [];
+        self::$isRelationCache = [];
+    }
+
+    /**
+     * Whether the model's method is a relation, as `Factory::__call()` needs it (`$model->{$name}()->getRelated()`):
+     * it exists, is not one of `Model`'s own relation builders (`hasMany()`, ...), and either declares a return type
+     * naming a `Relation` subclass or declares none and builds one in its body (`RelationMethodParser`). Anything
+     * else is not proven, so the caller keeps today's report.
+     */
+    public static function isRelationMethod(Codebase $codebase, string $modelFqcn, string $relationName): bool
+    {
+        $lcName = \strtolower($relationName);
+
+        return self::$isRelationCache[$modelFqcn . '::' . $lcName] ??= self::resolveIsRelationMethod($codebase, $modelFqcn, $lcName);
+    }
+
+    private static function resolveIsRelationMethod(Codebase $codebase, string $modelFqcn, string $lcName): bool
+    {
+        if (!self::relationMethodExists($codebase, $modelFqcn, $lcName)) {
+            return false;
+        }
+
+        $declaring = ClassLineage::storage($codebase, $modelFqcn)?->declaring_method_ids[$lcName] ?? null;
+        $base = ClassLineage::storage($codebase, Model::class)?->declaring_method_ids[$lcName] ?? null;
+        if ($declaring !== null && $base !== null && (string) $declaring === (string) $base) {
+            return false;
+        }
+
+        $selfClass = $modelFqcn;
+        try {
+            $returnType = $codebase->getMethodReturnType($modelFqcn . '::' . $lcName, $selfClass);
+        } catch (\InvalidArgumentException|\UnexpectedValueException) {
+            return false;
+        }
+
+        if ($returnType instanceof Union) {
+            foreach ($returnType->getAtomicTypes() as $atomic) {
+                if ($atomic instanceof TNamedObject && ClassLineage::isA($codebase, $atomic->value, Relation::class)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        return RelationMethodParser::parse($codebase, $modelFqcn, $lcName) !== null;
     }
 
     /**
@@ -85,6 +139,33 @@ final class RelationResolver
         self::$methodExistsCache[$methodId] = $exists;
 
         return $exists;
+    }
+
+    /**
+     * Whether a class below the model has a method with this name. A base model's static type only bounds the
+     * runtime class: `$base->load('ownedBy')` is valid when the instance is a subclass that defines the relation.
+     *
+     * Subclasses are found through each storage's own ancestry, not Psalm's `dependent_classlikes`: that map also
+     * lists `@mixin` hosts, which are not subclasses, and keeps names a `reloadFiles()` has since removed. The scan
+     * is uncached for the same reason and runs only for a name the model itself lacks; the alias-aware ancestry
+     * check is limited to project classes, since a vendor class cannot extend a project model.
+     *
+     * @param class-string $modelFqcn
+     */
+    public static function relationMethodExistsOnDescendant(Codebase $codebase, string $modelFqcn, string $relationName): bool
+    {
+        $modelLc = \strtolower(ClassLineage::canonicalName($codebase, $modelFqcn));
+
+        foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
+            if (
+                (isset($storage->parent_classes[$modelLc]) || $storage->user_defined && ClassLineage::isA($codebase, $storage->name, $modelFqcn))
+                && self::relationMethodExists($codebase, $storage->name, $relationName)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -167,9 +248,9 @@ final class RelationResolver
      * The model FQCN when the type resolves to exactly one model, else null. A
      * multi-model union is polymorphic (a `morphTo`'s TRelated, e.g.
      * `MorphTo<Vehicle|WorkOrder, $this>`) and cannot be pinned to one target for
-     * dot-notation walking, so it defers rather than guessing one arm. In practice
-     * Psalm collapses morphTo's `<..., $this>` generic before this is reached; this
-     * keeps the deferral correct even when it does not.
+     * dot-notation walking, so it defers rather than guessing one arm. The declared
+     * generic is read from method storage and keeps this decision independent of
+     * call-site receiver expansion.
      *
      * @psalm-mutation-free
      */

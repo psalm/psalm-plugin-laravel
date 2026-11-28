@@ -413,9 +413,11 @@ function view($view = null, $data = [], $mergeData = []) {}
 /**
  * Retrieve an old input item.
  *
+ * Forwards to `Request::old()`, whose stub explains why a keyed read is `mixed`.
+ *
  * @param  string|null  $key
- * @param  \Illuminate\Database\Eloquent\Model|string|array|null  $default
- * @return string|array|null
+ * @param  mixed  $default
+ * @return ($key is null ? array<array-key, mixed>|null : mixed)
  *
  * @psalm-taint-source input
  */

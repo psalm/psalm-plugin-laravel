@@ -93,10 +93,14 @@ final class IssueUrlGenerator
             '- findOctaneIncompatibleBinding: ' . self::formatOctaneFlag($pluginConfig->findOctaneIncompatibleBinding),
             '- findPromptInjection: ' . self::formatNullableBool($pluginConfig->findPromptInjection),
             '- laravelAiIntegrationGate: ' . LaravelAiIntegration::diagnostic(),
+            '- bladeEnabled: ' . self::formatBool($pluginConfig->bladeEnabled),
             '- cachePath: ' . self::sanitizeCachePath($pluginConfig->cachePath),
+            '- bladeCacheDir: ' . self::sanitizeCachePath($pluginConfig->bladeCacheDir),
             '- experimental: ' . self::formatBool($pluginConfig->experimental),
             '- failOnInternalError: ' . self::formatBool($pluginConfig->failOnInternalError),
             '- configDirectories: ' . self::formatConfigDirectories($pluginConfig->configDirectories),
+            // A count, not the messages: the full text would bloat the length-capped issue URL.
+            '- deprecations: ' . \count($pluginConfig->deprecations),
         ];
     }
 

@@ -17,7 +17,11 @@ return RectorConfig::configure()
         'tests/Type/macro-fixtures-vendor-style.php', // The vendor-style macro fixture (PR #991 + PR #994) deliberately exercises closures without native return types or docblock `@return` so the AST-scan + body-inference paths are the only sources of narrowing.
         \Rector\PHPUnit\CodeQuality\Rector\FuncCall\AssertFuncCallToPHPUnitAssertRector::class => ['tests/*'], //  Rewrites `assert($x instanceof Foo)` inside test classes to `Assert::assertInstanceOf(...)`,  the two are not equivalent
         \Rector\PHPUnit\CodeQuality\Rector\MethodCall\AssertEmptyNullableObjectToAssertInstanceofRector::class => ['tests/*'],
+        // `use A, B { A::m insteadof B; }` must stay one block: splitting it fatals and drops the precedence under test.
+        \Rector\CodingStyle\Rector\Use_\SeparateMultiUseImportsRector::class => ['tests/Application/app/Services/ReversedForwardingService.php'],
         \Rector\DeadCode\Rector\ClassMethod\RemoveParentDelegatingClassMethodRector::class => ['tests/*'], // GetKeyOverrideModel
+        // Drops the empty `bootstrap()` of the anonymous no-op HandleExceptions bootstrapper; Laravel calls it at boot.
+        \Rector\DeadCode\Rector\ClassMethod\RemoveEmptyClassMethodRector::class => ['src/Bootstrap/ApplicationProvider.php'],
     ])
     ->withPhpVersion(PhpVersion::PHP_82)
     ->withDowngradeSets(php82: true)

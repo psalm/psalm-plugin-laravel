@@ -20,7 +20,9 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\AggregateCallParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationPath;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\LaravelPlugin\Issues\UndefinedModelRelation;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
@@ -52,7 +54,9 @@ use Psalm\Type\Union;
  *                    the previous segment's related model
  *   - array (list):  with(['posts', 'comments'])
  *   - array (keyed): with(['posts' => fn ($q) => ...]) — the key is the relation
- *   - select syntax: with('posts:id,title')           — the `:columns` part is stripped
+ *   - select syntax: with('posts:id,title')           — the `:columns` part is stripped, except on a
+ *                    relation paired with a Closure (`with(['posts:id' => fn ...])`,
+ *                    `Builder::with('posts:id', fn ...)`): Laravel looks that name up verbatim
  *
  * **Hook choice — AfterExpressionAnalysis, not AfterMethodCallAnalysis.** The
  * issue's headline examples are static calls (`User::with(...)`, `User::has(...)`).
@@ -69,7 +73,11 @@ use Psalm\Type\Union;
  * ways static analysis cannot see (runtime `Model::resolveRelationUsing()`,
  * package macros). Resolution is also conservative: a non-model receiver, the
  * bare/abstract base `Model`, an ambiguous union, a dynamic class-string, or an
- * unresolvable intermediate model (`morphTo`) all cause the rule to defer.
+ * unresolvable intermediate model (`morphTo`) all cause the rule to defer. A concrete
+ * userland base model (`BookStack\App\Model`) is validated too, but a name that some analysed
+ * descendant defines is not reported on a call through the base type: the runtime instance may be
+ * that descendant. A name no descendant defines stays reported. The `$with` / `$withCount`
+ * defaults of a model are checked against that model alone.
  *
  * The `withCount()` / `withSum()` family (relation + ` as alias` aggregate
  * sub-selects) is intentionally out of scope for this first pass.
@@ -91,28 +99,34 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
      * variadic (extra positional relation names are accepted); those extra
      * positions are not validated, only the first argument. Keys are lowercase to
      * match the case-insensitive method-name compare.
+     *
+     * Values say whether a `:columns` suffix is safe to strip before the lookup: `true` where
+     * Laravel parses it (eager loading, and `withWhereHas()` via `Str::before()`) or where it is
+     * harmless (`without()` removes eager-load keys verbatim and never throws), `false` for the
+     * relationship existence queries, which look the name up verbatim (`has()` and everything
+     * delegating to it), so a `:columns` suffix never resolves.
      */
     private const RELATION_NAME_METHODS = [
         // Eager loading
         'with' => true,
         'without' => true,
         // Relationship existence queries
-        'has' => true,
-        'orhas' => true,
-        'doesnthave' => true,
-        'ordoesnthave' => true,
-        'wherehas' => true,
-        'orwherehas' => true,
-        'wheredoesnthave' => true,
-        'orwheredoesnthave' => true,
+        'has' => false,
+        'orhas' => false,
+        'doesnthave' => false,
+        'ordoesnthave' => false,
+        'wherehas' => false,
+        'orwherehas' => false,
+        'wheredoesnthave' => false,
+        'orwheredoesnthave' => false,
         'withwherehas' => true,
-        'whererelation' => true,
-        'orwhererelation' => true,
-        'withwhererelation' => true,
-        'wheredoesnthaverelation' => true,
-        'orwheredoesnthaverelation' => true,
-        'wheremorphrelation' => true,
-        'orwheremorphrelation' => true,
+        'whererelation' => false,
+        'orwhererelation' => false,
+        'withwhererelation' => false,
+        'wheredoesnthaverelation' => false,
+        'orwheredoesnthaverelation' => false,
+        'wheremorphrelation' => false,
+        'orwheremorphrelation' => false,
         // Lazy eager loading on a loaded model
         'load' => true,
         'loadmissing' => true,
@@ -123,6 +137,10 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
         'loadmin' => true,
         'loadexists' => true,
     ];
+
+    private const CLOSURE_COLUMNS_HINT = ": Laravel does not parse ':columns' on a relation paired with a constraint closure; select the columns inside the closure.";
+
+    private const EXISTENCE_COLUMNS_HINT = ": Laravel does not parse ':columns' in a relationship existence query; remove the suffix.";
 
     /**
      * The subset of {@see RELATION_NAME_METHODS} that resolve through
@@ -188,6 +206,7 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
                         allowsAlias: $property === 'withCount',
                         allowsPaths: $property === 'with',
                         allowsColumns: $property === 'with',
+                        receiverMayBeDescendant: false,
                         property: $property,
                     );
                 }
@@ -226,8 +245,9 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
             return null;
         }
 
-        $args = $expr->getArgs();
-        if ($args === []) {
+        $args = \array_values($expr->getArgs());
+        $relationArg = self::relationArg($args);
+        if (!$relationArg instanceof Arg) {
             return null;
         }
 
@@ -241,20 +261,85 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
 
         $allowsAlias = isset(self::AGGREGATE_METHODS[$methodNameLc]);
 
-        foreach (self::extractRelationNames($source, $args[0]) as $relationName) {
+        $callbackArg = $methodNameLc === 'with' && $expr instanceof MethodCall
+            && self::isBuilderReceiver($expr, $source, $codebase)
+            ? ArgUtil::boundTo($args, 'callback', 1)
+            : null;
+
+        $methodParsesColumns = self::RELATION_NAME_METHODS[$methodNameLc];
+
+        foreach (self::extractRelationNames($source, $relationArg, $callbackArg) as [$relationName, $parsesColumns]) {
             self::validateRelationPath(
                 $codebase,
                 $modelFqcn,
                 $relationName,
-                new CodeLocation($source, $args[0]->value),
+                new CodeLocation($source, $relationArg->value),
                 $source->getSuppressedIssues(),
                 allowsAlias: $allowsAlias,
                 allowsPaths: true,
-                allowsColumns: true,
+                allowsColumns: $methodParsesColumns && $parsesColumns,
+                receiverMayBeDescendant: true,
+                verbatimColumnsHint: $methodParsesColumns ? self::CLOSURE_COLUMNS_HINT : self::EXISTENCE_COLUMNS_HINT,
             );
         }
 
         return null;
+    }
+
+    /**
+     * `Eloquent\Builder::with()` (also reached through a Relation, which forwards to its builder)
+     * is the only target of the `with($relations, Closure $callback)` pairing; the receiver must
+     * be a Builder or Relation in every atomic, never a Model (`Model::with()` is list-only).
+     */
+    private static function isBuilderReceiver(MethodCall $expr, StatementsSource $source, Codebase $codebase): bool
+    {
+        $type = $source->getNodeTypeProvider()->getType($expr->var);
+        foreach ($type?->getAtomicTypes() ?? [] as $atomic) {
+            if (
+                !$atomic instanceof TNamedObject
+                || !ClassLineage::isA($codebase, $atomic->value, EloquentBuilder::class) && !ClassLineage::isA($codebase, $atomic->value, Relation::class)
+            ) {
+                return false;
+            }
+        }
+
+        return $type instanceof Union;
+    }
+
+    /**
+     * The relation-name argument: the first positional one, else the named `$relations` (with/load*) or
+     * `$relation` (has/whereHas/whereRelation family), which keeps a reordered named call checked.
+     *
+     * @param array<array-key, Arg> $args
+     * @psalm-mutation-free
+     */
+    private static function relationArg(array $args): ?Arg
+    {
+        foreach ($args as $index => $arg) {
+            $name = $arg->name?->name;
+            if ($name === null ? $index === 0 : ($name === 'relations' || $name === 'relation')) {
+                return $arg;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * True only when every atomic is a Closure (Psalm's `TClosure` extends `TNamedObject` and is
+     * named `Closure`); unions such as `Closure|array` or `?Closure` are not proven.
+     *
+     * @psalm-pure
+     */
+    private static function isProvenClosure(?Union $type): bool
+    {
+        foreach ($type?->getAtomicTypes() ?? [] as $atomic) {
+            if (!$atomic instanceof TNamedObject || \strtolower($atomic->value) !== 'closure') {
+                return false;
+            }
+        }
+
+        return $type instanceof Union;
     }
 
     /**
@@ -413,9 +498,13 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
      * `['posts', 'comments']` list form). Anything dynamic yields nothing and the
      * call is left unvalidated.
      *
-     * @return list<string>
+     * Each name carries whether Laravel parses a `:columns` suffix on it. It does not for a string
+     * key whose value is a Closure (looked up verbatim), nor for a literal paired with a proven
+     * Closure `$callbackArg` (`Builder::with('posts:id', fn ...)`); every other form is parsed.
+     *
+     * @return list<array{string, bool}> [name, parsesColumns]
      */
-    private static function extractRelationNames(StatementsSource $source, Arg $arg): array
+    private static function extractRelationNames(StatementsSource $source, Arg $arg, ?Arg $callbackArg = null): array
     {
         $argType = $source->getNodeTypeProvider()->getType($arg->value);
         if (!$argType instanceof Union) {
@@ -423,7 +512,9 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
         }
 
         if ($argType->isSingleStringLiteral()) {
-            return [$argType->getSingleStringLiteral()->value];
+            $paired = $callbackArg instanceof Arg && self::isProvenClosure($source->getNodeTypeProvider()->getType($callbackArg->value));
+
+            return [[$argType->getSingleStringLiteral()->value, !$paired]];
         }
 
         $names = [];
@@ -436,12 +527,12 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
             foreach ($atomic->properties as $key => $valueType) {
                 // Keyed form `['posts' => fn ($q) => ...]`: the string key is the relation.
                 if (\is_string($key)) {
-                    $names[] = $key;
+                    $names[] = [$key, !self::isProvenClosure($valueType)];
                 }
 
                 // List form `['posts', 'comments']`: the string-literal value is the relation.
                 if ($valueType->isSingleStringLiteral()) {
-                    $names[] = $valueType->getSingleStringLiteral()->value;
+                    $names[] = [$valueType->getSingleStringLiteral()->value, true];
                 }
             }
         }
@@ -455,12 +546,17 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
      * intermediate related model cannot be determined (polymorphic / dynamic), so
      * the deeper segments are left unvalidated rather than guessed.
      *
+     * @param class-string<Model> $modelFqcn
      * @param bool $allowsAlias whether the calling method accepts a `relation as alias`
      *                          clause (the aggregate `load*` family) that must be
      *                          stripped before the relation lookup
      * @param bool $allowsPaths whether dot notation is meaningful for this declaration surface
      * @param bool $allowsColumns whether eager-load `:columns` syntax is meaningful
+     * @param bool $receiverMayBeDescendant whether the model is only the static bound of the runtime class, so a
+     *                                      relation defined by an analysed descendant is not a typo
      * @param array<array-key, string> $suppressedIssues
+     * @param ?string $verbatimColumnsHint message suffix used when a name that is looked up verbatim
+     *                                     (`$allowsColumns` false) still contains `:`; null reports plainly
      */
     private static function validateRelationPath(
         Codebase $codebase,
@@ -471,15 +567,17 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
         bool $allowsAlias,
         bool $allowsPaths,
         bool $allowsColumns,
+        bool $receiverMayBeDescendant,
         ?string $property = null,
+        ?string $verbatimColumnsHint = null,
     ): void {
-        $segments = $allowsPaths ? \explode('.', $relationName) : [$relationName];
+        // Segments lose their `:col1,col2` select syntax (with()/load() eager-load columns) when allowed.
+        $segments = RelationPath::segments($relationName, $allowsPaths, $allowsColumns);
         $lastIndex = \count($segments) - 1;
         $current = $modelFqcn;
 
         foreach ($segments as $index => $segment) {
-            // Strip the `:col1,col2` select syntax (with()/load() eager-load columns).
-            $name = \trim($allowsColumns ? \explode(':', $segment, 2)[0] : $segment);
+            $name = \trim($segment);
 
             // Strip the ` as <alias>` aggregate clause (loadCount/loadSum/...): the
             // alias names the sub-select column, not part of the relation name. A real
@@ -494,10 +592,18 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
             }
 
             if (!RelationResolver::relationMethodExists($codebase, $current, $name)) {
+                if ($receiverMayBeDescendant && RelationResolver::relationMethodExistsOnDescendant($codebase, $current, $name)) {
+                    return;
+                }
+
                 $context = $property === null ? '' : " from {$modelFqcn}::\${$property}";
+                // A verbatim name containing ':' is the unparsed `:columns` mistake.
+                $hint = !$allowsColumns && $verbatimColumnsHint !== null && \str_contains($name, ':')
+                    ? $verbatimColumnsHint
+                    : '.';
                 IssueBuffer::accepts(
                     new UndefinedModelRelation(
-                        "Relation '{$name}'{$context} is not defined on {$current}.",
+                        "Relation '{$name}'{$context} is not defined on {$current}{$hint}",
                         $location,
                     ),
                     $suppressedIssues,

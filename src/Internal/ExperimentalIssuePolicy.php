@@ -6,8 +6,10 @@ namespace Psalm\LaravelPlugin\Internal;
 
 use Psalm\Config;
 use Psalm\Issue\PluginIssue;
+use Psalm\LaravelPlugin\Issues\InvalidViewData;
+use Psalm\LaravelPlugin\Issues\MissingViewData;
 use Psalm\LaravelPlugin\Issues\UndefinedModelRelation;
-use Psalm\LaravelPlugin\Issues\UnknownModelAttribute;
+use Psalm\LaravelPlugin\Issues\UnusedViewData;
 
 /**
  * Applies the default reporting policy for plugin diagnostics that are still
@@ -20,8 +22,10 @@ final class ExperimentalIssuePolicy
 {
     /** @var list<class-string<PluginIssue>> */
     private const ISSUES = [
-        UnknownModelAttribute::class,
         UndefinedModelRelation::class,
+        MissingViewData::class,
+        InvalidViewData::class,
+        UnusedViewData::class,
     ];
 
     // Not marked mutation-free: it calls DefaultIssueLevels::apply(), which is not

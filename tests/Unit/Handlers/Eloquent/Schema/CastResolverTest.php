@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent\Schema;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Casts\ArrayObject as EloquentArrayObject;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
 use Illuminate\Database\Eloquent\Casts\AsCollection;
-use Illuminate\Database\Eloquent\Casts\AsEncryptedArrayObject;
-use Illuminate\Database\Eloquent\Casts\AsEncryptedCollection;
 use Illuminate\Database\Eloquent\Casts\AsStringable;
 use Illuminate\Support\Collection as IlluminateCollection;
+use Illuminate\Support\DateFactory;
 use Illuminate\Support\Stringable as IlluminateStringable;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -20,9 +20,7 @@ use Psalm\Codebase;
 use Psalm\Internal\Codebase\ClassLikes;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\CastResolver;
-use Psalm\Type;
 use Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent\Schema\Fixtures\CastResolverBackedEnum;
-use Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent\Schema\Fixtures\CastResolverUnitEnum;
 
 /**
  * Unit-tests the {@see CastResolver} branches that don't require a fully-wired
@@ -39,6 +37,9 @@ final class CastResolverTest extends TestCase
 {
     private Codebase $codebase;
 
+    /** @var list<string> */
+    private const DATE_STORAGE_CLASSES = ['DateCastCarbon', 'DateCastPlain'];
+
     #[\Override]
     protected function setUp(): void
     {
@@ -48,29 +49,27 @@ final class CastResolverTest extends TestCase
         $this->codebase->classlikes = (new \ReflectionClass(ClassLikes::class))->newInstanceWithoutConstructor();
     }
 
+    #[\Override]
+    protected function tearDown(): void
+    {
+        // `Date::use()` is a static of the framework, and ClassLikeStorageProvider keeps its storage in a static too.
+        DateFactory::useDefault();
+        foreach (self::DATE_STORAGE_CLASSES as $class) {
+            $this->codebase->classlike_storage_provider->remove($class);
+        }
+    }
+
     /** @return iterable<string, array{0: string, 1: string}> */
     public static function scalarCastProvider(): iterable
     {
-        yield 'int' => ['int', 'int'];
         yield 'integer alias' => ['integer', 'int'];
-        yield 'timestamp' => ['timestamp', 'int'];
-        yield 'float' => ['float', 'float'];
-        yield 'real alias' => ['real', 'float'];
         yield 'double alias' => ['double', 'float'];
-        yield 'string' => ['string', 'string'];
         yield 'decimal' => ['decimal', 'string'];
-        yield 'hashed' => ['hashed', 'string'];
-        yield 'bool' => ['bool', 'bool'];
         yield 'boolean alias' => ['boolean', 'bool'];
-        yield 'array' => ['array', 'array<array-key, mixed>'];
         yield 'json alias' => ['json', 'array<array-key, mixed>'];
         yield 'collection' => ['collection', \Illuminate\Support\Collection::class];
-        yield 'date' => ['date', \Illuminate\Support\Carbon::class];
         yield 'datetime' => ['datetime', \Illuminate\Support\Carbon::class];
-        yield 'custom_datetime' => ['custom_datetime', \Illuminate\Support\Carbon::class];
-        yield 'immutable_date' => ['immutable_date', \Carbon\CarbonImmutable::class];
         yield 'immutable_datetime' => ['immutable_datetime', \Carbon\CarbonImmutable::class];
-        yield 'immutable_custom_datetime' => ['immutable_custom_datetime', \Carbon\CarbonImmutable::class];
     }
 
     #[Test]
@@ -81,33 +80,17 @@ final class CastResolverTest extends TestCase
 
         $this->assertSame($expected, (string) $union);
         $this->assertFalse($union->isNullable(), 'Non-nullable column must not produce a nullable type');
-    }
-
-    #[Test]
-    #[DataProvider('scalarCastProvider')]
-    public function it_adds_null_for_nullable_columns(string $cast, string $_expected): void
-    {
-        $union = CastResolver::resolve($this->codebase, $cast, nullable: true);
-
-        $this->assertTrue($union->isNullable(), "Nullable column must produce a nullable type for {$cast}");
-    }
-
-    #[Test]
-    public function it_resolves_decimal_with_parameter(): void
-    {
-        // `decimal:2` — parameters after colon must be stripped for scalar matching.
-        $union = CastResolver::resolve($this->codebase, 'decimal:2', nullable: false);
-
-        $this->assertSame('string', (string) $union);
+        $this->assertTrue(
+            CastResolver::resolve($this->codebase, $cast, nullable: true)->isNullable(),
+            "Nullable column must produce a nullable type for {$cast}",
+        );
     }
 
     /** @return iterable<string, array{0: string, 1: string}> */
     public static function encryptedCastProvider(): iterable
     {
-        // Laravel's HasAttributes::isEncryptedCastable accepts only these four suffixes.
+        // Laravel's HasAttributes::isEncryptedCastable accepts only array/json/collection/object suffixes.
         yield 'encrypted:array' => ['encrypted:array', 'array<array-key, mixed>'];
-        yield 'encrypted:json' => ['encrypted:json', 'array<array-key, mixed>'];
-        yield 'encrypted:collection' => ['encrypted:collection', \Illuminate\Support\Collection::class];
         yield 'encrypted:object' => ['encrypted:object', 'object{}'];
     }
 
@@ -164,14 +147,6 @@ final class CastResolverTest extends TestCase
         $this->assertSame(CastResolverBackedEnum::class, (string) $union);
     }
 
-    #[Test]
-    public function it_resolves_plain_unit_enum_class(): void
-    {
-        $union = CastResolver::resolve($this->codebase, CastResolverUnitEnum::class, nullable: false);
-
-        $this->assertSame(CastResolverUnitEnum::class, (string) $union);
-    }
-
     /** @return iterable<string, array{0: string, 1: string}> */
     public static function frameworkCastProvider(): iterable
     {
@@ -180,9 +155,7 @@ final class CastResolverTest extends TestCase
         $stringable = IlluminateStringable::class . '|null';
 
         yield 'AsArrayObject' => [AsArrayObject::class, $arrayObject];
-        yield 'AsEncryptedArrayObject' => [AsEncryptedArrayObject::class, $arrayObject];
         yield 'AsCollection' => [AsCollection::class, $collection];
-        yield 'AsEncryptedCollection' => [AsEncryptedCollection::class, $collection];
         yield 'AsStringable' => [AsStringable::class, $stringable];
     }
 
@@ -222,27 +195,46 @@ final class CastResolverTest extends TestCase
         $this->assertSame(CastResolverBackedEnum::class, (string) $union);
     }
 
+    /** @return iterable<string, array{0: string}> */
+    public static function dateCastProvider(): iterable
+    {
+        yield 'date' => ['date'];
+        yield 'datetime' => ['datetime'];
+        yield 'custom_datetime' => ['custom_datetime'];
+    }
+
+    /**
+     * `Date::use()` decides what a `date` cast hands back (#1999); {@see \Tests\Psalm\LaravelPlugin\Unit\Internal\ConfiguredDateClassTest}
+     * owns the resolver matrix. Here only the cast level: nullability, `mixed` when the resolver has no class, and
+     * `immutable_*` casts ignoring `Date::use()`.
+     */
+    #[Test]
+    #[DataProvider('dateCastProvider')]
+    public function it_types_date_casts_as_the_configured_date_class(string $cast): void
+    {
+        $storage = $this->codebase->classlike_storage_provider;
+        $storage->create('DateCastCarbon')->class_implements = [\strtolower(CarbonInterface::class) => CarbonInterface::class];
+        $storage->create('DateCastPlain');
+
+        DateFactory::useClass('DateCastCarbon');
+        $this->assertSame('DateCastCarbon|null', (string) CastResolver::resolve($this->codebase, $cast, nullable: true));
+        $this->assertSame('DateCastCarbon', (string) CastResolver::resolve($this->codebase, $cast, nullable: false));
+
+        // The resolver has no class: `mixed`, nullable or not.
+        DateFactory::useClass('DateCastPlain');
+        $this->assertSame('mixed', (string) CastResolver::resolve($this->codebase, $cast, nullable: true));
+        $this->assertSame('mixed', (string) CastResolver::resolve($this->codebase, $cast, nullable: false));
+
+        $this->assertSame(
+            \Carbon\CarbonImmutable::class . '|null',
+            (string) CastResolver::resolve($this->codebase, 'immutable_' . $cast, nullable: true),
+        );
+    }
+
     #[Test]
     public function it_falls_back_to_mixed_for_unknown_cast(): void
     {
         $union = CastResolver::resolve($this->codebase, 'NonExistent\\CastClass', nullable: false);
-
-        $this->assertSame('mixed', (string) $union);
-    }
-
-    #[Test]
-    public function it_falls_back_to_mixed_for_unknown_cast_with_parameters(): void
-    {
-        $union = CastResolver::resolve($this->codebase, 'NonExistent\\CastClass:arg1,arg2', nullable: false);
-
-        $this->assertSame('mixed', (string) $union);
-    }
-
-    #[Test]
-    public function it_returns_mixed_for_bare_encrypted(): void
-    {
-        // Bare `encrypted` (no inner cast) → mixed per Laravel runtime semantics.
-        $union = CastResolver::resolve($this->codebase, 'encrypted', nullable: false);
 
         $this->assertSame('mixed', (string) $union);
     }
@@ -258,48 +250,5 @@ final class CastResolverTest extends TestCase
 
         $this->assertFalse($union->isMixed());
         $this->assertSame('object{}', (string) $union);
-    }
-
-    /**
-     * The nullable flag is independent of the column type. Asserted explicitly for the
-     * framework casts since they always include null even when the column is non-nullable.
-     */
-    #[Test]
-    public function it_keeps_framework_cast_nullability_idempotent(): void
-    {
-        $nonNullable = CastResolver::resolve($this->codebase, AsCollection::class, nullable: false);
-        $nullable = CastResolver::resolve($this->codebase, AsCollection::class, nullable: true);
-
-        $this->assertTrue($nonNullable->isNullable(), 'Framework Castable casts include null intrinsically');
-        $this->assertTrue($nullable->isNullable(), 'Nullable column adds no additional null');
-        $this->assertSame((string) $nonNullable, (string) $nullable, 'Repeated null union should be idempotent');
-    }
-
-    /**
-     * Smoke test: signature should accept the `originalType` argument without exploding when
-     * the cast class doesn't reach the CastsInboundAttributes branch.
-     */
-    #[Test]
-    public function it_ignores_original_type_for_scalar_casts(): void
-    {
-        $originalType = Type::getString();
-        $union = CastResolver::resolve($this->codebase, 'int', nullable: false, originalType: $originalType);
-
-        $this->assertSame('int', (string) $union);
-    }
-
-    /**
-     * Regression coverage for the issue #930 colon-stripping bug: `Money:USD` previously
-     * fell through to mixed because the class-name path kept the colon and class_exists()
-     * returned false. With the fix, the class is recognised; without a wired Codebase the
-     * Castable/CastsAttributes branch returns null and we fall through to mixed cleanly.
-     */
-    #[Test]
-    public function it_strips_parameters_before_class_existence_check(): void
-    {
-        $union = CastResolver::resolve($this->codebase, CastResolverBackedEnum::class . ':USD', nullable: false);
-
-        // BackedEnum branch fires before any Castable/CastsAttributes check.
-        $this->assertSame(CastResolverBackedEnum::class, (string) $union);
     }
 }

@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\Facade;
  *
  * Seeded at plugin init from two sources:
  *
- *  1. The booted app's `AliasLoader` + `Facade::getFacadeRoot()` — every facade
+ *  1. The booted app's `AliasLoader` (plus `Facade::defaultAliases()` entries an app-defined
+ *     `app.aliases` list omits) + `Facade::getFacadeRoot()` — every facade
  *     resolves to its *direct* root and the entry lands under that root's FQCN.
  *  2. A hardcoded multi-target edge set ({@see self::MULTI_TARGET_FACADES}) for
  *     the facades whose `getFacadeRoot()` returns a *manager* that forwards
@@ -66,11 +67,12 @@ final class FacadeMapProvider
      * Values are listed as `[canonical-FQCN, global-alias-name]` so seeding
      * matches the shape of the existing AliasLoader walk: a Macroable owner
      * gets its pseudo-methods injected on both forms. The alias is a plain
-     * string. Its `class <alias> extends <FQCN> {}` stub is only materialised
-     * by {@see AliasStubProvider} when the user app actually registers that
-     * alias (modern Laravel apps without an `aliases` array in
-     * `config/app.php` will have only the facade FQCN). The inner `init()`
-     * loop skips the alias silently when the user has not registered it.
+     * string. Its `class_alias()` line is only written by {@see AliasStubProvider}
+     * when the user app actually registers that alias (modern Laravel apps without
+     * an `aliases` array in `config/app.php` will have only the facade FQCN). The
+     * alias name stays listed because a scanned laravel-ide-helper declaration keeps
+     * it as a real class. The inner `init()` loop skips the alias silently when the
+     * user has not registered it.
      *
      * @var array<class-string, list<class-string|non-empty-string>>
      */
@@ -86,6 +88,12 @@ final class FacadeMapProvider
         \Illuminate\Session\Store::class => [\Illuminate\Support\Facades\Session::class, 'Session'],
         \Illuminate\Filesystem\FilesystemAdapter::class => [\Illuminate\Support\Facades\Storage::class, 'Storage'],
         \Illuminate\Mail\Mailer::class => [\Illuminate\Support\Facades\Mail::class, 'Mail'],
+        // `DatabaseManager` is Macroable itself (so `DB::macro()` already resolves) but its `__call`
+        // forwards unknown methods to the default Connection, where `DB::myMacro()` runs.
+        \Illuminate\Database\Connection::class => [\Illuminate\Support\Facades\DB::class, 'DB'],
+        // The `Schema` facade root is a driver builder (`SQLiteBuilder`, ...) while the macro store is
+        // declared on the shared base, so the exact-class root link never meets the registered macros.
+        \Illuminate\Database\Schema\Builder::class => [\Illuminate\Support\Facades\Schema::class, 'Schema'],
     ];
 
     /** @var array<lowercase-string, list<class-string>> service class → facade + alias classes */
@@ -109,7 +117,24 @@ final class FacadeMapProvider
         /** @var array<string, class-string> $aliases */
         $aliases = AliasLoader::getInstance()->getAliases();
 
+        /** @var list<array{class-string, ?string}> $facades facade class, root alias name when registered */
+        $facades = [];
         foreach ($aliases as $alias => $facadeClass) {
+            $facades[] = [$facadeClass, \str_contains($alias, '\\') ? null : $alias];
+        }
+
+        // An app that sets its own `app.aliases` list instead of extending `Facade::defaultAliases()` drops
+        // Laravel's facades from the alias loader, yet still calls them by FQCN (`Route::macro()` macros,
+        // `View::make()`). Map those under the FQCN only: no `class_alias()` exists for the unregistered name.
+        /** @psalm-var array<string, class-string> $defaultAliases */
+        $defaultAliases = Facade::defaultAliases()->all();
+        foreach ($defaultAliases as $defaultFacade) {
+            if (!\in_array($defaultFacade, $aliases, true)) {
+                $facades[] = [$defaultFacade, null];
+            }
+        }
+
+        foreach ($facades as [$facadeClass, $alias]) {
             try {
                 // is_subclass_of() invokes the autoloader for unknown classes.
                 // For entries in AliasLoader's registry, that routes back through
@@ -162,7 +187,7 @@ final class FacadeMapProvider
             // Root aliases (e.g., 'View') are generated as stub classes that extend
             // the facade FQCN. Psalm treats them as separate classes, so handlers
             // must register for both.
-            if (!\str_contains($alias, '\\')) {
+            if ($alias !== null) {
                 /** @var class-string $alias */
                 self::$serviceToFacades[$key][] = $alias;
             }

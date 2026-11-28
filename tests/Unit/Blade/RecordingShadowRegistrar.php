@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Psalm\LaravelPlugin\Unit\Blade;
+
+use Psalm\LaravelPlugin\Blade\ShadowRegistrar;
+
+/**
+ * Records what the bootstrapper handed to Psalm. The real adapter needs a live `ProjectAnalyzer`,
+ * which a unit test cannot build.
+ */
+final class RecordingShadowRegistrar implements ShadowRegistrar
+{
+    /** @var list<string> */
+    public array $reportableTemplates = [];
+
+    /** @var list<string> */
+    public array $analyzedShadows = [];
+
+    /** @var list<string> */
+    public array $queuedClassLikes = [];
+
+    /** @var list<string> */
+    public array $queuedResolvableClassLikes = [];
+
+    /** @var list<array{0: string, 1: string, 2: string}> template path, source, message */
+    public array $compileFailures = [];
+
+    public int $reportableCalls = 0;
+
+    #[\Override]
+    public function makeTemplatesReportable(array $templatePaths): void
+    {
+        ++$this->reportableCalls;
+        $this->reportableTemplates = $templatePaths;
+    }
+
+    #[\Override]
+    public function registerShadowsForAnalysis(array $shadowPaths): void
+    {
+        $this->analyzedShadows = $shadowPaths;
+    }
+
+    #[\Override]
+    public function queueClassLikesForScanning(array $classNames): void
+    {
+        $this->queuedClassLikes = $classNames;
+    }
+
+    #[\Override]
+    public function queueResolvableClassLikesForScanning(array $candidates): void
+    {
+        $this->queuedResolvableClassLikes = $candidates;
+    }
+
+    /**
+     * Nothing to record: the call site is `Plugin::initBladeAnalysis()`, not `BladeBootstrapper`,
+     * so no test driving this double reaches it. The seam is covered end to end by
+     * `BladeTemplatesTest`.
+     */
+    #[\Override]
+    public function queueFilesForScanning(array $paths): void {}
+
+    #[\Override]
+    public function recordCompileFailure(string $templatePath, string $source, string $message): void
+    {
+        $this->compileFailures[] = [$templatePath, $source, $message];
+    }
+}

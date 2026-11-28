@@ -58,6 +58,16 @@ class Builder implements BuilderContract
     public function getModel() {}
 
     /**
+     * Re-declared because Psalm resolves `$this` in a callable parameter of the generic `BuildsQueries`
+     * trait without the using class's template arguments, i.e. `callable(Builder<Model>)`, and rejects
+     * every callback typed with the concrete model (`callable(static)` resolves the same way).
+     *
+     * @param  callable(\Illuminate\Database\Eloquent\Builder<TModel>): mixed  $callback
+     * @return $this
+     */
+    public function tap($callback) {}
+
+    /**
      * @param  array<string, mixed>  $attributes
      * @return TModel
      */
@@ -104,7 +114,7 @@ class Builder implements BuilderContract
     public function where($column, $operator = null, $value = null, $boolean = 'and') {}
 
     /**
-     * @param  string  $column
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
      * @param  \DateTimeInterface|string|null  $operator
      * @param  \DateTimeInterface|string|null  $value
      * @param  string  $boolean
@@ -113,7 +123,7 @@ class Builder implements BuilderContract
     public function whereDate($column, $operator, $value = null, $boolean = 'and') {}
 
     /**
-     * @param  \Closure|array|string  $column
+     * @param  \Closure|array|string|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return $this
@@ -125,20 +135,26 @@ class Builder implements BuilderContract
     public function orWhere($column, $operator = null, $value = null) {}
 
     /**
-     * @param  string  $relation
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  \Closure|null  $callback
      * @param  string  $operator
-     * @param  int  $count
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function whereHas($relation, \Closure $callback = null, $operator = '>=', $count = 1) {}
 
     /**
-     * @param  string  $relation
-     * @param  \Closure|string|array<mixed>|\Illuminate\Database\Query\Expression  $column
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
+     * @param  \Closure|string|array<array-key, mixed>|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function whereRelation($relation, $column, $operator = null, $value = null) {}
 
@@ -150,20 +166,26 @@ class Builder implements BuilderContract
     public function chunk($count, $callback) {}
 
     /**
-     * @param  string  $relation
-     * @param  \Closure|string|array<int, string>|\Illuminate\Database\Query\Expression  $column
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
+     * @param  \Closure|string|array<array-key, mixed>|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orWhereRelation($relation, $column, $operator = null, $value = null) {}
 
     /**
-     * @param  string  $relation
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  \Closure|null  $callback
      * @param  string  $operator
-     * @param  int  $count
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orWhereHas($relation, \Closure $callback = null, $operator = '>=', $count = 1) {}
 
@@ -173,10 +195,12 @@ class Builder implements BuilderContract
      * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TChildModel>|string  $relation
      * @param  string|array<string>  $types
      * @param  string  $operator
-     * @param  int  $count
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @param  string  $boolean
      * @param  \Closure|null  $callback
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function hasMorph($relation, $types, $operator = '>=', $count = 1, $boolean = 'and', \Closure $callback = null) {}
 
@@ -186,8 +210,10 @@ class Builder implements BuilderContract
      * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TChildModel>|string  $relation
      * @param  string|array<string>  $types
      * @param  string  $operator
-     * @param  int  $count
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orHasMorph($relation, $types, $operator = '>=', $count = 1) {}
 
@@ -199,6 +225,8 @@ class Builder implements BuilderContract
      * @param  string  $boolean
      * @param  \Closure|null  $callback
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function doesntHaveMorph($relation, $types, $boolean = 'and', \Closure $callback = null) {}
 
@@ -208,6 +236,8 @@ class Builder implements BuilderContract
      * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TChildModel>|string  $relation
      * @param  string|array<string>  $types
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orDoesntHaveMorph($relation, $types) {}
 
@@ -218,8 +248,10 @@ class Builder implements BuilderContract
      * @param  string|array<string>  $types
      * @param  \Closure|null  $callback
      * @param  string  $operator
-     * @param  int  $count
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function whereHasMorph($relation, $types, \Closure $callback = null, $operator = '>=', $count = 1) {}
 
@@ -230,8 +262,10 @@ class Builder implements BuilderContract
      * @param  string|array<string>  $types
      * @param  \Closure|null  $callback
      * @param  string  $operator
-     * @param  int  $count
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orWhereHasMorph($relation, $types, \Closure $callback = null, $operator = '>=', $count = 1) {}
 
@@ -242,6 +276,8 @@ class Builder implements BuilderContract
      * @param  string|array<string>  $types
      * @param  \Closure|null  $callback
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function whereDoesntHaveMorph($relation, $types, \Closure $callback = null) {}
 
@@ -252,6 +288,8 @@ class Builder implements BuilderContract
      * @param  string|array<string>  $types
      * @param  \Closure|null  $callback
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orWhereDoesntHaveMorph($relation, $types, \Closure $callback = null) {}
 
@@ -262,27 +300,33 @@ class Builder implements BuilderContract
     public function mergeConstraintsFrom(\Illuminate\Database\Eloquent\Builder $from) {}
 
     /**
-     * @param  string  $relation
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  \Closure|null  $callback
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orWhereDoesntHave($relation, \Closure $callback = null) {}
 
     /**
-     * @param  string  $relation
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  \Closure|null  $callback
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function whereDoesntHave($relation, \Closure $callback = null) {}
 
     /**
-     * @param  string  $column
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
      * @return $this
      */
     public function latest($column = null) {}
 
     /**
-     * @param  string  $column
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
      * @return $this
      */
     public function oldest($column = null) {}
@@ -305,7 +349,7 @@ class Builder implements BuilderContract
     /**
      * @template T
      * @param  T $id
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @psalm-return (T is (array|\Illuminate\Contracts\Support\Arrayable) ? \Illuminate\Database\Eloquent\Collection<int, TModel> : TModel|null)
      *
      * @psalm-taint-escape sql
@@ -316,7 +360,7 @@ class Builder implements BuilderContract
 
     /**
      * @param  \Illuminate\Contracts\Support\Arrayable|array  $ids
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return \Illuminate\Database\Eloquent\Collection<int, TModel>
      *
      * @psalm-taint-escape sql
@@ -328,7 +372,7 @@ class Builder implements BuilderContract
     /**
      * @template T
      * @param  T $id
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @psalm-return (T is (array|\Illuminate\Contracts\Support\Arrayable) ? \Illuminate\Database\Eloquent\Collection<int, TModel> : TModel)
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
@@ -342,7 +386,7 @@ class Builder implements BuilderContract
     /**
      * @template T
      * @param  T  $id
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @psalm-return (T is (array|\Illuminate\Contracts\Support\Arrayable) ? \Illuminate\Database\Eloquent\Collection<int, TModel> : TModel)
      *
      * @psalm-taint-escape sql
@@ -357,7 +401,7 @@ class Builder implements BuilderContract
     public function first($columns = ['*']) {}
 
     /**
-     * @param  array<array-key, string>  $columns
+     * @param  array<array-key, string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return TModel
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
@@ -378,7 +422,7 @@ class Builder implements BuilderContract
      *
      * @template TValue
      *
-     * @param  list<non-empty-string>|non-empty-string|(\Closure(): TValue)  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>|non-empty-string|(\Closure(): TValue)  $columns
      * @param  (\Closure(): TValue)|null  $callback
      * @return TModel|TValue
      */
@@ -413,7 +457,7 @@ class Builder implements BuilderContract
     public function firstWhere($column, $operator = null, $value = null, $boolean = 'and') {}
 
     /**
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return TModel
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
@@ -429,7 +473,7 @@ class Builder implements BuilderContract
     public function updateOrCreate(array $attributes, array $values = []) {}
 
     /**
-     * @param  string  $column
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
      * @return mixed
      */
     public function value($column) {}
@@ -441,7 +485,7 @@ class Builder implements BuilderContract
     public function get($columns = ['*']) {}
 
     /**
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return array<array-key, TModel>
      */
     public function getModels($columns = ['*']) {}
@@ -450,34 +494,45 @@ class Builder implements BuilderContract
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  string  $operator
-     * @param  int  $count
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @param  string  $boolean
      * @param  \Closure|null  $callback
      * @return $this
      *
      * @throws \RuntimeException
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function has($relation, $operator = '>=', $count = 1, $boolean = 'and', \Closure $callback = null) {}
 
     /**
-     * @param  string  $relation
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  string  $operator
-     * @param  int  $count
+     * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orHas($relation, $operator = '>=', $count = 1) {}
 
     /**
-     * @param  string  $relation
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  string  $boolean
      * @param  \Closure|null  $callback
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function doesntHave($relation, $boolean = 'and', \Closure $callback = null) {}
 
     /**
-     * @param  string  $relation
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @return $this
+     *
+     * @psalm-taint-sink callable $relation
      */
     public function orDoesntHave($relation) {}
 
@@ -490,6 +545,8 @@ class Builder implements BuilderContract
     /**
      * @param  string  $name
      * @return \Illuminate\Database\Eloquent\Relations\Relation
+     *
+     * @psalm-taint-sink callable $name
      */
     public function getRelation($name) {}
 
@@ -515,7 +572,7 @@ class Builder implements BuilderContract
     protected function enforceOrderBy() {}
 
     /**
-     * @param  string  $column
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
      * @param  string|null  $key
      * @return \Illuminate\Support\Collection<array-key, mixed>
      */
@@ -530,7 +587,7 @@ class Builder implements BuilderContract
      * code typed on the contract still accepts the result.
      *
      * @param  int|null|(\Closure(int): int)  $perPage
-     * @param  non-empty-string|list<non-empty-string>  $columns
+     * @param  non-empty-string|list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @param  string  $pageName
      * @param  int|null  $page
      * @param  (\Closure(): int)|int|null  $total
@@ -542,7 +599,7 @@ class Builder implements BuilderContract
 
     /**
      * @param  int|null  $perPage
-     * @param  non-empty-string|list<non-empty-string>  $columns
+     * @param  non-empty-string|list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @param  string  $pageName
      * @param  int|null  $page
      * @return \Illuminate\Pagination\Paginator<int, TModel>
@@ -601,6 +658,9 @@ class Builder implements BuilderContract
     public function update(array $values) {}
 
     /**
+     * Laravel documents `Expression|string`, but `toBase()->increment()` builds `incrementEach([$column => $amount])`,
+     * which throws a TypeError for an Expression, so the stub deliberately keeps `string`.
+     *
      * @param  string  $column
      * @param  float|int  $amount
      * @param  array  $extra
@@ -651,13 +711,33 @@ class Builder implements BuilderContract
     public function applyScopes() {}
 
     /**
+     * Every relation name is called as a method on a new model before Laravel checks that it
+     * returns a Relation. A name that is not a relation reaches `Model::__call()` and runs the
+     * Builder method of that name, so `with('truncate')` empties the table. Hence the `callable`
+     * sink on every relation-name parameter of the eager-loading and relationship-query APIs.
+     * `$callback` is a second relation name when it is a string (`with('posts', 'tags')`). Further
+     * positional names (and the second one on the other `@psalm-variadic` relation-name methods,
+     * such as `Model::load()`) have no parameter to carry a sink and are not checked
+     * (TaintedCallableRelationNameVariadicKnownLimitation.phpt).
+     *
      * @param  mixed  $relations
      * @param  \Closure|string|null  $callback
      * @return $this
      *
+     * @psalm-taint-sink callable $relations
+     * @psalm-taint-sink callable $callback
+     *
      * @psalm-variadic
      */
     public function with($relations, $callback = null) {}
+
+    /**
+     * @param  array<array-key, array|(\Closure(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @return $this
+     *
+     * @psalm-taint-sink callable $relations
+     */
+    public function withOnly($relations) {}
 
     /**
      * @param  mixed  $relations
@@ -687,6 +767,8 @@ class Builder implements BuilderContract
     /**
      * @param array $eagerLoad
      * @return $this
+     *
+     * @psalm-taint-sink callable $eagerLoad
      */
     public function setEagerLoads(array $eagerLoad) {}
 
@@ -698,10 +780,119 @@ class Builder implements BuilderContract
     public function setModel(Model $model) {}
 
     /**
-     * @param  string  $columns
+     * @param  \Illuminate\Contracts\Database\Query\Expression|string  $columns
      * @return int<0, max>
      */
     public function count($columns = '*') {}
+
+    // Eloquent\Builder::$passthru methods: at runtime these return toBase()->{$method}(),
+    // so they belong to Query\Builder. They are re-declared here because Psalm follows a
+    // single @mixin hop: relations (@mixin Eloquent\Builder) would otherwise never see the
+    // Query\Builder signatures; Relation::__call then yields mixed for these non-fluent
+    // results (MethodForwardingHandler only resolves fluent ones). Types and taint sinks
+    // mirror stubs/common/Database/Query/Builder.phpstub (taint sinks must live in this file
+    // too, or Eloquent\Builder receivers lose them). See #1734.
+    // Not declared: count (above), sum/avg/average/min/max (Relation stub), aggregate,
+    // existsOr, doesntExistOr (mixed upstream), dump/dumpRawSql.
+
+    /** @return bool */
+    public function exists() {}
+
+    /** @return bool */
+    public function doesntExist() {}
+
+    /** @return string */
+    public function toSql() {}
+
+    /** @return string */
+    public function toRawSql() {}
+
+    /** @return never */
+    public function dd() {}
+
+    /** @return never */
+    public function ddRawSql() {}
+
+    /** @return \Illuminate\Support\Collection */
+    public function explain() {}
+
+    /** @return list<mixed> */
+    public function getBindings() {}
+
+    /** @return array{select: list<mixed>, from: list<mixed>, join: list<mixed>, where: list<mixed>, groupBy: list<mixed>, having: list<mixed>, order: list<mixed>, union: list<mixed>, unionOrder: list<mixed>} */
+    public function getRawBindings() {}
+
+    /** @return \Illuminate\Database\ConnectionInterface */
+    public function getConnection() {}
+
+    /** @return \Illuminate\Database\Query\Grammars\Grammar */
+    public function getGrammar() {}
+
+    /**
+     * @param  array  $columns
+     * @return int<0, max>
+     */
+    public function getCountForPagination($columns = ['*']) {}
+
+    /**
+     * @param  string  $column
+     * @param  string  $glue
+     * @return string
+     */
+    public function implode($column, $glue = '') {}
+
+    /** @return bool */
+    public function insert(array $values) {}
+
+    /**
+     * @param  array  $values
+     * @param  string|null  $sequence
+     * @return int
+     */
+    public function insertGetId(array $values, $sequence = null) {}
+
+    /** @return int<0, max> */
+    public function insertOrIgnore(array $values) {}
+
+    /**
+     * @param  array  $columns
+     * @param  \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder|string  $query
+     * @return int
+     * @psalm-taint-sink sql $columns
+     * @psalm-taint-sink sql $query
+     */
+    public function insertUsing(array $columns, $query) {}
+
+    /**
+     * @param  array  $columns
+     * @param  \Closure|\Illuminate\Database\Query\Builder|\Illuminate\Database\Eloquent\Builder|string  $query
+     * @return int
+     * @psalm-taint-sink sql $columns
+     * @psalm-taint-sink sql $query
+     */
+    public function insertOrIgnoreUsing(array $columns, $query) {}
+
+    /**
+     * @param  string  $function
+     * @param  array  $columns
+     * @return float|int
+     */
+    public function numericAggregate($function, $columns = ['*']) {}
+
+    /**
+     * @param  mixed  $value
+     * @return \Illuminate\Database\Query\Expression
+     * @psalm-taint-sink sql $value
+     */
+    public function raw($value) {}
+
+    /**
+     * @param  string  $expression
+     * @param  array  $bindings
+     * @return mixed
+     * @psalm-taint-sink sql $expression
+     */
+    public function rawValue(string $expression, array $bindings = []) {}
 
     /**
      * Add a basic "where not" clause to the query.

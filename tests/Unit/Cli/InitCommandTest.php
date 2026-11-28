@@ -82,7 +82,10 @@ final class InitCommandTest extends TestCase
         $this->assertStringContainsString('errorLevel="4"', $contents);
         $this->assertStringContainsString('findUnusedCode="false"', $contents);
         $this->assertStringContainsString('ensureOverrideAttribute="false"', $contents);
-        $this->assertStringContainsString('<pluginClass class="Psalm\\LaravelPlugin\\Plugin"', $contents);
+        // No rule flags: a written value pins today's default, so a later default change never reaches the project.
+        $this->assertStringContainsString('<pluginClass class="Psalm\\LaravelPlugin\\Plugin">', $contents);
+        $this->assertStringContainsString('<experimental value="false" />', $contents);
+        $this->assertDoesNotMatchRegularExpression('/<(find|report|resolve)[A-Za-z]+ value=/', $contents);
         $this->assertStringContainsString('<directory name="vendor"/>', $contents);
         $this->assertStringContainsString('<directory name="storage"/>', $contents);
         $this->assertStringContainsString('<directory name="bootstrap/cache"/>', $contents);
@@ -251,21 +254,6 @@ final class InitCommandTest extends TestCase
         $tester->setInputs(['yes']);
 
         $exit = $tester->execute([]);
-
-        $this->assertSame(Command::SUCCESS, $exit);
-        $this->assertStringContainsString('pluginClass', (string) \file_get_contents($dist));
-        $this->assertFileDoesNotExist($this->tempDir . \DIRECTORY_SEPARATOR . 'psalm.xml');
-    }
-
-    #[Test]
-    public function force_overwrites_psalm_xml_dist_in_place(): void
-    {
-        $dist = $this->tempDir . \DIRECTORY_SEPARATOR . 'psalm.xml.dist';
-        \file_put_contents($dist, '<existing-dist/>');
-
-        $tester = $this->makeTester();
-
-        $exit = $tester->execute(['--force' => true]);
 
         $this->assertSame(Command::SUCCESS, $exit);
         $this->assertStringContainsString('pluginClass', (string) \file_get_contents($dist));

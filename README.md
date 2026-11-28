@@ -41,6 +41,7 @@ Full matrix under [Versions & Dependencies](#versions--dependencies).
 * This is the 3.x line, which runs on stable Psalm 6, so no stability flags are needed. The 4.x line runs on Psalm 7 and needs `composer config minimum-stability dev && composer config prefer-stable true` first, because Psalm 7 is still in beta. Both lines ship the same security checks.
 * `init` writes a `psalm.xml` at the project root with the plugin enabled, `errorLevel="4"` by default (`--level 1` is strictest, `--level 8` the most lenient), and Laravel-friendly issue handler defaults. Pass `--force` to overwrite an existing `psalm.xml` without prompting.
 * `analyze` delegates to `vendor/bin/psalm` and passes the exit code through, so you can invoke `./vendor/bin/psalm` directly instead.
+* `analyze --plugin-option=KEY=VALUE` (repeatable) overrides a bool or enum plugin setting for one run. See [per-run overrides](docs/config.md#per-run-overrides).
 
 **Security scanning needs its own pass on Psalm 6.** Taint analysis is a separate mode there, not an extra check: `--taint-analysis` reports `Tainted...` issues and suppresses every type issue, so the two need two runs.
 
@@ -56,20 +57,24 @@ Do not put `runTaintAnalysis="true"` in your `psalm.xml` on this line, which is 
 Plugin ships Laravel-specific taint stubs that track user input from source to sink across your entire codebase.
 Unlike pattern-matching tools, Psalm follows dataflow across function boundaries, so input that travels through helper functions, service classes, and any number of call layers is still caught.
 
-| Vulnerability           | OWASP    | Example sinks                                                                              |
-|-------------------------|----------|--------------------------------------------------------------------------------------------|
-| SQL injection           | A03:2021 | `orderBy()` column, `orderByRaw()`, `DB::select()`, `DB::statement()`, `DB::unprepared()`  |
-| XSS                     | A03:2021 | `response()`, `new HtmlString()`, mailable `html()`                                        |
-| Shell injection         | A03:2021 | `Process::path()->run()`, `app(Kernel::class)->call()`                                     |
-| File traversal          | A01:2021 | `Storage::disk()->get()`, `->put()`, `->delete()`                                          |
-| Open redirect           | A01:2021 | `redirect()`, `redirect()->to()`                                                           |
-| SSRF                    | A10:2021 | `Http::withOptions()->get()` and the rest of `PendingRequest`                              |
-| Crypto misuse           | A02:2021 | encryption and hashing taint escape or unescape                                            |
-| Timing attack (CWE-208) | A02:2021 | a secret compared with `===`, `<=>`, or `strcmp()`                                         |
+| Vulnerability                  | OWASP    | Example sinks                                                                             |
+|--------------------------------|----------|-------------------------------------------------------------------------------------------|
+| SQL injection                  | A03:2021 | `orderBy()` column, `orderByRaw()`, `DB::select()`, `DB::statement()`, `DB::unprepared()` |
+| XSS                            | A03:2021 | `response()`, `new HtmlString()`, mailable `html()`                                       |
+| Shell injection                | A03:2021 | `Process::path()->run()`, `app(Kernel::class)->call()`                                    |
+| File traversal                 | A01:2021 | `Storage::disk()->get()`, `->put()`, `->delete()`                                         |
+| Open redirect                  | A01:2021 | `redirect()`, `redirect()->to()`                                                          |
+| SSRF                           | A10:2021 | `Http::withOptions()->get()` and the rest of `PendingRequest`                             |
+| Crypto misuse                  | A02:2021 | encryption and hashing taint escape or unescape                                           |
+| Timing attack (CWE-208)        | A02:2021 | a secret compared with `===`, `<=>`, or `strcmp()`                                        |
 
 You can read more about how the plugin's taint analysis works and what vulnerabilities it detects in [docs/security.md](docs/security.md).
 
 Writing `laravel/ai` prompt middleware that blocks injection? Annotate it so the plugin stops reporting a mitigation you already ship: [Marking prompt-guard middleware as trusted](docs/security.md#marking-prompt-guard-middleware-as-trusted).
+
+## Blade template analysis
+
+Blade template analysis needs Psalm 7 and ships with the 4.x line only. On 3.x, `<blade />`, `--blade` and `blade:annotate` are accepted and ignored with a warning. See [docs/blade.md](docs/blade.md) on the 4.x branch.
 
 ## Custom checks
 
@@ -118,7 +123,7 @@ Maintained versions:
 
 | Laravel Psalm Plugin                 | PHP  |      Laravel |   Psalm | Plugin Status |
 |--------------------------------------|------|-------------:|--------:|---------------|
-| **4.x** (recommended)                | 8.2+ |       12, 13 |  7-beta | Stable        |
+| **4.x** (recommended)                | 8.2+ |       12, 13 |       7 | Stable        |
 | 3.x ([upgrade](UPGRADING.md#3x--4x)) | 8.2+ |   11, 12, 13 |       6 | Stable        |
 | 2.x ([upgrade](UPGRADING.md#2x--3x)) | 8.0+ | 8, 9, 10, 11 | 4, 5, 6 | Unmaintained  |
 | 1.x ([upgrade](UPGRADING.md#1x--2x)) | 7.1+ |   5, 6, 7, 8 |    3, 4 | Unmaintained  |
@@ -128,15 +133,15 @@ See [releases](https://github.com/psalm/psalm-plugin-laravel/releases) for more 
 <details>
 <summary><b>How it works</b></summary>
 
-Under the hood the plugin boots your actual Laravel application (or an [Orchestra Testbench](https://github.com/orchestral/testbench) skeleton when analyzing a package).
+Under the hood the plugin boots your actual Laravel application (or, when analyzing a package, an [Orchestra Testbench](https://github.com/orchestral/testbench) skeleton: require `orchestra/testbench` in the package's dev dependencies).
 This is not a just a classic static read of your code: config is loaded, facade aliases are resolved via `Illuminate\Foundation\AliasLoader` (including aliases from `config/app.php` and package discovery), and service providers run.
 It also ships hand-crafted stubs for taint analysis and special cases.
 
 For Eloquent model metadata (casts, appended attributes, relations), the plugin goes a step further and instantiates each model class, constructor-less, via reflection, replaying its trait and attribute initializers to read the runtime-computed fields.
-This never needs a database connection: the model is never booted and no query runs. Column names and types instead come from parsing SQL schema dumps (`php artisan schema:dump`) and PHP migration files.
+This step needs no database connection: the model is never booted and no query runs. Column names and types instead come from parsing SQL schema dumps (`php artisan schema:dump`) and PHP migration files.
 
-What that does and does not execute: booting the framework runs your service providers, exactly as any `php artisan` command does, so the plugin needs the same trust level you already give artisan.
-It never handles an HTTP request, never boots a model, never opens a database connection, and never runs a query.
+What that does and does not execute: a run executes your project's PHP, it does not only read it. Booting the framework runs `bootstrap/app.php`, your config files and your service providers, and the plugin then resolves every registered container binding, so binding closures and constructors run too. The plugin itself never handles an HTTP request and never runs a query, but the project code it executes is free to open connections, call the network or write files.
+Treat `vendor/bin/psalm` like `php artisan` or `phpunit`: do not run it on an untrusted checkout outside a sandbox, whether in CI or from an AI agent. See the [trust model](docs/security.md#trust-model-analysis-runs-your-code).
 
 </details>
 

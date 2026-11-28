@@ -3,20 +3,49 @@
 namespace Illuminate\Support;
 
 /**
- * Empty re-declaration kept on purpose. Two reasons:
+ * Empty re-declaration kept on purpose: it DECLARES `Illuminate\Support\Arr` for projects whose
+ * analyzed vendor does not reflect `illuminate/support` (e.g. slim libraries like
+ * laravel/socialite), where every `Arr::` reference would be `UndefinedClass`.
  *
- *  1. It DECLARES `Illuminate\Support\Arr` for projects whose analyzed vendor does not
- *     reflect `illuminate/support` (e.g. slim libraries like laravel/socialite). Without
- *     it every `Arr::` reference there becomes `UndefinedClass`.
- *  2. Re-declaring the class makes Psalm re-scan it, which is what lets it honor Laravel
- *     13.18.0's reflected conditional `@return ($number is null ? mixed : array)` on
- *     `random()` (a bare reflected conditional is otherwise dropped to `mixed`).
+ * `random()` is not stubbed: its reflected conditional already resolves. The `Macroable` trait
+ * is copied verbatim per stub convention; every other static helper merges from reflection.
  *
- * `random()` itself is intentionally NOT stubbed: a stub conditional collapses against
- * the reflected one on Psalm beta19 (#60586 / upstream merge bug). The `Macroable` trait
- * is copied verbatim per stub convention; every static helper merges from reflection.
+ * `map()` and `mapWithKeys()` are stubbed because Laravel types `map()` as a bare `array` and
+ * `mapWithKeys()` returns a bare `array` too (its own `@template`s only reach the parameters).
  */
 class Arr
 {
     use Traits\Macroable;
+
+    /**
+     * `array_combine($keys, ...)` in the runtime preserves the input keys, and the callback is
+     * retried with the value alone on `ArgumentCountError`, so a one-parameter callback is valid.
+     * Psalm accepts that for closures and first-class callables only: a string or array callable declaring fewer
+     * params than `callable(TValue, TKey)` is reported (known limitation, see ArrMapCallableKnownLimitation.phpt).
+     *
+     * @template TKey of array-key
+     * @template TValue
+     * @template TMapValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  callable(TValue, TKey): TMapValue  $callback
+     * @return array<TKey, TMapValue>
+     */
+    public static function map(array $array, callable $callback)
+    {
+    }
+
+    /**
+     * @template TKey
+     * @template TValue
+     * @template TMapWithKeysKey of array-key
+     * @template TMapWithKeysValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  callable(TValue, TKey): array<TMapWithKeysKey, TMapWithKeysValue>  $callback
+     * @return array<TMapWithKeysKey, TMapWithKeysValue>
+     */
+    public static function mapWithKeys(array $array, callable $callback)
+    {
+    }
 }

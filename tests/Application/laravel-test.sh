@@ -16,13 +16,6 @@ set -u
 # See https://github.com/laravel/laravel/tags for Laravel versions
 LARAVEL_INSTALLER_VERSION="${LARAVEL_INSTALLER_VERSION:-12.12.2}"
 
-# Optional Composer constraint applied to laravel/framework after the project is scaffolded.
-# Empty means whatever laravel/laravel resolves. Set it to hold the framework back when a
-# release breaks the analysis itself rather than the plugin. Currently set by the workflow to
-# dodge the Psalm scan-phase crash on laravel/framework >= 13.32.
-# @see https://github.com/vimeo/psalm/issues/11958
-LARAVEL_FRAMEWORK_CONSTRAINT="${LARAVEL_FRAMEWORK_CONSTRAINT:-}"
-
 # Terminal colors
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -50,7 +43,6 @@ Options:
 
 Environment variables:
     LARAVEL_INSTALLER_VERSION    Laravel version to install (default: 12.12.2)
-    LARAVEL_FRAMEWORK_CONSTRAINT Composer constraint forced on laravel/framework (default: none)
     COMPOSER_MEMORY_LIMIT        Memory limit for Composer (default: -1)
 EOF
 }
@@ -184,14 +176,6 @@ quiet_run "composer create-project" \
         laravel/laravel "$APP_INSTALLATION_PATH" "$LARAVEL_INSTALLER_VERSION"
 cd "$APP_INSTALLATION_PATH"
 
-# @see https://github.com/vimeo/psalm/issues/11958
-if [ -n "$LARAVEL_FRAMEWORK_CONSTRAINT" ]; then
-    info "Forcing laravel/framework:${LARAVEL_FRAMEWORK_CONSTRAINT}"
-    quiet_run "composer require laravel/framework" \
-        composer require ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} --no-ansi -n -W \
-            "laravel/framework:${LARAVEL_FRAMEWORK_CONSTRAINT}"
-fi
-
 info "Generating example Laravel classes for analysis"
 # Invoke every generator inside a single bootstrapped Laravel process — spawning
 # ~30 separate `./artisan` invocations is ~16× slower (~10s vs ~0.6s locally).
@@ -256,20 +240,23 @@ info "Installing psalm/plugin-laravel from local source"
 composer config ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} repositories.0 '{"type": "path", "url": "../../"}'
 composer config ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} minimum-stability 'dev'
 export COMPOSER_MEMORY_LIMIT=-1
+# --no-security-blocking: every laravel/framework 11.x release is now covered by an advisory,
+# so the --update-with-all-dependencies resolve fails on the Laravel 11 skeleton without it.
 quiet_run "composer require psalm/plugin-laravel" \
-    composer require ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} --no-ansi -n --dev \
+    composer require ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} --no-security-blocking --no-ansi -n --dev \
         "psalm/plugin-laravel:*" --update-with-all-dependencies
 
 # Install laravel/ai so the integration stubs are loaded under real reflection.
-# The plugin gates its laravel-ai stubs on `InstalledVersions::satisfies('>=0.11.0 <1.0.0')`,
-# so without this install the application-level integration tests would silently
-# skip the entire laravel/ai surface — including the next-release drift detector
-# (a stub method signature that no longer matches the real source surfaces as a
-# real Psalm error here before it ships).
+# The plugin gates its laravel-ai stubs on `InstalledVersions::satisfies('>=1.0.0 <2.0.0')`:
+# 1.0.0 is the supported floor and the ceiling stays below 2.0, since that major
+# is unsupported and has no CI coverage. Without
+# this install, the application-level integration tests would silently skip the
+# entire laravel/ai surface; native-signature drift is checked separately by the
+# dedicated parity leg in tests.yml.
 # laravel/ai requires PHP ^8.3 on every released version, and illuminate/console
 # ^12.0|^13.0 (its own composer.json, not this plugin's constraint) — skip on a
 # PHP 8.2 leg or an older-Laravel leg (this script also runs against Laravel 11 on
-# 3.x, unlike master/4.x) rather than fail the whole app-test job over an optional
+# 3.x, unlike 4.x) rather than fail the whole app-test job over an optional
 # integration. The illuminate/console check reads the ALREADY-INSTALLED version via
 # Composer\InstalledVersions (a capability probe, not a LARAVEL_INSTALLER_VERSION
 # string match), so it stays correct if laravel/ai's own floor ever changes.
@@ -277,7 +264,7 @@ if php -r 'exit(version_compare(PHP_VERSION, "8.3.0", "<") ? 1 : 0);' \
     && php -r 'require "vendor/autoload.php"; exit(\Composer\InstalledVersions::satisfies(new \Composer\Semver\VersionParser(), "illuminate/console", "^12.0|^13.0") ? 0 : 1);'; then
     quiet_run "composer require laravel/ai" \
         composer require ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} --no-ansi -n \
-            "laravel/ai:>=0.11.0 <1.0.0"
+            "laravel/ai:>=1.0.0 <2.0.0"
 else
     info "Skipping laravel/ai install: requires PHP >=8.3 and illuminate/console ^12.0|^13.0, have PHP $(php -r 'echo PHP_VERSION;') and Laravel ${LARAVEL_INSTALLER_VERSION}"
 fi
@@ -294,7 +281,7 @@ else
     # land on stdout. set -e ensures the script exits on failure, so the cleanup
     # below only runs on success.
     info "Running: ./vendor/bin/psalm --config=\"$PSALM_CONFIG\""
-    ./vendor/bin/psalm --config="$PSALM_CONFIG" --use-baseline="$PSALM_BASELINE" --no-progress --no-suggestions --output-format=text
+    ./vendor/bin/psalm --config="$PSALM_CONFIG" --use-baseline="$PSALM_BASELINE" --no-progress --no-suggestions --output-format=compact
 fi
 
 info "Fresh Laravel app test is completed"

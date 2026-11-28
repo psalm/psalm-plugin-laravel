@@ -3,7 +3,7 @@
          xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.5/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          cacheDirectory=".phpunit.cache"
-         executionOrder="depends,defects"
+         executionOrder="defects"
          beStrictAboutCoverageMetadata="true"
          beStrictAboutOutputDuringTests="true"
          failOnRisky="true"
@@ -11,6 +11,8 @@
     <testsuites>
         <testsuite name="unit">
             <directory>tests/Unit</directory>
+            <!-- Blade template analysis is 4.x-only (Psalm 7); the plugin never boots it on 3.x. -->
+            <exclude>tests/Unit/Blade</exclude>
         </testsuite>
         <testsuite name="type">
             <directory>tests/Type</directory>

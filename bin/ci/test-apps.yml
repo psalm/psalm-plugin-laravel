@@ -14,7 +14,8 @@
 # `/psalm-delta octane vito` adds a group and an app, `all` runs everything,
 # `help` lists the groups. bin/ci/delta-select-apps.php resolves it from
 # `yq -o=json bin/ci/test-apps.yml`, so tags and names must be [a-z0-9_-] and
-# neither may be `all` or `help`.
+# neither may be `all` or `help`. A token starting with `-` is a flag: it must
+# be a key of `flags:` below, verbatim (`/psalm-delta blade --blade`).
 #
 # Read with mikefarah yq v4 (preinstalled on ubuntu-latest, `brew install yq`
 # locally), e.g. `yq '.apps[] | select(.groups[] == "octane") | .name'`.
@@ -22,8 +23,9 @@
 # Fields:
 #   name         display + on-disk key (filename-safe)
 #   repo         public https clone URL
-#   ref          immutable commit SHA (the cache key; never a moving branch).
-#                Short SHAs work because delta-app.sh does a full clone.
+#   ref          immutable full 40-character commit SHA, quoted (the cache key;
+#                never a moving branch). delta-app.sh fetches only that commit,
+#                and a server takes a fetch by SHA only in full.
 #   php          PHP version the runner sets up for install/analysis. Use 8.4:
 #                modern app deps (e.g. recent symfony/console) ship PHP 8.4
 #                syntax, and --ignore-platform-reqs would otherwise install them
@@ -31,7 +33,7 @@
 #   groups       tags from `groups:` below; [] = reachable only by name or `all`
 #   project_dir  optional explicit Psalm projectFiles root, `*` globs allowed (else
 #                auto-detected: app/ Laravel apps, packages/*/src monorepos, src/ libs)
-#   prime        optional shell run in the app dir before `composer update`
+#   before_install  optional shell run in the app dir before `composer update`
 #                (one-off install quirks, e.g. bumping a flagged dependency)
 #   psalm_args   optional extra CLI args appended to the Psalm invocation, split
 #                on whitespace (e.g. "--php-version=8.0" to pin the ANALYSIS php
@@ -50,62 +52,80 @@ groups:
   livewire: Livewire components in the analysed code
   inertia: Requires inertiajs/inertia-laravel
   filament: Filament itself and apps built on it
-  ai: Apps whose locked laravel/ai is inside the plugin's LaravelAiIntegration::CONSTRAINT gate
+  # unopim, agent-fleet and relaticle lock laravel/ai 1.x, inside the plugin's
+  # >=1.0.0 gate, so they exercise the integration's stubs and handlers.
+  # m3u-editor still locks v0.11.2 and covers the integration being OFF.
+  ai: Apps carrying laravel/ai, whether or not the locked version is inside LaravelAiIntegration::CONSTRAINT
   blade: Apps and packages with more than 100 Blade templates
   lib: Packages and monorepos rather than full apps
   large: Slow to install or analyse; may need a raised timeout
 
+# Flags a /psalm-delta comment may pass to `vendor/bin/psalm-laravel analyze`,
+# which handles its own options and forwards the rest to Psalm. They apply to
+# both sides of every selected app. The workflow runs PR code with them, so a
+# comment can only use these exact strings: add a line to allow another flag.
+# Any `--plugin-option=KEY=VALUE` is accepted without a line here (delta-select-apps.php).
+# Lowercase `--name`, or `--name=value` with [A-Za-z0-9._=-] in the value. A flag the base plugin predates crashes
+# the base side (the report's Crashed bucket shows it).
+flags:
+  "--blade": Analyse Blade templates, overriding psalm.xml
+  "--no-blade": Skip Blade templates, overriding psalm.xml
+  "--find-dead-code": Report unused code, overriding psalm.xml
+  "--find-unused-psalm-suppress": Report unused @psalm-suppress, overriding psalm.xml
+  "--find-unused-variables": Report unused variables and params, overriding psalm.xml
+  "--experimental": Enable experimental opt-in rules, overriding psalm.xml
+
 apps:
   - name: monica
     repo: https://github.com/monicahq/monica.git
-    ref: e08e917
+    ref: "e08e91734170b6bbd582cb578532c3948196124e"
     php: "8.4"
     groups: [default, phpunit, sanctum, inertia]
     # Monica's lock pins laravel-lang/http-statuses at a version Packagist flags
     # as malware; bump that one package (constraint ^3.8) before install.
-    prime: composer update laravel-lang/http-statuses --no-interaction --no-progress --ignore-platform-reqs
+    before_install: composer update laravel-lang/http-statuses --no-interaction --no-progress --ignore-platform-reqs
 
   - name: pixelfed
     repo: https://github.com/pixelfed/pixelfed.git
-    ref: 67606eb
+    ref: "67606eb71bfce87c404ebc36a4542e7bed9115d9"
     php: "8.4"
     groups: [default, blade, phpunit]
 
   - name: coolify
     repo: https://github.com/coollabsio/coolify.git
-    ref: ffd69c1
+    ref: "ffd69c1b545078cc63982effdca81b6d861aada6"
     php: "8.4"
     groups: [default, blade, pest, sanctum, livewire]
 
   - name: bookstack
     repo: https://source.bookstackapp.com/bookstack.git
-    ref: 82ef735
+    ref: "82ef7356f363bd70611ba0d76d91a18b6623ef7a"
     php: "8.4"
     groups: [default, blade, phpunit]
 
   - name: solidtime
     repo: https://github.com/solidtime-io/solidtime.git
-    ref: 797fddf
+    ref: "797fddf638838079981fea74acdac416f594c980"
     php: "8.4"
     groups: [default, octane, filament, phpunit, inertia]
 
   - name: laravel-socialite
     repo: https://github.com/laravel/socialite.git
-    ref: 40e0757
+    ref: "40e0757a75637c7b2dff05d3286b0d8fc25e5c0e"
     php: "8.4"
     groups: [default, lib, phpunit, laravel-13]
     project_dir: src
 
   - name: laravel-permission
     repo: https://github.com/spatie/laravel-permission.git
-    ref: ef42ecb
+    ref: "ef42ecb781e5534d368a3853fa161e420ad51397"
     php: "8.4"
     groups: [default, lib, pest, laravel-13]
     project_dir: src
 
   - name: laravel-excel
     repo: https://github.com/SpartnerNL/Laravel-Excel.git
-    ref: 1854739
+    ref: "1854739267d81d38eae7d8c623caf523f30f256b"
     php: "8.4"
     groups: [default, lib, phpunit, laravel-13]
     project_dir: src
@@ -118,11 +138,11 @@ apps:
     # on the covariance check the moment the class loads. No composer.lock is
     # committed for this repo (it's a library), so nothing pins the solve away
     # from ^3.0 on its own; cap the constraint before the real install.
-    prime: composer require psr/simple-cache:"^1.0||^2.0" --no-update --no-interaction
+    before_install: composer require psr/simple-cache:"^1.0||^2.0" --no-update --no-interaction
 
   - name: bagisto
     repo: https://github.com/bagisto/bagisto.git
-    ref: 5b83de2
+    ref: "5b83de2f20b75869e9bfdbebdf704b4a8438ed18"
     php: "8.4"
     groups: [octane, large, blade, pest, sanctum]
     # app/ is only the skeleton (Http, Providers); the code lives in
@@ -132,7 +152,7 @@ apps:
 
   - name: filament
     repo: https://github.com/filamentphp/filament.git
-    ref: 7e4b8a5
+    ref: "7e4b8a5b0e96e13cb679533a836ccfecb6089689"
     php: "8.4"
     groups: [filament, lib, large, blade, pest, laravel-13, livewire]
     # 16 packages/*/src (~14.6k issues): a cold run took 4.4 min locally on 16
@@ -141,50 +161,50 @@ apps:
 
   - name: unit3d
     repo: https://github.com/HDInnovations/UNIT3D.git
-    ref: 8b88f4c
+    ref: "8b88f4c8182eb3d3912ffef425c3224dcfd596f4"
     php: "8.4"
-    groups: [octane, blade, pest, livewire]
+    groups: [octane, blade, pest, livewire, large]
     # config/secure-headers.php parse_url()s env('VITE_ECHO_ADDRESS') at boot, so
     # composer's artisan scripts fatal without the example .env.
-    prime: cp .env.example .env
+    before_install: cp .env.example .env
 
   - name: vito
     repo: https://github.com/vitodeploy/vito.git
-    ref: 07d265e
+    ref: "07d265ef53389f5e4e64f461992add751c4b342f"
     php: "8.4"
     groups: [blade, phpunit, sanctum, inertia]
 
   - name: laravel-backup
     repo: https://github.com/spatie/laravel-backup.git
-    ref: 23701cf
+    ref: "23701cf5d6afdb1394618561032dffc0bfa757c1"
     php: "8.4"
     groups: [lib, pest, laravel-13]
     project_dir: src
 
   - name: corcel
     repo: https://github.com/corcel/corcel.git
-    ref: 83506aa
+    ref: "83506aa195ddaa4a404ac12a56dbc51b906505fc"
     php: "8.4"
     groups: [lib, phpunit]
     project_dir: src
 
   - name: spatie-dashboard
     repo: https://github.com/spatie/dashboard.spatie.be.git
-    ref: 2318999
+    ref: "2318999b9a69cfee7d32ec9ae7f7b2d5e5ff474c"
     php: "8.4"
     groups: [phpunit]
 
   - name: tastyigniter
     repo: https://github.com/tastyigniter/TastyIgniter.git
-    ref: bb57c86
+    ref: "bb57c86d28987fec628c0940a07e258cca40c550"
     php: "8.4"
     groups: [phpunit]
 
   - name: unopim
     repo: https://github.com/unopim/unopim.git
-    ref: 6a35666
+    ref: "ab75e4b8b7c9c5c1f0c628c1cc43cd5fec112053"
     php: "8.4"
-    groups: [ai, octane, blade, pest, laravel-13, sanctum]
+    groups: [ai, octane, blade, pest, laravel-13, sanctum, large]
     # Bagisto layout: the code (incl. the laravel/ai usage in AiAgent) lives in
     # packages/Webkul/*/src, not the app/ skeleton auto-detection would pick.
     # Tests (packages/Webkul/*/tests) excluded, like every other app.
@@ -192,16 +212,73 @@ apps:
 
   - name: m3u-editor
     repo: https://github.com/m3ue/m3u-editor.git
-    ref: 3fa58e1
+    ref: "3fa58e13a899c8260ad070728310b1abecf6740a"
     php: "8.4"
-    groups: [ai, filament, blade, pest, laravel-13, sanctum, livewire]
+    groups: [ai, filament, blade, pest, laravel-13, sanctum, livewire, large]
     # The laravel/vet composer plugin refuses every unreviewed package; the
     # dev-main filament-spatie-laravel-backup tip breaks panel boot in the
     # artisan scripts; and config/broadcasting.php builds a Pusher client that
     # fatals on a null REVERB_APP_SECRET. Disable the plugin, pin the locked
     # commit, and give the scripts an .env with a secret.
-    prime: >-
+    before_install: >-
       composer config --no-interaction allow-plugins.laravel/vet false
       && composer require --no-update --no-interaction
       "shuvroroy/filament-spatie-laravel-backup:dev-main#b0508d906e4b5b3b38da17440fa93e5a0ad996c4"
       && cp .env.example .env && echo REVERB_APP_SECRET=psalm-delta >> .env
+
+  - name: agent-fleet
+    repo: https://github.com/escapeboy/agent-fleet-o.git
+    ref: "2493ec6b5e99a8fa113acc09c7c269b930f1f525"
+    php: "8.4"
+    groups: [ai, livewire, phpunit, laravel-13, sanctum, large]
+    # Agent-fleet manager: ~70 files import Laravel\Ai, so it exercises agents,
+    # tools and streaming rather than a single prompt call. Its `^1.0` resolves
+    # inside the plugin's gate, unlike m3u-editor's 0.11 lock.
+    # `artisan boost:update` runs in post-update-cmd and exits 1 without the
+    # project's own config; the whole hook only publishes assets, which a
+    # type-only analysis never reads.
+    before_install: composer config --no-interaction --unset scripts.post-update-cmd
+
+  - name: relaticle
+    repo: https://github.com/relaticle/relaticle.git
+    ref: "723dce948d2fb9c51906b816e8463721c212ad10"
+    php: "8.5"
+    groups: [ai, filament, blade, pest, laravel-13, sanctum, livewire, large]
+    # The densest laravel/ai usage found in public code, on a Filament 5 CRM,
+    # so the AI surface is analysed beside a real admin panel. The agents, tools
+    # and prompts live in packages/*/src (47 files, mostly packages/Chat), which
+    # the app/ skeleton auto-detection would miss entirely.
+    project_dir: packages/*/src
+    # Same asset-publishing hook as agent-fleet; dropped for the same reason.
+    # spatie/laravel-sluggable 4.0.5 adds HasSlug::resolveRouteBindingQuery(),
+    # which collides with HasUlids on App\Models\Workspace and fatals the
+    # artisan scripts. Pin the locked 4.0.3.
+    before_install: >-
+      composer config --no-interaction --unset scripts.post-update-cmd
+      && composer require --no-update --no-interaction spatie/laravel-sluggable:4.0.3
+
+  - name: aureuserp
+    repo: https://github.com/aureuserp/aureuserp.git
+    ref: "070cacc4ec39939ac3ddbf3f62cbad8bbd0000a9"
+    php: "8.4"
+    groups: [filament, blade, pest, laravel-13, sanctum, livewire, large]
+    # Filament 5 ERP: app/ holds 7 files, the ~2.9k-file code base is 28
+    # modules under plugins/webkul/*/src.
+    project_dir: plugins/webkul/*/src
+
+  - name: kanka
+    repo: https://github.com/owlchester/kanka.git
+    ref: "355c5779d91be399c0775a14b727a1ebc3f00b29"
+    php: "8.4"
+    groups: [blade, pest, laravel-13, livewire, large]
+    # RPG worldbuilding app with 1,248 Blade templates, the largest classic
+    # (controller view) template set in the registry.
+    # config/backup.php needs a mail address from .env during package:discover.
+    before_install: cp .env.example .env
+
+  - name: skuul
+    repo: https://github.com/yungifez/skuul.git
+    ref: "795aabe3c8a01ce330a2699ee55d90d4af79d748"
+    php: "8.4"
+    groups: [blade, pest, laravel-13, sanctum, livewire]
+    # School management app: 434 Blade templates, mostly Livewire views.

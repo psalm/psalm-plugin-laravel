@@ -14,12 +14,11 @@ use Illuminate\Support\Traits\Macroable;
  * must be repeated verbatim or callers typed on the contract break.
  *
  * TDeclaringModel is covariant (`@template-covariant`) on purpose: the relation methods in
- * HasRelationships return e.g. BelongsTo<TRelatedModel, static> (a deliberate Psalm-7
- * divergence from Laravel's $this; Psalm does not late-static-substitute $this when the
- * relation is chained). On a non-final model `static` resolves to the model intersected with
- * `static` (e.g. `Order&static`), so a call-site `@return BelongsTo<..., self>` is only
- * satisfiable if TDeclaringModel is covariant (`Order&static` <: `Order`). Keep it covariant
- * or #913 regresses to InvalidReturnStatement.
+ * HasRelationships return e.g. BelongsTo<TRelatedModel, static>. Psalm substitutes `static`
+ * (and `$this`) there, but on a non-final model it keeps the late-static marker, so the
+ * argument resolves to the model intersected with `static` (e.g. `Order&static`). A call-site
+ * `@return BelongsTo<..., self>` is only satisfiable if TDeclaringModel is covariant
+ * (`Order&static` <: `Order`). Keep it covariant or #913 regresses to InvalidReturnStatement.
  *
  * Covariance is sound here because TDeclaringModel is never consumed through a
  * non-constructor parameter in these stubs: it surfaces via reads (getParent(): TDeclaringModel
@@ -91,7 +90,7 @@ abstract class Relation implements BuilderContract
     /**
      * Execute the query as a "select" statement.
      *
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel>
      */
     public function get($columns = ['*'])
@@ -118,7 +117,7 @@ abstract class Relation implements BuilderContract
      * so they keep the four-argument override — passing $total there errors at runtime.
      *
      * @param  int|null|(\Closure(int): int)  $perPage
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @param  string  $pageName
      * @param  int|null  $page
      * @param  (\Closure(): int)|int|null  $total
@@ -130,7 +129,7 @@ abstract class Relation implements BuilderContract
 
     /**
      * @param  int|null  $perPage
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @param  string  $pageName
      * @param  int|null  $page
      * @return \Illuminate\Pagination\Paginator<int, TRelatedModel>
@@ -139,7 +138,7 @@ abstract class Relation implements BuilderContract
 
     /**
      * @param  int|null  $perPage
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @param  string  $cursorName
      * @param  \Illuminate\Pagination\Cursor|string|null  $cursor
      * @return \Illuminate\Pagination\CursorPaginator<int, TRelatedModel>
@@ -164,7 +163,7 @@ abstract class Relation implements BuilderContract
      *
      * Psalm note: ideally the type should be inferred from $this->query
      *
-     * @param  string|\Illuminate\Database\Query\Expression  $column
+     * @param  string|\Illuminate\Contracts\Database\Query\Expression  $column
      * @return $this
      */
     public function latest($column = null) {}
@@ -174,7 +173,7 @@ abstract class Relation implements BuilderContract
      *
      * Psalm note: ideally the type should be inferred from $this->query
      *
-     * @param  string|\Illuminate\Database\Query\Expression  $column
+     * @param  string|\Illuminate\Contracts\Database\Query\Expression  $column
      * @return $this
      */
     public function oldest($column = null) {}
@@ -217,7 +216,7 @@ abstract class Relation implements BuilderContract
      * the @mixin Builder<TRelatedModel> chain. The handler skips these via
      * isInDeclaringMethodIds, so the stub types are used directly.
      *
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return TRelatedModel|null
      */
     public function first($columns = ['*']) {}
@@ -225,7 +224,7 @@ abstract class Relation implements BuilderContract
     /**
      * Execute the query and get the first result or throw an exception.
      *
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return TRelatedModel
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
@@ -235,7 +234,7 @@ abstract class Relation implements BuilderContract
     /**
      * Execute the query and get the first result if it's the sole matching record.
      *
-     * @param  list<non-empty-string>  $columns
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return TRelatedModel
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
@@ -283,4 +282,16 @@ abstract class Relation implements BuilderContract
      * @return mixed
      */
     public function max($column) {}
+
+    /**
+     * Get the alias associated with a custom polymorphic class.
+     *
+     * Laravel declares `int|string`. The body is `array_search(...) ?: $className`: the `?:`
+     * discards the falsy keys 0 and '', so the fallback is the class name, never ''. Integer
+     * keys survive in an associative morph map; non-zero is not expressible, hence `int`.
+     *
+     * @param  class-string<\Illuminate\Database\Eloquent\Model>  $className
+     * @return int|non-empty-string
+     */
+    public static function getMorphAlias(string $className) {}
 }

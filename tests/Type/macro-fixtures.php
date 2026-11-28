@@ -178,3 +178,49 @@ Builder::macro('testBuilderMacro', static fn(): string => 'builder macro OK');
     'testMailFacadeMacro',
     static fn(string $to): string => "queued:{$to}",
 );
+
+// `DB::myMacro()` runs on the default Connection through `DatabaseManager::__call`; `Schema::myMacro()` runs on the
+// driver builder, whose `$macros` store is declared on the shared `Schema\Builder` (#2269).
+\Illuminate\Database\Connection::macro(
+    'testDbConnectionFacadeMacro',
+    static fn(string $table): int => \strlen($table),
+);
+\Illuminate\Database\Schema\Builder::macro(
+    'testSchemaFacadeMacro',
+    static fn(string $table): bool => $table !== '',
+);
+// Single-target facades sealed in #2233: the root class itself is Macroable, so these lock in that the seal
+// keeps resolving registered macros.
+\Illuminate\Events\Dispatcher::macro(
+    'testEventFacadeMacro',
+    static fn(string $name): string => $name,
+);
+\Illuminate\Foundation\Application::macro(
+    'testAppFacadeMacro',
+    static fn(string $name): int => \strlen($name),
+);
+
+// laravel/ai is optional (not a root dependency): its stubs seal Tools\Request, so a registered macro
+// must still resolve (PromptInjection/ToolRequestSealedMethods.phpt).
+if (\class_exists(\Laravel\Ai\Tools\Request::class)) {
+    \Laravel\Ai\Tools\Request::macro(
+        'testToolRequestMacro',
+        static fn(string $key): bool => $key !== '',
+    );
+}
+
+// Morph-map alias for RelationCallbackParamsHandler (#1676): `whereHasMorph('reportable', ['damaged-vehicle'], ...)`
+// must resolve the alias to the model exactly as Laravel's `Relation::getMorphedModel()` does at runtime.
+// Registered as a plain string, so nothing is loaded ahead of Psalm's scan order.
+\Illuminate\Database\Eloquent\Relations\Relation::morphMap(['damaged-vehicle' => 'App\Models\Vehicle']);
+
+// A morph-map KEY that is itself a class name: Laravel resolves every `$types` entry through the map, so
+// `whereHasMorph(..., [Secret::class])` runs against Receipt, never Secret.
+\Illuminate\Database\Eloquent\Relations\Relation::morphMap(['App\Models\Secret' => 'App\Models\Receipt']);
+
+// A boot-time Factory macro named like a relation forwarder (#2215): Laravel's `__call` serves the macro first,
+// so `FactoryRelationMethodProvider` must leave it to `MacroHandler` (FactoryRelationMagicMethodDeclineTest.phpt).
+\Illuminate\Database\Eloquent\Factories\Factory::macro(
+    'hasMacroCollision',
+    static fn(string $label): int => \strlen($label),
+);

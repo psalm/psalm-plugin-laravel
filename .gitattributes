@@ -8,6 +8,8 @@
 /.gitignore         export-ignore
 /.php-cs-fixer.php  export-ignore
 /tests              export-ignore
+/tools              export-ignore
+/bin/ci             export-ignore
 /assets             export-ignore
 /docs/assets        export-ignore
 /docs/contributing  export-ignore
@@ -16,4 +18,5 @@
 /psalm.xml          export-ignore
 /psalm-baseline.xml export-ignore
 /rector.php         export-ignore
+/structarmed.php    export-ignore
 /UPGRADING.md       export-ignore

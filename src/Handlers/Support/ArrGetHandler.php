@@ -21,7 +21,7 @@ use Psalm\Type\Union;
  * checked via `exists()` before any dot-split, then dot segments are walked one at a
  * time (`Illuminate\Support\Arr::get()`).
  *
- * `Arr::get()` is not stubbed (`stubs/common/Support/Arr.phpstub` is an empty class),
+ * `Arr::get()` is not stubbed (no `Arr.phpstub` under `stubs/` declares it),
  * so without this handler Psalm falls back to reflection's plain `@return mixed`.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1387
@@ -115,7 +115,7 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface
      * no literal keys, and a multi-atomic union would force flattening shapes that
      * disagree on which keys exist.
      *
-     * @psalm-mutation-free
+     * @psalm-pure
      */
     private static function asSealedKeyedArray(mixed $type): ?TKeyedArray
     {

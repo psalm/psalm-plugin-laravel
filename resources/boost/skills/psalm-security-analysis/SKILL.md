@@ -8,10 +8,14 @@ description: >
   Requires psalm-plugin-laravel installed.
 metadata:
   author: alies-dev
-  version: '1.1'
+  version: '1.2'
 ---
 
 # Psalm Security Analysis for Laravel
+
+This skill covers the run → triage → report workflow. For fixing confirmed findings and writing suppression/escape annotations, load `references/fixing.md`.
+
+Running Psalm with this plugin executes project code: it boots the app, runs service providers and resolves every container binding. Permission to run Psalm therefore amounts to permission to run `artisan`. Do not run it on an untrusted checkout outside a sandbox.
 
 ## Running the analysis
 
@@ -91,8 +95,9 @@ Then read the caller to see how arguments are passed, whether they originate fro
 ### Report
 
 Group findings by type (SQL injection, open redirect, SSRF, etc.) and severity. For each:
-- Confirmed real: document file, line, input source, sink, fix
-- False positive: document why (allowlist protection, admin-only, model-generated value, etc.) and whether to suppress inline with `@psalm-suppress`
+
+- Confirmed real: document file, line, input source, sink, fix. For fix patterns by issue type, see `references/fixing.md`.
+- False positive: document why (allowlist protection, admin-only, model-generated value, etc.). Fix or escape first: escape inline with `@psalm-taint-escape <kind>`. If that needs a refactor, record a baseline entry for the single finding. Use `@psalm-suppress TaintedInput -- reason` last, because it stops taint tracking for the whole annotated scope. Full decision guide, syntax pitfalls, and common FP patterns in `references/fixing.md`.
 
 ## How taint analysis works
 
@@ -144,7 +149,7 @@ Open redirect in an auth flow (post-login redirect) is always HIGH. It enables p
 
 ## Fixing taint issues
 
-### TaintedSql
+Fix or escape taint findings first. When neither is practical, a `psalm-baseline.xml` entry hides one finding and keeps every other flow visible, unlike `@psalm-suppress TaintedInput`. Some projects forbid `<Tainted*>` baseline entries and enforce it in CI. Check for such a rule before baselining:
 
 ```php
 // BAD — string interpolation
@@ -157,8 +162,7 @@ DB::statement("DELETE FROM users WHERE id = ?", [$request->input('id')]);
 User::where('id', $request->input('id'))->delete();
 ```
 
-**Subtle case — `orderBy()` column injection**: Unlike value parameters, column names passed to `orderBy()` are NOT parameterized by Eloquent.
-They go directly into the SQL as identifiers. This is a very common real vulnerability in sort/filter API endpoints.
+After fixing taint issues, scrub leftover `<Tainted*>` entries from the baseline. Where such a check exists, they fail it even though no taint flow remains.
 
 ```php
 // BAD — real SQL injection: column name is not parameterized

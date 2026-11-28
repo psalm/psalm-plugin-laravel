@@ -4,9 +4,9 @@
 <?php declare(strict_types=1);
 
 /**
- * Mailable cc/bcc/replyTo/from methods are header sinks —
- * user-controlled addresses or names can inject CRLF sequences
- * into email headers.
+ * Mailable cc/bcc/replyTo/from address arguments are header sinks —
+ * a user-controlled address can inject CRLF sequences into email headers.
+ * Display names are not sinks, see SafeMailDisplayNameAndSubject.phpt.
  */
 
 function mailableFrom(\Illuminate\Http\Request $request): void {
@@ -28,32 +28,8 @@ function mailableReplyTo(\Illuminate\Http\Request $request): void {
     $mailable = new \Illuminate\Mail\Mailable();
     $mailable->replyTo($request->input('email'));
 }
-
-function mailableFromName(\Illuminate\Http\Request $request): void {
-    $mailable = new \Illuminate\Mail\Mailable();
-    $mailable->from('safe@example.com', $request->input('name'));
-}
-
-function mailableCcName(\Illuminate\Http\Request $request): void {
-    $mailable = new \Illuminate\Mail\Mailable();
-    $mailable->cc('safe@example.com', $request->input('name'));
-}
-
-function mailableBccName(\Illuminate\Http\Request $request): void {
-    $mailable = new \Illuminate\Mail\Mailable();
-    $mailable->bcc('safe@example.com', $request->input('name'));
-}
-
-function mailableReplyToName(\Illuminate\Http\Request $request): void {
-    $mailable = new \Illuminate\Mail\Mailable();
-    $mailable->replyTo('safe@example.com', $request->input('name'));
-}
 ?>
 --EXPECTF--
-TaintedHeader on line %d: Detected tainted header
-TaintedHeader on line %d: Detected tainted header
-TaintedHeader on line %d: Detected tainted header
-TaintedHeader on line %d: Detected tainted header
 TaintedHeader on line %d: Detected tainted header
 TaintedHeader on line %d: Detected tainted header
 TaintedHeader on line %d: Detected tainted header

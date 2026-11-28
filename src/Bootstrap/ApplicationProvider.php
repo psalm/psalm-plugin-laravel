@@ -14,11 +14,11 @@ use Illuminate\View\Engines\PhpEngine;
 use Illuminate\View\Factory;
 use Illuminate\View\FileViewFinder;
 use Orchestra\Testbench\Concerns\CreatesApplication;
+use Psalm\LaravelPlugin\Internal\OperatorEnvironment;
+use Psalm\LaravelPlugin\Internal\VendorDirectory;
 
 final class ApplicationProvider
 {
-    use CreatesApplication;
-
     private static ?\Illuminate\Foundation\Application $app = null;
 
     /**
@@ -50,6 +50,30 @@ final class ApplicationProvider
      */
     private static ?\Throwable $bootstrapError = null;
 
+    /**
+     * Files that declared a global function while {@see doGetApp()} ran — a package-style monorepo
+     * `include`s its helper files from a service provider's `register()`, so these exist only after
+     * a real boot and no autoloader ever names them. See {@see runtimeDeclaredFunctionFiles()}.
+     *
+     * @var list<string>
+     */
+    private static array $runtimeDeclaredFunctionFiles = [];
+
+    /**
+     * The function names the boot actually declared, lowercase as PHP reports them — which is also
+     * how Psalm keys global function ids. See {@see runtimeDeclaredFunctionIds()}.
+     *
+     * @var list<string>
+     */
+    private static array $runtimeDeclaredFunctionIds = [];
+
+    /**
+     * The user constants the boot actually defined, case-sensitive.
+     *
+     * @var list<string>
+     */
+    private static array $runtimeDeclaredConstants = [];
+
     public static function bootApp(): void
     {
         self::getApp();
@@ -67,6 +91,9 @@ final class ApplicationProvider
         self::$bootPath = null;
         self::$bootstrapError = null;
         self::$booted = false;
+        self::$runtimeDeclaredFunctionFiles = [];
+        self::$runtimeDeclaredFunctionIds = [];
+        self::$runtimeDeclaredConstants = [];
 
         \Illuminate\Support\Facades\Facade::clearResolvedInstances();
         \Illuminate\Support\Facades\Facade::setFacadeApplication(null);
@@ -75,6 +102,8 @@ final class ApplicationProvider
         // name that belonged only to the previous application could still resolve.
         \Illuminate\Foundation\AliasLoader::getInstance()->setAliases([]);
         \Illuminate\Container\Container::setInstance();
+        // `Date::use()` state is a static the app's own boot sets again; it must not outlive its application.
+        \Illuminate\Support\DateFactory::useDefault();
     }
 
     /**
@@ -147,6 +176,11 @@ final class ApplicationProvider
             \define('LARAVEL_START', \microtime(true));
         }
 
+        // Snapshot taken around the WHOLE boot, not just $consoleApp->bootstrap(): a bootstrap/app.php
+        // may require helper files directly, before any provider runs.
+        $functionsBeforeBoot = \get_defined_functions()['user'];
+        $constantsBeforeBoot = \get_defined_constants(true)['user'] ?? [];
+
         // Resolution order:
         //   1. cwd-relative bootstrap/app.php — Applications and local dev (Psalm run from project root).
         //   2. vendor-parent-relative bootstrap/app.php — plugin installed into a project's vendor/.
@@ -169,12 +203,12 @@ final class ApplicationProvider
             $filesystem = new \Illuminate\Filesystem\Filesystem();
             $viewFinder = new FileViewFinder($filesystem, []);
             $engineResolver = new EngineResolver();
-            $engineResolver->register('php', fn(): PhpEngine => new PhpEngine($filesystem));
+            $engineResolver->register('php', static fn(): PhpEngine => new PhpEngine($filesystem));
             /** @var \Illuminate\Contracts\Events\Dispatcher $events */
             $events = $app['events'];
             $app->singleton(
                 'view',
-                fn(): \Illuminate\View\Factory => new Factory($engineResolver, $viewFinder, $events),
+                static fn(): \Illuminate\View\Factory => new Factory($engineResolver, $viewFinder, $events),
             );
         }
 
@@ -192,7 +226,7 @@ final class ApplicationProvider
             // RegisterProviders, BootProviders). Required because handlers
             // read app('config'), facades, and provider-registered bindings.
             $consoleApp = $app->make(Kernel::class);
-            $app->bind('Illuminate\Foundation\Bootstrap\HandleExceptions', function (): object {
+            $app->bind('Illuminate\Foundation\Bootstrap\HandleExceptions', static function (): object {
                 return new class {
                     /** @psalm-mutation-free */
                     public function bootstrap(): void {}
@@ -206,7 +240,7 @@ final class ApplicationProvider
             // so handlers reading config still see whatever loaded prior to the throw.
             try {
                 $consoleApp->bootstrap();
-                $this->ensureAppKey($app);
+                self::ensureAppKey($app);
             } catch (\Throwable $bootstrapError) {
                 self::$bootstrapError = $bootstrapError;
             }
@@ -214,7 +248,91 @@ final class ApplicationProvider
             self::$booted = true;
         }
 
+        $declaredFunctions = \array_values(\array_diff(\get_defined_functions()['user'], $functionsBeforeBoot));
+
+        self::$runtimeDeclaredFunctionIds = $declaredFunctions;
+        self::$runtimeDeclaredFunctionFiles = $this->declaringFilesOf($declaredFunctions);
+        self::$runtimeDeclaredConstants = \array_keys(
+            \array_diff_key(\get_defined_constants(true)['user'] ?? [], $constantsBeforeBoot),
+        );
+
         return $app;
+    }
+
+    /**
+     * Files the booted Laravel application declared global functions in.
+     *
+     * Psalm has no global function table for ordinary project code: a bare `foo()` resolves only
+     * through the ROOT file's `FileStorage::$declaring_function_ids`, which a file reaches by
+     * `require`ing the declaring file (transitively) and nothing else. A package-style monorepo
+     * `include`s its helpers from a provider's `register()`, so no project file ever requires them
+     * and Blade shadows — which reference nothing at all — never see them (#1551).
+     *
+     * Empty when the boot degraded before providers registered, which makes every consumer a no-op.
+     *
+     * @return list<string>
+     */
+    public static function runtimeDeclaredFunctionFiles(): array
+    {
+        return self::$runtimeDeclaredFunctionFiles;
+    }
+
+    /**
+     * Global functions the booted application actually declared.
+     *
+     * Names only, because a declaring file's storage is a superset of what ran: a declaration inside
+     * a disabled branch (feature flag, version gate) or nested in an uncalled function is in the
+     * file's storage all the same. Consumers intersect against this set rather than trusting the
+     * file. Lowercase as PHP reports them, which is how Psalm keys global function ids.
+     *
+     * @return list<string>
+     */
+    public static function runtimeDeclaredFunctionIds(): array
+    {
+        return self::$runtimeDeclaredFunctionIds;
+    }
+
+    /**
+     * User constants the booted application actually defined. Case-sensitive, and the same
+     * superset caveat as {@see runtimeDeclaredFunctionIds()} applies.
+     *
+     * @return list<string>
+     */
+    public static function runtimeDeclaredConstants(): array
+    {
+        return self::$runtimeDeclaredConstants;
+    }
+
+    /**
+     * @param list<callable-string> $functionNames
+     *
+     * @return list<string>
+     */
+    private function declaringFilesOf(array $functionNames): array
+    {
+        // Vendor helpers are deliberately excluded. Their types come from this plugin's stubs,
+        // which a file-storage read would silently outrank, and force-scanning every framework
+        // helper file the boot touched costs a scan on every run for nothing. A vendor directory
+        // that cannot be located skips the filter rather than guessing at it, same as the view-hint
+        // filter in BladeBootstrapper.
+        $vendorDir = VendorDirectory::path();
+        $files = [];
+
+        foreach ($functionNames as $functionName) {
+            try {
+                $file = (new \ReflectionFunction($functionName))->getFileName();
+            } catch (\ReflectionException) {
+                continue;
+            }
+
+            if ($file === false || ($vendorDir !== null && VendorDirectory::contains($file, $vendorDir))) {
+                continue;
+            }
+
+            $files[$file] = true;
+        }
+
+        return \array_keys($files);
     }
 
     /**
@@ -235,7 +353,7 @@ final class ApplicationProvider
      * that some provider may have already branched on (e.g. conditional registration
      * based on `config('app.key')` presence).
      */
-    private function ensureAppKey(LaravelApplication $app): void
+    public static function ensureAppKey(LaravelApplication $app): void
     {
         if (!$app->bound('config')) {
             return;
@@ -252,7 +370,7 @@ final class ApplicationProvider
             return;
         }
 
-        // 32-byte ASCII key — valid for AES-256-CBC, matches getEnvironmentSetUp() above.
+        // 32-byte ASCII key — valid for AES-256-CBC.
         $config->set('app.key', 'AckfSECXIvnK5r28GVIWUAxmbBSjTsmF');
     }
 
@@ -286,8 +404,17 @@ final class ApplicationProvider
      */
     private function bootFromTestbench(): LaravelApplication
     {
-        /** @psalm-suppress InternalMethod */
-        $app = (new self())->createApplication();
+        // checked before loading TestbenchApplicationFactory, whose trait would otherwise be a fatal error
+        if (!\trait_exists(CreatesApplication::class)) {
+            require_once __DIR__ . '/TestbenchMissingException.php';
+            throw new TestbenchMissingException(
+                'Found no bootstrap/app.php to boot Laravel from: to analyze a Laravel package, require'
+                . ' orchestra/testbench, which the plugin then boots instead',
+            );
+        }
+
+        require_once __DIR__ . '/TestbenchApplicationFactory.php';
+        $app = (new TestbenchApplicationFactory())->create();
 
         $this->retargetConfigPathAtProjectRoot($app);
 
@@ -463,7 +590,14 @@ final class ApplicationProvider
      */
     private function resolveProjectRoot(): ?string
     {
-        $envOverride = $this->readEnvOverride('APP_BASE_PATH') ?? $this->readEnvOverride('TESTBENCH_APP_BASE_PATH');
+        $envOverride = OperatorEnvironment::chosen($this->firstNonEmptyString(
+            $_ENV['APP_BASE_PATH'] ?? null,
+            $_SERVER['APP_BASE_PATH'] ?? null,
+            \getenv('APP_BASE_PATH'),
+            $_ENV['TESTBENCH_APP_BASE_PATH'] ?? null,
+            $_SERVER['TESTBENCH_APP_BASE_PATH'] ?? null,
+            \getenv('TESTBENCH_APP_BASE_PATH'),
+        ));
 
         if ($envOverride !== null) {
             return $envOverride;
@@ -479,7 +613,7 @@ final class ApplicationProvider
     }
 
     /**
-     * Read an environment variable across the three PHP surfaces.
+     * Return the first non-empty string among env candidates read across the three PHP surfaces.
      *
      * `$_ENV` alone is unreliable: the `variables_order` ini setting may omit `E`,
      * leaving `$_ENV` empty even when the value was passed to the process. CGI/FPM
@@ -487,11 +621,14 @@ final class ApplicationProvider
      * php ...` route through `getenv()`. Testbench's own helper reads only `$_ENV`,
      * which is the documented escape hatch but not the most portable one — we widen
      * the check so the override actually takes effect across runtime configurations.
+     *
+     * Callers pass literal superglobal keys: Psalm treats `$_SERVER` reads with a
+     * dynamic key as client input.
+     *
+     * @psalm-pure
      */
-    private function readEnvOverride(string $name): ?string
+    private function firstNonEmptyString(string|false|null ...$candidates): ?string
     {
-        $candidates = [$_ENV[$name] ?? null, $_SERVER[$name] ?? null, \getenv($name)];
-
         foreach ($candidates as $value) {
             if (\is_string($value) && $value !== '') {
                 return $value;
@@ -537,64 +674,5 @@ final class ApplicationProvider
     public static function getAppFullyQualifiedClassName(): string
     {
         return self::getApp()::class;
-    }
-
-    /**
-     * Overrides {@see \Orchestra\Testbench\Concerns\CreatesApplication::resolveApplicationBootstrappers}
-     * Resolve application bootstrapper.
-     */
-    protected function resolveApplicationBootstrappers(LaravelApplication $app): void
-    {
-        // we want to keep the default psalm exception handler, otherwise the Laravel one will always return exit codes
-        // of 0
-        //$app->make('Illuminate\Foundation\Bootstrap\HandleExceptions')->bootstrap($app);
-        $app->make(\Illuminate\Foundation\Bootstrap\RegisterFacades::class)->bootstrap($app);
-        $app->make(\Illuminate\Foundation\Bootstrap\SetRequestForConsole::class)->bootstrap($app);
-        $app->make(\Illuminate\Foundation\Bootstrap\RegisterProviders::class)->bootstrap($app);
-
-        $this->getEnvironmentSetUp($app);
-
-        $app->make(\Illuminate\Foundation\Bootstrap\BootProviders::class)->bootstrap($app);
-
-        foreach ($this->getPackageBootstrappers($app) as $bootstrap) {
-            /** @var \Illuminate\Foundation\Bootstrap\BootProviders $bootstrapper */
-            $bootstrapper = $app->make($bootstrap);
-            $bootstrapper->bootstrap($app);
-        }
-
-        $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-
-        /** @var \Illuminate\Routing\Router $router */
-        $router = $app['router'];
-        $router->getRoutes()->refreshNameLookups();
-
-        /**
-         * @psalm-suppress MissingClosureParamType
-         * @psalm-suppress UnusedClosureParam
-         */
-        $app->resolving('url', static function ($url, $app) use ($router): void {
-            $router->getRoutes()->refreshNameLookups();
-        });
-    }
-
-    protected function getEnvironmentSetUp(LaravelApplication $app): void
-    {
-        // Backfill app.key BEFORE testbench's BootProviders runs (called next in
-        // resolveApplicationBootstrappers) so any provider that reads config('app.key')
-        // during boot sees the dummy. doGetApp() also calls ensureAppKey() after the
-        // console bootstrap completes — that covers the bootstrap-file branch, which
-        // never enters this method. Single constant lives in ensureAppKey().
-        $this->ensureAppKey($app);
-
-        /** @var \Illuminate\Config\Repository $config */
-        $config = $app['config'];
-
-        // Register a token-driver guard so Auth::guard('api') narrows to TokenGuard in type tests.
-        // The testbench default auth.php only ships a 'web' (session) guard; without this the
-        // AuthConfigAnalyzer cannot resolve the driver and falls back to the stub's Guard interface.
-        $config->set('auth.guards.api', [
-            'driver' => 'token',
-            'provider' => 'users',
-        ]);
     }
 }

@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Harden the runner (Block all outbound calls except allowlist)
-        uses: step-security/harden-runner@e14015d583714f6e62063499dc959a02595150a1 # v2.21.1
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
         with:
           # No Actions cache hosts here on purpose: in block mode harden-runner resolves the cache
           # blob host itself and appends it. Listing it by hand would mean a broad
@@ -71,7 +71,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ env.PHP_VERSION }}
           coverage: none
@@ -87,18 +87,6 @@ jobs:
       # and the download cache has little left to save.
       - name: Install composer dependencies
         run: composer install -n --prefer-dist
-
-      # TEMPORARY: laravel/framework v13.32.0 added a `@phpstan-this-out` carrying a parameter
-      # conditional (Collection::prepend()). Psalm cannot parse that shape and dies with an
-      # uncaught TypeParseTreeException during its scan phase, before any issue is reported, so
-      # self-analysis cannot run at all. Held here rather than in composer.json so contributors
-      # installing locally still see the crash. Ahead of the cache restore on purpose: the cache
-      # key hashes composer.lock, which this step rewrites. Drop it once Psalm parses the tag.
-      # @see https://github.com/vimeo/psalm/issues/11958
-      - name: Hold laravel/framework below 13.32
-        run: >-
-          composer update --with="laravel/framework:>=13.3 <13.32" --with-all-dependencies
-          -n --prefer-dist
 
       # Restores the parsed statements and file/class-like storage for vendor, which is where
       # this job spends most of its time. Deliberately after the install: the key hashes
@@ -128,13 +116,21 @@ jobs:
       # The thread counts are read as shell variables rather than interpolated as
       # ${{ env.* }}: octoscan cannot tell a literal workflow-level env from an
       # attacker-reachable one and flags every ${{ env.* }} reaching a run: block.
+      #
+      # stdout is kept for the coverage check below, and the annotations still reach the runner
+      # through tee. `shell: bash` is load-bearing: it adds pipefail, which the default `bash -e`
+      # lacks, and without it a red Psalm run would exit with tee's status 0. stderr is kept too,
+      # for the slow-file check: Psalm's progress output, warnings included, goes there.
       - name: Run Psalm
+        shell: bash
         run: >-
           ./vendor/bin/psalm
           --threads="$PSALM_THREADS"
           --scan-threads="$PSALM_SCAN_THREADS"
           --output-format=github
           ${{ github.event_name == 'push' && '--shepherd' || '' }}
+          2> >(tee "$RUNNER_TEMP/psalm.err" >&2)
+          | tee "$RUNNER_TEMP/psalm.out"
 
       # Split from the restore rather than one combined actions/cache step: a combined step
       # skips its save on a key hit, so a snapshot whose key does not move never rolls forward.
@@ -158,3 +154,35 @@ jobs:
         with:
           path: ~/.cache/psalm
           key: ${{ steps.psalm-cache.outputs.cache-primary-key }}
+
+      # Psalm exits 0 at any coverage, so the 100% target (docs/contributing/type-coverage.md) is
+      # read off the summary line the run above already printed instead of a second Psalm run.
+      # That line says a bare "100" only when no expression is mixed; any other figure carries
+      # decimals. A missing line fails too, so a change to Psalm's output cannot silently disable
+      # the gate. Last on purpose: the cache snapshot is valid at any coverage, and a failure here
+      # must not skip the save above.
+      - name: Check type coverage
+        run: |
+          if grep -qxF 'Psalm was able to infer types for 100% of the codebase' "$RUNNER_TEMP/psalm.out"; then
+            exit 0
+          fi
+          actual=$(grep -m1 '^Psalm was .*infer types' "$RUNNER_TEMP/psalm.out" || echo 'no summary line')
+          printf '%s\n' "::error title=Type coverage below 100%::${actual}. Fix patterns: docs/contributing/type-coverage.md. To list the files with mixed expressions: composer psalm -- --no-progress --no-suggestions --stats 2>&1 | grep -E 'mixed\)' | grep -vE '\b0 mixed'"
+          exit 1
+
+      # Psalm warns when one file takes longer than longScanWarning (10s by default) in a
+      # multi-process run, and exits 0 anyway. Such a file is usually an exponential blowup
+      # in Psalm's analysis of one statement (vimeo/psalm#13603: ~45s for one negated in_array()),
+      # which every later run then pays for. The slowest file here takes under 2s locally, so the
+      # default leaves room for slower runners. Runs even after a red Psalm step; with a warm
+      # cache only changed files are analysed, which is where a new slow file comes from.
+      - name: Check for slow files
+        if: ${{ !cancelled() }}
+        run: |
+          [ -f "$RUNNER_TEMP/psalm.err" ] || exit 0
+          slow=$(grep -oE '[A-Za-z0-9_./-]+\.php is taking over [0-9.]+s to process' "$RUNNER_TEMP/psalm.err" || true)
+          [ -z "$slow" ] && exit 0
+          while IFS= read -r line; do
+            printf '%s\n' "::error file=${line%% *},title=Slow Psalm analysis::${line}. Find the statement with: vendor/bin/psalm --no-cache --threads=1 --debug-by-line ${line%% *}"
+          done <<< "$slow"
+          exit 1

@@ -6,6 +6,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent\Schema;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Database\Schema\Builder;
 use Illuminate\Support\Facades\Schema;
 use PhpParser;
 use PhpParser\NodeFinder;
@@ -82,6 +83,21 @@ final class SchemaAggregator
     public function addStatements(array $stmts): void
     {
         $nodeFinder = new NodeFinder();
+
+        // Psalm 6's name resolver skips arrow function signatures, so their param types carry no `resolvedName`
+        // (Psalm 7 resolves them). PhpParser's resolver adds it without replacing nodes, as a Name object where
+        // Psalm stores the class name string, so every attribute it wrote is turned back into Psalm's form.
+        if ($nodeFinder->findFirstInstanceOf($stmts, PhpParser\Node\Expr\ArrowFunction::class) instanceof \PhpParser\Node) {
+            (new PhpParser\NodeTraverser(new PhpParser\NodeVisitor\NameResolver(null, ['replaceNodes' => false])))->traverse($stmts);
+
+            foreach ($nodeFinder->findInstanceOf($stmts, PhpParser\Node\Name::class) as $name) {
+                /** @psalm-var PhpParser\Node\Name|string|null $resolved Psalm's string or PhpParser's Name */
+                $resolved = $name->getAttribute('resolvedName');
+                if ($resolved instanceof PhpParser\Node\Name) {
+                    $name->setAttribute('resolvedName', $resolved->toString());
+                }
+            }
+        }
 
         $classes = $nodeFinder->findInstanceOf($stmts, PhpParser\Node\Stmt\Class_::class);
 
@@ -289,7 +305,7 @@ final class SchemaAggregator
             return;
         }
 
-        $table_name = $this->resolveTableName($call->args[0]->value);
+        $table_name = $this->resolveStringArgument($call->args[0]->value);
         if ($table_name === null) {
             return;
         }
@@ -297,10 +313,9 @@ final class SchemaAggregator
         if (
             !isset($call->args[1])
             || !$call->args[1] instanceof PhpParser\Node\Arg
-            || !$call->args[1]->value instanceof PhpParser\Node\Expr\Closure
+            || !$this->isBlueprintCallback($call->args[1]->value)
             || \count($call->args[1]->value->params) < 1
-            || ($call->args[1]->value->params[0]->type instanceof PhpParser\Node\Name
-                && $call->args[1]->value->params[0]->type->getAttribute('resolvedName') !== Blueprint::class)
+            || $this->isForeignParamType($call->args[1]->value->params[0]->type)
         ) {
             return;
         }
@@ -314,7 +329,7 @@ final class SchemaAggregator
             $this->tables[$table_name] = new SchemaTable();
         }
 
-        $update_closure = $call->args[1]->value;
+        $callback = $call->args[1]->value;
 
         if (
             $call->args[1]->value->params[0]->var instanceof PhpParser\Node\Expr\Variable
@@ -322,8 +337,40 @@ final class SchemaAggregator
         ) {
             $call_arg_name = $call->args[1]->value->params[0]->var->name;
 
-            $this->processColumnUpdates($table_name, $call_arg_name, $update_closure->stmts);
+            $this->processColumnUpdates($table_name, $call_arg_name, $this->callbackStatements($callback));
         }
+    }
+
+    /**
+     * Blueprint callbacks are written as `function (Blueprint $table) {...}` or `fn (Blueprint $table) => ...`.
+     *
+     * @psalm-assert-if-true PhpParser\Node\Expr\Closure|PhpParser\Node\Expr\ArrowFunction $expr
+     * @psalm-pure
+     */
+    private function isBlueprintCallback(PhpParser\Node\Expr $expr): bool
+    {
+        return $expr instanceof PhpParser\Node\Expr\Closure || $expr instanceof PhpParser\Node\Expr\ArrowFunction;
+    }
+
+    /**
+     * True when the callback's parameter is typed as a class other than Blueprint.
+     */
+    private function isForeignParamType(?PhpParser\Node $type): bool
+    {
+        return $type instanceof PhpParser\Node\Name
+            && $type->getAttribute('resolvedName') !== Blueprint::class;
+    }
+
+    /**
+     * An arrow function body is a single expression, handled as a closure with one expression statement.
+     *
+     * @return array<array-key, PhpParser\Node\Stmt>
+     */
+    private function callbackStatements(PhpParser\Node\Expr\Closure|PhpParser\Node\Expr\ArrowFunction $callback): array
+    {
+        return $callback instanceof PhpParser\Node\Expr\ArrowFunction
+            ? [new PhpParser\Node\Stmt\Expression($callback->expr)]
+            : $callback->stmts;
     }
 
     private function dropTable(PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall $call): void
@@ -332,7 +379,7 @@ final class SchemaAggregator
             return;
         }
 
-        $table_name = $this->resolveTableName($call->args[0]->value);
+        $table_name = $this->resolveStringArgument($call->args[0]->value);
         if ($table_name === null) {
             return;
         }
@@ -353,7 +400,7 @@ final class SchemaAggregator
             return;
         }
 
-        $table_name = $this->resolveTableName($call->args[0]->value);
+        $table_name = $this->resolveStringArgument($call->args[0]->value);
         if ($table_name === null) {
             return;
         }
@@ -365,13 +412,17 @@ final class SchemaAggregator
         $table = $this->tables[$table_name];
         $columns_arg = $call->args[1]->value;
 
-        if ($columns_arg instanceof PhpParser\Node\Scalar\String_) {
-            $table->dropColumn($columns_arg->value);
-        } elseif ($columns_arg instanceof PhpParser\Node\Expr\Array_) {
+        if ($columns_arg instanceof PhpParser\Node\Expr\Array_) {
             foreach ($columns_arg->items as $item) {
-                if ($item !== null && $item->value instanceof PhpParser\Node\Scalar\String_) {
-                    $table->dropColumn($item->value->value);
+                $item_name = $item !== null ? $this->resolveStringArgument($item->value) : null;
+                if ($item_name !== null) {
+                    $table->dropColumn($item_name);
                 }
+            }
+        } else {
+            $column_name = $this->resolveStringArgument($columns_arg);
+            if ($column_name !== null) {
+                $table->dropColumn($column_name);
             }
         }
     }
@@ -386,8 +437,8 @@ final class SchemaAggregator
             return;
         }
 
-        $old_table_name = $this->resolveTableName($call->args[0]->value);
-        $new_table_name = $this->resolveTableName($call->args[1]->value);
+        $old_table_name = $this->resolveStringArgument($call->args[0]->value);
+        $new_table_name = $this->resolveStringArgument($call->args[1]->value);
         if ($old_table_name === null || $new_table_name === null) {
             return;
         }
@@ -505,7 +556,8 @@ final class SchemaAggregator
                         break;
 
                     case 'remembertoken':
-                        $table->setColumn(new SchemaColumn('remember_token', 'string', $nullable));
+                        // Blueprint::rememberToken() always chains ->nullable() internally.
+                        $table->setColumn(new SchemaColumn('remember_token', 'string', true));
                         break;
 
                     case 'dropremembertoken':
@@ -525,39 +577,64 @@ final class SchemaAggregator
                 continue; // foreach
             }
 
+            // foreignIdFor()/foreignUuidFor()/foreignUlidFor() with class reference: $table->foreignIdFor(User::class).
+            // Handled before name resolution because `User::class` is a class constant fetch that would
+            // otherwise resolve to the FQCN string and be mistaken for a column name.
+            // foreignUuidFor()/foreignUlidFor() take only a model (class name or instance), never a column name
+            // first, so any other first argument must register nothing instead of a bogus column.
+            $is_always_string_foreign_for = $first_method_name_lc === 'foreignuuidfor'
+                || $first_method_name_lc === 'foreignulidfor';
+
+            if (
+                $is_always_string_foreign_for
+                || (
+                    $first_arg instanceof PhpParser\Node\Expr\ClassConstFetch
+                    && $first_method_name_lc === 'foreignidfor'
+                )
+            ) {
+                $column = $this->resolveForeignKeyColumn(
+                    $first_arg,
+                    $second_arg,
+                    $nullable,
+                    $default,
+                    always_string: $is_always_string_foreign_for,
+                );
+                if ($column instanceof SchemaColumn) {
+                    $table->setColumn($column);
+                }
+
+                continue;
+            }
+
             if ($first_method_call->args === []) {
                 if (\array_key_exists($first_method_name_lc, self::METHODS_HAVE_DEFAULT_COLUMN_NAME)) {
                     $column_name = self::METHODS_HAVE_DEFAULT_COLUMN_NAME[$first_method_name_lc];
                 } else {
                     continue; // unknown type [method call without args] :/
                 }
-            } elseif ($first_arg instanceof PhpParser\Node\Scalar\String_) {
-                $column_name = $first_arg->value;
             } elseif ($first_arg instanceof PhpParser\Node\Expr\Array_) {
                 // Handle dropColumn/removeColumn with array argument: $table->dropColumn(['col1', 'col2'])
                 if (\in_array($first_method_name_lc, ['dropcolumn', 'removecolumn'], true)) {
                     foreach ($first_arg->items as $item) {
-                        if ($item !== null && $item->value instanceof PhpParser\Node\Scalar\String_) {
-                            $table->dropColumn($item->value->value);
+                        $item_name = $item !== null ? $this->resolveStringArgument($item->value) : null;
+
+                        if ($item_name !== null) {
+                            $table->dropColumn($item_name);
                         }
                     }
-
-                    continue;
                 }
 
                 continue;
             } else {
-                // foreignIdFor() with class reference: $table->foreignIdFor(User::class)
-                if ($first_method_name_lc === 'foreignidfor') {
-                    $column = $this->resolveForeignIdForColumn($first_arg, $second_arg, $nullable, $default);
-                    if ($column instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumn) {
-                        $table->setColumn($column);
-                    }
+                $resolved_column_name = $first_arg instanceof PhpParser\Node\Expr
+                    ? $this->resolveStringArgument($first_arg)
+                    : null;
 
-                    continue;
+                if ($resolved_column_name === null) {
+                    continue; // unknown type [method call with unknown argument type] :/
                 }
 
-                continue; // unknown type [method call with unknown argument type] :/
+                $column_name = $resolved_column_name;
             }
 
             $second_arg_array = null;
@@ -576,10 +653,17 @@ final class SchemaAggregator
             if (
                 $first_method_name_lc === 'addcolumn'
                 && $first_arg instanceof PhpParser\Node\Scalar\String_
-                && $second_arg instanceof PhpParser\Node\Scalar\String_
+                && $second_arg instanceof PhpParser\Node\Expr
             ) {
+                $added_column_name = $this->resolveStringArgument($second_arg);
+
+                // An unresolvable name must not fall through: the type string would be registered as the column name.
+                if ($added_column_name === null) {
+                    continue;
+                }
+
                 $first_method_name_lc = \strtolower($first_arg->value);
-                $column_name = $second_arg->value;
+                $column_name = $added_column_name;
                 $second_arg = null;
                 $second_arg_array = null;
             }
@@ -686,19 +770,33 @@ final class SchemaAggregator
                 case 'dropsoftdeletesdatetime':
                 case 'dropsoftdeletes':
                 case 'dropifexists':
-                case 'dropcolumn':
                 case 'drop':
                     $table->dropColumn($column_name);
                     break;
 
+                case 'dropcolumn':
+                    // Blueprint::dropColumn() reads func_get_args(), so every string argument is dropped.
+                    foreach ($first_method_call->args as $drop_arg) {
+                        $drop_name = $drop_arg instanceof PhpParser\Node\Arg
+                            ? $this->resolveStringArgument($drop_arg->value)
+                            : null;
+
+                        if ($drop_name !== null) {
+                            $table->dropColumn($drop_name);
+                        }
+                    }
+
+                    break;
+
                 case 'after':
                     if (
-                        $second_arg instanceof PhpParser\Node\Expr\Closure
+                        $second_arg !== null
+                        && $this->isBlueprintCallback($second_arg)
                         && \count($second_arg->params) >= 1
                         && $second_arg->params[0]->var instanceof PhpParser\Node\Expr\Variable
                         && \is_string($second_arg->params[0]->var->name)
                     ) {
-                        $this->processColumnUpdates($table_name, $second_arg->params[0]->var->name, $second_arg->stmts);
+                        $this->processColumnUpdates($table_name, $second_arg->params[0]->var->name, $this->callbackStatements($second_arg));
                     }
 
                     break;
@@ -720,6 +818,7 @@ final class SchemaAggregator
                 case 'index':
                 case 'foreign':
                 case 'dropspatialindex':
+                case 'dropvectorindex':
                     // Table-level property methods — these don't create columns.
                     // Without this, $table->engine('InnoDB') would register 'InnoDB' as a column.
                 case 'engine':
@@ -738,15 +837,26 @@ final class SchemaAggregator
                     break;
 
                 case 'numericmorphs':
-                case 'morphs': // @todo support UUID and ULID types
                     $table->setColumn(new SchemaColumn($column_name . '_type', 'string', $nullable));
                     $table->setColumn(new SchemaColumn($column_name . '_id', 'int', $nullable, unsigned: true));
                     break;
 
                 case 'nullablenumericmorphs':
-                case 'nullablemorphs': // @todo support UUID and ULID types
                     $table->setColumn(new SchemaColumn($column_name . '_type', 'string', true));
                     $table->setColumn(new SchemaColumn($column_name . '_id', 'int', true, unsigned: true));
+                    break;
+
+                case 'morphs':
+                case 'nullablemorphs':
+                    // Blueprint::morphs() branches on the key type a service provider set via
+                    // Schema::morphUsingUuids()/morphUsingUlids(); the booted app has already run it.
+                    $morph_nullable = $nullable || $first_method_name_lc === 'nullablemorphs';
+                    $table->setColumn(new SchemaColumn($column_name . '_type', 'string', $morph_nullable));
+                    $table->setColumn(
+                        Builder::$defaultMorphKeyType === 'int'
+                            ? new SchemaColumn($column_name . '_id', 'int', $morph_nullable, unsigned: true)
+                            : new SchemaColumn($column_name . '_id', 'string', $morph_nullable),
+                    );
                     break;
 
                 case 'uuidmorphs':
@@ -778,8 +888,12 @@ final class SchemaAggregator
                     break;
 
                 case 'renamecolumn':
-                    if ($second_arg instanceof PhpParser\Node\Scalar\String_) {
-                        $table->renameColumn($column_name, $second_arg->value);
+                    $new_column_name = $second_arg instanceof PhpParser\Node\Expr
+                        ? $this->resolveStringArgument($second_arg)
+                        : null;
+
+                    if ($new_column_name !== null) {
+                        $table->renameColumn($column_name, $new_column_name);
                     }
 
                     break;
@@ -871,7 +985,7 @@ final class SchemaAggregator
 
         // Fall back to subclass check for custom Schema facades.
         // is_a() with allow_string=true may trigger autoloading, which is acceptable
-        // here — same pattern as resolveForeignIdForColumn() using reflection.
+        // here — same pattern as resolveForeignKeyColumn() using reflection.
         try {
             return \is_a($class_name, Schema::class, true);
         } catch (\Exception) {
@@ -882,11 +996,16 @@ final class SchemaAggregator
         }
     }
 
+    private function isNullLiteral(PhpParser\Node\Expr $expr): bool
+    {
+        return $expr instanceof PhpParser\Node\Expr\ConstFetch && $expr->name->toLowerString() === 'null';
+    }
+
     /**
-     * Resolve a table name from a call argument expression.
+     * Resolve a table or column name from a call argument expression.
      * Supports string literals ('users') and class constant fetches (User::TABLE).
      */
-    private function resolveTableName(PhpParser\Node\Expr $expr): ?string
+    private function resolveStringArgument(PhpParser\Node\Expr $expr): ?string
     {
         if ($expr instanceof PhpParser\Node\Scalar\String_) {
             return $expr->value;
@@ -905,7 +1024,7 @@ final class SchemaAggregator
      *
      * Uses constant() which requires the class to be autoloadable — acceptable here
      * because the Laravel app is booted via Testbench before schema aggregation runs.
-     * Same autoloading pattern as resolveForeignIdForColumn() which uses reflection.
+     * Same autoloading pattern as resolveForeignKeyColumn() which uses reflection.
      */
     private function resolveClassConstantString(PhpParser\Node\Expr\ClassConstFetch $node): ?string
     {
@@ -980,18 +1099,21 @@ final class SchemaAggregator
     }
 
     /**
-     * Resolve a SchemaColumn for foreignIdFor() when called with a class reference.
+     * Resolve a SchemaColumn for foreignIdFor()/foreignUuidFor()/foreignUlidFor() when called
+     * with a class reference.
      *
      * foreignIdFor(User::class) resolves to 'user_id' (based on model's foreign key convention).
-     * The column type is determined by looking up the referenced model's primary key in the
-     * already-parsed schema: if the PK is a string (e.g., uuid/ulid), the FK column is also
-     * a string; otherwise it defaults to unsigned int.
+     * For foreignIdFor() the column type is determined by looking up the referenced model's primary
+     * key in the already-parsed schema: if the PK is a string (e.g., uuid/ulid), the FK column is
+     * also a string; otherwise it defaults to unsigned int. foreignUuidFor()/foreignUlidFor() pass
+     * $always_string and always produce a string column.
      */
-    private function resolveForeignIdForColumn(
+    private function resolveForeignKeyColumn(
         ?PhpParser\Node\Expr $first_arg,
         ?PhpParser\Node\Expr $second_arg,
         bool $nullable,
         ?SchemaColumnDefault $default,
+        bool $always_string = false,
     ): ?SchemaColumn {
         if (!$first_arg instanceof PhpParser\Node\Expr\ClassConstFetch) {
             return null;
@@ -1028,10 +1150,23 @@ final class SchemaAggregator
             return null;
         }
 
-        // Resolve column name: custom override from second arg, or model's foreign key convention
-        $column_name = $second_arg instanceof PhpParser\Node\Scalar\String_
-            ? $second_arg->value
-            : $instance->getForeignKey();
+        // Column name: omitted (or literal null) uses the model's foreign key convention. An explicit
+        // argument that can't be resolved statically (self::X, variable, call) names an unknown column,
+        // so register nothing rather than overwrite the conventional column with the wrong type.
+        if (!$second_arg instanceof \PhpParser\Node\Expr || $this->isNullLiteral($second_arg)) {
+            $column_name = $instance->getForeignKey();
+        } else {
+            $column_name = $this->resolveStringArgument($second_arg);
+
+            if ($column_name === null || $column_name === '') {
+                return null;
+            }
+        }
+
+        // foreignUuidFor()/foreignUlidFor() always create a string column, whatever the PK type.
+        if ($always_string) {
+            return new SchemaColumn($column_name, 'string', $nullable, default: $default);
+        }
 
         // Resolve type from the referenced model's primary key in the parsed schema.
         // If the PK column is a string (uuid, ulid, etc.), the FK should also be string.

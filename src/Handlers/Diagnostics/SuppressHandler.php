@@ -19,6 +19,12 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
 {
     /** @var array<string, list<string>> */
     private const CLASS_LEVEL_BY_PARENT_CLASS = [
+        // Livewire components are never constructed with arguments: typed properties are set in
+        // mount() or restored from the snapshot. Volt components extend Livewire\Component, so this
+        // entry covers them too. See psalm/psalm-plugin-laravel#2161.
+        'MissingConstructor' => [
+            'Livewire\Component',
+        ],
         'PropertyNotSetInConstructor' => [
             'Illuminate\Console\Command',
             'Illuminate\Foundation\Http\FormRequest',
@@ -209,7 +215,7 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
             // are themselves only invoked by Laravel through reflection (router, container),
             // so Psalm marks them unreachable from any visible entry point — and `new MyMail()`
             // sitting inside them inherits that unreachability, leaving `__construct` reported
-            // as `PossiblyUnusedMethod`. Verified against IxDF's real codebase. The visibility
+            // as `PossiblyUnusedMethod`. Verified against a real-world app. The visibility
             // filter in `suppressFrameworkHookMethod()` keeps non-public constructors flagged
             // (a `protected __construct` would fail at `new` from outside the class anyway).
             //

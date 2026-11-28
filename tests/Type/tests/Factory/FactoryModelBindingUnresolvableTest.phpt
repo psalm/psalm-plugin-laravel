@@ -8,8 +8,7 @@ namespace Database\Factories {
      * No-match: no `$model`, and the shortname (`Phantom`) maps to no scanned
      * Model. The handler resolves nothing and injects nothing — it never
      * guesses a wrong binding. The chain falls back to base `Model` without
-     * crashing (`MissingTemplateParam` is already suppressed for bare factory
-     * subclasses by SuppressHandler, so no error surfaces either).
+     * crashing, and Psalm reports the omitted `TModel` (it has no default).
      */
     final class PhantomFactory extends Factory
     {

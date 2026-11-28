@@ -8,12 +8,14 @@ use Illuminate\Foundation\Application;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Config\PluginConfig;
+use Psalm\LaravelPlugin\Config\PluginOverrides;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistryBuilder;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaStateProvider;
 use Psalm\LaravelPlugin\Internal\ExperimentalIssuePolicy;
 use Psalm\LaravelPlugin\Internal\InternalErrorReporter;
 use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
+use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
 use Psalm\LaravelPlugin\Stubs\AliasStubProvider;
 use Psalm\LaravelPlugin\Stubs\CarbonStubProvider;
@@ -32,11 +34,15 @@ final class Plugin implements PluginEntryPointInterface
     #[\Override]
     public function __invoke(RegistrationInterface $registration, ?\SimpleXMLElement $config = null): void
     {
-        $pluginConfig = PluginConfig::fromXml($config);
+        $pluginConfig = PluginConfig::fromXml($config, PluginOverrides::parse((string) \getenv(PluginOverrides::ENV_VAR)));
         require_once __DIR__ . '/Internal/DefaultIssueLevels.php';
         require_once __DIR__ . '/Internal/ExperimentalIssuePolicy.php';
         require_once __DIR__ . '/Issues/UnknownModelAttribute.php';
         require_once __DIR__ . '/Issues/UndefinedModelRelation.php';
+        require_once __DIR__ . '/Issues/BladeCompileError.php';
+        require_once __DIR__ . '/Issues/MissingViewData.php';
+        require_once __DIR__ . '/Issues/InvalidViewData.php';
+        require_once __DIR__ . '/Issues/UnusedViewData.php';
         ExperimentalIssuePolicy::apply($pluginConfig->experimental);
 
         // Third gated laravel/ai call site, alongside the stubs and the handler.
@@ -48,6 +54,10 @@ final class Plugin implements PluginEntryPointInterface
         }
 
         $output = $this->getProgress($registration);
+        foreach ($pluginConfig->deprecations as $deprecation) {
+            PluginWarning::emit($output, $deprecation);
+        }
+
         $this->loadInitializationHandlers();
         $this->resetInvocationState();
 
@@ -88,8 +98,9 @@ final class Plugin implements PluginEntryPointInterface
             // (finder fallback) and the always-on view() narrowing both need it.
             $viewFactory = $this->resolveViewFactory(ApplicationProvider::getApp(), $output);
 
+            // Blade never boots on this branch (see below), so its view-data checks have nothing to feed.
             if ($pluginConfig->findMissingViews) {
-                $this->initMissingViewHandler($output, $viewFactory);
+                $this->initMissingViewHandler(ApplicationProvider::getApp(), $output, $viewFactory, $pluginConfig->findMissingViews);
             }
 
             if ($pluginConfig->findUnconfiguredFilesystemDisks) {
@@ -100,10 +111,41 @@ final class Plugin implements PluginEntryPointInterface
             // of whether findMissingViews is enabled (same split as translations above).
             $this->initViewFactoryHandler($viewFactory);
 
+            // The `psalm-laravel blade:annotate` codemod, and the only thing that lets this plugin
+            // write to the source tree. Absent for every ordinary psalm run (#1524).
+            $annotate = Blade\Annotate\AnnotateRequest::fromEnvironment();
+
+            if ($annotate instanceof Blade\Annotate\AnnotateRequest) {
+                // The codemod reads call-site types only. Psalm 7 builds the taint graph by default,
+                // and here nothing reports it, so dropping it saves analysis time and memory. The
+                // graph exists already (taint is set up before plugins load); taint handlers bail
+                // without it.
+                ProjectAnalyzer::getInstance()->getCodebase()->taint_flow_graph = null;
+            }
+
+            // Blade template analysis runs on Psalm 7 only: its shadow pipeline needs
+            // `Codebase::addReportableFiles()` and its taint bridge Psalm 7's keyed taint stores, and
+            // neither exists on Psalm 6. On this branch `<blade />`, `--blade` and `blade:annotate` are
+            // accepted and ignored with one warning; the 4.x line has the feature.
+            $bladeActive = false;
+
+            if ($pluginConfig->bladeEnabled || $annotate instanceof Blade\Annotate\AnnotateRequest) {
+                $message = 'Laravel plugin: Blade template analysis requires psalm/plugin-laravel 4.x (Psalm 7); it is ignored on 3.x.';
+                $output->warning($message . "\n");
+                $annotate?->publishError($message);
+            }
+
             $this->initNoEnvOutsideConfigHandler($pluginConfig, $output);
 
-            $this->registerHandlers($registration, $pluginConfig);
+            $this->registerHandlers($registration, $pluginConfig, $bladeActive, $annotate);
             $this->registerStubs($registration, $pluginConfig, $output);
+
+            // @todo-by https://github.com/vimeo/psalm/pull/12313 only the 6.x PR exists; once it lands, check whether the bound-class queue can move back into registerStubs()
+            // Last: make()ing every binding runs provider and binding closures, so it must follow every other
+            // init step, and it stays outside registerStubs() so the classes are queued as ordinary vendor scans.
+            if ($registration instanceof \Psalm\PluginRegistrationSocket) {
+                Handlers\Application\ContainerResolver::queueBoundClassesForScanning($registration->codebase);
+            }
         } catch (\Throwable $throwable) {
             InternalErrorReporter::report($throwable, $output, $pluginConfig);
         }
@@ -143,6 +185,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Handlers/References/IndirectMethodReferenceHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/RelationMethodParser.php';
         require_once __DIR__ . '/Handlers/Eloquent/Schema/SchemaStateProvider.php';
+        require_once __DIR__ . '/Handlers/Eloquent/Support/FactoryCount.php';
         require_once __DIR__ . '/Handlers/Eloquent/Support/RelationResolver.php';
         require_once __DIR__ . '/Handlers/Facades/AppFacadeRegistrationHandler.php';
         require_once __DIR__ . '/Handlers/Facades/DateFacadeHandler.php';
@@ -177,6 +220,7 @@ final class Plugin implements PluginEntryPointInterface
         Handlers\Application\ContainerResolver::reset();
         Handlers\Auth\AuthConfigAnalyzer::reset();
         Handlers\Auth\GuardClassResolver::reset();
+        Handlers\Auth\RequestHandler::reset();
         Handlers\Config\ConfigKeyResolver::reset();
         Handlers\Console\CommandDefinitionAnalyzer::reset();
         Handlers\Eloquent\CustomBuilderMethodHandler::reset();
@@ -190,12 +234,15 @@ final class Plugin implements PluginEntryPointInterface
         Handlers\Eloquent\ModelPropertyHandler::reset();
         Handlers\Eloquent\ModelRelationReturnTypeHandler::reset();
         Handlers\Eloquent\ModelRelationshipPropertyHandler::reset();
+        Handlers\Eloquent\RelationCallbackParamsHandler::reset();
         Handlers\Eloquent\ModelRegistrationHandler::reset();
         Handlers\References\IndirectMethodReferenceHandler::reset();
         Handlers\Eloquent\RelationMethodParser::reset();
+        Handlers\Eloquent\Support\FactoryCount::reset();
         Handlers\Eloquent\Support\RelationResolver::reset();
         SchemaStateProvider::reset();
         Handlers\Facades\AppFacadeRegistrationHandler::reset();
+        AliasStubProvider::reset();
         Handlers\Facades\DateFacadeHandler::reset();
         Handlers\Facades\FacadeMethodHandler::reset();
         Handlers\Helpers\NowTodayHandler::reset();
@@ -210,7 +257,18 @@ final class Plugin implements PluginEntryPointInterface
         Handlers\Validation\FormRequestPropertyHandler::reset();
         Handlers\Validation\ValidationRuleAnalyzer::reset();
         Handlers\Views\MissingViewHandler::reset();
+        Handlers\Views\ViewContractHandler::reset();
+        Internal\PathCaseCanonicalizer::reset();
         Internal\ProxyMethodReturnTypeProvider::reset();
+        Blade\Annotate\AnnotationCollector::reset();
+        Blade\Annotate\AnnotationWriter::reset();
+        Blade\BladeIssueRemapHandler::reset();
+        Blade\ContractRegistry::reset();
+        Blade\ComponentViewRegistry::reset();
+        Blade\RuntimeHelperVisibility::reset();
+        Blade\CompileFailureReporter::reset();
+        Blade\ShadowRegistry::reset();
+        Blade\ViewReferenceRegistry::reset();
     }
 
     private function registerStubs(
@@ -234,15 +292,15 @@ final class Plugin implements PluginEntryPointInterface
 
         $carbonStubs = CarbonStubProvider::register($registration, $output);
 
-        // The alias stub stays out: its classes exist only as runtime class_alias() targets, and
-        // queueing them would let Psalm's reflection fallback autoload the alias.
+        // The alias stub stays out: it declares no classes, only class_alias() lines, and queueing
+        // its alias names would let Psalm's reflection fallback autoload the alias.
         $this->queueStubbedClassesForScanning($registration, [...$stubs, ...$carbonStubs]);
     }
 
+    // @todo-by https://github.com/vimeo/psalm/issues/12075 remove queueStubbedClassesForScanning(), Psalm then merges stubs order-independently
     /**
-     * Workaround for #1616 / vimeo/psalm#12075 (reproduces on Psalm 6 and 7); remove once Psalm
-     * merges stubs order-independently. Scanning a stub records it as the file of every class it
-     * declares, after which Scanner::queueClassLikeForScanning() never queues the class's vendor
+     * Workaround for #1616 (reproduces on Psalm 6 and 7). Scanning a stub records it as the file of
+     * every class it declares, after which Scanner::queueClassLikeForScanning() never queues the class's vendor
      * file. A stubbed class that nothing queues during the main scan (e.g. reached only through
      * `app('events')` narrowing) then holds only its stubbed members, and with `__call` every
      * other method silently resolves to `mixed`.
@@ -270,9 +328,9 @@ final class Plugin implements PluginEntryPointInterface
      * Stubs for optional first/third-party AI packages. Each entry guards on
      * Composer's runtime metadata so absent packages contribute zero stubs and
      * we avoid triggering the project autoloader for a class lookup. The
-     * version constraint additionally protects against a future major bump
-     * (e.g. laravel/ai 1.0) silently loading stubs that reference removed or
-     * renamed classes.
+     * version constraint additionally keeps the stubs off a laravel/ai release
+     * whose declarations they no longer match (see
+     * LaravelAiIntegration::CONSTRAINT).
      *
      * @return list<string>
      */
@@ -291,8 +349,8 @@ final class Plugin implements PluginEntryPointInterface
      * Single gate for every laravel/ai call site (stubs, LlmOutputTaintHandler,
      * PromptInjectionIssuePolicy). They must move in lockstep: a stub loaded
      * without its handler, or an issue policy applied without the stubs that
-     * feed it, is a silent half-integration. The version range has no ceiling
-     * below 1.0 because disabling coverage on every minor is worse than the
+     * feed it, is a silent half-integration. The range has no ceiling below the
+     * next major, because disabling coverage on every minor is worse than the
      * rare drift FP that bin/ci/check-laravel-ai-stub-parity.php catches.
      */
     private function laravelAiIntegrationEnabled(): bool
@@ -300,9 +358,18 @@ final class Plugin implements PluginEntryPointInterface
         return LaravelAiIntegration::isEnabled();
     }
 
-    private function registerHandlers(RegistrationInterface $registration, PluginConfig $pluginConfig): void
-    {
-        // Global stop-gap for vimeo/psalm#11923 (named-argument taint mis-attribution).
+    /**
+     * @param bool $bladeActive whether {@see self::initBladeAnalysis()} actually put shadows into the analysis
+     * @param Blade\Annotate\AnnotateRequest|null $annotate the annotate codemod's control file, null for an ordinary run
+     */
+    private function registerHandlers(
+        RegistrationInterface $registration,
+        PluginConfig $pluginConfig,
+        bool $bladeActive,
+        ?Blade\Annotate\AnnotateRequest $annotate,
+    ): void {
+        // Global stop-gap for vimeo/psalm#11923 (named-argument taint mis-attribution; Psalm 7 keys named
+        // arguments by the declared parameter and needs only the variadic-capture strip, Psalm 6 does not).
         // Not domain-specific like the other taint handlers below, so it is registered
         // first rather than filed under any one Laravel feature directory.
         require_once __DIR__ . '/Handlers/Taint/NamedArgumentTaintHandler.php';
@@ -314,6 +381,8 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Application\OffsetHandler::class);
         require_once __DIR__ . '/Handlers/Application/ContractMethodBridgeHandler.php';
         $registration->registerHooksFromClass(Handlers\Application\ContractMethodBridgeHandler::class);
+        require_once __DIR__ . '/Handlers/Application/BootstrapAppIncludeHandler.php';
+        $registration->registerHooksFromClass(Handlers\Application\BootstrapAppIncludeHandler::class);
 
         require_once __DIR__ . '/Handlers/Auth/AuthMethodHandler.php';
         $registration->registerHooksFromClass(Handlers\Auth\AuthMethodHandler::class);
@@ -342,18 +411,22 @@ final class Plugin implements PluginEntryPointInterface
         // Model property handlers are registered dynamically by ModelRegistrationHandler
         // after Psalm populates its codebase (AfterCodebasePopulated event).
         require_once __DIR__ . '/Handlers/Eloquent/CastContractUserDefinedHandler.php';
+        require_once __DIR__ . '/Handlers/Magic/RedeclaredClassSealHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelRegistrationHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/CustomCollectionHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelRelationshipPropertyHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelFactoryTypeProvider.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelFactoryMethodTypeProvider.php';
         require_once __DIR__ . '/Handlers/Eloquent/FactoryCountTypeProvider.php';
+        require_once __DIR__ . '/Handlers/Eloquent/FactoryUserMethodCountProvider.php';
+        require_once __DIR__ . '/Handlers/Eloquent/FactoryRelationMethodProvider.php';
         require_once __DIR__ . '/Handlers/Eloquent/FactoryModelBindingHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelPropertyAccessorHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelAttributeSubsetHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelToArrayShapeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderSubclassQueryMixinHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderNativeStaticReturnTypeHandler.php';
+        require_once __DIR__ . '/Handlers/Eloquent/BuilderFluentReturnHandler.php';
         // ModelPropertyHandler is loaded unconditionally because BuilderAggregateHandler
         // calls ModelPropertyHandler::resolveColumnType() to narrow aggregate returns
         // even when migrations are disabled (the @property branch still applies).
@@ -364,6 +437,7 @@ final class Plugin implements PluginEntryPointInterface
         }
 
         $registration->registerHooksFromClass(Handlers\Eloquent\CastContractUserDefinedHandler::class);
+        $registration->registerHooksFromClass(Handlers\Magic\RedeclaredClassSealHandler::class);
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRegistrationHandler::class);
         // Laravel's container and Eloquent relationship dispatch are invisible to Psalm's syntax
         // walker. Register this after ModelRegistrationHandler so relation metadata is complete
@@ -378,6 +452,17 @@ final class Plugin implements PluginEntryPointInterface
 
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderSubclassQueryMixinHandler::class);
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderNativeStaticReturnTypeHandler::class);
+        // Types `Model::freshTimestamp()` (`Date::now()` at runtime) as the app's configured date class.
+        require_once __DIR__ . '/Handlers/Eloquent/FreshTimestampHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\FreshTimestampHandler::class);
+        $registration->registerHooksFromClass(Handlers\Eloquent\BuilderFluentReturnHandler::class);
+        // Types the closure-literal callback of whereHas()/has()/withWhereHas()/whereHasMorph()/... per call site.
+        require_once __DIR__ . '/Handlers/Eloquent/RelationCallbackParamsHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\RelationCallbackParamsHandler::class);
+        // Adds `withPivot()` columns to the BelongsToMany / MorphToMany pivot slot (#1944).
+        require_once __DIR__ . '/Handlers/Eloquent/Support/PivotColumnResolver.php';
+        require_once __DIR__ . '/Handlers/Eloquent/BelongsToManyWithPivotHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\BelongsToManyWithPivotHandler::class);
         // Strips the `sql` taint from a where-family `$column` argument when it is a keyed-MAP
         // (`where(['col' => $v])` binds each value — #734/#733 false positive), scoped to the exact
         // argument nodes recorded by its Before-expression hook. See the handler docblock.
@@ -387,8 +472,14 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Eloquent\FactoryCountTypeProvider::class);
         // Injects `@extends Factory<TModel>` on bare factory subclasses that follow Laravel's
         // naming convention but omit the docblock — binds TModel so create()/make() resolve the
-        // concrete model (and silences `MissingTemplateParam` on Psalm 6). See #780.
+        // concrete model (and silences the `MissingTemplateParam` for the omitted TModel). See #780.
         $registration->registerHooksFromClass(Handlers\Eloquent\FactoryModelBindingHandler::class);
+        // Registers the user-method count provider on every class the binding handler synthesized a `TCount` for,
+        // so it MUST be registered after it: AfterCodebasePopulated handlers run in registration order.
+        $registration->registerHooksFromClass(Handlers\Eloquent\FactoryUserMethodCountProvider::class);
+        // Serves `has{Relation}()` / `for{Relation}()` (Factory::__call) on `Factory` and, per class, on every
+        // user factory subclass (providers dispatch on the receiver's exact class). See #2215.
+        $registration->registerHooksFromClass(Handlers\Eloquent\FactoryRelationMethodProvider::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
         // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
@@ -482,9 +573,6 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Handlers/Support/ConditionableCallbackParamsHandler.php';
         $registration->registerHooksFromClass(Handlers\Support\ConditionableCallbackParamsHandler::class);
 
-        require_once __DIR__ . '/Handlers/Support/TappableTapHandler.php';
-        $registration->registerHooksFromClass(Handlers\Support\TappableTapHandler::class);
-
         require_once __DIR__ . '/Handlers/Support/ArrPluckHandler.php';
         $registration->registerHooksFromClass(Handlers\Support\ArrPluckHandler::class);
         require_once __DIR__ . '/Handlers/Support/ArrGetHandler.php';
@@ -492,8 +580,6 @@ final class Plugin implements PluginEntryPointInterface
 
         require_once __DIR__ . '/Handlers/Console/CommandArgumentHandler.php';
         $registration->registerHooksFromClass(Handlers\Console\CommandArgumentHandler::class);
-        require_once __DIR__ . '/Handlers/Console/ConsoleClosureScopeHandler.php';
-        $registration->registerHooksFromClass(Handlers\Console\ConsoleClosureScopeHandler::class);
 
         require_once __DIR__ . '/Handlers/Validation/ValidatedTypeHandler.php';
         $registration->registerHooksFromClass(Handlers\Validation\ValidatedTypeHandler::class);
@@ -619,9 +705,8 @@ final class Plugin implements PluginEntryPointInterface
 
             // Exempts prompt()/stream() call sites whose receiver declares a middleware
             // stack containing a guard that annotates `@psalm-taint-escape llm_prompt` on
-            // whichever method Illuminate's Pipeline dispatches to it (__invoke for an
-            // object entry that has one, handle otherwise). Emission-time only, never a
-            // graph write.
+            // its handle() method (the only one laravel/ai 1.x dispatches). Emission-time
+            // only, never a graph write.
             require_once __DIR__ . '/Handlers/Ai/PromptGuardTaintHandler.php';
             $registration->registerHooksFromClass(Handlers\Ai\PromptGuardTaintHandler::class);
         }
@@ -747,6 +832,87 @@ final class Plugin implements PluginEntryPointInterface
         // registration order. Enabled by default; silence via the issueHandlers config.
         require_once __DIR__ . '/Handlers/Rules/UnresolvableAppendedModelAttributeHandler.php';
         $registration->registerHooksFromClass(Handlers\Rules\UnresolvableAppendedModelAttributeHandler::class);
+
+        // Drops the `expects never` argument issues of read-only lookups on an empty collection (#1814).
+        // Registered BEFORE the Blade remap on purpose: Psalm's dispatcher stops at the first handler
+        // that returns a bool, so a drop here spares the remap the cost of rebuilding the issue.
+        require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
+        $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
+
+        // Reports the templates the compiler threw on. Registered only when the boot recorded a failure,
+        // which can happen when it activated nothing (every template failed), so not behind $bladeActive.
+        if (Blade\CompileFailureReporter::hasFailures()) {
+            require_once __DIR__ . '/Blade/CompileFailureReporter.php';
+            $registration->registerHooksFromClass(Blade\CompileFailureReporter::class);
+        }
+
+        // Moves issues found in a compiled Blade shadow onto the `.blade.php` line they came from;
+        // nothing the shadow analysis finds is visible without it. Registered LAST of the
+        // BeforeAddIssue handlers on purpose: Psalm's dispatcher stops at the first handler that
+        // returns a bool, so the taint exemptions above get to drop an issue before the remap pays
+        // to rebuild it. Only meaningful when templates were compiled, hence the same gate as
+        // initBladeAnalysis() — without an active boot the shadow registry is empty and every issue
+        // would take the (cheap, but pointless) miss path. RuntimeHelperVisibility shares the gate
+        // for the same reason — with no compiled templates there are no shadows to patch — and its
+        // init() already ran in initBladeAnalysis(), where the boot's own capture is in scope.
+        if ($bladeActive) {
+            require_once __DIR__ . '/Blade/BladeIssueRemapHandler.php';
+            $registration->registerHooksFromClass(Blade\BladeIssueRemapHandler::class);
+            require_once __DIR__ . '/Blade/RuntimeHelperVisibility.php';
+            $registration->registerHooksFromClass(Blade\RuntimeHelperVisibility::class);
+            // Types a class component's own view from its class (#1804). Needs the boot's shadow and
+            // tag facts, hence the same gate.
+            require_once __DIR__ . '/Blade/ComponentViewSeedHandler.php';
+            $registration->registerHooksFromClass(Blade\ComponentViewSeedHandler::class);
+            require_once __DIR__ . '/Blade/RawDeclarationHandler.php';
+            $registration->registerHooksFromClass(Blade\RawDeclarationHandler::class);
+            // Carries taint from the data `view()` calls pass into the template that receives it (#2031).
+            // Registered AFTER ComponentViewSeedHandler on purpose: both act on the prelude sentinel, and
+            // the seed replaces a variable's whole type, which would drop the taint nodes attached here.
+            // Not for an annotate-only run, which analyses nothing for findings.
+            if (!$annotate instanceof Blade\Annotate\AnnotateRequest) {
+                require_once __DIR__ . '/Handlers/Views/ViewCallChain.php';
+                require_once __DIR__ . '/Blade/ViewTaintBridge.php';
+                $registration->registerHooksFromClass(Blade\ViewTaintBridge::class);
+            }
+        }
+
+        // Checks view() call sites against the contracts the compiled templates declare, and reports
+        // data keys the template never reads (#1478); needs ContractRegistry populated. No flag of
+        // its own: ExperimentalIssuePolicy sets the severity of its issues (#1985). Not for a run
+        // where only the annotate codemod switched Blade on: that run skips initMissingViewHandler(),
+        // which `@includeFirst` candidates resolve through.
+        if ($bladeActive && $pluginConfig->bladeEnabled) {
+            require_once __DIR__ . '/Blade/ComposerKeyResolver.php';
+            require_once __DIR__ . '/Blade/ReadSetResolver.php';
+            require_once __DIR__ . '/Handlers/Views/ViewCallChain.php';
+            require_once __DIR__ . '/Handlers/Views/ViewContractHandler.php';
+            $registration->registerHooksFromClass(Handlers\Views\ViewContractHandler::class);
+        }
+
+
+        // Writes `@var` docblock declarations into the analysed templates (#1524). Registered only
+        // when `psalm-laravel blade:annotate` put its control file in the environment — that gate,
+        // not a config flag, is what keeps an ordinary psalm run from touching the source tree.
+        // The two hooks are one pass in two halves: the collector fills a static that only survives
+        // to the writer's AfterAnalysis because annotate mode pins the analysis to this process.
+        if ($bladeActive && $annotate instanceof Blade\Annotate\AnnotateRequest) {
+            require_once __DIR__ . '/Handlers/Views/ViewCallChain.php';
+            require_once __DIR__ . '/Blade/Annotate/AnnotationCollector.php';
+            require_once __DIR__ . '/Blade/Annotate/AnnotationWriter.php';
+            Blade\Annotate\AnnotationCollector::init();
+            Blade\Annotate\AnnotationWriter::init($annotate);
+            // A forked analysis worker never hands the collector's statics back, so analysis must run
+            // in this process. Psalm reads `$threads` only when analysis starts, after this init,
+            // while the scan already took its count from `--threads`: the caller's value sizes the scan.
+            ProjectAnalyzer::getInstance()->threads = 1;
+            $registration->registerHooksFromClass(Blade\Annotate\AnnotationCollector::class);
+            $registration->registerHooksFromClass(Blade\Annotate\AnnotationWriter::class);
+        }
+
+        // Registered last, so earlier hooks that iterate classlike storages never see the duplicate alias keys.
+        require_once __DIR__ . '/Handlers/Facades/ClassAliasStorageHandler.php';
+        $registration->registerHooksFromClass(Handlers\Facades\ClassAliasStorageHandler::class);
     }
 
     /**
@@ -788,7 +954,8 @@ final class Plugin implements PluginEntryPointInterface
             // Only warn when the user explicitly opted into missing translation detection —
             // without it, they just lose the bonus type narrowing, which isn't worth a warning
             if ($reportMissing) {
-                $output->warning(
+                PluginWarning::emit(
+                    $output,
                     'Laravel plugin: findMissingTranslations is enabled but the translator service is not bound. '
                     . 'The MissingTranslation check will be skipped.',
                 );
@@ -797,11 +964,14 @@ final class Plugin implements PluginEntryPointInterface
             return;
         }
 
+        // ContainerHandler types this as Translator, but an application may rebind 'translator' to any class.
+        /** @psalm-var mixed $translator */
         $translator = $app->make('translator');
 
         if (!$translator instanceof \Illuminate\Translation\Translator) {
             if ($reportMissing) {
-                $output->warning(
+                PluginWarning::emit(
+                    $output,
                     'Laravel plugin: findMissingTranslations is enabled but the translator is not an instance of '
                     . 'Illuminate\Translation\Translator. The MissingTranslation check will be skipped.',
                 );
@@ -818,42 +988,47 @@ final class Plugin implements PluginEntryPointInterface
      *
      * Uses the app's FileViewFinder which reflects config('view.paths') plus
      * any paths added by service providers during bootstrap.
+     *
+     * Also runs without findMissingViews ($report false) for Blade's view-data checks, which need
+     * to know which `@includeFirst` candidate exists; a finder it cannot read then just leaves that
+     * unknown, so only the MissingView diagnostic warns.
      */
-    private function initMissingViewHandler(\Psalm\Progress\Progress $output, ?\Illuminate\View\Factory $factory): void
+    private function initMissingViewHandler(Application $app, \Psalm\Progress\Progress $output, ?\Illuminate\View\Factory $factory, bool $report): void
     {
-        $app = ApplicationProvider::getApp();
+        $finder = null;
+        $problem = null;
 
-        // Prefer the dedicated view.finder binding; fall back to the pre-resolved
-        // Factory's finder (ApplicationProvider may bind 'view' without 'view.finder').
-        if ($app->bound('view.finder')) {
-            /** @var \Illuminate\View\FileViewFinder $finder */
-            $finder = $app->make('view.finder');
-        } elseif ($factory instanceof \Illuminate\View\Factory) {
+        // Prefer the pre-resolved Factory's finder, the one views render through: 'view.finder' is
+        // bound transiently, so a fresh one lacks the locations and extensions added on the factory.
+        if ($factory instanceof \Illuminate\View\Factory) {
             $finder = $factory->getFinder();
+        } elseif ($app->bound('view.finder')) {
+            try {
+                /** @var \Illuminate\View\FileViewFinder $finder */
+                $finder = $app->make('view.finder');
+            } catch (\Throwable $throwable) {
+                // Degrades this one lookup, not the whole plugin (same policy as resolveViewFactory()).
+                $output->debug("Laravel plugin: resolving the 'view.finder' binding threw: {$throwable->getMessage()}\n");
+                $problem = 'the view finder could not be resolved (run with --debug for the underlying cause).';
+            }
         } elseif ($app->bound('view')) {
             // 'view' is bound but resolveViewFactory() returned null: the binding
             // threw (swallowed to a --debug line rather than disabling the plugin)
             // or resolved to a non-standard implementation.
-            $output->warning(
-                'Laravel plugin: findMissingViews is enabled but the view factory could not be resolved to a '
-                . 'standard instance (run with --debug for the underlying cause). The MissingView check will be skipped.',
-            );
-
-            return;
+            $problem = 'the view factory could not be resolved to a standard instance (run with --debug for the underlying cause).';
         } else {
-            $output->warning(
-                'Laravel plugin: findMissingViews is enabled but the view finder service is not bound. '
-                . 'The MissingView check will be skipped.',
-            );
-
-            return;
+            $problem = 'the view finder service is not bound.';
         }
 
         if (!$finder instanceof \Illuminate\View\FileViewFinder) {
-            $output->warning(
-                'Laravel plugin: findMissingViews is enabled but the view finder is not an instance of '
-                . 'Illuminate\View\FileViewFinder. The MissingView check will be skipped.',
-            );
+            if ($report) {
+                PluginWarning::emit(
+                    $output,
+                    'Laravel plugin: findMissingViews is enabled but '
+                    . ($problem ?? 'the view finder is not an instance of Illuminate\View\FileViewFinder.')
+                    . ' The MissingView check will be skipped.',
+                );
+            }
 
             return;
         }
@@ -864,7 +1039,7 @@ final class Plugin implements PluginEntryPointInterface
         /** @var list<string> $extensions */
         $extensions = $finder->getExtensions();
 
-        Handlers\Views\MissingViewHandler::init($paths, $extensions);
+        Handlers\Views\MissingViewHandler::init($paths, $extensions, $report);
     }
 
     /**
@@ -894,6 +1069,8 @@ final class Plugin implements PluginEntryPointInterface
         }
 
         try {
+            // ContainerHandler types this as Factory, but an application may rebind 'view' to any class.
+            /** @psalm-var mixed $factory */
             $factory = $app->make('view');
         } catch (\Throwable $throwable) {
             // A throwing 'view' binding (e.g. a closure needing runtime-only state a

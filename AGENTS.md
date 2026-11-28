@@ -3,8 +3,8 @@
 Psalm plugin for Laravel. It boots a real Laravel application (the analyzed project's own `bootstrap/app.php`, with Orchestra Testbench as the package fallback), then hooks Psalm's event system and registers stubs to type Laravel's magic. It also ships taint sources, sinks, and escapes for security analysis.
 
 Active majors:
-- `4.x` is the Psalm 7 line (PHP 8.2+, Laravel `^12.14 || ^13.3`, Psalm 7 beta)
-- `3.x` is the Psalm 6 line (Laravel `^11.35+`), backports only
+- `4.x` is the Psalm 7 line (Laravel 12 and 13), the default branch
+- `3.x` is the Psalm 6 line (Laravel 11, 12 and 13), backports only
 
 Taint: Psalm 6 runs in exactly one mode per invocation: plain `psalm` reports type issues only, `psalm --taint-analysis` reports taint issues only, so full coverage takes two runs. Psalm 7 runs taint BY DEFAULT and emits type and taint issues together in one run, on a rewritten engine with different internals; `psalm-laravel init` additionally writes `runTaintAnalysis="true"` to make that explicit.
 On `3.x`, `psalm-laravel init` deliberately omits `runTaintAnalysis` (on Psalm 6 it switches to taint-only mode and silently drops type analysis, #1139), and self-analysis CI runs type mode only, so run `vendor/bin/psalm --taint-analysis` locally before touching taint handlers or stubs.
@@ -27,6 +27,7 @@ These documents are maintained and source-verified. Consult them before explorin
 | Design rationale: handler loading, producer narrowing, suppression, version policy, taint philosophy, performance budget | `docs/contributing/decisions.md` |
 | How Laravel `__call` / `__callStatic` / macros / forwarding resolve, and the handlers modeling them | `docs/contributing/laravel-magic-call-patterns.md` |
 | Taint annotation authoring | `docs/contributing/taint-analysis.md` |
+| Blade template analysis: pipeline, handler registration, shadow cache, typing, contracts, taint bridge, remapping, limits | `docs/contributing/blade.md` (user guide: `docs/blade.md`) |
 | Psalm type syntax (every type expression, accepted-but-misleading forms) | `docs/contributing/types.md` |
 | Psalm docblock tags and their accepted spellings | `docs/contributing/annotations.md` |
 | Psalm 6 purity levels, override contracts, porting 4.x capabilities | `docs/contributing/purity.md` |
@@ -51,6 +52,7 @@ composer test:app                                                      # plugin 
 composer psalm -- --no-progress --no-suggestions --output-format=compact  # self-analysis
 composer cs                                                            # auto-fix code style (quiet flags baked in)
 composer rector -- --no-progress-bar --no-ansi                         # rector refactoring
+vendor/bin/structarmed analyse --no-progress                           # architecture rules (PSR-4, layer ruleset)
 
 # single test file, cheaper than the suite
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
@@ -60,11 +62,13 @@ composer rector -- --no-progress-bar --no-ansi                         # rector 
 Gotchas:
 
 - The final pre-commit psalm gate must DROP `--no-suggestions` to match CI, which runs bare `psalm` (`.github/workflows/psalm.yml`) and reports what the flag hides locally. Keep the flag for iteration only.
+- `structarmed.php` maps each `src/` directory (plus `src/Plugin.php`) to a layer and lists the layers it may depend on. A new cross-directory dependency fails the `StructArmed` workflow: add it to the ruleset only when the direction is intended, and register a layer for any new top-level `src/` directory.
 - Before citing Psalm source or defaults, confirm `vendor/composer/installed.json` carries the Psalm major that composer.json requires: a stale vendor from an interrupted install answers every source read and probe with the PREVIOUS major's behavior, convincingly.
+- `composer.json` sets a one-day Composer cooldown (`config.policy.cooldown`, Composer 2.11+), with `vimeo/psalm` and `psalm/*` exempt. A requirement floor that only a release younger than a day satisfies fails to resolve, both locally and in CI (no `composer.lock` is committed). Wait out the cooldown, or exempt the package in `config.policy.cooldown.ignore` when it must land the same day.
 
 ## Git and PRs
 
-- Base PRs on `4.x`. Psalm-6-only bugs base on `3.x`.
+- `4.x` is the default branch: base PRs on it (Blade included). Psalm-6-only bugs base on `3.x`. `master` is stale, never base on it.
 - The `style: auto-fix` workflow commits style fixes back to pushed branches. Run `composer rector` and `composer cs` locally BEFORE pushing, and `git pull --ff-only` before any further local edits after a push.
 - Worktrees: run `composer install` inside the worktree; never symlink `vendor/` from the primary checkout. Write and Edit tools must target worktree-absolute paths, never the primary root.
 - Commits follow Conventional Commits. The subject describes the change, not the issue it closes; issue ref is required in the PR body and optional in the commit message body.
@@ -74,12 +78,13 @@ Gotchas:
 Each rule exists because violating it shipped a bug. The pointer holds the full story.
 
 1. Every handler in `Plugin::registerHandlers()` keeps its paired `require_once`. Rationale: decisions.md, "Class Loading and Discovery".
-2. A stub that re-declares a class must copy the `extends` / `implements` / `use` header verbatim from Laravel source. Psalm wipes the reflected interface list on re-declaration. See "Stub merging" in the contributing README.
-3. In template positions of relation stubs (the declaring-model argument of `HasRelationships` factory returns, the chainable branch of conditional returns), write `static`, never `$this`: Psalm does not late-static-substitute `$this` there. Plain fluent `@return $this` on non-generic methods is fine. Keep `TDeclaringModel` covariant (`@template-covariant`); do not make it invariant to match other tools. Full rationale: docblock of `stubs/common/Database/Eloquent/Relations/Relation.phpstub` and psalm/psalm-plugin-laravel#913.
-4. Across stub files, type annotations replace (last loaded wins) while taint annotations accumulate. Keep both kinds for one method in the SAME file.
+2. A stub that re-declares a class must copy the full Laravel class header, above all the `implements` clause (for an interface stub, its `extends` list): Psalm resets `class_implements` / `parent_interfaces` on re-declaration and silently strips the contracts. See "Stub merging" in the contributing README.
+3. In template positions of relation stubs (the declaring-model argument of `HasRelationships` factory returns, the chainable branch of conditional returns), write `static`, and keep `TDeclaringModel` covariant (`@template-covariant`); do not make it invariant to match other tools. Psalm substitutes both `$this` and `static` there, but on a non-final receiver it keeps the late-static marker (`Order&static`), and an invariant slot then rejects a call-site `@return BelongsTo<..., self>`. Plain fluent `@return $this` on non-generic methods is fine. Full rationale: docblock of `stubs/common/Database/Eloquent/Relations/Relation.phpstub` and psalm/psalm-plugin-laravel#913.
+4. Keep all annotations for one method in the SAME file. Across stub files, types are last-loaded-wins; a re-declared method keeps the `@psalm-taint-sink` and `@psalm-assert-untainted` of the earlier declaration only on a parameter of the SAME NAME (vimeo/psalm#12479), and method-level taints (`@psalm-taint-source`, `@psalm-taint-escape`, `@psalm-taint-unescape`) accumulate. Restate the sink or assertion when a re-declaration renames the parameter, and always for a re-declared free function, whose last-loaded declaration replaces them. See "Stub merging" in the contributing README.
 5. A regression test must fail before the fix. For trivial stub syncs a write-then-delete throwaway test suffices; commit a type test for the fragile cases (conditional returns, template tricks, version-gated behavior). New narrowing handlers need positive AND negative coverage (handler declines, fallback stays intact).
 6. Plugin self-analysis has no baseline and must never gain one. The only baseline is the Application-fixture snapshot `tests/Application/laravel-test-psalm-baseline.xml` (refresh via `tests/Application/laravel-test.sh -u`). Never `@psalm-suppress` before trying hard to fix the issue at its source.
 7. Grep the diff for `CLAUDE` before committing. Comments and docs state facts directly and never cite agent instruction files.
+8. Fix upstream first. When a bug or gap lives in vimeo/psalm, laravel/framework or another dependency, fix or report it there (a psalm.dev reproduction for Psalm) before writing plugin code, and say which layer owns it. A plugin-level workaround is the exception, for when upstream cannot fix it in time or declines. Every workaround links its upstream issue or PR with `@todo-by <URL> <what to remove or change once it lands>` next to the workaround code (handler docblock, stub method or the line itself). On `4.x` the `todo-by` CI workflow fails once that issue or PR closes, so the workaround is revisited instead of left behind. `3.x` does not run it: most linked fixes ship in Psalm 7 only, so a closed issue does not retire a Psalm 6 workaround.
 
 ## Writing code
 
@@ -117,7 +122,7 @@ Prefer Type over Unit when both fit (suite overview: `tests/README.md`). A test 
 
 Regression phpts use minimal abstracted fixtures (house style), but reduce toward them FROM the reported shape while the test stays red: simplifying before the first honest failure can delete the trigger (a trait, a docblock, a magic `__get` is often load-bearing).
 
-- Taint and opt-in-rule phpts need an `--ARGS--` section (`--taint-analysis` or an alternate `tests/Type/psalm-*.xml` config), or they pass vacuously under plain defaults.
+- Taint and opt-in-rule phpts need one of the two `--ARGS--` strings from `tests/Type/README.md` (taint, or `tests/Type/psalm-with-optin-custom-issues.xml`), or they pass vacuously under plain defaults. Never invent a variant: each distinct `--ARGS--` string is its own Psalm boot.
 - Unit tests gate version-dependent behavior on capability probes (`class_exists` + `markTestSkipped`), never version numbers; phpts use `--SKIPIF--`.
 - A deliberately accepted soundness gap gets a `*KnownLimitation.phpt` test pointing at the source caveat docblock.
 
@@ -128,8 +133,7 @@ Regression phpts use minimal abstracted fixtures (house style), but reduce towar
 
 ## Policies
 
-- Upstream first: when plugin work reveals a bug in vimeo/psalm, laravel/framework, or another dependency, say so and name the correct layer BEFORE attempting a plugin-level workaround.
-- Doc pairing: any change to `Plugin::registerHandlers()`, `Plugin::registerStubs()`, or the stub directory layout updates `docs/contributing/README.md` in the same PR.
+- Doc pairing: any change to `Plugin::registerHandlers()`, `Plugin::registerStubs()`, or the stub directory layout updates `docs/contributing/README.md` in the same PR. A change to which Blade handlers register, or on which gate, updates the handler table in `docs/contributing/blade.md` ("Handler registration").
 - Every new class in `src/Issues/` ships its `docs/issues/<Name>.md` page plus an entry in `docs/issues/index.md` in the same PR. Opt-in issues also document their `PluginConfig` flag in `docs/config.md`; severity defaults go through the experimental lifecycle (contributing README).
 - Taint source/sink/escape changes update the detection table in `docs/security.md` in the same PR.
 - Code style is delegated to tooling: `composer rector` + `composer cs`.

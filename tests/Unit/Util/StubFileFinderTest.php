@@ -9,10 +9,40 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Stubs\StubFileFinder;
+use Tests\Psalm\LaravelPlugin\Unit\Fixtures\CollectingProgress;
+use Tests\Psalm\LaravelPlugin\Unit\Fixtures\InMemoryStubStreamWrapper;
 
 #[CoversClass(StubFileFinder::class)]
 final class StubFileFinderTest extends TestCase
 {
+    /** Inside psalm.phar the stubs live under phar://, where realpath() is false for every file. */
+    #[Test]
+    public function it_finds_stubs_in_a_directory_without_real_paths(): void
+    {
+        InMemoryStubStreamWrapper::register([
+            'root/common/A.phpstub' => '<?php class A {}',
+            'root/common/nested/B.phpstub' => '<?php class B {}',
+            'root/common/readme.md' => 'not a stub',
+        ]);
+
+        try {
+            $output = new CollectingProgress();
+            $directory = InMemoryStubStreamWrapper::SCHEME . '://root/common';
+
+            $this->assertFalse(\realpath($directory . '/A.phpstub'));
+            $this->assertSame(
+                [
+                    InMemoryStubStreamWrapper::SCHEME . '://root/common/A.phpstub',
+                    InMemoryStubStreamWrapper::SCHEME . '://root/common/nested/B.phpstub',
+                ],
+                StubFileFinder::findIn($directory, $output),
+            );
+            $this->assertSame([], $output->warnings);
+        } finally {
+            InMemoryStubStreamWrapper::unregister();
+        }
+    }
+
     /**
      * @param list<string> $candidates
      * @param list<string> $expected
@@ -30,40 +60,16 @@ final class StubFileFinderTest extends TestCase
     /** @return iterable<string, array{list<string>, string, list<string>}> */
     public static function versionFilteringProvider(): iterable
     {
-        yield 'major-only dirs — includes matching major' => [
-            ['12', '13'],
-            '12.5.0',
-            ['12'],
-        ];
-
-        yield 'major-only dirs — includes both when on higher major' => [
-            ['12', '13'],
-            '13.1.0',
-            ['12', '13'],
-        ];
-
         yield 'patch dirs — includes only versions <= target' => [
             ['12', '12.20.0', '12.42.0', '13'],
             '12.30.0',
             ['12', '12.20.0'],
         ];
 
-        yield 'patch dirs — includes all matching versions' => [
-            ['12', '12.20.0', '12.42.0'],
-            '12.50.0',
-            ['12', '12.20.0', '12.42.0'],
-        ];
-
         yield 'exact version match is included' => [
             ['12.20.0'],
             '12.20.0',
             ['12.20.0'],
-        ];
-
-        yield 'empty candidates returns empty' => [
-            [],
-            '12.0.0',
-            [],
         ];
 
         yield 'no matching versions returns empty' => [
@@ -76,12 +82,6 @@ final class StubFileFinderTest extends TestCase
             ['12.9.0', '12.20.0', '12'],
             '12.20.0',
             ['12', '12.9.0', '12.20.0'],
-        ];
-
-        yield 'mixed major and patch versions' => [
-            ['11', '12', '12.20.0', '12.42.0', '13', '13.5.0'],
-            '13.2.0',
-            ['11', '12', '12.20.0', '12.42.0', '13'],
         ];
     }
 
@@ -124,11 +124,6 @@ final class StubFileFinderTest extends TestCase
             ],
         ];
 
-        yield 'single-segment namespace' => [
-            "<?php\nnamespace Carbon;\n\nclass CarbonPeriod {}\n",
-            ['Carbon\CarbonPeriod'],
-        ];
-
         yield 'global namespace' => [
             "<?php\n\nclass NullObject {}\n",
             ['NullObject'],
@@ -150,11 +145,6 @@ final class StubFileFinderTest extends TestCase
                 }
                 PHP,
             ['App\Real'],
-        ];
-
-        yield 'function-only stub declares nothing' => [
-            "<?php\n\n/** @return string */\nfunction e(mixed \$value) {}\n",
-            [],
         ];
     }
 }

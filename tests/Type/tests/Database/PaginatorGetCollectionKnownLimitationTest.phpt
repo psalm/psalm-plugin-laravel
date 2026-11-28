@@ -45,17 +45,33 @@ function set_collection_with_plain_collection_of_models_holds_plain_support_coll
 }
 
 /**
- * KNOWN LIMITATION — Model::__toString() exists (CanBeEscapedWhenCastToString), so
- * `TValue is Model` is undecidable for a plain `string` TValue and Psalm evaluates BOTH
- * conditional branches, yielding their union. Pre-existing house behaviour: Eloquent\Collection
- * ::map() has the identical trade-off for the same reason.
+ * Not a limitation: a plain `string` TValue resolves to the plain collection.
  *
  * @param LengthAwarePaginator<int, string> $paginator
  */
-function string_value_paginator_get_collection_is_union(LengthAwarePaginator $paginator): void
+function string_value_paginator_get_collection_is_plain_support_collection(LengthAwarePaginator $paginator): void
 {
     $_collection = $paginator->getCollection();
-    /** @psalm-check-type-exact $_collection = Illuminate\Support\Collection<int, string>|Illuminate\Database\Eloquent\Collection<int, string> */
+    /** @psalm-check-type-exact $_collection = Illuminate\Support\Collection<int, string> */
+}
+
+/**
+ * A TEMPLATE TValue still leaks the Model branch without the stub's `TValue is object` arm
+ * (vimeo/psalm#12440). The `map()` call is what fails then (ImplicitToStringCast against `T&Model`);
+ * `@psalm-check-type-exact` accepts the wrapper-less union too, so it only documents the type.
+ *
+ * @template T of string
+ * @param LengthAwarePaginator<int, T> $paginator
+ * @param T $item
+ */
+function template_string_value_paginator_get_collection_is_plain_support_collection(LengthAwarePaginator $paginator, string $item): bool
+{
+    $_collection = $paginator->getCollection();
+    /** @psalm-check-type-exact $_collection = Illuminate\Support\Collection<int, T> */
+
+    $paginator->getCollection()->map(static fn (string $s): string => $s);
+
+    return $paginator->getCollection()->contains($item);
 }
 ?>
 --EXPECTF--

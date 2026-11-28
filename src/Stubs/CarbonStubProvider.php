@@ -123,7 +123,9 @@ final class CarbonStubProvider
         // a package the consumer does not actually use.
         //
         // The directory is split by load condition:
-        //   - shared/   — version-independent stubs (the Constants/* interfaces). Always registered.
+        //   - shared/   — version-independent stubs: the Constants/* interfaces, and docblock corrections
+        //                 that re-declare Carbon, CarbonImmutable and Illuminate\Support\Carbon to read
+        //                 `$timestamp` as int. Always registered.
         //   - 2/ , 3/   — the Carbon-major-specific CarbonPeriod shape. Exactly one is registered,
         //                 keyed on $isCarbon3: Carbon 3 `extends DatePeriodBase` + `@implements
         //                 IteratorAggregate`, Carbon 2 `implements Iterator` directly. Shipping the

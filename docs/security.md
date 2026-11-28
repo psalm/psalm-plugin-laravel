@@ -5,35 +5,94 @@ nav_order: 6
 
 # Security (Taint) Checks
 
-### What it detects
+Security scanning runs automatically alongside type analysis, no extra configuration needed.
+
+## Trust model: analysis runs your code
+
+Analysis is not a read-only scan. A run with this plugin executes much of the analyzed repository's PHP, so whoever controls the checked-out tree controls what `vendor/bin/psalm` runs. Treat it like `php artisan` or `phpunit`.
+
+What runs:
+
+* Psalm itself: the project's Composer autoloader (including `autoload.files`), the `autoloader` file and the plugin classes listed in `psalm.xml`.
+* The app bootstrap: `bootstrap/app.php`, `.env`, every `config/*.php`, and `register()` and `boot()` of app and package providers (every discovered vendor provider when the Testbench fallback boots a package).
+* Container resolution: `make()` is called for every registered binding, so each binding closure and constructor runs once. `php artisan` does not do this.
+* Eloquent metadata: each model is instantiated without its constructor, trait `initialize*()` methods run, and userland `getCasts()` and `getTable()` overrides are called.
+* Translation files (`lang/**/*.php`) for literal keys, and with `<blade />` the app's `Blade::directive()`, `Blade::if()` and precompiler callbacks. Psalm's cache is read back with `unserialize()` and the Blade manifest with `include`, so the cache directory is trusted input too.
+
+The plugin never handles an HTTP request, runs middleware or controllers, or sends a query, and migrations and schema dumps are parsed, not run. The project code above can still do anything, including opening a database connection, calling the network and writing files.
+
+Recommendations:
+
+* Never run it on an untrusted checkout outside a sandbox. Apply the same rule you apply to running that repository's tests.
+* AI agents: do not auto-approve `vendor/bin/psalm` for branches the agent did not write. Permission to run Psalm amounts to permission to run `artisan`. Run it sandboxed, without secrets or network access.
+* CI: trigger on `pull_request`, never on `pull_request_target` or `workflow_run` with the pull request head checked out and secrets available. The bundled workflow template's `permissions: {}`, `persist-credentials: false` and blocking `egress-policy` limit what a hostile checkout can reach.
+* Never restore a Psalm or plugin cache written by an untrusted run. The bundled template saves the cache from the default branch only, which is a security property and not just a cache budget choice.
+* Keep real secrets out of the `.env` that CI analysis loads. The plugin types config values by shape and never copies a value into an issue message or report, but the project code that reads the environment still runs.
+
+## What it detects
 
 | Vulnerability   | OWASP    | Examples                                                      |
 |-----------------|----------|---------------------------------------------------------------|
 | SQL Injection   | A03:2021 | `DB::statement()`, `DB::unprepared()`, raw query methods      |
 | Shell Injection | A03:2021 | `Process::run()`, `Process::command()`                        |
 | XSS             | A03:2021 | `Response::make()` with unescaped content                     |
-| Header Injection | A03:2021 | `Response::make()`, `response()`, and `new Response()` with user-controlled header values |
-| SSRF            | A10:2021 | `Http::get()`, `Http::post()` with user-controlled URLs       |
+| XSS (Blade templates) | A03:2021 | 4.x only (Psalm 7): unescaped `{!! $userInput !!}` output, view data and class-component properties. See [Blade coverage](blade.md#security-coverage) |
+| Unsafe reflection (CWE-470) | A03:2021 | Request input used as an Eloquent relation name (`with()`, `load()`, `loadMissing()`, `whereHas()`, `withCount()`, ...) or as a container class (`app()`, `make()`), reported as `TaintedCallable`. See [Relation names](#relation-names-cwe-470) |
+| Header Injection | A03:2021 | `Response::make()`, `response()`, and `new Response()` with user-controlled header values; mail sender/recipient addresses (`Mailable` `from()`, `to()`, `cc()`, `bcc()`, `replyTo()`; `MailMessage` `from()`, `cc()`, `bcc()`, `replyTo()`) |
+| SSRF            | A10:2021 | `Http::get()`, `head()`, `post()`, `put()`, `patch()`, `delete()`, `send()` and `query()` (Laravel 13.19+) with user-controlled URLs, on the facade and on `PendingRequest` |
 | File Traversal  | A01:2021 | `Storage::get()`, `File::delete()` with user-controlled paths |
 | Open Redirect   | A01:2021 | `redirect()`, `Redirect::to()` with user-controlled URLs      |
 | Crypto misuse   | A02:2021 | Tracks encryption/hashing taint escape and unescape           |
 | Timing attack   | A02:2021 | Secret compared with `===`, `<=>`, `strcmp()` (CWE-208)       |
-| Prompt injection | LLM01:2025 | `laravel/ai` agents and prompt sinks (enforced by default when the supported integration is installed; [`findPromptInjection`](config.md#findpromptinjection) can explicitly suppress D-in findings; an annotated guard in the agent's middleware exempts the call site) |
-| LLM output reuse | LLM01:2025 | Model output as a source: `$response->text`, `$response->structured`, response string casts, `toArray()` / `toJson()` / `jsonSerialize()`, tool results |
+| Prompt injection | LLM01:2025 | `laravel/ai` prompt sinks: agent prompts, messages, media, documents, reranking, classification, and tool descriptions. See [LLM integration](#llm-integration) |
+| LLM output reuse | LLM01:2025 | `laravel/ai` model-output and tool-result sources: response text, reasoning, structured output, streamed deltas, transcripts, and classification answers |
 
-`UploadedFile::getClientOriginalExtension()` is deliberately not a `file` source:
-Symfony's `File::getName()` and `UploadedFile::getClientOriginalExtension()` yield a
-slash-, backslash-, and dot-free extension, which cannot form a traversal segment.
+`UploadedFile::getClientOriginalExtension()` is deliberately not a `file` source: Symfony's `File::getName()` and `UploadedFile::getClientOriginalExtension()` yield a slash-, backslash-, and dot-free extension, which cannot form a traversal segment.
 
-`UploadedFile::clientExtension()` is deliberately not a taint source. The client
-chooses the MIME lookup key, but Symfony returns a value from the application's
-configured MIME registry. This avoids false positives for generated upload
-filenames; applications that populate that registry from untrusted data must model
-that boundary separately.
+`UploadedFile::clientExtension()` is deliberately not a taint source. The client chooses the MIME lookup key, but Symfony returns a value from the application's configured MIME registry. This avoids false positives for generated upload filenames; applications that populate that registry from untrusted data must model that boundary separately.
 
-Security scanning runs automatically alongside type analysis, no extra configuration needed.
+On this branch (Psalm 6), `echo`/`print` output of artisan commands, migrations and seeders is reported like any other `TaintedHtml`: the 4.x line exempts it through Psalm 7's `@psalm-cli-only`, which Psalm 6 does not have.
 
-### `ResponseFactory::make()` and `new Response()` HTML responses
+## Relation names (CWE-470)
+
+Eloquent calls every relation name as a method on a new model, and only afterwards checks that the result is a `Relation`. A name that is not a relation falls through `Model::__call()` to the query builder, so a request that picks the name picks the builder method: `?include=truncate` passed to `with()` runs `TRUNCATE TABLE` before Laravel throws. This is the mechanism behind [GHSA-5wcm-3v2w-8362](https://github.com/laravel/framework/security/advisories/GHSA-5wcm-3v2w-8362) in `JsonApiResource`. Laravel fixed that resource, not the eager loader, so application code that passes request input to these methods is still exposed on every Laravel version.
+
+```php
+$query->with((string) $request->input('include'));  // TaintedCallable
+```
+
+On this branch (Psalm 6) a name list built with `explode()` from request input is not reported: Psalm 6 does not carry the taint through `explode()` into the array sink.
+
+Every relation-name parameter is a `callable` sink:
+
+* Eager loading: `with()` (also a string second argument), `withOnly()`, `getRelation()`, the keys of `setEagerLoads()`, and `load()`, `loadMissing()`, `loadCount()`, `loadAggregate()`, `loadMax()`, `loadMin()`, `loadSum()`, `loadAvg()`, `loadExists()`, `fresh()` on a model or an Eloquent collection.
+* Polymorphic loading: `loadMorph()` and `loadMorphCount()` (model and collection), `loadMorphAggregate()`, `loadMorphMax()`, `loadMorphMin()`, `loadMorphSum()`, `loadMorphAvg()`. Both the morph relation name and the nested names are sinks. The morph relation is read like a property, which calls the method of that name when the model's own class or a trait declares one (not a method of the `Model` base class or of the query builder). Known false positive: the nested names come in an array keyed by morph class, and a request-chosen key is reported too, although Laravel only uses it to look up the class.
+* Existence queries: `has()`, `whereHas()`, `doesntHave()`, `whereDoesntHave()`, `withWhereHas()`, the `*Morph()` variants, `whereRelation()`, `withWhereRelation()`, `whereDoesntHaveRelation()`, `whereMorphRelation()`, `whereMorphDoesntHaveRelation()`, `whereMorphedTo()`, `whereNotMorphedTo()`, and their `or*` forms.
+* Aggregates: `withCount()`, `withAggregate()`, `withMax()`, `withMin()`, `withSum()`, `withAvg()`, `withExists()`.
+* Named relations: the `$relationshipName` of `whereBelongsTo()` and `orWhereBelongsTo()`, and `$model->through()`.
+
+The sinks apply on a builder, through `Model::query()`, static model calls (`Post::with()`), and relation calls (`$user->posts()->with()`).
+
+Fix it with an allowlist the analyzer can read. Each of these narrows the value to names the code wrote, which clears the taint:
+
+```php
+in_array($include, ['author', 'comments'], true)  // then with($include)
+match ($include) { 'author' => 'author', 'comments' => 'comments', default => abort(400) }
+Include::from($include)->value                    // a backed enum of relation names
+$request->validate(['include' => 'in:author,comments'])
+array_intersect(['author', 'comments'], $requested) // allowlist first: the result keeps its values
+```
+
+`array_intersect($requested, $allowlist)` is still reported, because the result keeps the values of its first argument, the request input. Packages that validate includes for you, such as `spatie/laravel-query-builder` (`allowedIncludes()`), keep the request out of these calls in your code, so nothing is reported.
+
+Not covered:
+
+* A relation name in the second or later positional argument of `load()`, `loadMissing()`, `loadCount()`, `fresh()`, static `Model::with()`, `withCount()`, `Eloquent\Collection::load()`, `loadMissing()` and `fresh()`, and the third or later one of `Builder::with()` (`$author->load('comments', $name)`). Laravel reads extra arguments as more names, but they have no parameter to carry the sink.
+* `whereAttachedTo()` / `orWhereAttachedTo()` and `PendingHasThroughRelationship::has()` (`$user->through('posts')->has($name)`): their signatures changed within the supported Laravel versions.
+* `MorphTo::morphWith()` / `morphWithCount()` (`morphWith([Post::class => $includes])`): Laravel passes the stored names to `with()` / `withCount()`, but a sink there would report the morph-class keys too (see the false positive above).
+* Attribute reads that resolve relations: `$model->{$name}`, `$model->getAttribute($name)`, `$model[$name]`, `data_get($model, $name)`, `$model->only($names)`, and collection key paths over models (`pluck()`, `sortBy()`, `groupBy()`). A name that is not an attribute calls the model method of that name, unless the `Model` class itself declares it (a trait method such as `markEmailAsVerified()` runs). Psalm has no sink for a dynamic property name, and does not pass a dynamic name to the `$name` of `__get()` / `__call()` ([vimeo/psalm#15122](https://github.com/vimeo/psalm/issues/15122)). <!-- @todo-by https://github.com/vimeo/psalm/issues/15122 sink the $name of Model::__get() / __call() in the stubs once dynamic names reach it -->
+
+## HTTP response exceptions: `ResponseFactory::make()` and `new Response()`
 
 `ResponseFactory::make()`, the `response()` helper's direct 3-argument form,
 and the `Illuminate\Http\Response` constructor all report XSS for unescaped
@@ -90,22 +149,7 @@ the call reports nothing at all instead of reporting one of its flows. The
 longer flows are discarded whether or not the exemption applies, so this costs
 no coverage relative to running without the plugin.
 
-### Known limitation: named arguments
-
-Psalm keys a named argument's taint node by the argument's written position rather than by the
-parameter it names ([vimeo/psalm#11923](https://github.com/vimeo/psalm/issues/11923)), so taint
-can be reported against the wrong parameter. Until that is fixed upstream, the plugin drops
-taint from a named argument it cannot prove is attributed correctly.
-
-Detection is unaffected when the callee is statically known (a plain function, a facade, a
-static call, a constructor, or a method on a receiver typed as exactly one class) and the
-argument names the parameter at its own position, which covers ordinary application code. It is
-lost for a dynamic callee, a receiver Psalm cannot resolve to a single class (including a
-chained call such as `Storage::disk('local')->put(path: $input)`, where the receiver is an
-expression rather than a variable), an argument captured by a variadic, and a `static::` call
-resolved through a subclass override. Passing the same values positionally always reports.
-
-### Timing-unsafe secret comparison (CWE-208)
+## Timing-safe comparisons (CWE-208)
 
 Comparing a secret (a password hash, remember-token, or decrypted value) with a
 variable-time operator leaks it byte-by-byte to an attacker who can measure
@@ -127,42 +171,16 @@ flagged location is the comparison itself. The message text is the generic
 `Detected tainted user secret leaking` rather than a CWE-208-specific one, because
 Psalm hardcodes taint messages per kind ([vimeo/psalm#11762](https://github.com/vimeo/psalm/issues/11762)).
 Treat any such finding from this plugin as a timing issue and fix it with
-`hash_equals()`.
+`hash_equals()`. <!-- @todo-by https://github.com/vimeo/psalm/issues/11762 drop the generic-message caveat once plugins can set taint issue messages -->
 
-### LLM prompt injection (OWASP LLM01:2025)
+## LLM integration
 
-Applies to projects using `laravel/ai`. The stubs and the LLM-output handler load
-only when that package is installed and satisfies `>=0.11.0 <1.0.0`, so projects
-without it pay nothing.
+Applies to projects using `laravel/ai`, which must satisfy `>=1.0.0 <2.0.0`; other versions, including 0.11.x, are unsupported: the integration stays disabled and the plugin contributes nothing (no stubs, handlers or issue policy). Projects without a supported package pay nothing. Prompt-injection and model-output findings are errors by default; `findPromptInjection` only controls the former.
 
-Two directions are covered. Both are errors by default; the explicit opt-out only
-suppresses the D-in `TaintedLlmPrompt` issue.
+### Sources and sinks
 
-* Untrusted input reaching a prompt is reported as `TaintedLlmPrompt` at the
-  normal error level by default when the supported `laravel/ai` integration is
-  installed. Set [`findPromptInjection`](config.md#findpromptinjection) to
-  `false` only to suppress this D-in issue; an explicit issue handler still wins.
-  The integration gate is `laravel/ai >=0.11.0 <1.0.0`, and `true` cannot bypass
-  it. Sinks are
-  `Promptable::prompt()` / `stream()` / `queue()` / `broadcast*()`, the
-  `Laravel\Ai\agent()` helper, `AgentPrompt::prepend()` / `append()` / `revise()`,
-  `Files\Document::fromString()` / `fromBase64()`,
-  `PendingReranking::rerank()`, and the
-  `Messages\UserMessage` / `Messages\Message` constructors.
-* Model output is itself a taint source, reported as an error out of the box and
-  unaffected by `findPromptInjection`: these findings have the ordinary fix
-  (parameterize, escape). Reading `$response->text` (or casting the
-  response to string) yields tainted data, so an answer echoed into HTML, SQL, or a
-  shell command is reported like any other user input. That models indirect prompt
-  injection, where the payload arrives through a page, document, or tool result the
-  model read. Transcripts count on both paths (`TranscriptionResponse::$text` and
-  the string cast): the audio was supplied by a user, so the transcript is
-  attacker-authored text a speech model merely re-typed.
-* Structured output is a source on the same footing. On
-  `StructuredAgentResponse` / `StructuredTextResponse`, the covered reads are the
-  `$structured` property, `toArray()`, `toJson()`, `jsonSerialize()`, the string
-  cast, and an explicit `offsetGet()` call. The keys come from the application's
-  schema, the values come from the model.
+* **Prompt sinks.** Untrusted input reaching a sink is reported as `TaintedLlmPrompt`. Set [`findPromptInjection`](config.md#findpromptinjection) to `false` only to suppress this issue; an explicit issue handler still wins, and `true` cannot bypass the version gate.
+* **Model-output sources.** Model output reaching SQL, HTML, a shell command, and the like is reported as the ordinary `Tainted*` issue with the ordinary fix (parameterize or escape). `findPromptInjection` does not affect these. This models indirect prompt injection, where the payload arrives through a page, document, or tool result the model read.
 
 **On this branch (Psalm 6):** `TaintedLlmPrompt` does not exist as a Psalm 6 issue
 type, so the D-in finding above reports as the generic `TaintedCustom` issue
@@ -188,118 +206,102 @@ class, so an annotated guard suppresses the `TaintedCustom(llm_prompt)` finding
 exactly as it suppresses `TaintedLlmPrompt` on Psalm 7. The `html_url` sink
 sharing the same issue class is unaffected, since the message text differs.
 
-#### Marking prompt-guard middleware as trusted
+Sink kinds (one example each):
 
-For middleware authors (a guard library, or an app with its own guard). Use this when your
-middleware genuinely stops prompt injection before the prompt reaches the provider. It tells the
-plugin to stop reporting a mitigation you already ship, instead of asking your users to suppress
-the finding by hand.
+* **Prompting an agent.** `$agent->prompt($input)`.
+* **Ad-hoc agents, messages, and tools.** `agent()` instructions, `new UserMessage($input)`.
+* **Prompt mutation.** `PendingStep::withInstructions()` inside middleware.
+* **Classification questions.** `Classification::of($question)`.
+* **Media and document factories.** `Image::of($description)`.
+* **Tool descriptions.** `SimilaritySearch::withDescription()`.
 
-Two annotations, both phpdoc:
+Source kinds (one example each):
 
-1. On the guard, annotate the method `Illuminate\Pipeline\Pipeline` actually invokes with
-   `@psalm-taint-escape llm_prompt`. Which method that is depends on how the agent lists the entry:
-   an OBJECT entry (`[new PromptGuard()]`) dispatches `__invoke()` when your class has one and
-   `handle()` otherwise, while a class-STRING entry (`[PromptGuard::class]`) dispatches `handle()`
-   first and only falls back to `__invoke()` when there is no `handle()`. A guard with just
-   `handle()` is correct for both.
-2. On the agent's `middleware()`, declare a `@return` naming your guard class:
-   `@return list<PromptGuard>` (a `@return list<class-string<PromptGuard>>` entry works too).
+* **Response text.** `AgentResponse::$text`, including its string cast.
+* **Reasoning.** `TextResponse::$reasoning`.
+* **Structured payloads.** `StructuredAgentResponse::$structured`.
+* **Streamed deltas.** `TextDelta::$delta`.
+* **Transcripts.** `TranscriptionResponse::$text` (and its string cast). The audio was supplied by a
+  user, so the transcript is attacker-authored text a speech model merely re-typed.
+* **Classification answers.** `ClassificationResponse::answer()`.
+* **Tool results.** `Contracts\Tool::handle()` returns a source so tool output keeps flowing into
+  later prompt sinks.
 
-```php
-use Laravel\Ai\Contracts\HasMiddleware;
-use Laravel\Ai\Promptable;
-use Laravel\Ai\Prompts\AgentPrompt;
+This is a summary. The authoritative, current lists are the taint annotations under
+`stubs/integrations/laravel-ai/` and `TAINTED_PROPERTIES` in
+`src/Handlers/Ai/LlmOutputTaintHandler.php`.
 
-final class PromptGuard
-{
-    /**
-     * @psalm-taint-escape llm_prompt
-     * @psalm-flow ($prompt) -> return
-     */
-    public function handle(AgentPrompt $prompt, \Closure $next): mixed
-    {
-        return $next($prompt);
-    }
-}
+### Marking prompt-guard middleware as trusted
 
-final class SupportAgent implements HasMiddleware
-{
-    use Promptable;
+For middleware authors (a guard library, or an app with its own guard): use this when your
+middleware genuinely stops prompt injection before the prompt reaches the provider, so users need
+not suppress the finding by hand. Two phpdoc annotations:
 
-    /** @return list<PromptGuard> */
-    public function middleware(): array
-    {
-        return [new PromptGuard()];
-    }
-}
-```
+1. On the guard, annotate `handle()` with `@psalm-taint-escape llm_prompt` and `@psalm-flow ($step) -> return`. `laravel/ai` calls
+   `handle(PendingStep $step, Closure $next)` once per generation step on each non-closure
+   middleware entry (a class-string entry is resolved through the container first).
+2. On the agent's unchanged `middleware()` method, declare a `@return` naming your guard class:
+   `@return list<PromptGuard>` (`@return list<class-string<PromptGuard>>` works too). The agent
+   must implement `HasMiddleware` (inherited counts); otherwise `laravel/ai` never calls
+   `middleware()`.
 
 What it does: the D-in finding (`TaintedLlmPrompt`, or `TaintedCustom` on this branch — see above)
 stops being reported for `prompt()` and `stream()` on that agent. Every other taint kind keeps
 flowing, so the same value reaching SQL, HTML, or a shell command is still reported.
 
 The `@psalm-flow` line does not affect the exemption, which reads only the escape. Include it
-anyway: an escape with no `@psalm-flow` beside it leaves the return value carrying no taint at all,
-not just no `llm_prompt` (see
+anyway: an escape with no `@psalm-flow` leaves the return value carrying no taint at all, not just
+no `llm_prompt` (see
 [the pairing rule](contributing/taint-analysis.md#critical-rule-always-pair-psalm-taint-escape-with-psalm-flow)),
-so anything calling the guard directly would read a fully clean value. Psalm can often infer the
-same flow from a body that returns the argument, which is why omitting it usually costs nothing;
-the line makes the contract hold when the body is not visible.
+so a direct caller of the guard would read a fully clean value when the body is not visible to Psalm.
 
-Caveats:
+Not exempted (the finding keeps reporting):
 
-* This is a trust declaration, not a proof. It records that a mitigation is attached, not that a
-  given payload is neutralised, the same as every other `@psalm-taint-escape`.
-* Closure middleware is never exempted. The guard lives in the closure body, which no declared type
-  describes. Write the guard as a class.
-* No `@return` on `middleware()` means no exemption. A bare `array` names nothing to check.
-* An escape on a method the pipeline skips does not count. An annotated `handle()` on a class that
-  also declares `__invoke()` is never reached at runtime, so it never exempts.
-* The agent must implement `HasMiddleware` (inherited counts). Without it `laravel/ai` never calls
-  `middleware()` at all.
-* An agent whose `middleware()` some subclass in the project replaces is not exempted at all: the
-  subclass could be running a different stack, and the call site only names the parent. Calling on
-  the subclass directly is still exempt when that subclass keeps the guarded stack.
-* The subclass checks only see analysed code. If you ship an agent or a guard as a library, a
-  consumer's own subclass can replace the stack or drop the escape without the analysis of your
-  package ever seeing it.
-* A guard class that some subclass in the project extends is only trusted when every one of those
-  subclasses also carries the escape on its own dispatched method. The declared type is a bound, so
-  a subclass could otherwise drop the mitigation or move dispatch onto an unannotated `__invoke()`.
-* A template bound (`@return list<class-string<T>>`) names no concrete guard and is not exempted.
-* `@return list<PromptGuard>` says what the entries are, not that there is one. A body returning
-  `[]` still exempts: the declaration is your claim, the same as the escape itself.
-* A class-string entry is resolved through the container, so a binding that swaps your guard for
-  another pipe is invisible here. This is the same trust layer as the guard's own configuration.
-* `queue()` and `broadcast*()` run the same pipeline but are not exempted yet, so they keep
-  reporting.
+* **Closure middleware.** The guard lives in the closure body, which no declared type describes.
+  Write the guard as a class.
+* **No `@return` on `middleware()`.** A bare `array` names nothing to check.
+* **An escape anywhere but `handle()`.** `laravel/ai` never calls `__invoke()` on a middleware
+  object, so a guard whose `handle()` is unannotated does not exempt, even if `__invoke()` carries
+  the escape. The same applies to a guard class whose analysed subclass overrides `handle()`
+  without the annotation.
+* **An agent whose `middleware()` a subclass replaces.** The call site only names the parent, and
+  the subclass could run a different stack. Calling on the subclass directly is still exempt when
+  it keeps the guarded stack.
+* **Agents that remember conversations.** This is intended, not a limit of the annotation. An agent
+  remembers conversations when it uses the `Concerns\RemembersConversations` trait (anywhere up its
+  parent chain), implements `Contracts\RemembersConversations`, or has an analysed subclass that
+  adds either. `laravel/ai` then names each new conversation with a second model call carrying the
+  first 500 characters of the raw prompt, and that call runs no agent middleware, so the guard never
+  sees it. Setting `ai.conversations.generate_title` to `false` removes the second call, but the
+  plugin cannot read that setting: suppress the finding explicitly once you have turned title
+  generation off.
+* **`queue()` and `broadcast*()`.** They run the same pipeline but are not exempted yet.
 
-Whether a guard blocks or only logs is usually runtime configuration and is not statically
-distinguishable, and the middleware list is read from the declared return type rather than from the
-method body. Deeper mechanics, including the exact `Pipeline` dispatch order, are in
-[`docs/contributing/taint-analysis.md`](contributing/taint-analysis.md).
+The exemption is a declaration the plugin trusts, not proof that a payload is neutralised or that a
+guard blocks rather than logs. It is bounded by what the analysis can see: the middleware list comes
+from the declared `@return` type, not the method body (so an empty-array body still exempts, and a
+template bound such as `class-string<T>` names no guard and does not), and subclasses outside the
+analysed project (a library consumer's own) or container bindings that swap a class-string entry are
+invisible. Mechanics: [`docs/contributing/taint-analysis.md`](contributing/taint-analysis.md).
 
-Two shapes are not covered. Each is an upstream limitation rather than a
-judgement that the flow is safe, so treat them as blind spots when reviewing.
+### Limitations
 
-Return-value sinks (`Tool::description()`, `Agent::instructions()`) are not covered
-yet: Psalm's `@psalm-taint-sink` matches parameter names only. Tracked in
-[#484](https://github.com/psalm/psalm-plugin-laravel/issues/484).
+Each is an upstream limitation rather than a judgement that the flow is safe, so treat it as a blind spot when reviewing.
 
-Array-access reads (`$response['field']`, `$request['task']`) are not covered
-either, on any class: Psalm drops the taint edge when it resolves the `[]` sugar,
-which affects every `ArrayAccess`-based taint source and is left for an upstream
-fix ([vimeo/psalm#11912](https://github.com/vimeo/psalm/issues/11912)). It is worth
-knowing about, because `Tools\AgentTool` uses exactly that shape to pass a task to
-a sub-agent. Prefer `Tools\Request::str()` / `string()` / `array()`, or an explicit
-`offsetGet()` call, all of which are covered.
+* **Return-value sinks.** `Tool::description()` and `Agent::instructions()` are not covered: Psalm's `@psalm-taint-sink` matches parameter names only. Tracked in [#484](https://github.com/psalm/psalm-plugin-laravel/issues/484).
+* **Prompt macros.** Prompt taint is not tracked through the `AiServiceProvider` macros `Str::summarize()`, `Stringable::summarize()`, `Stringable::toAudio()`, `Str::decide()`, `Stringable::decide()`, `Collection::decide()` and `Collection::rerank()`: a macro is a `Macroable` pseudo-method with no per-method docblock on which to attach an `llm_prompt` sink, so `Str::summarize($request->input('d'))` and `collect($items)->rerank('name', $query)` report nothing even when the argument is tainted. Call the underlying `Classification::of()`, `Audio::of()`, `Reranking::of()` (`PendingReranking::rerank()` is sunk when called directly) or an agent's `prompt()` where the input is untrusted.
+* **Citation collection reads.** `StreamableAgentResponse::$citations` is a registered source, but reads through its `Collection` lose the taint, because Psalm drops the taint edge there.
+* **Array-access reads.** `$response['field']` and `$request['task']` are not covered on any class: Psalm drops the taint edge when it resolves the `[]` sugar, which affects every `ArrayAccess`-based taint source and is left for an upstream fix ([vimeo/psalm#11912](https://github.com/vimeo/psalm/issues/11912)). It is worth knowing about, because `Tools\AgentTool` uses exactly that shape to pass a task to a sub-agent. Prefer `Tools\Request::str()` / `string()` / `array()`, or an explicit `offsetGet()` call, all of which are covered. <!-- @todo-by https://github.com/vimeo/psalm/issues/11912 drop this gap once ArrayAccess taint edges survive the [] sugar -->
 
-Reading a single element back out of an array-typed source is covered. Both the
-`$structured` property and the `toArray()` return keep the taint through
-`$payload['body']`, so a sink reached that way reports like any other flow.
+Reading a single element back out of an array-typed source is covered. Both the `$structured` property and the `toArray()` return keep the taint through `$payload['body']`, so a sink reached that way reports like any other flow.
 
-### How it compares
+## Other detection limits
+
+**Named arguments.** Psalm 6 keys a named argument's taint node by the argument's written position rather than by the parameter it names ([vimeo/psalm#11923](https://github.com/vimeo/psalm/issues/11923)), so taint can be reported against the wrong parameter. The plugin drops taint from a named argument it cannot prove is attributed correctly. Detection is unaffected when the callee is statically known (a plain function, a facade, a static call, a constructor, or a method on a receiver typed as exactly one class) and the argument names the parameter at its own position, which covers ordinary application code. It is lost for a dynamic callee, a receiver Psalm cannot resolve to a single class (including a chained call such as `Storage::disk('local')->put(path: $input)`), an argument captured by a variadic, and a `static::` call resolved through a subclass override. Passing the same values positionally always reports.
+
+**The `email` validation rule on older Laravel versions.** Before Laravel 12.60.0 (12.x) and 13.10.0 (13.x), the `email` rule does not reject CRLF (CVE-2026-48019), so the `header` and `cookie` taint it escapes is not safe on those versions.
+
+## How it compares
 
 | Tool              | Laravel-aware types | Taint analysis     | Free               |
 |-------------------|---------------------|--------------------|--------------------|

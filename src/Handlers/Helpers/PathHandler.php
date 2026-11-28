@@ -94,6 +94,8 @@ final class PathHandler implements FunctionReturnTypeProviderInterface, MethodRe
     /**
      * @param list<\PhpParser\Node\Arg> $call_args
      * @param \Closure(list<string>=): mixed $closure
+     *
+     * Not mutation-free on Psalm 6: a plain `Closure` is impure there (Psalm 7's `Closure[_]` is not).
      */
     private static function resolveReturnType(array $call_args, \Closure $closure): Union
     {
