@@ -49,6 +49,7 @@ function includes(Request $request): string
 /** @param Builder<RnAuthor> $query */
 function eagerLoading(Request $request, Builder $query): void
 {
+    // Psalm 6 does not carry the taint through explode() into the array sink, so this one is not reported on 3.x.
     $query->with(explode(',', includes($request)));
     $query->with('comments', includes($request));
     $query->with([includes($request) => static fn (HasMany $q): HasMany => $q]);
@@ -174,7 +175,6 @@ function collectionLoading(Request $request, Collection $authors, Collection $co
 }
 ?>
 --EXPECTF--
-TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text

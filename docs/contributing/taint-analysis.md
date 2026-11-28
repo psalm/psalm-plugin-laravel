@@ -181,7 +181,7 @@ echo $encoder->encode($tainted, $runtime); // TaintedHtml
 
 **Constructors are the exception.** `NewAnalyzer` does not read `conditionally_removed_taints`, so on `__construct()` the conditional escape is parsed, stored and silently never applied: `new Wrapper($tainted, 1)` keeps the taint (`ConditionalTaintEscapeConstructorKnownLimitation.phpt`). Use a `RemoveTaintsInterface` handler there.
 
-Prefer the conditional stub form for a new argument-dependent escape on a method. A `RemoveTaintsInterface` handler stays for what a parameter-level conditional cannot name: an array position (`WhereColumnTaintHandler` strips the bound positions of a where-family `$column` array, see [PDO parameterized queries](#pdo-parameterized-queries)), a flag bitmask (`JsonEncodeTaintHandler`), and constructors. None of the plugin's four `RemoveTaintsInterface` handlers existed only because the instance-method form was ignored. A stub backported to `3.x` (Psalm 6) needs the instance-method case re-verified there before it relies on the conditional form.
+Prefer the conditional stub form for a new argument-dependent escape on a method. A `RemoveTaintsInterface` handler stays for what a parameter-level conditional cannot name: an array position (`WhereColumnTaintHandler` strips the bound positions of a where-family `$column` array, see [PDO parameterized queries](#pdo-parameterized-queries)), and constructors. None of the plugin's three `RemoveTaintsInterface` handlers existed only because the instance-method form was ignored. A stub backported to `3.x` (Psalm 6) needs the instance-method case re-verified there before it relies on the conditional form.
 
 ### Where a conditional escape is the wrong tool
 

@@ -23,8 +23,7 @@ flowchart TD
     C --> D["Build migration schema\n(only if columnFallback=migrations)"]
     D --> E["Init facade→service map\n(FacadeMapProvider)"]
     E --> F["Init translation / view / env handlers\n(from booted app state)"]
-    F --> BL["Compile Blade templates into shadow files\n(only if &lt;blade /&gt;)"]
-    BL --> G["Register handlers\n(Plugin::registerHandlers)"]
+    F --> G["Register handlers\n(Plugin::registerHandlers)"]
     G --> H["Register stubs\n(Plugin::registerStubs)"]
 
     H --- stubs["
@@ -57,7 +56,7 @@ Bootstrap failures are a special case: `ApplicationProvider` swallows a `bootstr
 
 ### Blade template analysis
 
-Behind [`<blade />`](../config.md#blade), `Plugin::initBladeAnalysis()` compiles every `*.blade.php` file under the booted app's view paths into a PHP shadow file and registers the result with the run. Handlers then type the shadows, check `view()` call sites against template contracts, carry taint into templates and relocate shadow issues onto the template. [Blade Analysis Internals](blade.md) documents each stage:
+Blade template analysis is a 4.x (Psalm 7) feature: on `3.x`, `Plugin::__invoke()` warns once when `<blade />` is set and skips it. `src/Blade/` is kept in step with 4.x for merges but is excluded from self-analysis and the unit suite. On 4.x, behind [`<blade />`](../config.md#blade), `Plugin::initBladeAnalysis()` compiles every `*.blade.php` file under the booted app's view paths into a PHP shadow file and registers the result with the run. Handlers then type the shadows, check `view()` call sites against template contracts, carry taint into templates and relocate shadow issues onto the template. [Blade Analysis Internals](blade.md) documents each stage:
 
 | Stage | Where |
 |---|---|
@@ -207,7 +206,7 @@ Create the handler class in the appropriate `src/Handlers/` subdirectory, then r
 `CollectionGroupByKeyByHandler` specializes literal model attributes for collection `groupBy()` and `keyBy()` calls; unsupported forms defer to Laravel's stubs.
 `ConditionableWhenHandler` narrows the return type of `Conditionable::when()`/`unless()`. `ConditionableCallbackParamsHandler` types their closure-literal callback params from the receiver and the `$value` narrowed to truthy/falsy. It is a params provider registered per host class, because params providers dispatch on the called class, not on the declaring trait.
 Most taint handlers live under the Laravel feature directory whose API they cover (e.g. `Handlers/Eloquent/WhereColumnTaintHandler`); a stop-gap for an upstream Psalm bug that applies to every call site regardless of Laravel domain goes in `Handlers/Taint/` instead (e.g. `NamedArgumentTaintHandler`, vimeo/psalm#11923).
-`Tappable::tap()` has no handler: its `$callback is null` conditional return lives in `stubs/common/Support/Traits/Tappable.phpstub`. Psalm before 7.0.0-rc8 collapsed such a conditional return in a stub that re-declares a reflected method to a single branch (vimeo/psalm#11837); `CollectionRandomTest.phpt` and the `tap()` type tests pin that it no longer does.
+`Tappable::tap()` has no handler: its `$callback is null` conditional return lives in `stubs/common/Support/Traits/Tappable.phpstub`. Psalm 6 collapses such a conditional return in a stub that re-declares a reflected method to a single branch (vimeo/psalm#11837), so the stub routes around it with an unused method template; `CollectionRandomTest.phpt` and the `tap()` type tests pin both branches.
 
 `RelationCallbackParamsHandler` types the closure-literal callback of Eloquent relation-query methods (`whereHas()`, `has()`, `whereRelation()`, `withWhereHas()`, `whereHasMorph()`, ...):
 
