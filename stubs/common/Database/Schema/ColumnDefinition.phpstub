@@ -33,4 +33,16 @@ class ColumnDefinition extends Fluent
 
     /** Set the column length (string and char columns). */
     public function length(int $length): static {}
+
+    // Laravel 11's ColumnDefinition has no @method tag for instant(), using() and vectorIndex() (added in 12), but
+    // Fluent::__call() accepts them on every version; with the class sealed they would report UndefinedMagicMethod.
+
+    /** Specify that algorithm=instant should be used for the column operation (MySQL). */
+    public function instant(): static {}
+
+    /** Specify a casting expression when changing the column type (PostgreSQL). */
+    public function using(string|\Illuminate\Contracts\Database\Query\Expression $expression): static {}
+
+    /** Add a vector index. */
+    public function vectorIndex(bool|string|null $indexName = null): static {}
 }

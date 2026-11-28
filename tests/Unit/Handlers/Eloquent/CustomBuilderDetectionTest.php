@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\Mechanic;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -32,7 +33,11 @@ final class CustomBuilderDetectionTest extends TestCase
     {
         $codebase = $this->createCodebase();
 
-        $this->assertSame(WorkOrderBuilder::class, CustomTypeDetector::resolveCustomBuilderClass($codebase, WorkOrder::class));
+        // #[UseEloquentBuilder] does not exist on Laravel 11, so the attribute form resolves nothing there.
+        $this->assertSame(
+            \class_exists(UseEloquentBuilder::class) ? WorkOrderBuilder::class : null,
+            CustomTypeDetector::resolveCustomBuilderClass($codebase, WorkOrder::class),
+        );
         $this->assertSame(VehicleBuilder::class, CustomTypeDetector::resolveCustomBuilderClass($codebase, Vehicle::class));
         $this->assertSame(MechanicBuilder::class, CustomTypeDetector::resolveCustomBuilderClass($codebase, Mechanic::class));
     }

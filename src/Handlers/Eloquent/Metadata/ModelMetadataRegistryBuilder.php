@@ -323,6 +323,8 @@ final class ModelMetadataRegistryBuilder
         //
         // One folded section: a mid-walk throw leaves the instance half-prepared, so all four instance-derived
         // sections below degrade together (the degradation test still maps 'trait initializers' → those four).
+        // Pre-12.22 (class_uses_recursive parents-first) walk order is immaterial — the config attributes are
+        // all Laravel-13-only; the sole pre-12.22 divergence is casts()-vs-user-mergeCasts() (see computeCasts).
         //
         // prepare() INVOKES Laravel's own initializers rather than mirroring them, so what the readers below
         // observe is the installed framework's behaviour, not a copy of it that has to be kept in sync.

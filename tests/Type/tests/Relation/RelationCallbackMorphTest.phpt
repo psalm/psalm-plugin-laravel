@@ -1,3 +1,9 @@
+--SKIPIF--
+<?php
+require getcwd() . '/vendor/autoload.php';
+// Skip on Laravel < 12: the scanned App\Models\WorkOrder (and fixtures here) use Laravel-12-only Eloquent
+// attributes (#[UseEloquentBuilder] / #[Scope]), which do not exist on Laravel 11.
+\Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('12.0.0');
 --FILE--
 <?php declare(strict_types=1);
 

@@ -1,3 +1,9 @@
+--SKIPIF--
+<?php
+require getcwd() . '/vendor/autoload.php';
+// Skip on Laravel < 12: the fixtures use Laravel 12+ signatures (4.x supports Laravel 12+ only); 3.x keeps
+// Laravel 11 support, where the same code reports signature mismatches unrelated to the behavior under test.
+\Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('12.0.0');
 --FILE--
 <?php declare(strict_types=1);
 

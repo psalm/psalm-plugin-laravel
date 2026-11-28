@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers;
 
+use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -121,9 +122,19 @@ final class EmissionAppTest extends TestCase
     /** @var array{findings: list<array{type: string, message: string, severity: string, file_name: string}>, stdout: string, stderr: string}|null */
     private static ?array $run = null;
 
+    /** The scenario fixtures use #[UseEloquentBuilder] and #[Scope], which Laravel 11 does not have. */
+    private static function requireLaravel12EloquentAttributes(): void
+    {
+        if (!\class_exists(UseEloquentBuilder::class)) {
+            self::markTestSkipped('The fixtures use Laravel 12+ Eloquent attributes.');
+        }
+    }
+
     #[Test]
     public function unknown_model_attribute_is_reported_through_every_receiver_form_and_stays_silent_on_clean_calls(): void
     {
+        self::requireLaravel12EloquentAttributes();
+
         $messages = $this->messages($findings = $this->scenarioFindings('UnknownModelAttribute', 'UnknownModelAttribute'));
         $joined = \implode("\n", $messages);
 
@@ -193,6 +204,8 @@ final class EmissionAppTest extends TestCase
     #[Test]
     public function indirectly_dispatched_eloquent_methods_are_suppressed_but_a_plain_unused_method_is_not(): void
     {
+        self::requireLaravel12EloquentAttributes();
+
         // The plain control method is genuinely never called and must stay reported, proving the
         // suppressor narrows to indirectly-dispatched methods rather than silencing every unused method
         // on the model. The exact count also guarantees nothing else leaks.
@@ -210,6 +223,8 @@ final class EmissionAppTest extends TestCase
     #[Test]
     public function dynamic_where_resolves_schema_only_columns_through_every_call_form(): void
     {
+        self::requireLaravel12EloquentAttributes();
+
         // Static, instance, relation-chain, multi-segment and custom-builder-wins forms; the model has a
         // migration and NO `@property` docblock.
         $findings = $this->scenarioFindings('DynamicWhereSchemaColumns', ...self::DYNAMIC_WHERE_ISSUES);

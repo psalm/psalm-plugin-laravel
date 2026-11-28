@@ -46,7 +46,7 @@ final class ModelInstancePreparerTest extends TestCase
     {
         // Laravel normalizes array_merge($casts, casts()) and casts() WINS on collisions, so this model
         // constructs fine — the enum never reaches the is_object arm. The mirror sees the declared half alone
-        // and would throw, taking all four instance-derived sections with it. Master gets this right
+        // and would throw (12.26+), taking all four instance-derived sections with it. Master gets this right
         // by never normalizing, so the throw would be a REGRESSION, not merely an escalation.
         $casts = new \ReflectionProperty(Model::class, 'casts');
 
