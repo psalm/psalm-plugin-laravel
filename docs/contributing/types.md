@@ -6,7 +6,7 @@ nav_order: 3
 
 # Psalm Type Syntax
 
-Every type expression Psalm 6 accepts inside a docblock, for writing stubs and for building `Union`/`Atomic` values in handlers. Verified against Psalm `6.19.1`; the `3.x` line requires `^6.16.1`, so forms marked with a later version need that Psalm release. The `4.x` page covers Psalm 7.
+Every type expression Psalm 6 accepts inside a docblock, for writing stubs and for building `Union`/`Atomic` values in handlers. Verified against Psalm `6.19.1`; the `3.x` line requires `^6.21.1`. The `4.x` page covers Psalm 7.
 
 Companion pages: [Docblock Annotations](annotations.md) (the tags that carry these types), [Purity and Mutability](purity.md) (`pure-callable`), [Taint Analysis Stubs](taint-analysis.md).
 

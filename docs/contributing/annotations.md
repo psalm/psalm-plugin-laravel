@@ -6,7 +6,7 @@ nav_order: 4
 
 # Docblock Annotations
 
-Every docblock tag Psalm 6 reads, with the spellings it accepts. Verified against Psalm `6.19.1`; the `3.x` line requires `^6.16.1`, so tags marked with a later version need that Psalm release. The `4.x` page covers Psalm 7.
+Every docblock tag Psalm 6 reads, with the spellings it accepts. Verified against Psalm `6.19.1`; the `3.x` line requires `^6.21.1`. The `4.x` page covers Psalm 7.
 
 The types these tags carry: [Psalm Type Syntax](types.md). Purity tags: [Purity and Mutability](purity.md). Taint tags: [Taint Analysis Stubs](taint-analysis.md#annotations-quick-reference).
 

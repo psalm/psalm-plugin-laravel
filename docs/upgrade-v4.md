@@ -11,7 +11,7 @@ nav_order: 5
 |------------|--------------|------------|
 | PHP        | ^8.2         | **^8.2**   |
 | Laravel    | 11, 12, 13   | **12, 13** |
-| Psalm      | ^6.16.1      | **7 only** |
+| Psalm      | ^6.21.1      | **7 only** |
 
 Laravel 11 and Psalm 6 are no longer supported. If you need them, stay on v3.
 
