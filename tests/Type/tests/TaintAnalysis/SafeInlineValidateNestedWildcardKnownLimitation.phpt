@@ -30,4 +30,4 @@ function storeNestedWildcard(Request $request): RedirectResponse {
 }
 ?>
 --EXPECTF--
-TaintedRedirect on line %d: Detected tainted redirect target
+TaintedHeader on line %d: Detected tainted header

@@ -17,7 +17,6 @@ use Illuminate\Http\Request;
  * invoked before the reader.
  *
  * @psalm-taint-escape header
- * @psalm-taint-escape redirect
  * @psalm-taint-escape cookie
  */
 final class ScopedDnsRule implements ValidationRule
@@ -38,4 +37,4 @@ function read(Request $request): RedirectResponse {
 }
 ?>
 --EXPECTF--
-TaintedRedirect on line %d: Detected tainted redirect target
+TaintedHeader on line %d: Detected tainted header

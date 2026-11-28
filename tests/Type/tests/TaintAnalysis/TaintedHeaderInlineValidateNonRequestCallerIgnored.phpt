@@ -28,4 +28,4 @@ function storeUnrelatedValidator(OwnValidator $own, Request $request): RedirectR
 }
 ?>
 --EXPECTF--
-TaintedRedirect on line %d: Detected tainted redirect target
+TaintedHeader on line %d: Detected tainted header

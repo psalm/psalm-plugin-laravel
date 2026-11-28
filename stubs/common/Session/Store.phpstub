@@ -11,8 +11,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  mixed  $default
      * @return mixed
      *
-     * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$key] -> return
-     * @psalm-flow ($default) -> return
+     * @psalm-taint-source input
      */
     public function get($key, $default = null) {}
 
@@ -23,8 +22,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  mixed  $default
      * @return mixed
      *
-     * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$key] -> return
-     * @psalm-flow ($default) -> return
+     * @psalm-taint-source input
      */
     public function pull($key, $default = null) {}
 
@@ -33,7 +31,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      *
      * @return array
      *
-     * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[*] -> return
+     * @psalm-taint-source input
      */
     public function all() {}
 
@@ -43,7 +41,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  array  $keys
      * @return array
      *
-     * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$keys[*]] -> return
+     * @psalm-taint-source input
      */
     public function only(array $keys) {}
 
@@ -53,7 +51,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  array  $keys
      * @return array
      *
-     * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[*] -> return
+     * @psalm-taint-source input
      */
     public function except(array $keys) {}
 
@@ -63,7 +61,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  \UnitEnum|string  $key
      * @return mixed
      *
-     * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$key] -> return
+     * @psalm-taint-source input
      */
     public function remove($key) {}
 
@@ -85,9 +83,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  \Closure  $callback
      * @return mixed
      *
-     * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$key] -> return
-     * @psalm-flow ($callback()) -> return
-     * @psalm-flow ($callback()) -> \Illuminate\Contracts\Session\Session::$attributes[$key]
+     * @psalm-taint-source input
      */
     public function remember($key, \Closure $callback) {}
 
@@ -147,49 +143,4 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @psalm-variadic
      */
     public function keep($keys = null) {}
-
-    /**
-     * Put a key / value pair or array of key / value pairs in the session.
-     *
-     * @param  \UnitEnum|string|array  $key
-     * @param  mixed  $value
-     * @return void
-     *
-     * @psalm-flow ($value) -> \Illuminate\Contracts\Session\Session::$attributes[$key]
-     * @psalm-flow ($key) -> \Illuminate\Contracts\Session\Session::$attributes[*]
-     */
-    public function put($key, $value = null) {}
-
-    /**
-     * Push a value onto a session array.
-     *
-     * @param  \UnitEnum|string  $key
-     * @param  mixed  $value
-     * @return void
-     *
-     * @psalm-flow ($value) -> \Illuminate\Contracts\Session\Session::$attributes[$key]
-     */
-    public function push($key, $value) {}
-
-    /**
-     * Flash a key / value pair to the session.
-     *
-     * @param  \UnitEnum|string  $key
-     * @param  mixed  $value
-     * @return void
-     *
-     * @psalm-flow ($value) -> \Illuminate\Contracts\Session\Session::$attributes[$key]
-     */
-    public function flash(\BackedEnum|\UnitEnum|string $key, $value = true) {}
-
-    /**
-     * Flash a key / value pair to the session for immediate use.
-     *
-     * @param  \UnitEnum|string  $key
-     * @param  mixed  $value
-     * @return void
-     *
-     * @psalm-flow ($value) -> \Illuminate\Contracts\Session\Session::$attributes[$key]
-     */
-    public function now($key, $value) {}
 }

@@ -23,6 +23,6 @@ function responseRedirectToIntended(\Illuminate\Http\Request $request, \Illumina
 }
 ?>
 --EXPECTF--
-TaintedRedirect on line %d: Detected tainted redirect target
-TaintedRedirect on line %d: Detected tainted redirect target
-TaintedRedirect on line %d: Detected tainted redirect target
+TaintedHeader on line %d: Detected tainted header
+TaintedHeader on line %d: Detected tainted header
+TaintedHeader on line %d: Detected tainted header

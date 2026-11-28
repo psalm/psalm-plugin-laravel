@@ -34,4 +34,4 @@ final class ContactController
 }
 ?>
 --EXPECTF--
-TaintedRedirect on line %d: Detected tainted redirect target
+TaintedHeader on line %d: Detected tainted header

@@ -36,4 +36,4 @@ function storeChained(RequestFactory $factory, Request $request): RedirectRespon
 }
 ?>
 --EXPECTF--
-TaintedRedirect on line %d: Detected tainted redirect target
+TaintedHeader on line %d: Detected tainted header

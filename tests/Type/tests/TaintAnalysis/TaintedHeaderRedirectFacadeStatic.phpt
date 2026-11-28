@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Redirect;
 /**
  * `Redirect::to()` forwards to `Illuminate\Routing\Redirector::to()`, whose `$path`
  * is a header sink (open redirect). The `redirect()` helper form is covered by
- * TaintedRedirect.phpt; this pins the facade static form.
+ * TaintedHeaderRedirect.phpt; this pins the facade static form.
  */
 
 function facadeStaticToIsTainted(Request $request): void
@@ -18,4 +18,4 @@ function facadeStaticToIsTainted(Request $request): void
 }
 ?>
 --EXPECTF--
-TaintedRedirect on line %d: Detected tainted redirect target
+TaintedHeader on line %d: Detected tainted header

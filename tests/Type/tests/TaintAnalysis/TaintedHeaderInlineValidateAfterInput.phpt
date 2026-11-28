@@ -15,7 +15,6 @@ use Illuminate\Http\Request;
  * get the rule's escape — the cache is empty at the point the read is analyzed.
  *
  * @psalm-taint-escape header
- * @psalm-taint-escape redirect
  * @psalm-taint-escape cookie
  */
 final class LateDnsRule implements ValidationRule
@@ -36,4 +35,4 @@ function store(Request $request): RedirectResponse {
 }
 ?>
 --EXPECTF--
-TaintedRedirect on line %d: Detected tainted redirect target
+TaintedHeader on line %d: Detected tainted header
