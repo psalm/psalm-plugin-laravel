@@ -266,8 +266,8 @@ final class Plugin implements PluginEntryPointInterface
         Blade\ContractRegistry::reset();
         Blade\ComponentViewRegistry::reset();
         Blade\RuntimeHelperVisibility::reset();
+        Blade\CompileFailureReporter::reset();
         Blade\ShadowRegistry::reset();
-        Blade\TemplateReportability::reset();
         Blade\ViewReferenceRegistry::reset();
     }
 
@@ -837,12 +837,11 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
 
-        // Makes the recorded Blade templates reportable and reports the ones that failed to compile (see
-        // TemplateReportability). Gated on recorded work, not on $bladeActive alone: a boot where every
-        // template failed to compile returns false yet still owes those BladeCompileError issues.
-        if ($bladeActive || Blade\TemplateReportability::hasCompileFailures()) {
-            require_once __DIR__ . '/Blade/TemplateReportability.php';
-            $registration->registerHooksFromClass(Blade\TemplateReportability::class);
+        // Reports the templates the compiler threw on. Registered only when the boot recorded a failure,
+        // which can happen when it activated nothing (every template failed), so not behind $bladeActive.
+        if (Blade\CompileFailureReporter::hasFailures()) {
+            require_once __DIR__ . '/Blade/CompileFailureReporter.php';
+            $registration->registerHooksFromClass(Blade\CompileFailureReporter::class);
         }
 
         // Moves issues found in a compiled Blade shadow onto the `.blade.php` line they came from;
