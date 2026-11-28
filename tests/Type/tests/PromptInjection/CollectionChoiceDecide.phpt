@@ -34,5 +34,5 @@ function cleanDecision(\Laravel\Ai\Classification\CollectionChoice $choice): mix
 }
 ?>
 --EXPECTF--
-TaintedLlmPrompt on line %d: Detected tainted LLM prompt
-TaintedLlmPrompt on line %d: Detected tainted LLM prompt
+TaintedCustom on line %d: Detected tainted llm_prompt
+TaintedCustom on line %d: Detected tainted llm_prompt

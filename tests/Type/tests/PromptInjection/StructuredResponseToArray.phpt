@@ -13,7 +13,7 @@ if (\Tests\Psalm\LaravelPlugin\Type\LaravelAiCapability::skipUnlessInstalled()) 
 // @see https://github.com/vimeo/psalm/issues/11959
 \Tests\Psalm\LaravelPlugin\Type\PsalmVersion::skipOnRange('7.0.0-beta21', '7.0.0-beta23');
 --ARGS--
---no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis --threads=1
+--no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis
 --FILE--
 <?php declare(strict_types=1);
 

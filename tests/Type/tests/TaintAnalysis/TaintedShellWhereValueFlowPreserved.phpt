@@ -1,7 +1,7 @@
 --CONFLICTS--
 psalm-11959-TaintedShellWhereValueFlowPreserved
 --ARGS--
---no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis --threads=1
+--no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis
 --FILE--
 <?php declare(strict_types=1);
 

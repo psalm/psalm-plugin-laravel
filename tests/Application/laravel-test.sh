@@ -240,8 +240,10 @@ info "Installing psalm/plugin-laravel from local source"
 composer config ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} repositories.0 '{"type": "path", "url": "../../"}'
 composer config ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} minimum-stability 'dev'
 export COMPOSER_MEMORY_LIMIT=-1
+# --no-security-blocking: every laravel/framework 11.x release is now covered by an advisory,
+# so the --update-with-all-dependencies resolve fails on the Laravel 11 skeleton without it.
 quiet_run "composer require psalm/plugin-laravel" \
-    composer require ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} --no-ansi -n --dev \
+    composer require ${COMPOSER_QUIET[@]+"${COMPOSER_QUIET[@]}"} --no-security-blocking --no-ansi -n --dev \
         "psalm/plugin-laravel:*" --update-with-all-dependencies
 
 # Install laravel/ai so the integration stubs are loaded under real reflection.

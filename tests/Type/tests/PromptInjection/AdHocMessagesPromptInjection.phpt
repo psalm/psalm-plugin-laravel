@@ -27,4 +27,4 @@ function promptWithAttackerControlledHistory(\Illuminate\Http\Request $request):
 }
 ?>
 --EXPECTF--
-TaintedLlmPrompt on line %d: Detected tainted LLM prompt
+TaintedCustom on line %d: Detected tainted llm_prompt
