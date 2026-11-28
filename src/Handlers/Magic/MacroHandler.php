@@ -308,7 +308,7 @@ final class MacroHandler implements AfterCodebasePopulatedInterface
     }
 
     /**
-     * @psalm-capabilities read-props
+     * Not mutation-free on Psalm 6: it writes the new storage's properties, which Psalm 6 counts as a mutation.
      */
     private static function buildMethodStorage(MacroDefinition $def, bool $isStatic): MethodStorage
     {

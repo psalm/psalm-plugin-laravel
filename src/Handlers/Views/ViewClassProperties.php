@@ -29,12 +29,12 @@ final class ViewClassProperties
      * Statics stay in because `ReflectionClass::getProperties()` returns them: each consumer drops
      * them or not according to the framework code it models.
      *
-     * @param \Closure[_](string): bool $ignoreName evaluated before the declaring class is resolved
+     * @param \Closure(string): bool $ignoreName evaluated before the declaring class is resolved
      *
      * @return array<string, array{0: ClassLikeStorage, 1: PropertyStorage}>|null null when a
      *         declaring class could not be resolved, which makes the set unknowable rather than empty
      *
-     * @psalm-capabilities read-props
+     * Not mutation-free on Psalm 6: a plain `Closure` is impure there (Psalm 7's `Closure[_]` is not).
      */
     public static function publicOf(Codebase $codebase, ClassLikeStorage $storage, \Closure $ignoreName): ?array
     {

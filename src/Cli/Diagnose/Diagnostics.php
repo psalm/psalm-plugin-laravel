@@ -91,7 +91,8 @@ class Diagnostics
             return 'unknown: ' . $throwable->getMessage();
         }
 
-        return $config->bladeEnabled ? 'on (cache ' . $config->bladeCacheDir . ')' : 'off';
+        // Blade template analysis is 4.x-only (Psalm 7): the 3.x plugin ignores `<blade />` with a warning.
+        return $config->bladeEnabled ? 'requested, but not supported on 3.x (needs psalm/plugin-laravel 4.x)' : 'off';
     }
 
     /**

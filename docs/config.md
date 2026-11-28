@@ -269,6 +269,8 @@ An explicit `<TaintedLlmPrompt errorLevel="..." />` in `issueHandlers` always wi
 
 Analyze `*.blade.php` templates as PHP files at their own paths. Omit the element, or write `<blade value="false" />`, to turn it off; `psalm-laravel analyze --blade` / `--no-blade` switches it for one run. User guide: [Blade Template Analysis](blade.md).
 
+**3.x:** Blade template analysis needs Psalm 7 and runs on the 4.x line only. This branch accepts the element and the flags so a shared `psalm.xml` stays valid, and ignores them with one warning.
+
 `value` and `cacheDir` are the only attributes. Any other one aborts the run like an unknown `--plugin-option` key.
 
 ### `cacheDir`

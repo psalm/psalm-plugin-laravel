@@ -304,7 +304,7 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
      * `$relation` (has/whereHas/whereRelation family), which keeps a reordered named call checked.
      *
      * @param array<array-key, Arg> $args
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function relationArg(array $args): ?Arg
     {

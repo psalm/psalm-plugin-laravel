@@ -254,7 +254,7 @@ final class EmptyCollectionLookupIssueHandler implements BeforeAddIssueInterface
      * Storage of the class declaring `$method` for the receiver class `$class`, when it is one of
      * Laravel's collections.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      *
      * @throws \InvalidArgumentException
      * @throws UnpopulatedClasslikeException

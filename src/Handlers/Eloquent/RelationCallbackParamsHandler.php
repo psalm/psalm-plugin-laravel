@@ -322,7 +322,7 @@ final class RelationCallbackParamsHandler implements
             return null;
         }
 
-        $callback = new Union([new TClosure(self::queryParams($slots), Type::getMixed())]);
+        $callback = new Union([new TClosure('Closure', self::queryParams($slots), Type::getMixed())]);
         $result = [];
         foreach ($params as $param) {
             $result[] = $param->name === $paramName ? $param->setType($callback) : $param;
@@ -337,7 +337,7 @@ final class RelationCallbackParamsHandler implements
      * (vimeo/psalm#12113), so such an override still reports Laravel's trait as the declaring one. Unknown
      * classes decline.
      *
-     * @psalm-capabilities read-props
+     * Not mutation-free on Psalm 6: `Codebase::getDeclaringMethodId()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function laravelDeclaring(Codebase $codebase, string $class, string $method): ?MethodIdentifier
     {
@@ -407,7 +407,7 @@ final class RelationCallbackParamsHandler implements
      *
      * @param class-string $ancestor
      * @return class-string<Model>|null
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function projectedModel(Codebase $codebase, TNamedObject $atomic, string $ancestor, string $template): ?string
     {
@@ -551,7 +551,7 @@ final class RelationCallbackParamsHandler implements
      * Psalm ignores `insteadof` (vimeo/psalm#12113), so such an override still reports Laravel's trait as the
      * declaring one. Unknown classes count as overridden.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function traitOverrides(Codebase $codebase, string $class, string $method): bool
     {

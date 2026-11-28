@@ -94,14 +94,14 @@ function user_override_keeps_issue(KeptLookupBag $bag): mixed
 --EXPECTF--
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::get expects int|null, but 'name' provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::has expects array<array-key, int>|int, but 'name' provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::contains expects KeptLookupItem|callable[impure](KeptLookupItem, int):bool|string, but 1 provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::contains expects KeptLookupItem|callable(KeptLookupItem, int):bool|string, but 1 provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::get expects int|null, but 'name' provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::has expects array<array-key, int>|int, but 'name' provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::has expects array<array-key, int>|int, but 'name' provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::get expects int|null, but 'name' provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::get expects null, but stdClass provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>, but stdClass provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::contains expects callable[impure](never, never):bool|int|string, but stdClass provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::contains expects callable(never, never):bool|int|string, but stdClass provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>, but 'it's'|stdClass provided
 InvalidArgument on line %d: Argument 2 of Illuminate\Support\Collection::containsStrict expects null, but 1 provided
 InvalidArgument on line %d: Argument 1 of KeptLookupBag::get expects never, but 'name' provided

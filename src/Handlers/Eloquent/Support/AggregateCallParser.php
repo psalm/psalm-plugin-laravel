@@ -108,7 +108,7 @@ final class AggregateCallParser
 
         if ($first instanceof Array_) {
             foreach ($first->items as $item) {
-                if ($item->unpack) {
+                if ($item === null || $item->unpack) {
                     continue;
                 }
 

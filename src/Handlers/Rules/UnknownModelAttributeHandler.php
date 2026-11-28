@@ -256,7 +256,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         if ($isListMethod) {
             foreach ($array->items as $item) {
-                if ($item->unpack || $item->key !== null) {
+                if ($item === null || $item->unpack || $item->key !== null) {
                     return null;
                 }
 
@@ -270,9 +270,10 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         foreach ($maps as $map) {
             foreach ($map->items as $item) {
+                // $item is null only for skipped destructuring slots (`[, $x]`), never in a value array.
                 // Positional (list-style) and dynamic keys carry no property name and are dropped. A
                 // duplicated unknown key is reported at each of its occurrences, at the key node.
-                $key = $item->key;
+                $key = $item?->key;
 
                 if (!$key instanceof String_ || self::unknownKeys($allowedKeys, [$key->value]) === []) {
                     continue;
@@ -460,7 +461,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      *
      * @param array<array-key, \PhpParser\Node> $args
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function dataArgument(array $args, string $paramName): ?Arg
     {
@@ -540,7 +541,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * exactly one concrete Model subclass (unresolved template, `Model` itself, union, no `@extends`).
      *
      * @return class-string<Model>|null
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function creationReceiverModel(TNamedObject $atomic, string $lowerMethod, Codebase $codebase): ?string
     {
@@ -588,7 +589,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * @param class-string           $class
      * @param list<lowercase-string> $scanned  methods (and delegated hooks) to scan
      * @param list<class-string>     $trusted
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function declaresUserlandMethod(string $class, ?string $calledMethod, array $scanned, array $trusted, Codebase $codebase): bool
     {

@@ -25,4 +25,4 @@ function subclass_callbacks(CallbackParamsCustomerList $customers): void
 }
 ?>
 --EXPECTF--
-InvalidArgument on line %d: Argument 1 of CallbackParamsCustomerList::tap expects callable[impure](CallbackParamsCustomerList):mixed, but Closure[pure](static):void provided
+InvalidArgument on line %d: Argument 1 of CallbackParamsCustomerList::tap expects callable(CallbackParamsCustomerList):mixed, but pure-Closure(static):void provided

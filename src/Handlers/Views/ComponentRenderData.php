@@ -209,7 +209,7 @@ final class ComponentRenderData
      *
      * @return array<string, string> variable name => property id
      *
-     * @psalm-capabilities read-props
+     * Not mutation-free on Psalm 6: {@see ViewClassProperties::publicOf()} is not, there.
      */
     public static function exposedPropertyIds(Codebase $codebase, ClassLikeStorage $storage): array
     {
@@ -232,7 +232,7 @@ final class ComponentRenderData
      * trait the farthest class of the hierarchy that uses it. Psalm links no subclass id to an inherited
      * property's node, so the concrete class's `Card::$message` would never be written.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function nodeClass(Codebase $codebase, ClassLikeStorage $storage, ClassLikeStorage $declaring): string
     {
@@ -300,7 +300,7 @@ final class ComponentRenderData
      *
      * @return list<string>|null
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function exceptedNames(Codebase $codebase, ClassLikeStorage $storage): ?array
     {
@@ -434,7 +434,8 @@ final class ComponentRenderData
             $params[] = $param;
         }
 
-        return $expand(new Union([new TClosure($params, $method->return_type, $method->capabilities)]));
+        // Psalm 6's TClosure takes the class name first and a purity flag (Psalm 7: params first, capabilities).
+        return $expand(new Union([new TClosure('Closure', $params, $method->return_type, $method->pure)]));
     }
 
     /**

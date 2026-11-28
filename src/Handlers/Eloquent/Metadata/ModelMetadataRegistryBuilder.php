@@ -702,12 +702,12 @@ final class ModelMetadataRegistryBuilder
      * @template T
      *
      * @param array<string, \Throwable> $failures
-     * @param \Closure[_](): T $compute
+     * @param \Closure(): T $compute
      * @param T $fallback
      *
      * @return T
      *
-     * @psalm-capabilities read-props|write-this-props|write-refs
+     * Not mutation-free on Psalm 6: a plain `Closure` is impure there (Psalm 7's `Closure[_]` is not).
      */
     private static function computeSection(
         int $section,
@@ -1156,6 +1156,9 @@ final class ModelMetadataRegistryBuilder
                 continue;
             }
 
+            // strtolower() yields a lowercase string at runtime; the non-empty guard above makes it
+            // non-empty. Psalm 7 does not refine strtolower's output — assert what it cannot infer.
+            /** @psalm-var non-empty-lowercase-string $key */
             $relations[$key] = new RelationInfo(
                 name: $key,
                 relationClass: $parsed['relationClass'],

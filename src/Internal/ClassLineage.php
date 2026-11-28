@@ -104,7 +104,7 @@ final class ClassLineage
      * whose own template is forwarded, or a chain that does not end.
      *
      * @param class-string $ancestor
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function projectedTemplate(Codebase $codebase, TNamedObject $atomic, string $ancestor, string $template): ?Union
     {

@@ -141,6 +141,6 @@ final class CollectionCallbackParamsTest
 }
 ?>
 --EXPECTF--
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::tap expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>):mixed, but Closure[pure](App\Models\Customer):1 provided
-InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::whenEmpty expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>):(1|null)|callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>, bool):(1|null), but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>, bool, int):1 provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::whenEmpty expects %s, but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>, array<array-key, mixed>):int<0, max> provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::tap expects callable(Illuminate\Support\Collection<int, App\Models\Customer>):mixed, but pure-Closure(App\Models\Customer):1 provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::whenEmpty expects callable(Illuminate\Support\Collection<int, App\Models\Customer>):(1|null)|callable(Illuminate\Support\Collection<int, App\Models\Customer>, bool):(1|null), but pure-Closure(Illuminate\Support\Collection<int, App\Models\Customer>, bool, int):1 provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::whenEmpty expects callable(Illuminate\Support\Collection<int, App\Models\Customer>):(int<0, max>|null)|callable(Illuminate\Support\Collection<int, App\Models\Customer>, bool):(int<0, max>|null), but pure-Closure(Illuminate\Support\Collection<int, App\Models\Customer>, array<array-key, mixed>):int<0, max> provided

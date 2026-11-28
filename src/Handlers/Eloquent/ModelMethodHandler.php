@@ -627,7 +627,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     /**
      * @param class-string<Model> $modelClass
      * @param lowercase-string $methodName
-     * @psalm-capabilities read-props
+     * Not mutation-free on Psalm 6: `Methods::getAppearingMethodId()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function hasPublicMethod(Codebase $codebase, string $modelClass, string $methodName): bool
     {

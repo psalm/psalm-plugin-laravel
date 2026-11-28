@@ -93,7 +93,8 @@ final class Plugin implements PluginEntryPointInterface
             // (finder fallback) and the always-on view() narrowing both need it.
             $viewFactory = $this->resolveViewFactory(ApplicationProvider::getApp(), $output);
 
-            if ($pluginConfig->findMissingViews || $pluginConfig->bladeEnabled) {
+            // Blade never boots on this branch (see below), so its view-data checks have nothing to feed.
+            if ($pluginConfig->findMissingViews) {
                 $this->initMissingViewHandler(ApplicationProvider::getApp(), $output, $viewFactory, $pluginConfig->findMissingViews);
             }
 
@@ -117,16 +118,17 @@ final class Plugin implements PluginEntryPointInterface
                 ProjectAnalyzer::getInstance()->getCodebase()->taint_flow_graph = null;
             }
 
-            // A request force-enables Blade even for a project that has it off: the user ran the
-            // codemod, and refusing because of a config flag they never set for it would only be
-            // confusing. That is safe precisely because the request is gated on a marked control
-            // file this CLI wrote, not on the environment variable being set to something readable.
+            // Blade template analysis runs on Psalm 7 only: its shadow pipeline needs
+            // `Codebase::addReportableFiles()` and its taint bridge Psalm 7's keyed taint stores, and
+            // neither exists on Psalm 6. On this branch `<blade />`, `--blade` and `blade:annotate` are
+            // accepted and ignored with one warning; the 4.x line has the feature.
+            $bladeActive = false;
 
-            // Not `bladeEnabled` alone: a boot that degraded registered no shadows, so every Blade
-            // handler below would read an empty registry and, worse, report on templates whose
-            // facts were never collected (#1518).
-            $bladeActive = ($pluginConfig->bladeEnabled || $annotate instanceof Blade\Annotate\AnnotateRequest)
-                && $this->initBladeAnalysis($pluginConfig, $output, $annotate);
+            if ($pluginConfig->bladeEnabled || $annotate instanceof Blade\Annotate\AnnotateRequest) {
+                $message = 'Laravel plugin: Blade template analysis requires psalm/plugin-laravel 4.x (Psalm 7); it is ignored on 3.x.';
+                $output->warning($message . "\n");
+                $annotate?->publishError($message);
+            }
 
             $this->initNoEnvOutsideConfigHandler($pluginConfig, $output);
 
@@ -357,16 +359,12 @@ final class Plugin implements PluginEntryPointInterface
         bool $bladeActive,
         ?Blade\Annotate\AnnotateRequest $annotate,
     ): void {
-        // Global stop-gap for vimeo/psalm#12251 and #12252 (named arguments bound to a variadic).
+        // Global stop-gap for vimeo/psalm#11923 (named-argument taint mis-attribution; Psalm 7 keys named
+        // arguments by the declared parameter and needs only the variadic-capture strip, Psalm 6 does not).
         // Not domain-specific like the other taint handlers below, so it is registered
         // first rather than filed under any one Laravel feature directory.
         require_once __DIR__ . '/Handlers/Taint/NamedArgumentTaintHandler.php';
         $registration->registerHooksFromClass(Handlers\Taint\NamedArgumentTaintHandler::class);
-
-        // Core removes only html from json_encode() with HEX flags and keeps has_quotes by design, so the Blade
-        // @json directive would still report it. Global like the handler above, hence registered next to it.
-        require_once __DIR__ . '/Handlers/Taint/JsonEncodeTaintHandler.php';
-        $registration->registerHooksFromClass(Handlers\Taint\JsonEncodeTaintHandler::class);
 
         require_once __DIR__ . '/Handlers/Application/ContainerHandler.php';
         $registration->registerHooksFromClass(Handlers\Application\ContainerHandler::class);
@@ -558,8 +556,6 @@ final class Plugin implements PluginEntryPointInterface
 
         require_once __DIR__ . '/Handlers/Console/CommandArgumentHandler.php';
         $registration->registerHooksFromClass(Handlers\Console\CommandArgumentHandler::class);
-        require_once __DIR__ . '/Handlers/Console/CliOnlyConsoleCodeHandler.php';
-        $registration->registerHooksFromClass(Handlers\Console\CliOnlyConsoleCodeHandler::class);
 
         require_once __DIR__ . '/Handlers/Validation/ValidatedTypeHandler.php';
         $registration->registerHooksFromClass(Handlers\Validation\ValidatedTypeHandler::class);
@@ -973,6 +969,7 @@ final class Plugin implements PluginEntryPointInterface
             $finder = $factory->getFinder();
         } elseif ($app->bound('view.finder')) {
             try {
+                /** @var \Illuminate\View\FileViewFinder $finder */
                 $finder = $app->make('view.finder');
             } catch (\Throwable $throwable) {
                 // Degrades this one lookup, not the whole plugin (same policy as resolveViewFactory()).
@@ -1022,71 +1019,6 @@ final class Plugin implements PluginEntryPointInterface
     private function initViewFactoryHandler(?\Illuminate\View\Factory $factory): void
     {
         Handlers\Views\MissingViewHandler::initViewFactory($factory instanceof \Illuminate\View\Factory ? $factory::class : null);
-    }
-
-    /**
-     * Compile the analyzed application's Blade templates into shadow PHP files and add them to this
-     * run: the shadows for analysis, the templates for reporting.
-     *
-     * Runs synchronously inside `__invoke()` because that is the only window in which a file can
-     * still join the analysis — Psalm calls `Config::initializePlugins()` after it has queued the
-     * project files and before it starts scanning them.
-     *
-     * Holds no static state, so there is nothing to reset between invocations: every run recompiles
-     * from the manifest on disk, whose fingerprints carry the Laravel version, the plugin version,
-     * and the booted `BladeCompiler`'s own registration surface (see
-     * `Blade\CompilerEnvironment::describe()`).
-     *
-     * @param Blade\Annotate\AnnotateRequest|null $annotate the annotate codemod driving this run, told why
-     *                                                Blade disabled itself
-     *
-     * @return bool whether the boot actually activated: false means it degraded with a warning and
-     *              published nothing, so no Blade handler may register
-     *
-     * @throws Blade\BladeDisabledException when Blade disabled itself and `failOnInternalError` is on
-     */
-    private function initBladeAnalysis(PluginConfig $pluginConfig, \Psalm\Progress\Progress $output, ?Blade\Annotate\AnnotateRequest $annotate): bool
-    {
-        $registrar = new Blade\PsalmShadowRegistrar(ProjectAnalyzer::getInstance());
-
-        $bootstrapper = new Blade\BladeBootstrapper(
-            ApplicationProvider::getApp(),
-            $registrar,
-            $output,
-            $pluginConfig->bladeCacheDir,
-            collectDataIncludes: true,
-            failOnInternalError: $pluginConfig->failOnInternalError,
-        );
-
-        if (!$bootstrapper->boot()) {
-            $disabled = $bootstrapper->disabled();
-
-            if ($disabled instanceof \Psalm\LaravelPlugin\Blade\BladeDisabledException) {
-                $annotate?->publishError($disabled->getMessage());
-            }
-
-            // Blade is opt-in: a run that silently lost it would pass CI with zero template findings.
-            if ($disabled instanceof \Psalm\LaravelPlugin\Blade\BladeDisabledException && $pluginConfig->failOnInternalError) {
-                throw $disabled;
-            }
-
-            return false;
-        }
-
-        // #1551: the helper files the boot `include`d are reachable from no project file, so Psalm
-        // would never scan them and RuntimeHelperVisibility would have no storage to read. Queued
-        // here rather than inside BladeBootstrapper to keep the bootstrapper free of a Bootstrap\
-        // dependency; both halves are needed, the deep scan alone changes nothing.
-        $helperFiles = ApplicationProvider::runtimeDeclaredFunctionFiles();
-        $registrar->queueFilesForScanning($helperFiles);
-        Blade\RuntimeHelperVisibility::init(
-            $helperFiles,
-            ApplicationProvider::runtimeDeclaredFunctionIds(),
-            ApplicationProvider::runtimeDeclaredConstants(),
-        );
-
-
-        return true;
     }
 
     /**

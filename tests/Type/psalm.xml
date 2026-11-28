@@ -33,14 +33,6 @@
              view only; consumed by AppFacadeForwardingRootTest.phpt. -->
         <file name="./stubbed-macroable-root.phpstub" />
     </stubs>
-    <taintAnalysis>
-        <taints>
-            <!-- A custom taint aliased into `input`: plugin-attached sources must give it too. -->
-            <taint name="app_query">
-                <alias name="input" />
-            </taint>
-        </taints>
-    </taintAnalysis>
     <issueHandlers>
         <!-- NoEnvOutsideConfig is a linting rule, not a type issue. psalm-tester runs
              Psalm on temp files in sys_get_temp_dir(), which don't match the /tests/

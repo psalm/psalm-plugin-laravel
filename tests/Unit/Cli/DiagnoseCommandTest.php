@@ -187,18 +187,7 @@ final class DiagnoseCommandTest extends TestCase
         \mkdir($root . '/app');
         $this->writePsalmXml($root, "<pluginClass class=\"Psalm\\LaravelPlugin\\Plugin\"><blade cacheDir=\"{$root}/shadows\" /></pluginClass>", 'psalm.dist.xml');
 
-        $this->assertSame("on (cache {$root}/shadows)", (new Diagnostics())->bladeStatus($root . '/app'));
-    }
-
-    #[Test]
-    public function the_default_blade_cache_sits_under_psalms_cache_like_a_real_run(): void
-    {
-        $root = $this->tempProject();
-        $this->writePsalmXml($root, '<pluginClass class="Psalm\LaravelPlugin\Plugin"><blade /></pluginClass>');
-
-        $status = (new Diagnostics())->bladeStatus($root);
-
-        $this->assertSame('on (cache ' . Config::getInstance()->getCacheDirectory() . '/plugin-laravel/blade)', $status);
+        $this->assertSame('requested, but not supported on 3.x (needs psalm/plugin-laravel 4.x)', (new Diagnostics())->bladeStatus($root . '/app'));
     }
 
     /** @var list<string> */

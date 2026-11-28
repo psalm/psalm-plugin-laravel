@@ -33,7 +33,7 @@ final class ValidationCallerResolver
      *
      * @return class-string|null
      *
-     * @psalm-capabilities read-props
+     * Not mutation-free on Psalm 6: `NodeDataProvider::getType()` and `Codebase::classExtends()` are not annotated mutation-free there, unlike Psalm 7.
      */
     public static function resolveCallerClass(
         MethodCall $expr,

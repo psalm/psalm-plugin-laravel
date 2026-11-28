@@ -219,6 +219,8 @@ final class ConditionableWhenHandler implements MethodReturnTypeProviderInterfac
      *
      * Returns null when any atomic is a callable without a known return type (or the arg
      * is not callable at all) — the caller then defers to the stub rather than guess.
+     *
+     * Not pure on Psalm 6: `NodeDataProvider::getType()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function callableReturn(StatementsAnalyzer $source, \PhpParser\Node\Expr $expr): ?Union
     {

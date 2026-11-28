@@ -501,7 +501,7 @@ final class HigherOrderCollectionProxyHandler implements
      * templates. Decided from the class declaration alone, since equal instantiated params
      * (`Reversed<string, string>`) do not prove which slot feeds which template.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function bindsKeyAndValuePositionally(TGenericObject $atomic, Codebase $codebase): bool
     {

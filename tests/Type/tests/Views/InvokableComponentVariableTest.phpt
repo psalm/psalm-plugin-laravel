@@ -58,8 +58,8 @@ final class InvokableComponentVariableUser
 }
 
 /**
- * Property reads resolve through `__get(): mixed`; the templated `@mixin` is not consulted for them, so a
- * declared `string` property of the wrapped class is not seen either.
+ * Property reads resolve through `__get(): mixed`. Psalm 6 consults the templated `@mixin` for a property the
+ * wrapped class declares (`string`, matching what `__get()` forwards); Psalm 7 does not and answers `mixed`.
  *
  * @param InvokableComponentVariable<InvokableComponentVariableUser> $user
  * @param InvokableComponentVariable<\Illuminate\Database\Eloquent\Model> $model
@@ -67,7 +67,7 @@ final class InvokableComponentVariableUser
 function invokable_component_variable_property_reads_resolve_through_get(InvokableComponentVariable $user, InvokableComponentVariable $model): void
 {
     $_name = $user->name;
-    /** @psalm-check-type-exact $_name = mixed */
+    /** @psalm-check-type-exact $_name = string */
 
     $_attribute = $model->title;
     /** @psalm-check-type-exact $_attribute = mixed */

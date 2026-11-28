@@ -768,7 +768,7 @@ final class InlineValidateRulesCollector implements
      * too — they carry their own `rules()` method but may additionally
      * have an inline `$this->validate([...])` call).
      *
-     * @psalm-capabilities read-props
+     * Not mutation-free on Psalm 6: {@see ValidationCallerResolver::resolveCallerClass()} is not, there.
      */
     private static function callerIsRequest(MethodCall $expr, StatementsSource $source, Codebase $codebase): bool
     {

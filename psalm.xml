@@ -14,15 +14,33 @@
             <directory name="vendor"/>
             <directory name="tests-app"/>
             <directory name="tests/Unit/Handlers/Eloquent/Schema/migrations"/>
+            <!-- Blade template analysis is 4.x-only (Psalm 7 APIs); the code is carried for merges and never boots on 3.x. -->
+            <directory name="src/Blade"/>
         </ignoreFiles>
     </projectFiles>
 
-    <plugins>
-        <!-- Psalm >=7.0.0-rc21 enables this on its own (loadLibraryPlugins); listed so earlier rc builds analyse with the same stubs. -->
-        <pluginClass class="Psalm\LaravelPlugin\Plugin" />
-    </plugins>
     <issueHandlers>
         <LessSpecificReturnType errorLevel="info" />
         <ClassMustBeFinal errorLevel="info" />
+        <!-- Called only from src/Blade, which this branch carries but does not analyze (see ignoreFiles above). -->
+        <PossiblyUnusedMethod>
+            <errorLevel type="suppress">
+                <referencedMethod name="Psalm\LaravelPlugin\Bootstrap\ApplicationProvider::runtimeDeclaredFunctionFiles"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Bootstrap\ApplicationProvider::runtimeDeclaredFunctionIds"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Bootstrap\ApplicationProvider::runtimeDeclaredConstants"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Handlers\Views\ComponentRenderData::guaranteedFor"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Handlers\Views\ComponentRenderData::exposedPropertyIds"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Handlers\Views\ViewCallChain::ownEntries"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Handlers\Views\ViewCallChain::ownArrays"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Handlers\Views\ViewCallChain::arrayEntries"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Handlers\Views\ViewCallChain::includedViews"/>
+                <referencedMethod name="Psalm\LaravelPlugin\Internal\PathCaseCanonicalizer::canonicalize"/>
+            </errorLevel>
+        </PossiblyUnusedMethod>
+        <UnusedClass>
+            <errorLevel type="suppress">
+                <referencedClass name="Psalm\LaravelPlugin\Issues\BladeCompileError"/>
+            </errorLevel>
+        </UnusedClass>
     </issueHandlers>
 </psalm>

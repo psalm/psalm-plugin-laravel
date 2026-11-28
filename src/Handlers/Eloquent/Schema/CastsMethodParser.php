@@ -118,7 +118,7 @@ final class CastsMethodParser
         $casts = [];
 
         foreach ($array->items as $item) {
-            if ($item->key === null) {
+            if ($item === null || $item->key === null) {
                 continue;
             }
 

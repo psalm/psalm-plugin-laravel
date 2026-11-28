@@ -157,7 +157,7 @@ final class PivotColumnResolver
         if ($first->value instanceof Expr\Array_) {
             foreach ($first->value->items as $item) {
                 // An unpacked item or an explicit key may overwrite a column, in the literal or in array_merge().
-                if ($item->unpack || $item->key instanceof Expr) {
+                if (!$item instanceof Expr\ArrayItem || $item->unpack || $item->key instanceof Expr) {
                     return [];
                 }
 
@@ -300,7 +300,7 @@ final class PivotColumnResolver
      * that is a custom pivot. Null for the framework's plain pivot, where a hidden chain proves nothing, and for a
      * templated class, whose parameters a rebuilt shape would lose.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function usingFor(Codebase $codebase, ?string $class, bool $visible): ?string
     {
@@ -441,7 +441,7 @@ final class PivotColumnResolver
         return $name !== '' && !\str_contains($name, '.');
     }
 
-    /** @psalm-capabilities read-props */
+    /** @psalm-mutation-free */
     private static function inheritsDefault(Codebase $codebase, string $modelClass, string $method): bool
     {
         try {
@@ -523,7 +523,7 @@ final class PivotColumnResolver
      * $type, or `mixed` when `self` / `static` / `$this` / `parent` is left in it, generics, shapes and callables
      * included: a type the pivot did not declare (a cast's) is relative to another class.
      *
-     * @psalm-pure
+     * Not pure on Psalm 6: `TypeVisitor::traverse()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function unbound(Union $type): Union
     {
@@ -550,7 +550,7 @@ final class PivotColumnResolver
      * `AsPivot` except `casts()`, nor `__get()` / `__call()` of `Model`. Accessors, mutators, relations and
      * lifecycle hooks are no Laravel methods, so they stay stock.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function hasStockHydration(Codebase $codebase, string $class): bool
     {
@@ -585,7 +585,7 @@ final class PivotColumnResolver
     /**
      * A templated pivot class loses its parameters when rebuilt from its name.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function isGeneric(Codebase $codebase, string $class): bool
     {

@@ -145,8 +145,8 @@ final class RequestHandler implements MethodReturnTypeProviderInterface, AfterCo
 
         $codebase = $source->getCodebase();
         $self_class = null;
+        // Psalm 6's internal Methods::getMethodReturnType() takes no leading Codebase argument (Psalm 7 does).
         $return_type = $codebase->methods->getMethodReturnType(
-            $codebase,
             new MethodIdentifier(\strtolower($event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName()), 'user'),
             $self_class,
             $source,

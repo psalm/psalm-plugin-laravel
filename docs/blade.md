@@ -5,6 +5,8 @@ nav_order: 8
 
 # Blade Template Analysis
 
+> **3.x:** Blade template analysis needs Psalm 7 and ships with the 4.x line only. The 3.x plugin accepts `<blade />`, `--blade` and `blade:annotate`, and ignores them with one warning. This page describes the 4.x feature.
+
 With `<blade />`, every `*.blade.php` template is analyzed as if it were a PHP file at its own path. The same `errorLevel`, `<issueHandlers>` (including `<directory name="resources/views"/>` scoping), `{{-- @psalm-suppress X --}}` comments and baseline apply to it. Findings are reported at the template's own file and line.
 
 ## Enabling it

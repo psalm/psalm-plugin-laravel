@@ -9,6 +9,7 @@ function userInput(): string
     return '';
 }
 
+// Psalm 6 has no `@psalm-cli-only`, so the console `echo` still reports html (4.x exempts it, #2068).
 final class PurgeCommand extends \Illuminate\Console\Command
 {
     public function handle(): void
@@ -21,4 +22,6 @@ final class PurgeCommand extends \Illuminate\Console\Command
 }
 ?>
 --EXPECTF--
+TaintedHtml on line %d: Detected tainted HTML
+TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedSql on line %d: Detected tainted SQL

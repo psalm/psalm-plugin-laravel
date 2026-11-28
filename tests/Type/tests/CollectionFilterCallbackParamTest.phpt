@@ -371,57 +371,57 @@ abstract class CfcpModel extends \Illuminate\Database\Eloquent\Model {}
 ?>
 --EXPECTF--
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
 MixedArgumentTypeCoercion on line %d: Type mixed should be a subtype of CfcpDog
 MixedArgumentTypeCoercion on line %d: Type mixed should be a subtype of CfcpDog
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpDog, int):bool|null, but Closure[pure](CfcpItem):true provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but Closure[pure](CfcpItem):true provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpDog, int):bool|null, but pure-Closure(CfcpItem):true provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but pure-Closure(CfcpItem):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog|null):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog|null):true provided
 MixedArgumentTypeCoercion on line %d: Type mixed should be a subtype of CfcpDog|null
 InvalidArgument on line %d: Type CfcpDog|null should be a subtype of CfcpDog
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpDog|null, int):bool|null, but Closure[pure](CfcpDog):true provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpDog|null, int):bool|null, but pure-Closure(CfcpDog):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::reject expects CfcpAnimal|bool|callable[impure](CfcpAnimal, int):bool, but parent type Closure[pure](CfcpDog):false provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::reject expects CfcpAnimal|bool|callable(CfcpAnimal, int):bool, but parent type pure-Closure(CfcpDog):false provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\LazyCollection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\LazyCollection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
 ArgumentTypeCoercion on line %d: Type CfcpNamed should be a subtype of CfcpAnimal
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpNamed, int):bool|null, but parent type Closure[pure](CfcpAnimal):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpNamed, int):bool|null, but parent type pure-Closure(CfcpAnimal):true provided
 InvalidArgument on line %d: Type CfcpDog|CfcpSuit should be a subtype of CfcpSuit
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpDog|CfcpSuit, int):bool|null, but Closure[pure](CfcpSuit):true provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpDog|CfcpSuit, int):bool|null, but pure-Closure(CfcpSuit):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal|CfcpItem should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal|CfcpItem, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal|CfcpItem, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog, int):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog, int):true provided
 ArgumentTypeCoercion on line %d: Type Illuminate\Database\Eloquent\Model should be a subtype of CfcpModel
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::filter expects callable[impure](Illuminate\Database\Eloquent\Model, int):bool|null, but parent type Closure[pure](CfcpModel):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::filter expects callable(Illuminate\Database\Eloquent\Model, int):bool|null, but parent type pure-Closure(CfcpModel):true provided
 InvalidArgument on line %d: Type CfcpAnimal|CfcpItem should be a subtype of CfcpAnimal
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal|CfcpItem, int):bool|null, but Closure[pure](CfcpAnimal):bool provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal|CfcpItem, int):bool|null, but pure-Closure(CfcpAnimal):bool provided
 MixedArgumentTypeCoercion on line %d: Type mixed should be a subtype of CfcpAnimal|null
 InvalidArgument on line %d: Type CfcpAnimal|CfcpItem should be a subtype of CfcpAnimal
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal|CfcpItem, int):bool|null, but Closure[read-props](CfcpAnimal):bool provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal|CfcpItem, int):bool|null, but impure-Closure(CfcpAnimal):bool provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
 InvalidScalarArgument on line %d: Type int|string should be a subtype of int
-InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](int|string, int):bool|null, but Closure[pure](int):true provided
+InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(int|string, int):bool|null, but pure-Closure(int):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal|int should be a subtype of CfcpDog|int
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal|int, int):bool|null, but parent type Closure[pure](CfcpDog|int):true provided
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::first expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
-MixedArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::reject expects CfcpAnimal|bool|callable[impure](CfcpAnimal, int):bool, but parent type callable[impure] provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal|int, int):bool|null, but parent type pure-Closure(CfcpDog|int):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::first expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
+MixedArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::reject expects CfcpAnimal|bool|callable(CfcpAnimal, int):bool, but parent type callable provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog...):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog...):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[impure](CfcpDog):bool provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type impure-Closure(CfcpDog):bool provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of CfcpBag::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of CfcpBag::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
 ArgumentTypeCoercion on line %d: Type CfcpAnimal should be a subtype of CfcpDog
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable[impure](CfcpAnimal, int):bool|null, but parent type Closure[pure](CfcpDog):true provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::filter expects callable[impure](Illuminate\Database\Eloquent\Model, int):bool|null, but Closure[pure](CfcpDog):true provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::filter expects callable(CfcpAnimal, int):bool|null, but parent type pure-Closure(CfcpDog):true provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::filter expects callable(Illuminate\Database\Eloquent\Model, int):bool|null, but pure-Closure(CfcpDog):true provided
 MixedArgumentTypeCoercion on line %d: Type mixed should be a subtype of parent
 MixedArgumentTypeCoercion on line %d: Type mixed should be a subtype of CollectionFilterCallbackParamTest
 ArgumentTypeCoercion on line %d: Type Illuminate\Database\Eloquent\Model should be a subtype of CfcpModel
-ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::reject expects Illuminate\Database\Eloquent\Model|bool|callable[impure](Illuminate\Database\Eloquent\Model, int):bool, but parent type Closure[pure](CfcpModel):false provided
+ArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::reject expects Illuminate\Database\Eloquent\Model|bool|callable(Illuminate\Database\Eloquent\Model, int):bool, but parent type pure-Closure(CfcpModel):false provided

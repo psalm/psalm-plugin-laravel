@@ -609,31 +609,21 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 
 **Trust the tag, do not prove the body.** The exemption is opt-in by the guard author and names no guard package. Rejected: an AST proof of `middleware()`'s body, which would hardcode one vendor's FQN and constructor parameters, could not tell a blocking guard from a logging one, and would exempt nothing for an app-local guard. The cost is an accepted caveat documented in `docs/security.md`: the annotation records that a mitigation is attached, not that a payload is neutralised.
 
-### `json_encode()` HEX flags use `RemoveTaintsInterface`, with a type-unset gate
+### `json_encode()` HEX flags are not an escape on 3.x
 
-**Decision:** `JsonEncodeTaintHandler` removes has_quotes from `json_encode()` calls whose flags provably contain `JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP`, through `RemoveTaintsInterface` (any one missing leaves a raw `'`, a `\"` that HTML does not unescape, or a `&quot;` an attribute decodes back to `"`). Core removes html since Psalm 7.0.0-rc8 (vimeo/psalm#12453) but keeps has_quotes because of the gap below; the plugin accepts that gap. Accepted gap: the encoder's own `"` delimiters still close a double-quoted attribute or JS string. Such markup is visibly broken for every string, array or object value (ints, bools and null encode bare), so it rarely survives manual testing; keeping has_quotes instead would report every `@json` in a `<script>` block, where it is safe. Pinned by `TaintedJsonEncodeDoubleQuotedAttributeKnownLimitation.phpt`.
+**Decision:** 3.x does not port 4.x's `JsonEncodeTaintHandler`; `json_encode()` keeps html and has_quotes whatever its flags.
 
-**Why this is not the graph mutation rejected above:** the hazard there is a removal landing on a callee's single project-wide argument-to-return edge. `json_encode()` is a Psalm-shipped stub, so Psalm specializes both of its nodes per call location, and the removal affects only that call's own edge. The handler checks that instead of assuming it: it declines unless the resolved storage is specialized (the test of `TaintFlowGraph::isCallSpecialized()`), so a project stub that re-declares `json_encode()` without per-call specialization (neither `@psalm-taint-specialize` nor `@psalm-pure`) keeps its findings. The handler is stateless and keys on the call expression, not on a recorded node. Emission-time suppression does not fit: the escape belongs to the transform, not to any one sink, so there is no sink call site to key on.
-
-**Constraint:** `ReturnAnalyzer` accumulates the removal returned for a returned expression into the enclosing function's removed taints, which then apply to every return path of that function. A handler that answered on that dispatch would silence `return $tainted;` in the same function. The handler answers only while the call's type is still unset, which is true for the dispatch that writes the edge and false for the return and argument dispatches. This is an internal-ordering heuristic, not counting, and it fails toward a retained finding if Psalm reorders it. The same leak exists in core for `htmlspecialchars()`.
+**Why:** Psalm 6 has no core `json_encode()` tainter, so the handler would have to strip html as well, and Psalm 6's path search visits each graph node once: a strip on `return json_encode($a, 15)` also hides a sibling `return $a` in the same function (probed with `TaintedJsonEncodeSiblingReturn.phpt` from 4.x). A false negative on raw output costs more than the false positive on `@json`-style output.
 
 ### Collection default lookups carry `@psalm-taint-specialize` (#2071)
 
 `first()`, `get()`, `last()`, `pull()`, `value()` and `LazyCollection::get()` pair `@psalm-flow ($default) -> return` with `@psalm-taint-specialize`: Psalm 7 only speculatively specializes non-overridable project methods, so a stub flow otherwise pools across call sites (rule: taint-analysis.md, checklist item 6). Receiver taint does not reach these returns (#2107, `TaintedHtmlRequestCollectKnownLimitation.phpt`).
 
-### `NamedArgumentTaintHandler` strips only named arguments bound to a variadic
+### `NamedArgumentTaintHandler` drops unproven named arguments
 
-**Decision:** Strip taint from a named-argument value only when Psalm binds it to the callee's variadic and the callee resolves exactly. Everything else is left to Psalm.
+**Decision:** Strip taint from a named-argument value unless the callee is statically known and the argument names the parameter at its own position.
 
-**Why:** vimeo/psalm#11923 is fixed in 7.0.0-rc1, so the old strip-everything handler only hid true positives. Two variadic bugs remain:
-- vimeo/psalm#12252: an unpacked argument is mapped onto every parameter and string keys are ignored, so `run(...$args)` forwarding to `handle(...$args)` reports `run(page: $x)` against `handle()`'s first parameter (#1395).
-- vimeo/psalm#12251: a variadic is keyed by its written offset, so `v(zzz: $x)` collides with the fixed parameter declared there.
-
-Deleting the handler would bring the #1395 false positive back, so it shrank to this one rule. Retire it when both bugs are fixed.
-
-**Accepted limitation:** the strip drops the whole flow, so a genuine sink in the variadic's body or behind the re-spread is lost versus plain Psalm (`TaintedNamedArgumentVariadicKnownLimitation`). `AddRemoveTaintsEvent` names neither the parameter nor the destination, so no narrower strip exists.
-
-**Rejected (draft PR #1579):** strip only when the written offset collides with a fixed parameter. It keeps the genuine finding but reopens the reported #1395 false positive, which sits at the variadic's own offset.
+**Why:** Psalm 6 keys a named argument's taint node by its written position (vimeo/psalm#11923, fixed only in Psalm 7), so taint is otherwise reported against the wrong parameter. 4.x narrowed the handler to variadic capture (#1773) because Psalm 7 fixed the attribution; that narrowing would reopen the false positives on Psalm 6.
 
 ### SuppressHandler: suppress known false positives from Laravel conventions
 

@@ -127,7 +127,7 @@ final class ViewCallChain
      * @param array{0: array<string, Union>, 1: bool}|null $supplied framework keys, and whether they
      *        are all of them; they win a name the chain already carries as framework data
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private function supplying(?array $supplied): self
     {
@@ -218,7 +218,7 @@ final class ViewCallChain
      *
      * @return list<array{0: string, 1: Expr}>
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function arrayEntries(Expr\Array_ $array): array
     {
@@ -256,7 +256,7 @@ final class ViewCallChain
      * @param list<Arg|null> $arrays in the order PHP merges them: a later array wins a shared key
      * @return list<array{0: string, 1: Expr}>
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function literalEntries(array $arrays): array
     {
@@ -293,11 +293,15 @@ final class ViewCallChain
      * @param array<array-key, Expr> $latest
      * @return array<array-key, Expr>
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function collectLiteralKeys(Expr\Array_ $array, array $latest): array
     {
         foreach ($array->items as $item) {
+            if ($item === null) {
+                continue;
+            }
+
             if ($item->unpack) {
                 if ($item->value instanceof Expr\Array_) {
                     $latest = self::collectLiteralKeys($item->value, $latest);
@@ -314,9 +318,8 @@ final class ViewCallChain
         return $latest;
     }
 
-    /**
-     * @psalm-pure
-     */
+    // Not marked pure: Psalm 6's `FunctionLikeAnalyzer::getMethodName()` is not annotated mutation-free,
+    // unlike Psalm 7.
     private static function isInRenderMethod(StatementsSource $source): bool
     {
         $analyzer = self::enclosingFunctionLike($source);
@@ -345,7 +348,12 @@ final class ViewCallChain
             return false;
         }
 
-        $storage = $analyzer->getStorage();
+        // Psalm 6 exposes the storage as getFunctionLikeStorage() (Psalm 7: MethodAnalyzer::getStorage()).
+        try {
+            $storage = $analyzer->getFunctionLikeStorage();
+        } catch (\UnexpectedValueException) {
+            return false;
+        }
 
         if (!$storage instanceof MethodStorage) {
             return false;
@@ -378,7 +386,7 @@ final class ViewCallChain
      * @param lowercase-string $methodLc
      * @param int $declared the visibility the trait (or the trait using it) gives the method
      * @throws UnpopulatedClasslikeException
-     * @psalm-capabilities read-props|write-this-props
+     * @psalm-external-mutation-free
      */
     private static function mayBePublicThroughUsers(Codebase $codebase, string $traitLc, string $methodLc, int $declared): bool
     {
@@ -763,7 +771,7 @@ final class ViewCallChain
      *
      * @return list<String_>
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function literalCandidates(?Arg $views): array
     {
@@ -774,7 +782,8 @@ final class ViewCallChain
         $candidates = [];
 
         foreach ($views->value->items as $item) {
-            if ($item->key instanceof Expr
+            if ($item === null
+                || $item->key instanceof Expr
                 || !$item->value instanceof String_
                 || $item->value->value !== \trim($item->value->value)
             ) {

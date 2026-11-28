@@ -8,7 +8,6 @@ use Symfony\Component\HttpFoundation\Cookie as CookieInstance;
 
 interface InvokableFactory
 {
-    /** @psalm-impure */
     public function __invoke(): int;
 }
 
@@ -19,9 +18,9 @@ interface InvokableFactory
  * 1. An unbounded template argument may hold a Closure that Laravel invokes, but Psalm resolves
  *    `$default is callable` to false for it, so the result stays the bare template and no issue is raised.
  *    A `T of callable` bound or a `mixed` argument resolves to `T|mixed` instead.
- * 2. A value typed as an interface declaring `__invoke()` passes the `callable` guard, and Psalm does not
- *    treat `Closure` as final in conditional types, so it cannot rule `\Closure` out: the result and the
- *    receiver gain `|mixed`. Upstream cause, not fixable in the stubs.
+ * 2. Psalm 7 only: a value typed as an interface declaring `__invoke()` passes the `callable` guard, and
+ *    Psalm 7 does not treat `Closure` as final in conditional types, so the result and the receiver gain
+ *    `|mixed`. Psalm 6 resolves these calls cleanly, so the expectation below is empty on 3.x.
  *
  * @template T
  * @param Collection<string, T> $items
@@ -75,8 +74,3 @@ function cookie_jar_queued_invokable_interface(CookieJar $jar, InvokableFactory 
 }
 ?>
 --EXPECTF--
-MixedReturnStatement on line %d: Could not infer a return type
-MixedReturnStatement on line %d: Possibly-mixed return value
-MixedArgumentTypeCoercion on line %d: Argument 1 of accepts_factory_collection expects Illuminate\Support\Collection<string, InvokableFactory>, but parent type Illuminate\Support\Collection<string, InvokableFactory|mixed>&static provided
-MixedReturnStatement on line %d: Could not infer a return type
-MixedReturnStatement on line %d: Possibly-mixed return value

@@ -504,7 +504,7 @@ final class ConditionableCallbackParamsHandler implements
      * Whether `self`/`static`/`parent` appears anywhere in the type, generics included. Closure
      * storage keeps these unexpanded, and Psalm never matches them against the host type.
      *
-     * @psalm-pure
+     * Not pure on Psalm 6: `TypeVisitor::traverse()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function containsLateBound(Union $type): bool
     {

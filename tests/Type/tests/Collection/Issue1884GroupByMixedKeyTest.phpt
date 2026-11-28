@@ -28,7 +28,8 @@ final class Issue1884Reversed extends Collection
 function remapped_template_subclass_defers(Issue1884Reversed $c): void
 {
     $_keyed = $c->keyBy(fn ($r) => $r->unknown_prop ?? 'unknown');
-    /** @psalm-check-type-exact $_keyed = Issue1884Reversed<array-key, Customer> */
+    // Psalm 6 keeps the stub's `UnitEnum` key bound on the remapped subclass; Psalm 7 drops it.
+    /** @psalm-check-type-exact $_keyed = Issue1884Reversed<UnitEnum|array-key, Customer> */
 }
 
 /**
