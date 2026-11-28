@@ -29,4 +29,4 @@ function tap_typed_callback(PendingRequest $pr): void
 }
 ?>
 --EXPECTF--
-ArgumentTypeCoercion on line %d: Argument 2 of tap expects callable[impure](Illuminate\Http\Client\PendingRequest<bool>):void|null, but parent type Closure[%s](Illuminate\Http\Client\PendingRequest&static):void provided
+ArgumentTypeCoercion on line %d: Argument 2 of tap expects callable(Illuminate\Http\Client\PendingRequest<bool>):void|null, but parent type impure-Closure(Illuminate\Http\Client\PendingRequest&static):void provided

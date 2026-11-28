@@ -203,7 +203,8 @@ $_preset = Nested::times(3)->preset()->make();
 /** @psalm-check-type-exact $_preset = User|Collection<int, User> */;
 
 $_plain = Nested::times(3)->plain()->make();
-/** @psalm-check-type-exact $_plain = Collection<int, User> */;
+// Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+/** @psalm-check-type-exact $_plain = User|Collection<int, User> */;
 
 // ----- Magic `for*` / `has*` forwards to has() / for(), which must be Laravel's on the receiver and its descendants -----
 /**
@@ -282,4 +283,5 @@ $_magicOverridden = MagicOnly::new()->viaMagic()->make();
 /** @psalm-check-type-exact $_magicOverridden = User|Collection<int, User> */;
 ?>
 --EXPECTF--
+MissingTemplateParam on line %d: Illuminate\Database\Eloquent\Factories\Factory has missing template params, expecting 2
 LessSpecificReturnStatement on line %d: The type %s is more general than the declared return type %s

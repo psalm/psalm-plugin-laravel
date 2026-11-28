@@ -93,7 +93,7 @@ function env_mixed_closure_default(mixed $value): void
 function env_closure_returning_closure_default(): void
 {
     $_result = env('FOO', fn(): \Closure => fn(): int => 1);
-    /** @psalm-check-type-exact $_result = Closure[pure]():1|string */
+    /** @psalm-check-type-exact $_result = pure-Closure():1|string */
 }
 
 function env_void_closure_default(): void

@@ -53,7 +53,8 @@ abstract class AbstractSchemaAggregatorTestCase extends TestCase
 
     final protected function addMigrationStatements(SchemaAggregator $schemaAggregator, string $code): void
     {
-        $statements = StatementsProvider::parseStatements($code, \PHP_VERSION_ID);
+        $hasErrors = false;
+        $statements = StatementsProvider::parseStatements($code, \PHP_VERSION_ID, $hasErrors);
         $schemaAggregator->addStatements($statements);
     }
 

@@ -259,4 +259,15 @@ abstract class Factory
      * @return static
      */
     public function for($factory, ?string $relationship = null) {}
+
+    /**
+     * Restates Laravel's `Factory<TClass>` with the `TCount` default spelled out: Psalm 6 reads no
+     * `@template` default, so MissingTemplateParam rejects the 1-arg form.
+     *
+     * @template TClass of Model
+     *
+     * @param  class-string<TClass>  $modelName
+     * @return class-string<Factory<TClass, int|null>>
+     */
+    public static function resolveFactoryName(string $modelName) {}
 }

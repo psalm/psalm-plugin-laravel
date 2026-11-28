@@ -29,4 +29,3 @@ namespace App\Sandbox\Unresolvable {
 }
 ?>
 --EXPECTF--
-MissingTemplateParam on line %d: Database\Factories\PhantomFactory has missing template params when extending Illuminate\Database\Eloquent\Factories\Factory, expecting at least 1

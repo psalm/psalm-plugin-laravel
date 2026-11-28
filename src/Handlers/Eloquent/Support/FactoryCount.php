@@ -199,7 +199,7 @@ final class FactoryCount
      * True when `$name` resolves on the class to the very method `Factory` itself declares (not an override, not a
      * trait method aliased over it).
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function isFactoryMethod(Codebase $codebase, ClassLikeStorage $storage, string $name): bool
     {
@@ -244,7 +244,7 @@ final class FactoryCount
 
     // ----- The body rule -----
 
-    /** @psalm-capabilities read-props */
+    /** @psalm-mutation-free */
     public static function methodStorage(Codebase $codebase, MethodIdentifier $id): ?MethodStorage
     {
         try {
@@ -357,7 +357,7 @@ final class FactoryCount
         return $inner === null ? null : [...$inner, \strtolower($expr->name->name)];
     }
 
-    /** @psalm-mutation-free */
+    /** Not mutation-free on Psalm 6: the array_filter() callback counts as an impure call there, unlike Psalm 7. */
     private static function isInertType(Codebase $codebase, Union $type): bool
     {
         foreach ($type->getAtomicTypes() as $atomic) {
@@ -392,6 +392,11 @@ final class FactoryCount
     {
         if ($expr instanceof Expr\Array_) {
             foreach ($expr->items as $item) {
+                // Psalm 6 types the items as nullable (list destructuring holes); a hole is never inert.
+                if ($item === null) {
+                    return false;
+                }
+
                 if ($item->unpack || !self::isInert($item->value, $inert) || ($item->key instanceof Expr && !self::isInert($item->key, $inert))) {
                     return false;
                 }

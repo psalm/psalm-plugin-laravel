@@ -28,11 +28,13 @@ use JsonSerializable;
  * bind: Psalm's `ClassLikeNodeScanner::implementTemplatedType()` validates `@implements` against
  * `class_implements` at scan time, and a class declaration wipes the reflected `class_implements`
  * (AGENTS.md). So the `implements` / `use` clauses are copied verbatim from Carbon 2 source;
- * methods not redeclared here continue to come from reflection of the real class.
+ * methods not redeclared here continue to come from reflection of the real class. `\Stringable`
+ * is listed explicitly: the real class gets it implicitly from declaring `__toString()`, which
+ * this stub does not redeclare.
  *
  * @implements Iterator<int, CarbonInterface>
  */
-class CarbonPeriod implements Iterator, Countable, JsonSerializable
+class CarbonPeriod implements Iterator, Countable, JsonSerializable, \Stringable
 {
     use IntervalRounding;
     use Mixin {

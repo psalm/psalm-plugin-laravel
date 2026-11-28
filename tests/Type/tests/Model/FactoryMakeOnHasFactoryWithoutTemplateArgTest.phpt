@@ -372,4 +372,3 @@ $_conventionFactory = ConventionModel::factory();
 /** @psalm-check-type-exact $_conventionFactory = \Database\Factories\ConventionModelFactory<null> */;
 ?>
 --EXPECTF--
-MissingTemplateParam on line %d: App\Sandbox\UnboundFactory has missing template params when extending Illuminate\Database\Eloquent\Factories\Factory, expecting at least 1

@@ -59,5 +59,6 @@ acceptsNoCountOnly(new WidgetFactory(3));
 acceptsNoCountOnly(Widget::factory(3));
 ?>
 --EXPECTF--
+MissingTemplateParam on line %d: Illuminate\Database\Eloquent\Factories\Factory has missing template params, expecting 2
 InvalidArgument on line %d: Argument 1 of App\Sandbox\CountCovariance\acceptsNoCountOnly expects Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountCovariance\Widget, null>, but App\Sandbox\CountCovariance\WidgetFactory<3> provided
 InvalidArgument on line %d: Argument 1 of App\Sandbox\CountCovariance\acceptsNoCountOnly expects Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountCovariance\Widget, null>, but Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountCovariance\Widget, int<2, max>|null> provided

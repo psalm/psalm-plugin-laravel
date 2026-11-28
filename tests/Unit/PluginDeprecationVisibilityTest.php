@@ -38,8 +38,9 @@ final class PluginDeprecationVisibilityTest extends TestCase
         $root = \dirname(__DIR__, 2);
         $this->cacheDir = \sys_get_temp_dir() . '/psalm-laravel-deprecation-' . \bin2hex(\random_bytes(4));
 
+        // The type-test config: Psalm 6 has no `loadLibraryPlugins`, and the root psalm.xml does not load the plugin.
         $process = new Process(
-            [\PHP_BINARY, $root . '/vendor/bin/psalm', '--no-cache', '--no-progress', '--threads=1', '--output-format=json', $root . '/src/Internal/PluginWarning.php'],
+            [\PHP_BINARY, $root . '/vendor/bin/psalm', '--config=' . $root . '/tests/Type/psalm.xml', '--no-cache', '--no-progress', '--threads=1', '--output-format=json', $root . '/src/Internal/PluginWarning.php'],
             $root,
             ['PSALM_LARAVEL_PLUGIN_CACHE_PATH' => $this->cacheDir],
         );

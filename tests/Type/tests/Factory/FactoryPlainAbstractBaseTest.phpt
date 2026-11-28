@@ -89,4 +89,3 @@ namespace App\Sandbox\PlainAbstractBase {
 }
 ?>
 --EXPECTF--
-MissingTemplateParam on line %d: Database\Factories\BaseFactory has missing template params when extending Illuminate\Database\Eloquent\Factories\Factory, expecting at least 1

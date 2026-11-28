@@ -223,7 +223,8 @@ $_adminThis = User::factory(3)->thisAdmin()->create();
 /** @psalm-check-type-exact $_adminThis = Collection<int, User> */;
 
 $_adminNative = User::factory(3)->nativeStatic()->create();
-/** @psalm-check-type-exact $_adminNative = Collection<int, User> */;
+// Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+/** @psalm-check-type-exact $_adminNative = User|Collection<int, User> */;
 
 $_adminSingle = User::factory()->admin()->create();
 /** @psalm-check-type-exact $_adminSingle = User */;

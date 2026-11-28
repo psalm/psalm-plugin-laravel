@@ -137,4 +137,6 @@ namespace App\Sandbox\FactoryRelationMagic {
 }
 ?>
 --EXPECTF--
+MissingTemplateParam on line %d: Illuminate\Database\Eloquent\Relations\BelongsToMany has missing template params, expecting 4
 MissingReturnType on line %d: Method App\Models\RelationMagicQuestion::parent does not have a return type, expecting Illuminate\Database\Eloquent\Relations\BelongsTo<App\Models\RelationMagicQuestion, App\Models\RelationMagicQuestion>
+MissingTemplateParam on line %d: Illuminate\Database\Eloquent\Factories\Factory has missing template params, expecting 2

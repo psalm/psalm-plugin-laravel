@@ -147,7 +147,8 @@ final class CustomTypeDetector
         $builderClass = $returnType->getName();
 
         // getName() yields the keyword for a `self`/`static`/`parent` return type, which is not a class-string.
-        if (\in_array($builderClass, ['self', 'static', 'parent'], true)) {
+        // strtolower(): Psalm 6's reflection stub omits `parent` and then judges the strict in_array() always false.
+        if (\in_array(\strtolower($builderClass), ['self', 'static', 'parent'], true)) {
             return null;
         }
 
@@ -324,7 +325,8 @@ final class CustomTypeDetector
         $typeName = $returnType->getName();
 
         // getName() yields the keyword for a `self`/`static`/`parent` return type, which is not a class-string.
-        if (\in_array($typeName, ['self', 'static', 'parent'], true)) {
+        // strtolower(): Psalm 6's reflection stub omits `parent` and then judges the strict in_array() always false.
+        if (\in_array(\strtolower($typeName), ['self', 'static', 'parent'], true)) {
             return null;
         }
 

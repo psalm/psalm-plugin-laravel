@@ -308,7 +308,6 @@ abstract class AbstractBase extends Factory
 {
     /**
      * @return static
-     * @psalm-impure
      */
     abstract public function declared();
 }
@@ -340,7 +339,8 @@ $_this = User::factory(3)->sameInstance()->make();
 /** @psalm-check-type-exact $_this = Collection<int, User> */;
 
 $_native = User::factory(3)->nativeChain()->make();
-/** @psalm-check-type-exact $_native = Collection<int, User> */;
+// Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+/** @psalm-check-type-exact $_native = User|Collection<int, User> */;
 
 // Control flow is a statement besides `return`: the count is unknown.
 $_branches = User::factory(3)->branches(true)->make();

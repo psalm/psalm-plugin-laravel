@@ -188,7 +188,7 @@ final class ModelFactoryMethodTypeProvider implements AfterCodebasePopulatedInte
      * a Laravel method, kept as the concrete class so its custom methods stay callable: the default already
      * reads the sound union).
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function unownedCount(Codebase $codebase, string $factoryClass, Union $count, string $modelFqcn): ?Union
     {
@@ -202,8 +202,9 @@ final class ModelFactoryMethodTypeProvider implements AfterCodebasePopulatedInte
             return null;
         }
 
+        // Psalm 6 fills no template default, so an omitted `TCount` is absent here; it reads the bound `int|null`.
         $declared = $storage->template_extended_params[Factory::class]['TCount'] ?? null;
-        if ($declared instanceof Union && $declared->getId() === 'int|null') {
+        if ($declared === null || $declared->getId() === 'int|null') {
             return null;
         }
 

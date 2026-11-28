@@ -144,7 +144,7 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
      * resolves it) or pseudo-method (own, trait or ancestor `@method`, boot macro) owns the name, and `__call` is
      * Laravel's own. Psalm resolves pseudo-methods only after asking the providers, so the check is ours.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function isForwarderSlot(Codebase $codebase, ClassLikeStorage $storage, string $name): bool
     {
@@ -185,7 +185,7 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
      * The one model every receiver binds `TModel` to, or null (unbound, a template, a union, or a disagreement).
      *
      * @param non-empty-list<Atomic> $receivers
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function model(Codebase $codebase, array $receivers): ?string
     {

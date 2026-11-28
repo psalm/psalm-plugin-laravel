@@ -144,7 +144,7 @@ final class FactoryUserMethodCountProvider implements AfterCodebasePopulatedInte
 
             public function __construct(private readonly TGenericObject $receiver) {}
 
-            /** @psalm-capabilities read-props|write-this-props|write-refs */
+            /** @psalm-external-mutation-free */
             #[\Override]
             protected function enterNode(TypeNode &$type): ?int
             {

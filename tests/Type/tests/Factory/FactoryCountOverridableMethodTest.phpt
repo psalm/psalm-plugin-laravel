@@ -104,7 +104,6 @@ class OverrideChild extends F
 
     /**
      * @return $this
-     * @psalm-suppress InvalidReturnStatement
      */
     #[\Override]
     public function thisState()
@@ -173,7 +172,6 @@ class StateOverride extends Base
     /**
      * @param (callable(array<string, mixed>, Model|null): array<string, mixed>)|array<string, mixed> $state
      * @return static
-     * @psalm-suppress MoreSpecificReturnType
      */
     #[\Override]
     public function state($state)
@@ -370,3 +368,4 @@ $_badNegativeCall = Args::times(3)->badNegativeCall()->make();
 /** @psalm-check-type-exact $_badNegativeCall = User|Collection<int, User> */;
 ?>
 --EXPECTF--
+MoreSpecificReturnType on line %d: The declared return type 'App\Sandbox\CountOverridable\StateOverride&static' for App\Sandbox\CountOverridable\StateOverride::state is more specific than the inferred return type 'Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountOverridable\User, int<2, max>|null>'

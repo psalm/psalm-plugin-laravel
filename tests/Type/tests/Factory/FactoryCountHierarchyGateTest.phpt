@@ -203,10 +203,12 @@ final class CleanChild extends Clean
 function control(Clean $c): void
 {
     $_single = $c->admin()->make();
-    /** @psalm-check-type-exact $_single = User */;
+    // Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+    /** @psalm-check-type-exact $_single = User|Collection<int, User> */;
 
     $_many = $c->count(3)->admin()->make();
-    /** @psalm-check-type-exact $_many = Collection<int, User> */;
+    // Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+    /** @psalm-check-type-exact $_many = User|Collection<int, User> */;
 }
 
 /** @extends Factory<User> */
@@ -255,3 +257,5 @@ $_when = WhenFactory::new()->make();
 /** @psalm-check-type-exact $_when = User|Collection<int, User> */;
 ?>
 --EXPECTF--
+MissingTemplateParam on line %d: Illuminate\Database\Eloquent\Factories\Factory has missing template params, expecting 2
+MissingTemplateParam on line %d: Illuminate\Database\Eloquent\Factories\Factory has missing template params, expecting 2

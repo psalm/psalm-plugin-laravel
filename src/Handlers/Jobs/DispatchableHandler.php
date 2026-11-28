@@ -11,7 +11,6 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
-use Psalm\Internal\Analyzer\InheritedMethodTaints;
 use Psalm\Internal\Analyzer\Statements\Expression\CallAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
@@ -55,9 +54,11 @@ final class DispatchableHandler implements AfterExpressionAnalysisInterface
     ];
 
     /**
-     * Node attribute Psalm sets on the arguments of a call made from inside a class.
+     * Node attribute Psalm 7.0.0-rc6 sets (Psalm\Internal\Analyzer\InheritedMethodTaints::BODY_CLASS_ATTRIBUTE)
+     * on the arguments of a call made from inside a class. A literal rather than the constant: that class is
+     * @internal and absent in 7.0.0-rc2, and reading/writing an unknown attribute is harmless.
      */
-    private const BODY_CLASS_ATTRIBUTE = InheritedMethodTaints::BODY_CLASS_ATTRIBUTE;
+    private const BODY_CLASS_ATTRIBUTE = 'inheritedMethodBodyClass';
 
     /**
      * Cache: "{fqcn}#{methodName}" → bool (is this method from a Dispatchable trait?).
@@ -152,7 +153,7 @@ final class DispatchableHandler implements AfterExpressionAnalysisInterface
         // Delegate full argument validation (count + types) to Psalm's standard
         // argument checker. This emits TooFewArguments, TooManyArguments,
         // InvalidArgument, etc. — exactly the same errors as new ClassName(...).
-        // Psalm marks the arguments of a `self::`/`parent::`/`Child::` call made from inside a class
+        // Psalm 7.0.0-rc6 marks the arguments of a `self::`/`parent::`/`Child::` call made from inside a class
         // with the class whose body of the *called* method (here dispatch()) it analyzes, and
         // checkMethodArgs() reads that mark to pick the parameter nodes of the *checked* method. Re-checking
         // the same argument expressions against __construct() with the mark still set sends their taint to

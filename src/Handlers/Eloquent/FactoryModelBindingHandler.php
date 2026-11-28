@@ -161,7 +161,7 @@ final class FactoryModelBindingHandler implements AfterCodebasePopulatedInterfac
             $templates['TCount'] = [$storage->name => $bound];
             $storage->template_types = $templates;
             $storage->template_covariants = ($storage->template_covariants ?? []) + [\count($templates) - 1 => true];
-            $storage->template_defaults['TCount'] = $bound;
+            // No `template_defaults` on Psalm 6: an omitted `TCount` reads the bound, which is the default anyway.
 
             $ownCount = new Union([new TTemplateParam('TCount', $bound, $storage->name)]);
             $extended = $storage->template_extended_params ?? [];

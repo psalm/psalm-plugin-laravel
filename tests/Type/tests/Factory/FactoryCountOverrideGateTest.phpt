@@ -188,3 +188,11 @@ $_ownCount = OwnCountFactory::new()->count(3)->make();
 /** @psalm-check-type-exact $_ownCount = Collection<int, User> */;
 ?>
 --EXPECTF--
+PropertyNotSetInConstructor on line %d: Property App\Sandbox\CountOverrideGate\DefaultCountFactory::$afterCreating is not defined in constructor of App\Sandbox\CountOverrideGate\DefaultCountFactory or in any methods called in the constructor
+PropertyNotSetInConstructor on line %d: Property App\Sandbox\CountOverrideGate\DefaultCountFactory::$afterMaking is not defined in constructor of App\Sandbox\CountOverrideGate\DefaultCountFactory or in any methods called in the constructor
+PropertyNotSetInConstructor on line %d: Property App\Sandbox\CountOverrideGate\DefaultCountFactory::$faker is not defined in constructor of App\Sandbox\CountOverrideGate\DefaultCountFactory or in any methods called in the constructor
+PropertyNotSetInConstructor on line %d: Property App\Sandbox\CountOverrideGate\DefaultCountFactory::$for is not defined in constructor of App\Sandbox\CountOverrideGate\DefaultCountFactory or in any methods called in the constructor
+PropertyNotSetInConstructor on line %d: Property App\Sandbox\CountOverrideGate\DefaultCountFactory::$has is not defined in constructor of App\Sandbox\CountOverrideGate\DefaultCountFactory or in any methods called in the constructor
+PropertyNotSetInConstructor on line %d: Property App\Sandbox\CountOverrideGate\DefaultCountFactory::$model is not defined in constructor of App\Sandbox\CountOverrideGate\DefaultCountFactory or in any methods called in the constructor
+PropertyNotSetInConstructor on line %d: Property App\Sandbox\CountOverrideGate\DefaultCountFactory::$recycle is not defined in constructor of App\Sandbox\CountOverrideGate\DefaultCountFactory or in any methods called in the constructor
+PropertyNotSetInConstructor on line %d: Property App\Sandbox\CountOverrideGate\DefaultCountFactory::$states is not defined in constructor of App\Sandbox\CountOverrideGate\DefaultCountFactory or in any methods called in the constructor

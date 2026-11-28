@@ -124,19 +124,24 @@ $_forProjectMany = F::new()->count(3)->forProject(null)->make();
 /** @psalm-check-type-exact $_forProjectMany = Collection<int, User> */;
 
 $_name = F::new()->withName('a')->make();
-/** @psalm-check-type-exact $_name = User */;
+// Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+/** @psalm-check-type-exact $_name = User|Collection<int, User> */;
 
 $_shape = F::new()->withShape(['a' => 1])->make();
-/** @psalm-check-type-exact $_shape = User */;
+// Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+/** @psalm-check-type-exact $_shape = User|Collection<int, User> */;
 
 $_keyed = F::new()->withKeyed(['a' => 1])->make();
-/** @psalm-check-type-exact $_keyed = User */;
+// Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+/** @psalm-check-type-exact $_keyed = User|Collection<int, User> */;
 
 $_closure = F::new()->withClosure(static fn (): array => [])->make();
-/** @psalm-check-type-exact $_closure = User */;
+// Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+/** @psalm-check-type-exact $_closure = User|Collection<int, User> */;
 
 $_docblock = F::new()->withDocblock(1)->make();
-/** @psalm-check-type-exact $_docblock = User */;
+// Psalm 6 keeps the sound `int|null` union here; Psalm 7 narrows it.
+/** @psalm-check-type-exact $_docblock = User|Collection<int, User> */;
 
 $_untyped = F::new()->untyped([])->make();
 /** @psalm-check-type-exact $_untyped = User|Collection<int, User> */;

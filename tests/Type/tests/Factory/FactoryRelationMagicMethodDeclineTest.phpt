@@ -144,7 +144,6 @@ function unbound(PhantomFactory $phantom, Factory $models): void
 }
 ?>
 --EXPECTF--
-MissingTemplateParam on line %d: App\Sandbox\FactoryRelationMagicDecline\PhantomFactory has missing template params when extending Illuminate\Database\Eloquent\Factories\Factory, expecting at least 1
 UndefinedMagicMethod on line %d: Magic method App\Sandbox\FactoryRelationMagicDecline\UserFactory::haslnks does not exist
 UndefinedMagicMethod on line %d: Magic method App\Sandbox\FactoryRelationMagicDecline\UserFactory::haspassword does not exist
 UndefinedMagicMethod on line %d: Magic method App\Sandbox\FactoryRelationMagicDecline\UserFactory::hastags does not exist
@@ -156,9 +155,10 @@ UndefinedMagicMethod on line %d: Magic method App\Sandbox\FactoryRelationMagicDe
 TooFewArguments on line %d: Too few arguments for App\Sandbox\FactoryRelationMagicDecline\UserFactory::hasLinks - expecting extra to be passed
 TooFewArguments on line %d: Too few arguments for method App\Sandbox\FactoryRelationMagicDecline\UserFactory::haslinks saw 1
 UndefinedMagicMethod on line %d: Magic method App\Sandbox\FactoryRelationMagicDecline\ForwardingUserFactory::hastags does not exist
-InvalidScalarArgument on line %d: Argument 1 of App\Sandbox\FactoryRelationMagicDecline\UserFactory::hastags expects Illuminate\Database\Eloquent\Factories\Sequence|array<string, mixed>|callable[impure]|int|null, but true provided
-InvalidArgument on line %d: Argument 2 of App\Sandbox\FactoryRelationMagicDecline\UserFactory::hastags expects Illuminate\Database\Eloquent\Factories\Sequence|array<string, mixed>|callable[impure]|null, but stdClass provided
-InvalidArgument on line %d: Argument 1 of App\Sandbox\FactoryRelationMagicDecline\UserFactory::fortags expects Illuminate\Database\Eloquent\Factories\Sequence|array<string, mixed>|callable[impure]|null, but 2 provided
+InvalidScalarArgument on line %d: Argument 1 of App\Sandbox\FactoryRelationMagicDecline\UserFactory::hastags expects Illuminate\Database\Eloquent\Factories\Sequence|array<string, mixed>|callable|int|null, but true provided
+InvalidArgument on line %d: Argument 2 of App\Sandbox\FactoryRelationMagicDecline\UserFactory::hastags expects Illuminate\Database\Eloquent\Factories\Sequence|array<string, mixed>|callable|null, but stdClass provided
+InvalidArgument on line %d: Argument 1 of App\Sandbox\FactoryRelationMagicDecline\UserFactory::fortags expects Illuminate\Database\Eloquent\Factories\Sequence|array<string, mixed>|callable|null, but 2 provided
 InvalidArgument on line %d: Argument 3 of App\Sandbox\FactoryRelationMagicDecline\UserFactory::hastags expects array<string, mixed>, but 'c' provided
+MissingTemplateParam on line %d: Illuminate\Database\Eloquent\Factories\Factory has missing template params, expecting 2
 UndefinedMagicMethod on line %d: Magic method App\Sandbox\FactoryRelationMagicDecline\PhantomFactory::haslinks does not exist
 UndefinedMagicMethod on line %d: Magic method Illuminate\Database\Eloquent\Factories\Factory::haslinks does not exist

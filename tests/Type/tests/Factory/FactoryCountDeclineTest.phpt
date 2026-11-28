@@ -427,5 +427,6 @@ Trace on line %d: $_factory: Illuminate\Database\Eloquent\Factories\Factory<App\
 Trace on line %d: $_factory: Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\Leaf, int<2, max>|null>
 Trace on line %d: $_entityFactory: Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\Entity, int<2, max>|null>
 Trace on line %d: $_leafFactory: Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\Leaf, int<2, max>|null>
+MissingTemplateParam on line %d: Illuminate\Database\Eloquent\Factories\Factory has missing template params, expecting 2
 InvalidArgument on line %d: Argument 1 of App\Sandbox\CountDecline\acceptsSingle expects Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\User, null>, but App\Sandbox\CountDecline\UserFactory<int<2, max>> provided
 InvalidArgument on line %d: Argument 1 of App\Sandbox\CountDecline\acceptsCounted expects Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\User, int>, but App\Sandbox\CountDecline\UserFactory<null> provided

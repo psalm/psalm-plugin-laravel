@@ -302,12 +302,10 @@ if ($projectKind === 'package') {
 // --- Step 2: point Composer at the current checkout instead of a published tag ---
 //
 // The README install needs no Composer config. `minimum-stability dev` admits the untagged path
-// checkout (`4.x-dev`); `prefer-stable` keeps every other package, Psalm included, on tagged releases.
+// checkout (`3.x-dev`); `prefer-stable` keeps every other package, Psalm included, on tagged releases.
 
-// `versions` pins the plugin's version: Psalm requires `psalm/plugin-laravel: ^4.17.4`, and a path checkout
-// without a tag can be guessed as a version that fails it, which silently resolves an older Psalm.
 $repoJson = \json_encode(
-    ['type' => 'path', 'url' => $pluginPath, 'options' => ['symlink' => false, 'versions' => ['psalm/plugin-laravel' => '4.x-dev']]],
+    ['type' => 'path', 'url' => $pluginPath, 'options' => ['symlink' => false]],
     \JSON_THROW_ON_ERROR,
 );
 $configSteps = [
