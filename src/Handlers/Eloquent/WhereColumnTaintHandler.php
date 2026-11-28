@@ -402,7 +402,7 @@ final class WhereColumnTaintHandler implements
      * True when `$className` is Eloquent's `Model` (or a subclass) or one of {@see BUILDER_CLASSES}
      * (or a subclass/implementor). Assumes the caller has already verified `$className` exists.
      *
-     * @psalm-mutation-free
+     * @psalm-pure
      */
     private static function isModelOrBuilderClass(string $className, string $className_lower, \Psalm\Codebase $codebase): bool
     {
@@ -588,6 +588,8 @@ final class WhereColumnTaintHandler implements
      * ancestry through its base or any intersection `extra_types`: intersection conjuncts refine
      * the same receiver, so one proven Builder component is sufficient. A template first checks its
      * `as` bound; an unbounded or otherwise non-Builder base may still have a Builder extra type. #1339
+     *
+     * Not mutation-free on Psalm 6: `NodeDataProvider::getType()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function isLaravelBuilder(
         Expr $receiver,
@@ -741,7 +743,7 @@ final class WhereColumnTaintHandler implements
             // 0 is the raw `$column`. Ordinal 3 would be `$boolean`, which the grammar concatenates
             // verbatim — but it is unreachable: `addArrayOfWheres` passes `boolean:` by name, so a
             // fourth positional element throws "Named parameter $boolean overwrites previous
-            // argument" (verified against laravel/framework v12.14.0, the composer floor, through
+            // argument" (verified against laravel/framework v12.14.0, below the composer floor, through
             // v13.x). Not stripping it costs nothing and is right if that named argument ever goes.
             if (!isset($value_ordinals[$ordinal])) {
                 continue;
@@ -794,6 +796,8 @@ final class WhereColumnTaintHandler implements
      * True when the element cannot hold an array at runtime, which is what keeps it on
      * `addArrayOfWheres`' binding branch. Anything wider (`mixed`, a template, an object) keeps the
      * sink.
+     *
+     * Not mutation-free on Psalm 6: `NodeDataProvider::getType()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function isScalarValued(ArrayItem $item, StatementsAnalyzer $statements_source): bool
     {
@@ -837,7 +841,7 @@ final class WhereColumnTaintHandler implements
      * Hence the coarse numeric-key rejection stays: without the elements it cannot tell the bound
      * `[1 => $value]` from the raw-column `[1 => [$value]]`.
      *
-     * @psalm-mutation-free
+     * @psalm-pure
      */
     private static function isBoundValueMap(Union $type): bool
     {

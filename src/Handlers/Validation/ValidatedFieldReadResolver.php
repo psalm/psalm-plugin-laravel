@@ -350,6 +350,8 @@ final class ValidatedFieldReadResolver
      * when `safe()` returns `ValidatedInput<static>`.
      *
      * @return class-string|null
+     *
+     * Not mutation-free on Psalm 6: `NodeDataProvider::getType()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function extractFormRequestFromValidatedInput(AddRemoveTaintsEvent $event): ?string
     {
@@ -415,7 +417,10 @@ final class ValidatedFieldReadResolver
      * extends the given base class.
      *
      * @param class-string $baseClass
+     *
      * @return class-string|null
+     *
+     * Not mutation-free on Psalm 6: `Codebase::classExtends()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function resolveCallerClass(AddRemoveTaintsEvent $event, string $baseClass): ?string
     {
