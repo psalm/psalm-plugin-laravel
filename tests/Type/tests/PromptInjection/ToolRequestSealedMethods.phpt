@@ -2,14 +2,13 @@
 <?php
 require getcwd() . '/vendor/autoload.php';
 \Tests\Psalm\LaravelPlugin\Type\LaravelAiCapability::skipUnlessInstalled();
---ARGS--
---no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis --threads=1
 --FILE--
 <?php declare(strict_types=1);
 
 // The stub re-declaration of Tools\Request must keep the class sealed: Macroable::__call() throws
 // for anything that is not a registered macro, so an unknown method is a runtime error.
-// get() and input() exist on Illuminate\Http\Request, not here.
+// get() and input() exist on Illuminate\Http\Request, not here. No --taint-analysis: on Psalm 6 it
+// reports taint issues only, which would hide the UndefinedMagicMethod this test asserts.
 function toolRequestUndeclared(\Laravel\Ai\Tools\Request $request): void {
     $request->get('q');
     $request->input('q');

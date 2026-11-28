@@ -11,7 +11,9 @@ namespace App\LlmOutputProperties;
 
 // One function per TAINTED_PROPERTIES entry (or per class within the shared `text` entry),
 // each expected to raise exactly one TaintedSql. Findings come out in source order, so a
-// missing line's position identifies the property that stopped being a source.
+// missing line's position identifies the property that stopped being a source. Psalm 6 carries no
+// taint through serialize(), nor through json_encode() of a whole array, so the array properties
+// are read per element and the Answer object goes through json_encode().
 
 function stepText(\Laravel\Ai\Responses\AgentResponse $response): void {
     foreach ($response->steps as $step) {
@@ -44,15 +46,18 @@ function choiceAnswerChoice(\Laravel\Ai\Responses\Data\ChoiceAnswer $answer): vo
 }
 
 function scoreAnswerLegend(\Laravel\Ai\Responses\Data\ScoreAnswer $answer): void {
-    \Illuminate\Support\Facades\DB::select('SELECT * FROM levels WHERE legend = ' . \serialize($answer->legend));
+    \Illuminate\Support\Facades\DB::select('SELECT * FROM levels WHERE legend = ' . (string) $answer->legend[0]);
 }
 
+// Psalm 6 gap, no finding: `answers` holds Answer objects, and no Psalm 6 form carries the property's
+// taint into a sink here (serialize(), json_encode() of the array or of an element). Covered on 3.x
+// through answer() below.
 function classificationResponseAnswers(\Laravel\Ai\Responses\ClassificationResponse $response): void {
-    \Illuminate\Support\Facades\DB::select('SELECT * FROM topics WHERE answers = ' . \serialize($response->answers));
+    \Illuminate\Support\Facades\DB::select('SELECT * FROM topics WHERE answers = ' . (string) \json_encode($response->answers['topic']));
 }
 
 function persistAnswer(\Laravel\Ai\Responses\Data\Answer $answer): void {
-    \Illuminate\Support\Facades\DB::select('SELECT * FROM topics WHERE answer = ' . \serialize($answer));
+    \Illuminate\Support\Facades\DB::select('SELECT * FROM topics WHERE answer = ' . (string) \json_encode($answer));
 }
 
 function classificationResponseAnswerMethod(\Laravel\Ai\Responses\ClassificationResponse $response): void {
@@ -60,7 +65,6 @@ function classificationResponseAnswerMethod(\Laravel\Ai\Responses\Classification
 }
 ?>
 --EXPECTF--
-TaintedSql on line %d: Detected tainted SQL
 TaintedSql on line %d: Detected tainted SQL
 TaintedSql on line %d: Detected tainted SQL
 TaintedSql on line %d: Detected tainted SQL
