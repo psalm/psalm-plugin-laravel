@@ -85,11 +85,17 @@ final class FactoryCount
      * Names served by `__call` (`for*` / `has*` forwarders, macros) are NOT here: Laravel checks the macro
      * registry first, so a macro named `hasBatch` can change the count.
      *
-     * @var list<lowercase-string>
+     * Keyed for `isset()`: a negated `in_array()` over this many literals inside `||` makes Psalm's analysis of
+     * the caller exponential.
+     *
+     * @todo-by https://github.com/vimeo/psalm/issues/13603 a plain list with in_array() is fine again
+     *
+     * @var array<lowercase-string, true>
      */
     private const COUNT_KEEPING_METHODS = [
-        'state', 'sequence', 'crossjoinsequence', 'set', 'for', 'has', 'hasattached', 'aftermaking',
-        'aftercreating', 'connection', 'recycle', 'withoutparents',
+        'state' => true, 'sequence' => true, 'crossjoinsequence' => true, 'set' => true, 'for' => true,
+        'has' => true, 'hasattached' => true, 'aftermaking' => true, 'aftercreating' => true,
+        'connection' => true, 'recycle' => true, 'withoutparents' => true,
     ];
 
     /**
@@ -273,7 +279,7 @@ final class FactoryCount
         }
 
         foreach ($calls as $call) {
-            if (!\in_array($call, self::COUNT_KEEPING_METHODS, true) || !self::isFactoryMethod($codebase, $receiver, $call)) {
+            if (!isset(self::COUNT_KEEPING_METHODS[$call]) || !self::isFactoryMethod($codebase, $receiver, $call)) {
                 return false;
             }
         }
@@ -641,7 +647,8 @@ final class FactoryCount
     /**
      * True for a `Factory` subclass whose `TCount` is the default `int|null`: the plugin does not own its count and
      * the user gave no contract (an explicit `@extends Factory<M, null>` / `<M, int>`, or their own `@template TCount`,
-     * project to something else). Psalm fills an omitted slot with the default, so it reads the same as `<M, int|null>`.
+     * project to something else). Psalm 6 fills no template default, so an omitted slot is absent here and reads
+     * the bound `int|null`, the default.
      *
      * @psalm-mutation-free
      */
@@ -650,9 +657,8 @@ final class FactoryCount
         $storage = $codebase->classlike_storage_provider->get($factoryClass);
         $count = $storage->template_extended_params[Factory::class]['TCount'] ?? null;
 
-        return $count instanceof Union
-            && !self::hasSynthesizedCount($storage)
-            && $count->getId() === 'int|null';
+        return !self::hasSynthesizedCount($storage)
+            && ($count === null || $count->getId() === 'int|null');
     }
 
     /**

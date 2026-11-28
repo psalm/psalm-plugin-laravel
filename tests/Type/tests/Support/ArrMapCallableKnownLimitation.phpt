@@ -35,8 +35,8 @@ function string_and_array_callables(array $array): void
     Arr::mapWithKeys($array, 'ArrMapLimitFixture::pair');
 }
 --EXPECTF--
-PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable[impure](mixed, array-key):mixed, but possibly different type callable[pure](mixed):string provided
-PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable[impure](null|object|scalar, array-key):mixed, but possibly different type callable[pure](null|object|scalar):string provided
-PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, array-key):mixed, but possibly different type callable[impure](string):string provided
-PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, array-key):mixed, but possibly different type callable[impure](string):string provided
-PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::mapWithKeys expects callable[impure](string, mixed):array<array-key, mixed>, but possibly different type callable[impure](string):array<string, string> provided
+PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable(mixed, array-key):mixed, but possibly different type pure-callable(mixed):string provided
+PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable(null|object|scalar, array-key):mixed, but possibly different type pure-callable(null|object|scalar):string provided
+PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable(string, array-key):mixed, but possibly different type impure-callable(string):string provided
+PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable(string, array-key):mixed, but possibly different type impure-callable(string):string provided
+PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::mapWithKeys expects callable(string, mixed):array<array-key, mixed>, but possibly different type impure-callable(string):array<string, string> provided

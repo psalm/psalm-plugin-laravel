@@ -189,7 +189,7 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
      * positionally against the subclass's own templates and the `array-key` can land on a non-key slot; see
      * Issue2005KeyByForeignTemplateListKnownLimitation.phpt.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function keepsBaseTemplateLayout(?Union $lhs, \Psalm\Codebase $codebase): bool
     {

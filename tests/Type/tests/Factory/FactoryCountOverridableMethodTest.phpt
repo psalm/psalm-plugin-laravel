@@ -104,6 +104,7 @@ class OverrideChild extends F
 
     /**
      * @return $this
+     * Psalm 7 reports InvalidReturnStatement here (suppressed on 4.x); Psalm 6 does not.
      */
     #[\Override]
     public function thisState()
@@ -367,4 +368,3 @@ $_badNegativeCall = Args::times(3)->badNegativeCall()->make();
 /** @psalm-check-type-exact $_badNegativeCall = User|Collection<int, User> */;
 ?>
 --EXPECTF--
-MoreSpecificReturnType on line %d: The declared return type 'App\Sandbox\CountOverridable\StateOverride&static' for App\Sandbox\CountOverridable\StateOverride::state is more specific than the inferred return type 'Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountOverridable\User, int<2, max>|null>'

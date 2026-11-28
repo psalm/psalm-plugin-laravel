@@ -28,7 +28,7 @@ final class GroupKeyTypeResolver
     /**
      * `int` when every atomic of the group value is an int, a bool, or a single int-backed enum; null (not proven) otherwise.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function resolve(?Union $groupValue, Codebase $codebase): ?Union
     {

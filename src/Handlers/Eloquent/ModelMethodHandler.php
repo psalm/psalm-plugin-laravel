@@ -788,7 +788,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         return true;
     }
 
-    /** @psalm-capabilities read-props */
+    /** @psalm-mutation-free */
     private static function isFinalModel(Codebase $codebase, string $modelFqcn): bool
     {
         try {
