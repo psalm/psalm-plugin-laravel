@@ -123,7 +123,7 @@ final class EmissionAppTest extends TestCase
     private static ?array $run = null;
 
     /** The scenario fixtures use #[UseEloquentBuilder] and #[Scope], which Laravel 11 does not have. */
-    private static function requireLaravel12EloquentAttributes(): void
+    private function requireLaravel12EloquentAttributes(): void
     {
         if (!\class_exists(UseEloquentBuilder::class)) {
             self::markTestSkipped('The fixtures use Laravel 12+ Eloquent attributes.');
@@ -133,7 +133,7 @@ final class EmissionAppTest extends TestCase
     #[Test]
     public function unknown_model_attribute_is_reported_through_every_receiver_form_and_stays_silent_on_clean_calls(): void
     {
-        self::requireLaravel12EloquentAttributes();
+        $this->requireLaravel12EloquentAttributes();
 
         $messages = $this->messages($findings = $this->scenarioFindings('UnknownModelAttribute', 'UnknownModelAttribute'));
         $joined = \implode("\n", $messages);
@@ -204,7 +204,7 @@ final class EmissionAppTest extends TestCase
     #[Test]
     public function indirectly_dispatched_eloquent_methods_are_suppressed_but_a_plain_unused_method_is_not(): void
     {
-        self::requireLaravel12EloquentAttributes();
+        $this->requireLaravel12EloquentAttributes();
 
         // The plain control method is genuinely never called and must stay reported, proving the
         // suppressor narrows to indirectly-dispatched methods rather than silencing every unused method
@@ -223,7 +223,7 @@ final class EmissionAppTest extends TestCase
     #[Test]
     public function dynamic_where_resolves_schema_only_columns_through_every_call_form(): void
     {
-        self::requireLaravel12EloquentAttributes();
+        $this->requireLaravel12EloquentAttributes();
 
         // Static, instance, relation-chain, multi-segment and custom-builder-wins forms; the model has a
         // migration and NO `@property` docblock.
