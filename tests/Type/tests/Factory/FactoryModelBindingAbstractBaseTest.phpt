@@ -55,6 +55,9 @@ namespace Database\Factories {
      * base. A handler ignoring the direct-parent guard would inject
      * `Factory<Citadel>` here. The guard prevents that — direct parent is the
      * abstract base — so the chain collapses to the base's unbound `Model`.
+     * With `TModel` unbound, `$model` stays `class-string<TModel>` and Psalm
+     * reports `Citadel::class` as a `PropertyTypeCoercion` (TModel may be
+     * another Model subclass); the `@extends` the leaf omits fixes both issues.
      */
     final class CitadelFactory extends AbstractBastionFactory
     {
@@ -103,3 +106,4 @@ namespace App\Sandbox\AbstractBase {
 ?>
 --EXPECTF--
 MissingTemplateParam on line %d: Database\Factories\CitadelFactory has missing template params when extending Database\Factories\AbstractBastionFactory, expecting at least 1
+PropertyTypeCoercion on line %d: $this->model expects 'class-string<TModel:Database\Factories\AbstractBastionFactory as Illuminate\Database\Eloquent\Model>', parent type 'App\Models\Citadel::class' provided

@@ -16,13 +16,17 @@ final class EmptinessLimitBadge
  * 1. UNSOUND: for a receiver union, `first()` loses `null` after an `isEmpty()` early return even when one
  *    alternative's `TValue` is nullable, in either union order. Psalm keeps only the assertions every receiver
  *    alternative makes (CallAnalyzer::getCommonAssertions()): the `TValue`-dependent if-false assertions
- *    differ and drop, while the shared if-true `null` stays and its negation strips `null`.
+ *    differ and drop, while the shared if-true `null` stays and its negation strips `null`. Regression in
+ *    Psalm 7.24.0 (7.23.0 kept `null`), reported at
+ *    https://github.com/vimeo/psalm/issues/14679#issuecomment-7264591283.
  * 2. `isNotEmpty()` asserts only `count()`: a `TValue` assertion on first()/last() is not common to the
  *    alternatives of a receiver union (`Collection<int, string>|Collection<int, int>`), so first() would
  *    turn into `mixed`; a plain generic class reproduces it. first() therefore stays nullable after the guard.
  * 3. The narrowing survives calls that mutate the collection through another reference: Psalm keeps memoized
  *    method-call results across function calls (rememberPropertyAssignmentsAfterCall). The old
  *    `isEmpty()` -> `null` assertion had the same gap.
+ *
+ * @todo-by https://github.com/vimeo/psalm/issues/14679 assert `Model|null|string` for limitation 1 once fixed
  */
 final class CollectionEmptinessAssertionsKnownLimitation
 {
