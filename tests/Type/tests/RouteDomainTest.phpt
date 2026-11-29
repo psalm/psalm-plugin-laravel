@@ -58,5 +58,21 @@ function first_class_callable(Route $route): void
     $_get = $fn();
     /** @psalm-check-type-exact $_get = string|null */
 }
+
+/** A subclass override with a native-only return resolves to that return, not the inherited conditional. */
+class RouteDomainChildRoute extends Route
+{
+    #[\Override]
+    public function domain($domain = null): string
+    {
+        return 'child';
+    }
+}
+
+function subclass_native_return(RouteDomainChildRoute $child): void
+{
+    $_result = $child->domain('x');
+    /** @psalm-check-type-exact $_result = string */
+}
 ?>
 --EXPECTF--
