@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795731987173,
+  "lastUpdate": 1795994072051,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20190,6 +20190,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 1177,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f651f7ad4a4972d962f28197aac76e2cbdc80b04",
+          "message": "Merge pull request #2400 from psalm/alies-dev/drop-class-alias-storage-handler\n\nDrop `ClassAliasStorageHandler`, obsolete since Psalm 7.0.0-rc23",
+          "timestamp": "2026-11-30T00:10:19+01:00",
+          "tree_id": "7f5e88daf4a52a7b280b8a62b6dd5774a0b16ba6",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/f651f7ad4a4972d962f28197aac76e2cbdc80b04"
+        },
+        "date": 1795994070315,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 44.74,
+            "range": "± 4.71",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1178,
             "unit": "MB"
           }
         ]
