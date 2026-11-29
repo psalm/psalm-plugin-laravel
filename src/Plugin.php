@@ -259,7 +259,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Handlers\Eloquent\Support\RelationResolver::reset();
         SchemaStateProvider::reset();
         Handlers\Facades\AppFacadeRegistrationHandler::reset();
-        AliasStubProvider::reset();
         Handlers\Facades\DateFacadeHandler::reset();
         Handlers\Facades\FacadeMethodHandler::reset();
         Handlers\Helpers\NowTodayHandler::reset();
@@ -925,10 +924,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
             $registration->registerHooksFromClass(Blade\Annotate\AnnotationCollector::class);
             $registration->registerHooksFromClass(Blade\Annotate\AnnotationWriter::class);
         }
-
-        // Registered last, so earlier hooks that iterate classlike storages never see the duplicate alias keys.
-        require_once __DIR__ . '/Handlers/Facades/ClassAliasStorageHandler.php';
-        $registration->registerHooksFromClass(Handlers\Facades\ClassAliasStorageHandler::class);
     }
 
     /**
