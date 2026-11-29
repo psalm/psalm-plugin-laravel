@@ -600,21 +600,20 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Known limit:** a facade subclass inherits its parent's seal during population, before this hook runs, and keeps it.
 
-### AliasLoader aliases are `class_alias()` stub lines plus a storage bridge (#2128)
+### AliasLoader aliases are `class_alias()` stub lines (#2128)
 
-**Decision:** `AliasStubProvider` writes `class_alias(\Target\Fqcn::class, 'Alias');` for every AliasLoader alias, namespaced aliases included. A self-alias (`Introspect => Introspect`) and any alias that is part of a cycle in the AliasLoader map are skipped, because Psalm's `getUnAliasedName()` recurses without a cycle guard. The target is never autoloaded or reflected; its kind (class, interface, trait, enum) is Psalm's business. `ClassAliasStorageHandler` then registers the target's `ClassLikeStorage` under each alias name at `AfterCodebasePopulated`. It is registered last, so earlier hooks that iterate all storages never see the duplicate alias keys.
+**Decision:** `AliasStubProvider` writes `class_alias(\Target\Fqcn::class, 'Alias');` for every AliasLoader alias, namespaced aliases included. A self-alias (`Introspect => Introspect`) and any alias that is part of a cycle in the AliasLoader map are skipped, because Psalm's `getUnAliasedName()` recurses without a cycle guard. The target is never autoloaded or reflected; its kind (class, interface, trait, enum) is Psalm's business.
 
 **Why:**
 - The old `class Alias extends \Target {}` subclass was not the runtime class. An enum cannot be a parent, so `Alias::Case` stayed `UndefinedConstant` (#2128). A parameter typed `\Eloquent` rejected a plain `Model`. A `#[\ShortAttr]` alias reported `InvalidAttribute`. The root `\Response` alias missed the attachment exemption of the `Response::make()` taint handling. As `class_alias()`, Psalm canonicalizes the alias name in calls and types, so all four resolve to the target.
-- Psalm still reads storage by the raw alias name in a few places: `ClassConstAnalyzer:244`, `AttributesAnalyzer:76`, `ClassLikes::getClassConstantType()` (docblock `@param \Alias::CONST`) and `Methods::getStorage()` (callable `['Alias', 'method']`). A missing alias-keyed entry throws an uncaught `InvalidArgumentException` (the whole run dies) or loses the type. The bridge shares the target's storage object under the alias key, so `name` stays the target and types print the target.
-- The proper fix belongs in vimeo/psalm, where those analyzers should unalias first. Larastan and PHPStan ship no alias stubs and rely on the runtime `class_alias()` (larastan/larastan#2435).
+- Psalm resolves the alias before reading class storage everywhere since 7.0.0-rc23 (vimeo/psalm#12517): enum cases and interface constants (`ClassConstAnalyzer`), attributes, docblock `@param \Alias::CONST` and callable `['Alias', 'method']` used to throw an uncaught `InvalidArgumentException` that killed the run. Until the plugin required Psalm 7.22, `ClassAliasStorageHandler` bridged them by registering the target's storage under each alias name, through Psalm's internal `ClassLikeStorageProvider::addMore()`.
+- Larastan and PHPStan ship no alias stubs and rely on the runtime `class_alias()` (larastan/larastan#2435).
 
 **Kept on purpose:** alias names in `FacadeMapProvider` and `AppFacadeRegistrationHandler::isIlluminateAliasStub()`. laravel-ide-helper declares `class Date extends \Illuminate\Support\Facades\Date {}` and similar; once such a declaration is scanned, Psalm keeps the alias as a real class and providers keyed by the alias name are live again. For the same reason `ModelRegistrationHandler`'s `get_parent_class() === false` guard stays (ide-helper declares `class Eloquent extends Model`).
 
 **Known limits:**
 - `Alias::class` is typed as the target FQCN for class targets because Psalm canonicalizes; PHP evaluates it to the alias name.
 - A class used only through its alias still reports `UnusedClass` (unchanged from the `extends` stub).
-- The bridge is rebuilt per run. Psalm's language-server incremental rescans of a target file are not tracked beyond the handler re-running.
 - Psalm records the alias spelling, so a different-case spelling may report `InvalidClass` like any class.
 
 ### `Schema` facade: `@mixin Schema\Builder` types the introspection methods, with no handler whitelist (#1680)
