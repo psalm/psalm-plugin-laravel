@@ -7,7 +7,6 @@ namespace Psalm\LaravelPlugin\Handlers\Cache;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Support\Facades\Cache;
 use Psalm\Codebase;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -128,10 +127,7 @@ final class CacheManagerReturnTypeHandler implements MethodReturnTypeProviderInt
      */
     private static function isRealMethod(Codebase $codebase, string $fqClassName, string $methodNameLower): bool
     {
-        return $codebase->methods->methodExists(
-            $codebase,
-            new MethodIdentifier($fqClassName, $methodNameLower),
-        );
+        return $codebase->methodExists($fqClassName . '::' . $methodNameLower, is_used: false);
     }
 
     /**

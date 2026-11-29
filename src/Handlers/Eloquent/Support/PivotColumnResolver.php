@@ -20,7 +20,6 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\String_;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
@@ -412,16 +411,16 @@ final class PivotColumnResolver
         return $name !== '' && !\str_contains($name, '.');
     }
 
-    /** @psalm-capabilities read-props */
+    /** @psalm-pure */
     private static function inheritsDefault(Codebase $codebase, string $modelClass, string $method): bool
     {
         try {
-            $declaring = $codebase->methods->getDeclaringMethodId(MethodIdentifier::wrap($modelClass . '::' . $method));
+            $declaring = $codebase->getDeclaringMethodId($modelClass . '::' . $method);
         } catch (\InvalidArgumentException|UnpopulatedClasslikeException) {
             return false;
         }
 
-        return $declaring instanceof MethodIdentifier && \in_array($declaring->fq_class_name, self::STOCK_DECLARERS, true);
+        return $declaring !== null && \in_array(\explode('::', $declaring, 2)[0], self::STOCK_DECLARERS, true);
     }
 
     /**

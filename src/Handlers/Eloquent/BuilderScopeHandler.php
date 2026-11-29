@@ -11,12 +11,12 @@ use PhpParser\Node\Expr\StaticCall;
 use Psalm\Codebase;
 use Psalm\Context;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ScopeInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodParamsProviderInterface;
@@ -308,7 +308,7 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
             // them to __call (MissingMethodCallHandler) — same ordering as mixin methods.
             $storage = $codebase->methods->getStorage($declaringId);
 
-            return $storage->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+            return $storage->visibility === Visibility::PUBLIC;
         } catch (\InvalidArgumentException|UnpopulatedClasslikeException) {
             return false;
         }
@@ -385,9 +385,10 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
             return $modelClass;
         }
 
-        $scopeMethodId = new MethodIdentifier($modelClass, \strtolower($casedName));
+        $appearingMethodId = $codebase->getAppearingMethodId($modelClass . '::' . \strtolower($casedName));
 
-        return $codebase->methods->getAppearingMethodId($scopeMethodId)?->fq_class_name ?? $modelClass;
+        // The id is "Fqcn::method"; a class name never contains "::".
+        return $appearingMethodId === null ? $modelClass : \explode('::', $appearingMethodId, 2)[0];
     }
 
     /**
@@ -694,7 +695,7 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
             return true;
         }
 
-        if ($visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+        if ($visibility === Visibility::PUBLIC) {
             return true;
         }
 
@@ -709,7 +710,7 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
             return true;
         }
 
-        if ($visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
+        if ($visibility === Visibility::PRIVATE) {
             return false;
         }
 

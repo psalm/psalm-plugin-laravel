@@ -25,10 +25,9 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
+use Psalm\Aliases;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationPath;
@@ -40,6 +39,7 @@ use Psalm\Plugin\EventHandler\BeforeExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\BeforeExpressionAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
+use Psalm\StatementsSource;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Type;
 use Psalm\Type\Atomic\TArray;
@@ -354,7 +354,6 @@ final class RelationCallbackParamsHandler implements
         // consumer it typed (a trait body, a loop pass) is restored here, before any provider can dispatch.
         $source = $event->getStatementsSource();
         if (self::$declared instanceof \WeakMap
-            && $source instanceof StatementsAnalyzer
             && $args !== []
             && $expr->name instanceof Identifier
             && isset(self::EAGER_LOAD[$expr->name->toLowerString()])
@@ -403,7 +402,7 @@ final class RelationCallbackParamsHandler implements
             || ($literal->params[0]->variadic ?? false)
             || !$relation instanceof String_
             || $call === null
-            || !$source instanceof StatementsAnalyzer
+            || !$source instanceof StatementsSource
         ) {
             return null;
         }
@@ -521,7 +520,7 @@ final class RelationCallbackParamsHandler implements
         $args = $event->getCallArgs();
         $source = $event->getStatementsSource();
 
-        if ($args === null || $args === [] || !$source instanceof StatementsAnalyzer) {
+        if ($args === null || $args === [] || !$source instanceof StatementsSource) {
             return null;
         }
 
@@ -565,7 +564,7 @@ final class RelationCallbackParamsHandler implements
      * @param array<int, Union> $resolved closure node id => the Relation its param takes
      * @return list<FunctionLikeParameter>|null
      */
-    private static function eagerLoadParams(MethodParamsProviderEvent $event, array $args, StatementsAnalyzer $source, array &$resolved): ?array
+    private static function eagerLoadParams(MethodParamsProviderEvent $event, array $args, StatementsSource $source, array &$resolved): ?array
     {
         $method = $event->getMethodNameLowercase();
         $hosts = self::EAGER_LOAD[$method];
@@ -646,7 +645,7 @@ final class RelationCallbackParamsHandler implements
      * @param class-string $host the family that declares the method: Builder, Model or Eloquent Collection
      * @return array{class-string<Model>, MethodIdentifier}|null
      */
-    private static function eagerTarget(StatementsAnalyzer $source, MethodCall|NullsafeMethodCall|StaticCall $call, string $dispatched, string $method, string $host): ?array
+    private static function eagerTarget(StatementsSource $source, MethodCall|NullsafeMethodCall|StaticCall $call, string $dispatched, string $method, string $host): ?array
     {
         $codebase = $source->getCodebase();
 
@@ -731,7 +730,7 @@ final class RelationCallbackParamsHandler implements
         foreach (['forwardcallto', 'forwarddecoratedcallto'] as $method) {
             $declaring = $codebase->getDeclaringMethodId($model . '::' . $method);
 
-            if ($declaring === null || !\in_array(\strtolower(MethodIdentifier::wrap($declaring)->fq_class_name), [\strtolower(Model::class), \strtolower(ForwardsCalls::class)], true)) {
+            if ($declaring === null || !\in_array(\strtolower(\explode('::', $declaring, 2)[0]), [\strtolower(Model::class), \strtolower(ForwardsCalls::class)], true)) {
                 return false;
             }
         }
@@ -842,12 +841,12 @@ final class RelationCallbackParamsHandler implements
      * @param class-string $host
      * @return class-string<Model>|null
      */
-    private static function declaredReceiverModel(StatementsAnalyzer $source, MethodCall|NullsafeMethodCall|StaticCall $call, string $dispatched, string $method, string $host): ?string
+    private static function declaredReceiverModel(StatementsSource $source, MethodCall|NullsafeMethodCall|StaticCall $call, string $dispatched, string $method, string $host): ?string
     {
         $codebase = $source->getCodebase();
 
         if ($call instanceof StaticCall) {
-            $class = $call->class instanceof Name ? ClassLikeAnalyzer::getFQCLNFromNameObject($call->class, $source->getAliases()) : null;
+            $class = $call->class instanceof Name ? self::classNameFromNode($call->class, $source->getAliases()) : null;
 
             return $method === 'with' && $class !== null && \strcasecmp($class, $dispatched) === 0 && ClassLineage::isA($codebase, $class, Model::class)
                 ? $class
@@ -929,7 +928,7 @@ final class RelationCallbackParamsHandler implements
      * @return array<string, Union>|null null when an entry is not a plain literal (a spread, a computed key): the
      *         shape would reject what the literal really holds, or hide a repeated path: the call types no closure.
      */
-    private static function walkEagerLoad(StatementsAnalyzer $source, string $model, Array_ $array, string $prefix, bool $allowNested, array $counts, array &$resolved): ?array
+    private static function walkEagerLoad(StatementsSource $source, string $model, Array_ $array, string $prefix, bool $allowNested, array $counts, array &$resolved): ?array
     {
         $properties = [];
         $clean = true;
@@ -1045,7 +1044,7 @@ final class RelationCallbackParamsHandler implements
      * closure's Relation. Only a param declared without a type is written; a typed one is left to the params answer,
      * which Psalm may narrow, hence the restore.
      */
-    private static function inferClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure, ?Union $type): void
+    private static function inferClosureParam(StatementsSource $source, Closure|ArrowFunction $closure, ?Union $type): void
     {
         $param = self::closureParam($source, $closure);
 
@@ -1074,7 +1073,7 @@ final class RelationCallbackParamsHandler implements
     }
 
     /** Puts a closure param this handler has seen back to its declared type: Psalm's or this handler's own earlier write goes. */
-    private static function restoreClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): void
+    private static function restoreClosureParam(StatementsSource $source, Closure|ArrowFunction $closure): void
     {
         $declared = self::$declared;
         $param = $declared instanceof \WeakMap ? self::closureParam($source, $closure) : null;
@@ -1085,7 +1084,7 @@ final class RelationCallbackParamsHandler implements
     }
 
     /** The first param of a closure literal's storage, unless it is variadic. */
-    private static function closureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): ?FunctionLikeParameter
+    private static function closureParam(StatementsSource $source, Closure|ArrowFunction $closure): ?FunctionLikeParameter
     {
         $closureId = \strtolower($source->getFilePath()) . ':' . $closure->getLine() . ':' . (int) $closure->getAttribute('startFilePos') . ':-:closure';
 
@@ -1150,7 +1149,7 @@ final class RelationCallbackParamsHandler implements
      * @return array{class-string<Model>, bool}|null
      */
     private static function receiverModel(
-        StatementsAnalyzer $source,
+        StatementsSource $source,
         MethodCall|NullsafeMethodCall|StaticCall $call,
         string $dispatched,
         bool $exact = false,
@@ -1160,7 +1159,7 @@ final class RelationCallbackParamsHandler implements
 
         if ($call instanceof StaticCall) {
             $class = $call->class instanceof Name
-                ? ClassLikeAnalyzer::getFQCLNFromNameObject($call->class, $source->getAliases())
+                ? self::classNameFromNode($call->class, $source->getAliases())
                 : null;
 
             return $isBuilderDispatch
@@ -1188,7 +1187,7 @@ final class RelationCallbackParamsHandler implements
     }
 
     /** The receiver's one non-null atomic when it is a named object; unions of classes are not narrowed. */
-    private static function receiverAtomic(StatementsAnalyzer $source, MethodCall|NullsafeMethodCall $call): ?TNamedObject
+    private static function receiverAtomic(StatementsSource $source, MethodCall|NullsafeMethodCall $call): ?TNamedObject
     {
         $receiver = $source->getNodeTypeProvider()->getType($call->var);
         $atomics = $receiver instanceof Union
@@ -1196,6 +1195,27 @@ final class RelationCallbackParamsHandler implements
             : [];
 
         return \count($atomics) === 1 && $atomics[0] instanceof TNamedObject ? $atomics[0] : null;
+    }
+
+    /** Resolves a class reference to its fully-qualified name the way Psalm does for the analyzed file's imports. */
+    private static function classNameFromNode(Name $name, Aliases $aliases): string
+    {
+        /** @psalm-var ?string $resolved */
+        $resolved = $name->getAttribute('resolvedName');
+        if (\is_string($resolved) && $resolved !== '') {
+            return $resolved;
+        }
+
+        if ($name instanceof Name\FullyQualified) {
+            return $name->toString();
+        }
+
+        $first = $name->getFirst();
+        if (\in_array($first, ['self', 'static', 'parent'], true)) {
+            return $first;
+        }
+
+        return Type::getFQCLNFromString($name->toCodeString(), $aliases);
     }
 
     /**
@@ -1344,7 +1364,8 @@ final class RelationCallbackParamsHandler implements
         $methodId = \strtolower($method);
 
         try {
-            $appearing = $codebase->methods->getAppearingMethodId(MethodIdentifier::wrap($model . '::' . $methodId))->fq_class_name ?? null;
+            $appearingId = $codebase->getAppearingMethodId($model . '::' . $methodId);
+            $appearing = $appearingId === null ? null : \explode('::', $appearingId, 2)[0];
         } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
             return null;
         }
@@ -1466,7 +1487,7 @@ final class RelationCallbackParamsHandler implements
      *
      * @return non-empty-list<string>|null
      */
-    private static function morphClasses(StatementsAnalyzer $source, ?Expr $expr): ?array
+    private static function morphClasses(StatementsSource $source, ?Expr $expr): ?array
     {
         $classes = [];
 
@@ -1484,7 +1505,7 @@ final class RelationCallbackParamsHandler implements
                 && $value->name instanceof Identifier
                 && $value->name->toLowerString() === 'class'
             ) {
-                $classes[] = ClassLikeAnalyzer::getFQCLNFromNameObject($value->class, $source->getAliases());
+                $classes[] = self::classNameFromNode($value->class, $source->getAliases());
             } else {
                 return null;
             }

@@ -15,13 +15,14 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\Analyzer\TraitAnalyzer;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\BeforeExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
 use Psalm\Plugin\EventHandler\Event\BeforeExpressionAnalysisEvent;
 use Psalm\Plugin\EventHandler\RemoveTaintsInterface;
+use Psalm\StatementsSource;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Storage\MethodStorage;
 use Psalm\Type\Atomic\TNamedObject;
@@ -228,7 +229,7 @@ final class NamedArgumentTaintHandler implements BeforeExpressionAnalysisInterfa
             return true;
         }
 
-        if ($method->final || ($instanceCall && $method->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE)) {
+        if ($method->final || ($instanceCall && $method->visibility === Visibility::PRIVATE)) {
             return true;
         }
 
@@ -252,7 +253,7 @@ final class NamedArgumentTaintHandler implements BeforeExpressionAnalysisInterfa
      * using class over the same AST nodes and shares expression-internal taint edges between
      * those visits, so a strip for one user erases a genuine finding of another.
      */
-    private static function isInsideTrait(StatementsAnalyzer $statementsSource): bool
+    private static function isInsideTrait(StatementsSource $statementsSource): bool
     {
         $source = $statementsSource->getSource();
 
@@ -326,8 +327,8 @@ final class NamedArgumentTaintHandler implements BeforeExpressionAnalysisInterfa
         $receiver = $event->getContext()->vars_in_scope['$' . $expr->var->name] ?? null;
 
         // getSingleAtomic() is an unchecked reset(), so a union would silently narrow to its
-        // first member; isSingle() is what makes "exactly one known class" true.
-        if ($receiver === null || !$receiver->isSingle()) {
+        // first member; isSingleAtomic() is what makes "exactly one known class" true.
+        if ($receiver === null || !$receiver->isSingleAtomic()) {
             return null;
         }
 

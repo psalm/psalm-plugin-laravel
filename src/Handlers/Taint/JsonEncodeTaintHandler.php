@@ -11,6 +11,7 @@ use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
 use Psalm\Plugin\EventHandler\RemoveTaintsInterface;
+use Psalm\StatementsSource;
 use Psalm\Type\Atomic\TLiteralInt;
 use Psalm\Type\TaintKind;
 use Psalm\Type\Union;
@@ -99,12 +100,10 @@ final class JsonEncodeTaintHandler implements RemoveTaintsInterface
 
     /**
      * Bits set in every possible literal value of the flags argument; 0 when any value is unknown.
-     *
-     * @psalm-capabilities read-props
      */
-    private static function provenFlagBits(StatementsAnalyzer $source, Arg $flagsArg): int
+    private static function provenFlagBits(StatementsSource $source, Arg $flagsArg): int
     {
-        $type = $source->node_data->getType($flagsArg->value);
+        $type = $source->getNodeTypeProvider()->getType($flagsArg->value);
         if (!$type instanceof Union) {
             return 0;
         }

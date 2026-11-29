@@ -17,13 +17,13 @@ use PhpParser\Node\Scalar\Float_;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Plugin\EventHandler\BeforeExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\BeforeFileAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
 use Psalm\Plugin\EventHandler\Event\BeforeExpressionAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\BeforeFileAnalysisEvent;
 use Psalm\Plugin\EventHandler\RemoveTaintsInterface;
+use Psalm\StatementsSource;
 use Psalm\Type\Atomic\Scalar;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Atomic\TNamedObject;
@@ -499,11 +499,7 @@ final class WhereColumnTaintHandler implements
 
         $statements_source = $event->getStatementsSource();
 
-        if (!$statements_source instanceof StatementsAnalyzer) {
-            return 0;
-        }
-
-        $type = $statements_source->node_data->getType($expr);
+        $type = $statements_source->getNodeTypeProvider()->getType($expr);
 
         if (!$type instanceof Union || !self::isBoundValueMap($type)) {
             return 0;
@@ -546,10 +542,6 @@ final class WhereColumnTaintHandler implements
 
         $statements_source = $event->getStatementsSource();
 
-        if (!$statements_source instanceof StatementsAnalyzer) {
-            return 0;
-        }
-
         // `null` means a StaticCall already verified Model/builder-bound at record time — see
         // {@see isStaticReceiverLaravelBound}; nothing left to check here.
         if ($position['receiver'] !== null && !self::isLaravelBuilder($position['receiver'], $statements_source, $event)) {
@@ -576,15 +568,13 @@ final class WhereColumnTaintHandler implements
      * ancestry through its base or any intersection `extra_types`: intersection conjuncts refine
      * the same receiver, so one proven Builder component is sufficient. A template first checks its
      * `as` bound; an unbounded or otherwise non-Builder base may still have a Builder extra type. #1339
-     *
-     * @psalm-capabilities read-props
      */
     private static function isLaravelBuilder(
         Expr $receiver,
-        StatementsAnalyzer $statements_source,
+        StatementsSource $statements_source,
         AddRemoveTaintsEvent $event,
     ): bool {
-        $type = $statements_source->node_data->getType($receiver);
+        $type = $statements_source->getNodeTypeProvider()->getType($receiver);
 
         if (!$type instanceof Union) {
             return false;
@@ -784,12 +774,10 @@ final class WhereColumnTaintHandler implements
      * True when the element cannot hold an array at runtime, which is what keeps it on
      * `addArrayOfWheres`' binding branch. Anything wider (`mixed`, a template, an object) keeps the
      * sink.
-     *
-     * @psalm-capabilities read-props
      */
-    private static function isScalarValued(ArrayItem $item, StatementsAnalyzer $statements_source): bool
+    private static function isScalarValued(ArrayItem $item, StatementsSource $statements_source): bool
     {
-        $type = $statements_source->node_data->getType($item->value);
+        $type = $statements_source->getNodeTypeProvider()->getType($item->value);
 
         if (!$type instanceof Union) {
             return false;
@@ -833,7 +821,7 @@ final class WhereColumnTaintHandler implements
      */
     private static function isBoundValueMap(Union $type): bool
     {
-        if (!$type->isSingle()) {
+        if (!$type->isSingleAtomic()) {
             return false;
         }
 

@@ -7,9 +7,9 @@ namespace Psalm\LaravelPlugin\Handlers\Views;
 use Illuminate\Contracts\Support\Renderable;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\PropertyStorage;
 use Psalm\Type\Atomic\TNamedObject;
@@ -53,7 +53,7 @@ final class ViewClassProperties
 
             $property = $declaring->properties[$name] ?? null;
 
-            if ($property === null || $property->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+            if ($property === null || $property->visibility !== Visibility::PUBLIC) {
                 continue;
             }
 

@@ -20,12 +20,12 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
 use Psalm\LaravelPlugin\Handlers\Magic\ReturnTypeResolver;
 use Psalm\LaravelPlugin\Internal\Ast\BodyReturnCollectorVisitor;
 use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Storage\MethodStorage;
 use Psalm\Type\Atomic\TMixed;
 use Psalm\Type\Atomic\TNamedObject;
@@ -685,7 +685,7 @@ final class RelationMethodParser
                 'declaring' => $declaring,
                 'appearingClass' => $appearing->fq_class_name,
                 'isTrait' => $isTrait,
-                'private' => $visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE,
+                'private' => $visibility === Visibility::PRIVATE,
                 'relationTyped' => !$returnType instanceof Union || self::declaresRelation($returnType),
             ];
         } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Producers;
 
 use Psalm\Codebase;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -255,7 +254,7 @@ final class ProducerReturnTypeHandler implements MethodReturnTypeProviderInterfa
      */
     private static function isRealMethod(Codebase $codebase, string $fqClasslikeName, string $methodNameLower): bool
     {
-        return $codebase->methods->methodExists($codebase, new MethodIdentifier($fqClasslikeName, $methodNameLower));
+        return $codebase->methodExists($fqClasslikeName . '::' . $methodNameLower, is_used: false);
     }
 
     /**

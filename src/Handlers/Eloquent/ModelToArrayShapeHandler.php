@@ -7,7 +7,6 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Concerns\HasAttributes;
 use Illuminate\Database\Eloquent\Model;
 use Psalm\Codebase;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -65,16 +64,16 @@ final class ModelToArrayShapeHandler
      * class or an intervening trait.
      *
      * @param lowercase-string $method
-     * @psalm-mutation-free
+     * @psalm-pure
      */
     private static function isFrameworkSerializer(Codebase $codebase, string $modelClass, string $method): bool
     {
-        $declaring = $codebase->methods->getDeclaringMethodId(new MethodIdentifier($modelClass, $method));
-        if (!$declaring instanceof MethodIdentifier) {
+        $declaring = $codebase->getDeclaringMethodId($modelClass . '::' . $method);
+        if ($declaring === null) {
             return false;
         }
 
-        $declaringClass = \strtolower($declaring->fq_class_name);
+        $declaringClass = \strtolower(\explode('::', $declaring, 2)[0]);
 
         return $declaringClass === \strtolower(HasAttributes::class)
             || $declaringClass === \strtolower(Model::class);

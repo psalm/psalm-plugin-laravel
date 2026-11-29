@@ -6,9 +6,9 @@ namespace Psalm\LaravelPlugin\Handlers\Views;
 
 use Illuminate\View\InvokableComponentVariable;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\StatementsSource;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\MethodStorage;
@@ -312,7 +312,7 @@ final class ComponentRenderData
 
         $declaring = ViewClassProperties::storage($codebase, $declaringClass);
         $default = $declaring?->properties['except']->suggested_type ?? null;
-        $atomic = $default?->isSingle() === true ? $default->getSingleAtomic() : null;
+        $atomic = $default?->isSingleAtomic() === true ? $default->getSingleAtomic() : null;
 
         if ($atomic instanceof TArray && $atomic->isEmptyArray()) {
             return [];
@@ -360,7 +360,7 @@ final class ComponentRenderData
 
             $method = $declaring->methods[$methodName] ?? null;
 
-            if ($method === null || $method->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+            if ($method === null || $method->visibility !== Visibility::PUBLIC) {
                 continue;
             }
 

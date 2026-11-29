@@ -13,10 +13,10 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
+use Psalm\StatementsSource;
 use Psalm\Type;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TLiteralString;
@@ -131,9 +131,6 @@ final class ModelRelationReturnTypeHandler
     public static function getReturnType(MethodReturnTypeProviderEvent $event): ?Union
     {
         $source = $event->getSource();
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
 
         // Two distinct classes matter here. For direct dispatch they're equal; for an
         // inherited method (Psalm 7's "inherited method" branch in MethodCallReturnTypeFetcher),
@@ -271,7 +268,7 @@ final class ModelRelationReturnTypeHandler
      * Only a single-atomic receiver is narrowed; anything else keeps the plain class.
      */
     private static function isStaticReceiver(
-        StatementsAnalyzer $source,
+        StatementsSource $source,
         MethodCall|StaticCall $stmt,
         string $bindingClass,
     ): bool {
@@ -280,7 +277,7 @@ final class ModelRelationReturnTypeHandler
         }
 
         $receiverType = $source->getNodeTypeProvider()->getType($stmt->var);
-        if (!$receiverType instanceof Union || !$receiverType->isSingle()) {
+        if (!$receiverType instanceof Union || !$receiverType->isSingleAtomic()) {
             return false;
         }
 

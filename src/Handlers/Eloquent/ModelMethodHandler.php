@@ -12,7 +12,6 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
@@ -21,6 +20,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\PrimaryKeyType;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
 use Psalm\LaravelPlugin\Internal\ProxyMethodReturnTypeProvider;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\Event\MethodExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -260,10 +260,6 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     ): ?Union {
         $source = $event->getSource();
 
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
         $builderClass = self::getBuilderClassForModel($modelClass);
 
         if ($builderClass === Builder::class) {
@@ -276,7 +272,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
             return new Union([self::instanceBuilderType($builderClass, $modelClass, $codebase)]);
         }
 
-        return $source->node_data->getType($arg->value)
+        return $source->getNodeTypeProvider()->getType($arg->value)
             ?? new Union([self::instanceBuilderType($builderClass, $modelClass, $codebase)]);
     }
 
@@ -364,8 +360,8 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
             $declaringId = $codebase->methods->getDeclaringMethodId(new MethodIdentifier($modelClass, $lowerName));
 
             return $declaringId instanceof MethodIdentifier
-                && $codebase->methods->getStorage($declaringId)->visibility === ClassLikeAnalyzer::VISIBILITY_PROTECTED
-                && self::effectiveVisibility($codebase, $modelClass, $lowerName) === ClassLikeAnalyzer::VISIBILITY_PROTECTED;
+                && $codebase->methods->getStorage($declaringId)->visibility === Visibility::PROTECTED
+                && self::effectiveVisibility($codebase, $modelClass, $lowerName) === Visibility::PROTECTED;
         } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
             return false;
         }
@@ -478,11 +474,6 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     public static function getReturnTypeForForwardedMethod(MethodReturnTypeProviderEvent $event): ?Union
     {
         $source = $event->getSource();
-
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
         $codebase = $source->getCodebase();
         $modelClass = $event->getFqClasslikeName();
         $methodName = $event->getMethodNameLowercase();
@@ -546,8 +537,8 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         if (
             DynamicWhereResolver::isEnabled()
             && DynamicWhereResolver::isDynamicWhereMethod($methodName)
-            && !$codebase->methodExists(new MethodIdentifier(QueryBuilder::class, $methodName))
-            && !$codebase->methodExists(new MethodIdentifier($builderClass, $methodName))
+            && !$codebase->methodExists(QueryBuilder::class . '::' . $methodName)
+            && !$codebase->methodExists($builderClass . '::' . $methodName)
         ) {
             $originalMethodName = DynamicWhereResolver::originalMethodName($event->getStmt(), $methodName);
 
@@ -568,6 +559,10 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         );
 
         $fakeProxy = self::builderType($builderClass, $calledClass, $codebase);
+
+        if (!$source instanceof StatementsAnalyzer) {
+            return null;
+        }
 
         return ProxyMethodReturnTypeProvider::executeFakeCall($source, $fake_method_call, $event->getContext(), $fakeProxy);
     }
@@ -593,13 +588,13 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         // should be resolved by Psalm normally using the stub/source return types.
         // Don't intercept them — otherwise Query\Builder methods with the same name
         // (like Query\Builder::newQuery()) would shadow the Model's own definition.
-        if ($codebase->methodExists(new MethodIdentifier(Model::class, $methodName))) {
+        if ($codebase->methodExists(Model::class . '::' . $methodName)) {
             return self::$unresolvedCache[$key] = false;
         }
 
         // Methods on Eloquent\Builder (e.g., where, get, first) are resolved by Psalm
         // via Model's @mixin Builder<static>. Don't interfere — let the mixin handle it.
-        if ($codebase->methodExists(new MethodIdentifier(Builder::class, $methodName))) {
+        if ($codebase->methodExists(Builder::class . '::' . $methodName)) {
             return self::$unresolvedCache[$key] = false;
         }
 
@@ -608,7 +603,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         // which returns the Eloquent builder. Psalm's mixin chain Model → Builder →
         // Query\Builder would type them with Query\Builder's own returns, so confirm
         // existence here and let the forwarded fake call type them.
-        if ($codebase->methodExists(new MethodIdentifier(QueryBuilder::class, $methodName))) {
+        if ($codebase->methodExists(QueryBuilder::class . '::' . $methodName)) {
             return self::$unresolvedCache[$key] = true;
         }
 
@@ -617,7 +612,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         $builderClass = self::getBuilderClassForModel($modelClass);
         if (
             $builderClass !== Builder::class
-            && $codebase->methodExists(new MethodIdentifier($builderClass, $methodName))
+            && $codebase->methodExists($builderClass . '::' . $methodName)
         ) {
             return self::$unresolvedCache[$key] = true;
         }
@@ -671,7 +666,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
      */
     private static function hasPublicMethod(Codebase $codebase, string $modelClass, string $methodName): bool
     {
-        return self::effectiveVisibility($codebase, $modelClass, $methodName) === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+        return self::effectiveVisibility($codebase, $modelClass, $methodName) === Visibility::PUBLIC;
     }
 
     /**
@@ -742,7 +737,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     {
         // Eloquent\Builder methods (where/find/create/first/get) resolve via Model's @mixin, so
         // isUnresolvedBuilderMethod reports them as already-resolved (false); check them here.
-        if ($codebase->methodExists(new MethodIdentifier(Builder::class, $methodNameLower))) {
+        if ($codebase->methodExists(Builder::class . '::' . $methodNameLower)) {
             return true;
         }
 
@@ -754,11 +749,6 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     public static function getMethodReturnType(MethodReturnTypeProviderEvent $event): ?Type\Union
     {
         $source = $event->getSource();
-
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
         $codebase = $source->getCodebase();
         $called_fq_classlike_name = $event->getCalledFqClasslikeName();
 
@@ -814,12 +804,15 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
                 return null;
             }
 
-            $methodId = new MethodIdentifier($called_fq_classlike_name, $called_method_name_lowercase);
             $builderClass = self::getBuilderClassForModel($called_fq_classlike_name);
 
-            $fake_method_call = new MethodCall(new Variable('builder'), $methodId->method_name, $event->getCallArgs());
+            $fake_method_call = new MethodCall(new Variable('builder'), $called_method_name_lowercase, $event->getCallArgs());
 
             $fakeProxy = self::builderType($builderClass, $called_fq_classlike_name, $codebase);
+
+            if (!$source instanceof StatementsAnalyzer) {
+                return null;
+            }
 
             return ProxyMethodReturnTypeProvider::executeFakeCall(
                 $source,
@@ -1011,7 +1004,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
      */
     public static function getParamsWithVariadicFlag(Codebase $codebase, MethodIdentifier $methodId): array
     {
-        $params = $codebase->methods->getMethodParams($methodId);
+        $params = \array_values($codebase->getMethodParams($methodId));
 
         try {
             $storage = $codebase->methods->getStorage($methodId);

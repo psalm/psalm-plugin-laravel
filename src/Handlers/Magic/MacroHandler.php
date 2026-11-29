@@ -7,7 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Magic;
 use Illuminate\Foundation\Providers\FoundationServiceProvider;
 use Illuminate\Validation\ValidationException;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
@@ -361,7 +361,7 @@ final class MacroHandler implements AfterCodebasePopulatedInterface
         // internal lookups assume that.
         $methodStorage->defining_fqcln = \strtolower($def->declaringClass);
         $methodStorage->is_static = $isStatic;
-        $methodStorage->visibility = ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+        $methodStorage->visibility = Visibility::PUBLIC;
         // `params` carries `@psalm-readonly-allow-private-mutation`; setParams() is
         // the only sanctioned mutation entry point.
         $methodStorage->setParams($def->params);

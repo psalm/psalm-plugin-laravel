@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Validation;
 
-use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\LaravelPlugin\Internal\Arg;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
@@ -255,11 +254,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        try {
-            $codebase = ProjectAnalyzer::getInstance()->getCodebase();
-        } catch (\RuntimeException|\Error) {
-            return null;
-        }
+        $codebase = $event->getSource()->getCodebase();
 
         try {
             $isFormRequest
@@ -275,7 +270,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
 
         // classExtends succeeded, so Psalm has metadata; narrow to class-string.
         /** @var class-string $calledClass */
-        return ValidationRuleAnalyzer::getRulesForFormRequest($calledClass);
+        return ValidationRuleAnalyzer::getRulesForFormRequest($calledClass, $codebase);
     }
 
     /**
@@ -391,7 +386,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs($callArgs);
+        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs($callArgs, $event->getSource()->getCodebase());
 
         if ($rules === null) {
             return null;
@@ -432,7 +427,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         // Extract the FormRequest class from the generic TRequest parameter
         $templateParams = $event->getTemplateTypeParameters();
 
-        if ($templateParams === null || !isset($templateParams[0])) {
+        if ($templateParams === null) {
             return null;
         }
 
@@ -442,7 +437,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        $rules = ValidationRuleAnalyzer::getRulesForFormRequest($formRequestClass);
+        $rules = ValidationRuleAnalyzer::getRulesForFormRequest($formRequestClass, $event->getSource()->getCodebase());
 
         if ($rules === null) {
             return null;
@@ -526,7 +521,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        return ValidationRuleAnalyzer::getRulesForFormRequest($calledClass);
+        return ValidationRuleAnalyzer::getRulesForFormRequest($calledClass, $event->getSource()->getCodebase());
     }
 
     /**

@@ -132,7 +132,7 @@ final class FactoryCountTypeProvider implements MethodReturnTypeProviderInterfac
         $templateParams = $event->getTemplateTypeParameters();
 
         if ($templateParams !== null) {
-            $modelType = $templateParams[0] ?? null;
+            $modelType = $templateParams[0];
             if (FactoryCount::isModelType($modelType, $codebase)) {
                 return $modelType;
             }

@@ -6,9 +6,9 @@ namespace Psalm\LaravelPlugin\Handlers\Rules;
 
 use Illuminate\Database\Eloquent\Model;
 use Psalm\CodeLocation;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\IssueBuffer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\LaravelPlugin\Issues\PublicModelAccessor;
 use Psalm\LaravelPlugin\Issues\PublicModelScope;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
@@ -73,7 +73,7 @@ final class PublicScopeAccessorVisibilityHandler implements AfterCodebasePopulat
             foreach (EloquentModelMethods::appearingMethods($classStorage, $provider) as $methodName => $methodStorage) {
                 // The convention violation is the PUBLIC case only: protected is correct, and private is
                 // a separate dead-code concern (see the issue classes). Filter before classifying.
-                if ($methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+                if ($methodStorage->visibility !== Visibility::PUBLIC) {
                     continue;
                 }
 

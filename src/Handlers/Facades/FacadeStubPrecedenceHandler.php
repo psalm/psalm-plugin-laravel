@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Facades;
 
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Storage\ClassLikeStorage;
@@ -116,7 +116,7 @@ final class FacadeStubPrecedenceHandler implements AfterCodebasePopulatedInterfa
             $declaringId = $codebase->classlike_storage_provider->get($className)->declaring_method_ids[$methodName] ?? null;
 
             return $declaringId !== null
-                && $codebase->methods->getStorage($declaringId)->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+                && $codebase->methods->getStorage($declaringId)->visibility === Visibility::PUBLIC;
         } catch (\InvalidArgumentException|\UnexpectedValueException) {
             return false;
         }

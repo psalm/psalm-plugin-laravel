@@ -9,11 +9,10 @@ use PhpParser\Node\Arg;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\Variable;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
-use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
+use Psalm\StatementsSource;
 use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TClosure;
@@ -87,9 +86,6 @@ final class ConditionableWhenHandler implements MethodReturnTypeProviderInterfac
         }
 
         $source = $event->getSource();
-        if (! $source instanceof StatementsAnalyzer) {
-            return null;
-        }
 
         $stmt = $event->getStmt();
         if (! $stmt instanceof MethodCall) {
@@ -161,7 +157,7 @@ final class ConditionableWhenHandler implements MethodReturnTypeProviderInterfac
             return false;
         }
 
-        if (UnionTypeComparator::isContainedBy($codebase, new Union([$atomic]), $receiver)) {
+        if ($codebase->isTypeContainedByType(new Union([$atomic]), $receiver)) {
             return false;
         }
 
@@ -186,8 +182,8 @@ final class ConditionableWhenHandler implements MethodReturnTypeProviderInterfac
             }
 
             foreach ($own as $position => $param) {
-                if (! UnionTypeComparator::isContainedBy($codebase, $param, $theirs[$position])
-                    && ! UnionTypeComparator::isContainedBy($codebase, $theirs[$position], $param)
+                if (! $codebase->isTypeContainedByType($param, $theirs[$position])
+                    && ! $codebase->isTypeContainedByType($theirs[$position], $param)
                 ) {
                     return false;
                 }
@@ -203,7 +199,7 @@ final class ConditionableWhenHandler implements MethodReturnTypeProviderInterfac
      * The `$default` arg's callback return: null for an absent or literal-null arg, false when it
      * cannot be determined (an unpack, a non-callable or a callable without a known return).
      */
-    private static function defaultReturn(StatementsAnalyzer $source, ?Arg $arg): Union|false|null
+    private static function defaultReturn(StatementsSource $source, ?Arg $arg): Union|false|null
     {
         if (! $arg instanceof Arg) {
             return null;
@@ -227,7 +223,7 @@ final class ConditionableWhenHandler implements MethodReturnTypeProviderInterfac
      * Returns null when any atomic is a callable without a known return type (or the arg
      * is not callable at all) — the caller then defers to the stub rather than guess.
      */
-    private static function callableReturn(StatementsAnalyzer $source, \PhpParser\Node\Expr $expr): ?Union
+    private static function callableReturn(StatementsSource $source, \PhpParser\Node\Expr $expr): ?Union
     {
         $type = $source->getNodeTypeProvider()->getType($expr);
         if (! $type instanceof Union) {

@@ -6,7 +6,6 @@ namespace Psalm\LaravelPlugin\Handlers\Validation;
 
 use PhpParser\Node\Expr\MethodCall;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\StatementsSource;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
@@ -23,8 +22,6 @@ use Psalm\Type\Union;
  * exceptions uniformly so both callers get the same semantics.
  *
  * @internal
- *
- * @psalm-immutable
  */
 final class ValidationCallerResolver
 {
@@ -32,8 +29,6 @@ final class ValidationCallerResolver
      * @param class-string $baseClass
      *
      * @return class-string|null
-     *
-     * @psalm-capabilities read-props
      */
     public static function resolveCallerClass(
         MethodCall $expr,
@@ -41,11 +36,7 @@ final class ValidationCallerResolver
         Codebase $codebase,
         string $baseClass,
     ): ?string {
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
-        $callerType = $source->node_data->getType($expr->var);
+        $callerType = $source->getNodeTypeProvider()->getType($expr->var);
 
         if (!$callerType instanceof Union) {
             return null;
