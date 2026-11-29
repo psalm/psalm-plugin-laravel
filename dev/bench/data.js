@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795994072051,
+  "lastUpdate": 1795995335858,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20225,6 +20225,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 1178,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "49571da7af72e8528d359cdead14ed9ed8e61037",
+          "message": "test: adapt type tests to Psalm 7.24 (#2401)\n\n- Raise the Psalm floor to ^7.24.0.\n- Update the InvalidArgument and PossiblyFalseArgument wording for false arguments (vimeo/psalm#15151).\n- Move the isEmpty() class-string case and the Route::domain() native-return override out of the known limitations: Psalm now resolves them.\n- Re-pin the receiver-union isEmpty() limitation: null now drops in either union order.",
+          "timestamp": "2026-11-30T00:31:42+01:00",
+          "tree_id": "03443f079f2e4bb94281c4770f911ca6e6f265d7",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/49571da7af72e8528d359cdead14ed9ed8e61037"
+        },
+        "date": 1795995334298,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 40.68,
+            "range": "± 0.62",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1181,
             "unit": "MB"
           }
         ]
