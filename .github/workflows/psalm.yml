@@ -8,12 +8,14 @@ on:
       - 'psalm*'
       - 'composer.json'
       - '.github/workflows/psalm.yml'
+      - 'bin/ci/*psalm-internal-api*'
   pull_request:
     paths:
       - '**.php'
       - 'psalm*'
       - 'composer.json'
       - '.github/workflows/psalm.yml'
+      - 'bin/ci/*psalm-internal-api*'
 
 permissions:
   contents: read
@@ -187,3 +189,11 @@ jobs:
             printf '%s\n' "::error file=${line%% *},title=Slow Psalm analysis::${line}. Find the statement with: vendor/bin/psalm --no-cache --threads=1 --debug-by-line ${line%% *}"
           done <<< "$slow"
           exit 1
+
+      # Psalm never reports the plugin's use of its internal API: a plain `@internal` covers the root
+      # namespace `Psalm`, which contains `Psalm\LaravelPlugin`. The script analyses a renamed copy
+      # instead and compares the internal symbols in use with an allowlist
+      # (docs/contributing/psalm-internal-api.md).
+      - name: Check Psalm internal API use
+        if: ${{ !cancelled() }}
+        run: bin/ci/check-psalm-internal-api.sh

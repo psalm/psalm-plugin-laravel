@@ -1,0 +1,141 @@
+# Psalm internal API the plugin still uses, checked by bin/ci/check-psalm-internal-api.sh.
+#
+# Each symbol has no public replacement yet. The groups match the upstream proposals in
+# docs/contributing/psalm-internal-api.md; delete a group's lines once Psalm ships its replacement
+# and the plugin moved to it. Add a symbol only together with a proposal it belongs to.
+
+# P2. Class-like storage lookup
+Psalm\Internal\Codebase\ClassLikes::getClassConstantType
+Psalm\Internal\Codebase\ClassLikes::getUnAliasedName
+Psalm\Internal\Provider\ClassLikeStorageProvider
+Psalm\Internal\Provider\ClassLikeStorageProvider::addMore
+Psalm\Internal\Provider\ClassLikeStorageProvider::get
+Psalm\Internal\Provider\ClassLikeStorageProvider::getAll
+Psalm\Internal\Provider\ClassLikeStorageProvider::has
+
+# P3. Method storage and method ids
+Psalm\Internal\Codebase\Methods::getAppearingMethodId
+Psalm\Internal\Codebase\Methods::getClassLikeStorageForMethod
+Psalm\Internal\Codebase\Methods::getDeclaringMethodId
+Psalm\Internal\Codebase\Methods::getMethodReturnType
+Psalm\Internal\Codebase\Methods::getStorage
+Psalm\Internal\Codebase\Methods::hasStorage
+Psalm\Internal\MethodIdentifier
+Psalm\Internal\MethodIdentifier::$fq_class_name
+Psalm\Internal\MethodIdentifier::$method_name
+Psalm\Internal\MethodIdentifier::__construct
+Psalm\Internal\MethodIdentifier::wrap
+
+# P4. Function and file storage
+Psalm\Internal\Codebase\Functions::functionExists
+Psalm\Internal\Codebase\Functions::getFullyQualifiedFunctionNameFromString
+Psalm\Internal\Codebase\Functions::getStorage
+Psalm\Internal\Codebase\Functions::hasStubbedFunction
+Psalm\Internal\Provider\FileStorageProvider::get
+Psalm\Internal\Provider\FileStorageProvider::has
+
+# P5. Per-class providers registered at runtime
+Psalm\Internal\Codebase\Methods::$existence_provider
+Psalm\Internal\Codebase\Methods::$params_provider
+Psalm\Internal\Codebase\Methods::$return_type_provider
+Psalm\Internal\Codebase\Methods::$visibility_provider
+Psalm\Internal\Codebase\Properties::$property_existence_provider
+Psalm\Internal\Codebase\Properties::$property_type_provider
+Psalm\Internal\Codebase\Properties::$property_visibility_provider
+Psalm\Internal\Provider\MethodExistenceProvider::registerClosure
+Psalm\Internal\Provider\MethodParamsProvider::registerClosure
+Psalm\Internal\Provider\MethodReturnTypeProvider::registerClosure
+Psalm\Internal\Provider\MethodVisibilityProvider::registerClosure
+Psalm\Internal\Provider\PropertyExistenceProvider::registerClosure
+Psalm\Internal\Provider\PropertyTypeProvider::registerClosure
+Psalm\Internal\Provider\PropertyVisibilityProvider::registerClosure
+
+# P6. Type operations
+Psalm\Internal\Analyzer\Statements\Expression\Call\ClassTemplateParamCollector
+Psalm\Internal\Analyzer\Statements\Expression\Call\ClassTemplateParamCollector::collect
+Psalm\Internal\Type\AssertionReconciler
+Psalm\Internal\Type\AssertionReconciler::reconcile
+Psalm\Internal\Type\Comparator\TypeComparisonResult
+Psalm\Internal\Type\Comparator\TypeComparisonResult::$to_string_cast
+Psalm\Internal\Type\Comparator\TypeComparisonResult::$type_coerced
+Psalm\Internal\Type\Comparator\TypeComparisonResult::$type_coerced_from_mixed
+Psalm\Internal\Type\Comparator\UnionTypeComparator
+Psalm\Internal\Type\Comparator\UnionTypeComparator::canExpressionTypesBeIdentical
+Psalm\Internal\Type\Comparator\UnionTypeComparator::isContainedBy
+Psalm\Internal\Type\TemplateBound
+Psalm\Internal\Type\TemplateBound::__construct
+Psalm\Internal\Type\TemplateInferredTypeReplacer
+Psalm\Internal\Type\TemplateInferredTypeReplacer::replace
+Psalm\Internal\Type\TemplateResult
+Psalm\Internal\Type\TemplateResult::$lower_bounds
+Psalm\Internal\Type\TemplateResult::$template_types
+Psalm\Internal\Type\TemplateResult::__construct
+Psalm\Internal\Type\TypeExpander
+Psalm\Internal\Type\TypeExpander::expandUnion
+
+# P7. Docblock and type string parsing
+Psalm\Internal\Analyzer\CommentAnalyzer
+Psalm\Internal\Analyzer\CommentAnalyzer::sanitizeDocblockType
+Psalm\Internal\Analyzer\CommentAnalyzer::splitDocLine
+Psalm\Internal\Scanner\ParsedDocblock::$combined_tags
+Psalm\Internal\Scanner\ParsedDocblock::$tags
+Psalm\Internal\Type\ParseTree::$children
+Psalm\Internal\Type\ParseTreeCreator
+Psalm\Internal\Type\ParseTreeCreator::__construct
+Psalm\Internal\Type\ParseTreeCreator::create
+Psalm\Internal\Type\ParseTree\CallableTree::$value
+Psalm\Internal\Type\ParseTree\EncapsulationTree::$children
+Psalm\Internal\Type\ParseTree\GenericTree::$value
+Psalm\Internal\Type\ParseTree\Root::$children
+Psalm\Internal\Type\ParseTree\UnionTree::$children
+Psalm\Internal\Type\ParseTree\Value::$value
+Psalm\Internal\Type\TypeParser
+Psalm\Internal\Type\TypeParser::parseTokens
+Psalm\Internal\Type\TypeTokenizer
+Psalm\Internal\Type\TypeTokenizer::getFullyQualifiedTokens
+Psalm\Internal\Type\TypeTokenizer::tokenize
+
+# P8. Analysis from inside a hook
+Psalm\Internal\Analyzer\FunctionLikeAnalyzer::getMethodName
+Psalm\Internal\Analyzer\FunctionLikeAnalyzer::getStorage
+Psalm\Internal\Analyzer\InheritedMethodTaints
+Psalm\Internal\Analyzer\SourceAnalyzer::addSuppressedIssues
+Psalm\Internal\Analyzer\SourceAnalyzer::getNamespace
+Psalm\Internal\Analyzer\SourceAnalyzer::getSource
+Psalm\Internal\Analyzer\SourceAnalyzer::getSuppressedIssues
+Psalm\Internal\Analyzer\SourceAnalyzer::removeSuppressedIssues
+Psalm\Internal\Analyzer\StatementsAnalyzer::$node_data
+Psalm\Internal\Analyzer\StatementsAnalyzer::getCodebase
+Psalm\Internal\Analyzer\Statements\ExpressionAnalyzer
+Psalm\Internal\Analyzer\Statements\ExpressionAnalyzer::analyze
+Psalm\Internal\Analyzer\Statements\Expression\CallAnalyzer
+Psalm\Internal\Analyzer\Statements\Expression\CallAnalyzer::checkMethodArgs
+Psalm\Internal\Analyzer\Statements\Expression\Call\MethodCallAnalyzer
+Psalm\Internal\Analyzer\Statements\Expression\Call\MethodCallAnalyzer::analyze
+Psalm\Internal\Analyzer\Statements\Expression\ExpressionIdentifier
+Psalm\Internal\Analyzer\Statements\Expression\ExpressionIdentifier::getExtendedVarId
+Psalm\Internal\Analyzer\Statements\Expression\NullsafeChainState
+Psalm\Internal\Analyzer\Statements\Expression\NullsafeChainState::afterLink
+Psalm\Internal\Analyzer\Statements\Expression\NullsafeChainState::markOn
+Psalm\Internal\Analyzer\Statements\Expression\NullsafeChainState::of
+Psalm\Internal\Codebase\Analyzer::getMixedCountsForFile
+Psalm\Internal\Codebase\Analyzer::setMixedCountsForFile
+Psalm\Internal\DataFlow\DataFlowNode::$id
+Psalm\Internal\Provider\NodeDataProvider::getType
+
+# P9. Run control from the plugin entry point
+Psalm\Internal\Analyzer\ProjectAnalyzer
+Psalm\Internal\Analyzer\ProjectAnalyzer::$threads
+Psalm\Internal\Analyzer\ProjectAnalyzer::getCodebase
+Psalm\Internal\Analyzer\ProjectAnalyzer::getInstance
+Psalm\Internal\Codebase\Scanner::addFileToDeepScan
+Psalm\Internal\ErrorHandler
+Psalm\Internal\ErrorHandler::runWithExceptionsSuppressed
+
+# P10. Building and amending storage
+Psalm\Aliases::__construct
+Psalm\Context::__construct
+Psalm\Internal\Analyzer\ClassAnalyzer
+Psalm\Internal\Analyzer\ClassAnalyzer::getAnonymousClassName
+Psalm\Storage\ClassLikeStorage::$template_extended_offsets
+Psalm\Storage\FunctionLikeStorage::setParams

@@ -32,6 +32,7 @@ These documents are maintained and source-verified. Consult them before explorin
 | Psalm docblock tags and their accepted spellings | `docs/contributing/annotations.md` |
 | Psalm 7 purity capabilities, legacy tag mapping, purity policy | `docs/contributing/purity.md` |
 | Keeping self-analysis at 100% type coverage | `docs/contributing/type-coverage.md` |
+| Psalm internal API: why Psalm does not flag it here, public replacements, remaining gaps and upstream proposals | `docs/contributing/psalm-internal-api.md` |
 | Handler, stub, and test authoring patterns (mined from this codebase, with evidence) | `docs/contributing/code-patterns.md` |
 | Type test (.phpt) format and assertions | `tests/Type/README.md` |
 | Application fixture and archetype models (reuse before adding) | `tests/Application/README.md` |
@@ -53,6 +54,7 @@ composer psalm -- --no-progress --no-suggestions --output-format=compact  # self
 composer cs                                                            # auto-fix code style (quiet flags baked in)
 composer rector -- --no-progress-bar --no-ansi                         # rector refactoring
 vendor/bin/structarmed analyse --no-progress                           # architecture rules (PSR-4, layer ruleset)
+bin/ci/check-psalm-internal-api.sh                                     # new Psalm internal API use (--list: inventory)
 
 # single test file, cheaper than the suite
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
@@ -92,6 +94,7 @@ Pattern catalog with evidence: `docs/contributing/code-patterns.md`. Non-negotia
 
 - Pick the mechanism by failure shape, stubs first: docblock-expressible semantics = stub; newer-Laravel-only behavior = `stubs/<version>/`; call-site or flow context = handler; whole-codebase per-model facts = `ModelMetadataRegistry`. Record probed dead ends in decisions.md.
 - Handlers decline with `null`, never a guessed type: a non-null answer permanently overrides Psalm's own inference and issues.
+- Reach Psalm through its public API (table in `docs/contributing/psalm-internal-api.md`). Psalm never flags `Psalm\Internal` use from `Psalm\LaravelPlugin`; `bin/ci/check-psalm-internal-api.sh` does, and a new internal symbol needs an upstream proposal first.
 - Method providers register per CLASS: gate on the method name first, order bails cheapest first, touch `$codebase` last. Taint handlers bail when `$source->taint_flow_graph` is absent.
 - Narrow only a receiver resolved to exactly one known class; unions and userland subclasses turn narrowing into false positives. Taint strips and sinks gate on the receiver, not the argument shape.
 - A facade `@method` pseudo-method answer pairs the return-type AND params providers on one `methodExists()` lookup, or Psalm fatals in `getMethodParams()`.
