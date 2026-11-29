@@ -78,16 +78,20 @@ function test_dynamic_where_cache_key_preserves_original_case(): void {
     /** @psalm-check-type-exact $_b = mixed */
 }
 
-// Dynamic-name method call (`$r->{$name}('x')`). Psalm's MethodCallAnalyzer
-// short-circuits dynamic-name dispatch before invoking return-type providers,
-// so the plugin never sees this call regardless of its handler logic. The
-// assertion locks in the Psalm-level behaviour: if a future Psalm version
-// resolves literal-string dynamic names and starts firing providers, this
-// test will flip and force us to revisit the Expr fallback in
-// resolveDynamicWhereOnRelation.
-function test_dynamic_where_skipped_for_dynamic_method_name(): void {
+// Dynamic-name method call (`$r->{$name}('x')`) with a known string: Psalm 7.24+
+// resolves the name and analyses the call as `$r->whereInvoiceNumber('x')`,
+// passing the original-case Identifier to the return-type provider, so the
+// handler validates the column like a direct call. A name Psalm cannot resolve
+// (a non-literal string) never reaches the providers.
+function test_dynamic_where_resolves_known_dynamic_method_name(): void {
     $r = (new WorkOrder())->invoice();
     $name = 'whereInvoiceNumber';
+    $_ = $r->{$name}('INV-2024-001');
+    /** @psalm-check-type-exact $_ = Illuminate\Database\Eloquent\Relations\HasOne<App\Models\Invoice, App\Models\WorkOrder> */
+}
+
+function test_dynamic_where_unresolved_dynamic_method_name(string $name): void {
+    $r = (new WorkOrder())->invoice();
     $_ = $r->{$name}('INV-2024-001');
     /** @psalm-check-type-exact $_ = mixed */
 }
