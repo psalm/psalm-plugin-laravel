@@ -381,7 +381,14 @@ final class CollectionFilterHandler implements MethodReturnTypeProviderInterface
      */
     private static function callsGlobalFunction(FuncCall $call, StatementsSource $source): bool
     {
-        if (!$call->name instanceof Name || !$source instanceof StatementsAnalyzer) {
+        if (!$call->name instanceof Name) {
+            return false;
+        }
+
+        // Read through the interface before the narrowing below: Functions::functionExists() only accepts the concrete analyzer.
+        $functions = $source->getCodebase()->functions;
+
+        if (!$source instanceof StatementsAnalyzer) {
             return false;
         }
 
@@ -390,7 +397,6 @@ final class CollectionFilterHandler implements MethodReturnTypeProviderInterface
             return !\str_contains($name, '\\');
         }
 
-        $functions = $source->getCodebase()->functions;
         $resolved = $functions->getFullyQualifiedFunctionNameFromString($name, $source);
 
         return $resolved === $name || !$functions->functionExists($source, \strtolower($resolved));

@@ -110,7 +110,7 @@ final class CollectionFlattenHandler implements MethodReturnTypeProviderInterfac
      */
     private static function extractInnerValue(Union $tValue, Codebase $codebase): ?Union
     {
-        if (!$tValue->isSingle()) {
+        if (!$tValue->isSingleAtomic()) {
             return null; // union TValue like Collection|array — too complex, bail
         }
 

@@ -52,7 +52,7 @@ final class BelongsToManyWithPivotHandler implements MethodReturnTypeProviderInt
 
         // The provider fires per receiver atomic but sees the whole receiver: refine single atomics only.
         $receiver = $event->getSource()->getNodeTypeProvider()->getType($stmt->var);
-        if (!$receiver instanceof Union || !$receiver->isSingle()) {
+        if (!$receiver instanceof Union || !$receiver->isSingleAtomic()) {
             return null;
         }
 
@@ -61,7 +61,7 @@ final class BelongsToManyWithPivotHandler implements MethodReturnTypeProviderInt
             !$relation instanceof TGenericObject
             || !\in_array(\strtolower($relation->value), [\strtolower(BelongsToMany::class), \strtolower(MorphToMany::class)], true)
             || \count($relation->type_params) !== 4
-            || !$relation->type_params[2]->isSingle()
+            || !$relation->type_params[2]->isSingleAtomic()
         ) {
             return null;
         }
@@ -116,7 +116,7 @@ final class BelongsToManyWithPivotHandler implements MethodReturnTypeProviderInt
     {
         $arg = $using->args[0] ?? null;
         $type = $arg instanceof Arg && !$arg->unpack ? $event->getSource()->getNodeTypeProvider()->getType($arg->value) : null;
-        $atomic = $type?->isSingle() === true ? $type->getSingleAtomic() : null;
+        $atomic = $type?->isSingleAtomic() === true ? $type->getSingleAtomic() : null;
 
         return $atomic instanceof TLiteralClassString ? $atomic->value : null;
     }
@@ -124,7 +124,7 @@ final class BelongsToManyWithPivotHandler implements MethodReturnTypeProviderInt
     /** @psalm-pure */
     private static function className(Union $type): ?string
     {
-        $atomic = $type->isSingle() ? $type->getSingleAtomic() : null;
+        $atomic = $type->isSingleAtomic() ? $type->getSingleAtomic() : null;
 
         return $atomic instanceof TNamedObject && !$atomic instanceof TGenericObject ? $atomic->value : null;
     }

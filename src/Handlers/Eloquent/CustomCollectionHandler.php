@@ -24,7 +24,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Pagination\AbstractCursorPaginator;
 use Illuminate\Pagination\AbstractPaginator;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -148,18 +147,13 @@ final class CustomCollectionHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        $source = $event->getSource();
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
         $templateTypeParameters = $event->getTemplateTypeParameters();
 
         // Builder<TModel> and Relation<TRelatedModel, ...> both have the model at index 0.
         // Skip union types (e.g., MorphTo<Post|User>) — each model may use a different
         // custom collection, making the narrowing ambiguous.
         $templateUnion = $templateTypeParameters[0] ?? null;
-        $codebase = $source->getCodebase();
+        $codebase = $event->getSource()->getCodebase();
         $modelClass = ModelPropertyResolver::extractModelFromUnion($templateUnion, $codebase);
         if ($modelClass === null || self::hasMultipleModelTypes($templateUnion, $codebase)) {
             return null;
@@ -183,18 +177,15 @@ final class CustomCollectionHandler implements MethodReturnTypeProviderInterface
      */
     private static function paginatorCollectionType(MethodReturnTypeProviderEvent $event): ?Union
     {
-        $source = $event->getSource();
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
+        $codebase = $event->getSource()->getCodebase();
 
         // AbstractPaginator<TKey, TValue> / AbstractCursorPaginator<TKey, TValue> — the
         // model lives at index 1 (TValue), unlike the Builder/Relation path above where
         // it's index 0.
         $templateTypeParameters = $event->getTemplateTypeParameters();
         $templateUnion = $templateTypeParameters[1] ?? null;
-        $modelClass = ModelPropertyResolver::extractModelFromUnion($templateUnion, $source->getCodebase());
-        if ($modelClass === null || self::hasMultipleModelTypes($templateUnion, $source->getCodebase())) {
+        $modelClass = ModelPropertyResolver::extractModelFromUnion($templateUnion, $codebase);
+        if ($modelClass === null || self::hasMultipleModelTypes($templateUnion, $codebase)) {
             return null;
         }
 
@@ -209,7 +200,7 @@ final class CustomCollectionHandler implements MethodReturnTypeProviderInterface
             ? self::collectionType(
                 $collectionClass,
                 $modelClass,
-                $source->getCodebase(),
+                $codebase,
                 $templateTypeParameters[0] ?? null,
                 $templateUnion,
             )
@@ -228,17 +219,12 @@ final class CustomCollectionHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        $source = $event->getSource();
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
         $calledClass = $event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName();
         $collectionClass = self::getCollectionClassForModel($calledClass);
 
         /** @var class-string<Model> $calledClass */
         return $collectionClass !== null
-            ? self::collectionType($collectionClass, $calledClass, $source->getCodebase())
+            ? self::collectionType($collectionClass, $calledClass, $event->getSource()->getCodebase())
             : null;
     }
 

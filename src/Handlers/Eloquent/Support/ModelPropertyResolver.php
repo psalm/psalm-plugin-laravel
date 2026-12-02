@@ -10,11 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Psalm\Codebase;
-use Psalm\Internal\Type\Comparator\UnionTypeComparator;
-// UnionTypeComparator is in Psalm\Internal\* but is the established convention for
-// type-containment checks in plugins (Psalm's own bundled providers use it directly,
-// and several other handlers in this codebase already depend on Psalm\Internal\*).
-// Re-verify when bumping Psalm to a new minor/major version.
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ColumnInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelPropertyHandler;
@@ -131,7 +126,7 @@ final class ModelPropertyResolver
      */
     public static function extractModelFromIterableValueType(?Union $argType, Codebase $codebase): ?string
     {
-        if (!$argType instanceof Union || !$argType->isSingle()) {
+        if (!$argType instanceof Union || !$argType->isSingleAtomic()) {
             return null;
         }
 
@@ -522,7 +517,7 @@ final class ModelPropertyResolver
             $keyPropertyType = self::resolveRawKeyType($modelClass, $keyColumn) ?? $keyPropertyType;
         }
 
-        if (!UnionTypeComparator::isContainedBy($codebase, $keyPropertyType, Type::getArrayKey())) {
+        if (!$codebase->isTypeContainedByType($keyPropertyType, Type::getArrayKey())) {
             return null;
         }
 

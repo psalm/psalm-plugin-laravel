@@ -345,7 +345,7 @@ final class ConfigKeyResolver
     {
         // ConfigValueReflector emits a single atomic for array values; anything
         // else (a union) is unexpected, so play safe and defer.
-        if (!$reflected->isSingle()) {
+        if (!$reflected->isSingleAtomic()) {
             return null;
         }
 

@@ -119,9 +119,6 @@ final class DispatchableHandler implements AfterExpressionAnalysisInterface
         }
 
         $source = $event->getStatementsSource();
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
 
         $isConditionFirst = self::DISPATCH_METHODS[$methodName];
 
@@ -146,6 +143,11 @@ final class DispatchableHandler implements AfterExpressionAnalysisInterface
                 );
             }
 
+            return null;
+        }
+
+        // checkMethodArgs() is the only consumer that needs the analyzer itself.
+        if (!$source instanceof StatementsAnalyzer) {
             return null;
         }
 

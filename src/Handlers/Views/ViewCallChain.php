@@ -12,13 +12,13 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\FunctionAnalyzer;
 use Psalm\Internal\Analyzer\FunctionLikeAnalyzer;
 use Psalm\Internal\Analyzer\MethodAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\Analyzer\TraitAnalyzer;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\StatementsSource;
 use Psalm\Storage\MethodStorage;
 use Psalm\Type;
@@ -314,9 +314,6 @@ final class ViewCallChain
         return $latest;
     }
 
-    /**
-     * @psalm-pure
-     */
     private static function isInRenderMethod(StatementsSource $source): bool
     {
         $analyzer = self::enclosingFunctionLike($source);
@@ -352,13 +349,13 @@ final class ViewCallChain
         }
 
         if (!$analyzer->getSource() instanceof TraitAnalyzer) {
-            return $storage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+            return $storage->visibility !== Visibility::PUBLIC;
         }
 
         try {
             return !self::mayBePublicThroughUsers(
                 $source->getCodebase(),
-                \strtolower((string) $analyzer->getFQCLN()),
+                \strtolower((string) $source->getFQCLN()),
                 \strtolower((string) $analyzer->getMethodName()),
                 $storage->visibility,
             );
@@ -394,7 +391,7 @@ final class ViewCallChain
             foreach ($user->trait_alias_map as $alias => $original) {
                 if (
                     $original === $methodLc
-                    && ($user->trait_visibility_map[$alias] ?? null) === ClassLikeAnalyzer::VISIBILITY_PUBLIC
+                    && ($user->trait_visibility_map[$alias] ?? null) === Visibility::PUBLIC
                 ) {
                     return true;
                 }
@@ -402,7 +399,7 @@ final class ViewCallChain
 
             $visibility = $user->trait_visibility_map[$methodLc] ?? $declared;
 
-            if ($visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+            if ($visibility === Visibility::PUBLIC) {
                 return true;
             }
 
@@ -411,15 +408,12 @@ final class ViewCallChain
             }
         }
 
-        return !$hasUser && $declared === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+        return !$hasUser && $declared === Visibility::PUBLIC;
     }
 
-    /**
-     * @psalm-pure
-     */
     private static function enclosingFunctionLike(StatementsSource $source): ?FunctionLikeAnalyzer
     {
-        $analyzer = $source instanceof StatementsAnalyzer ? $source->getSource() : null;
+        $analyzer = $source->getSource();
 
         return $analyzer instanceof FunctionLikeAnalyzer ? $analyzer : null;
     }
@@ -522,8 +516,11 @@ final class ViewCallChain
             return true;
         }
 
+        $codebase = $source->getCodebase();
+
+        // Functions::functionExists() only accepts the concrete analyzer.
         return $source instanceof StatementsAnalyzer
-            && !$source->getCodebase()->functions->functionExists($source, \strtolower($namespace . '\\view'));
+            && !$codebase->functions->functionExists($source, \strtolower($namespace . '\\view'));
     }
 
     /**

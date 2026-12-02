@@ -15,10 +15,10 @@ use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
 use Illuminate\Foundation\Queue\Queueable as FoundationQueueable;
 use Illuminate\Routing\Controller;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
@@ -241,7 +241,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
             // Only the constructor is kept at any visibility: `Dispatchable::dispatch()` runs `new static()`
             // in the job's own scope. Every other entry point must be public.
-            if (($method['visibility'] === ClassLikeAnalyzer::VISIBILITY_PUBLIC || $method['name'] === '__construct')
+            if (($method['visibility'] === Visibility::PUBLIC || $method['name'] === '__construct')
                 && !$method['storage']->is_static
             ) {
                 $methods[$method['name']] = $method;
@@ -293,14 +293,14 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 $declaring = ClassLineage::storage($codebase, $storage->declaring_property_ids[$name] ?? '');
                 $property = $declaring?->properties[$name] ?? null;
                 if ($declaring instanceof \Psalm\Storage\ClassLikeStorage && $property !== null
-                    && $property->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC && !$property->is_static
+                    && $property->visibility === Visibility::PUBLIC && !$property->is_static
                 ) {
                     self::queueClassReference($storage->name, [$declaring->name, $name], false);
                 }
             }
 
             // The container needs a public constructor; `dispatch()`'s `new static()` does not (see RULES).
-            if (($config['container'] ?? false) && ($methods['__construct']['visibility'] ?? null) === ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+            if (($config['container'] ?? false) && ($methods['__construct']['visibility'] ?? null) === Visibility::PUBLIC) {
                 self::queueConstructorReference($codebase, $storage->name, $methods['__construct']['declaring']);
             }
         }
@@ -357,7 +357,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         string $framework,
         int $visibility,
     ): bool {
-        if ($visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC || $method->is_static) {
+        if ($visibility !== Visibility::PUBLIC || $method->is_static) {
             return false;
         }
 
@@ -423,7 +423,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         $method = $declaringStorage->methods[$methodId->method_name] ?? null;
-        if (!$method instanceof MethodStorage || $method->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+        if (!$method instanceof MethodStorage || $method->visibility !== Visibility::PUBLIC) {
             return null;
         }
 
@@ -440,7 +440,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             }
 
             foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
-                if ($method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PUBLIC
+                if ($method['visibility'] !== Visibility::PUBLIC
                     || !self::isRelationMethod($codebase, $method['declaring'], $method['storage'])
                 ) {
                     continue;

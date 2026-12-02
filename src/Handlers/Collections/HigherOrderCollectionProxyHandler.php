@@ -928,7 +928,7 @@ final class HigherOrderCollectionProxyHandler implements
 
         foreach (['TKey' => $own[0], 'TValue' => $own[1]] as $template => $expected) {
             $projected = ClassLineage::projectedTemplate($codebase, $probe, Enumerable::class, $template);
-            $actual = $projected?->isSingle() === true ? $projected->getSingleAtomic() : null;
+            $actual = $projected?->isSingleAtomic() === true ? $projected->getSingleAtomic() : null;
 
             if (!$actual instanceof TTemplateParam
                 || $actual->param_name !== $expected->param_name
@@ -1014,7 +1014,7 @@ final class HigherOrderCollectionProxyHandler implements
      */
     private static function enumerableKey(?Union $tCollection, Codebase $codebase): Union
     {
-        if ($tCollection?->isSingle() === true) {
+        if ($tCollection?->isSingleAtomic() === true) {
             $atomic = $tCollection->getSingleAtomic();
 
             if ($atomic instanceof TNamedObject) {

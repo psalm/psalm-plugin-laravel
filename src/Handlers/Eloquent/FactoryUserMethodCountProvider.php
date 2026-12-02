@@ -106,7 +106,7 @@ final class FactoryUserMethodCountProvider implements AfterCodebasePopulatedInte
         }
 
         $keeps = self::keepsOnEveryDispatch($codebase, $storage, $name);
-        $single = $declared->isSingle() ? $declared->getSingleAtomic() : null;
+        $single = $declared->isSingleAtomic() ? $declared->getSingleAtomic() : null;
         if ($single instanceof TNamedObject && !self::isStatic($single) && self::isOwnClass($single, $declaring->fq_class_name)) {
             // `self` / the declaring class / bare `Factory`: the receiver itself when the body keeps the count.
             $receiver = FactoryCount::receiver($event, $calledClass);

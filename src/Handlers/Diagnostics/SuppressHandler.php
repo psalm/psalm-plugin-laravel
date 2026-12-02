@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Diagnostics;
 
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
@@ -641,7 +641,7 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
      */
     private static function suppressFrameworkHookMethod(string $issue, MethodStorage $methodStorage): void
     {
-        if ($methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+        if ($methodStorage->visibility !== Visibility::PUBLIC) {
             return;
         }
 
@@ -660,7 +660,7 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
      */
     private static function suppressInternalDispatchMethod(string $issue, MethodStorage $methodStorage): void
     {
-        if ($methodStorage->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
+        if ($methodStorage->visibility === Visibility::PRIVATE) {
             return;
         }
 

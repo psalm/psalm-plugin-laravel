@@ -15,8 +15,6 @@ use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\Context;
 use Psalm\Exception\UnpopulatedClasslikeException;
-use Psalm\Internal\Analyzer\FunctionLikeAnalyzer;
-use Psalm\Internal\DataFlow\DataFlowNode;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Views\ViewCallChain;
 use Psalm\LaravelPlugin\Handlers\Views\ViewNameSignatures;
@@ -316,10 +314,6 @@ final class ViewTaintBridge implements AfterExpressionAnalysisInterface, AfterSt
             return;
         }
 
-        // A trait constructor's body is analyzed as the using class's own, so its parameter nodes are keyed by
-        // that class, not by the trait the storage comes from. No public Psalm API returns this id (#1978).
-        // The assignment node behind it is still shared by every user of the trait: upstream Psalm, documented.
-        $casedId = FunctionLikeAnalyzer::getCasedBodyMethodId($codebase, new MethodIdentifier($class->name, '__construct'));
         $storage = $codebase->methods->getStorage($constructor);
         $offsets = [];
 
@@ -336,8 +330,17 @@ final class ViewTaintBridge implements AfterExpressionAnalysisInterface, AfterSt
                 continue;
             }
 
+            // The body the class runs: for a trait constructor that is the using class's own, whose parameter
+            // nodes are keyed by that class, not by the trait the storage comes from. The assignment node behind
+            // it is still shared by every user of the trait: upstream Psalm, documented.
+            $argument = $codebase->getTaintArgumentNode($source, $class->name . '::__construct', $offsets[$key]);
+
+            if (!$argument instanceof \Psalm\Internal\DataFlow\DataFlowNode) {
+                continue;
+            }
+
             $node = $codebase->getTaintNode($source, "\${$key} of component {$class->name}", new CodeLocation($source, $value), $type);
-            $codebase->addTaintPath($source, $node, DataFlowNode::getForMethodArgument($casedId, $offsets[$key], $storage), 'arg');
+            $codebase->addTaintPath($source, $node, $argument, 'arg');
         }
     }
 

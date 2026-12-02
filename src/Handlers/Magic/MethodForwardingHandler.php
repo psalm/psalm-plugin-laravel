@@ -19,6 +19,7 @@ use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodParamsProviderInterface;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
+use Psalm\StatementsSource;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Union;
@@ -147,6 +148,8 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         }
 
         $source = $event->getSource();
+        // Read through the interface before the narrowing below: the analyzer is only handed on to the related-builder resolver.
+        $codebase = $source->getCodebase();
 
         if (!$source instanceof StatementsAnalyzer) {
             return null;
@@ -154,7 +157,6 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
 
         $fqClassName = $event->getFqClasslikeName();
         $methodName = $event->getMethodNameLowercase();
-        $codebase = $source->getCodebase();
 
         // PATH 1: Mixin interception (fqClassName is Builder or QueryBuilder).
         // Must run first — see spec "Path ordering" section for rationale.
@@ -275,7 +277,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
 
         $statementsSource = $event->getStatementsSource();
 
-        if (!$statementsSource instanceof StatementsAnalyzer) {
+        if (!$statementsSource instanceof StatementsSource) {
             return null;
         }
 
@@ -368,7 +370,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         }
 
         $stmt = $event->getStmt();
-        $callerType = $stmt instanceof MethodCall ? $source->getNodeTypeProvider()->getType($stmt->var) : null;
+        $callerType = $stmt instanceof MethodCall ? $event->getSource()->getNodeTypeProvider()->getType($stmt->var) : null;
 
         if (!$stmt instanceof MethodCall) {
             return null;
@@ -632,7 +634,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         $stmt = $event->getStmt();
         $receiverType = $stmt instanceof MethodCall ? $event->getSource()->getNodeTypeProvider()->getType($stmt->var) : null;
 
-        if ($receiverType instanceof Union && !$receiverType->isSingle()) {
+        if ($receiverType instanceof Union && !$receiverType->isSingleAtomic()) {
             return null;
         }
 

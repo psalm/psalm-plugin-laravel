@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Concerns\HasAttributes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Enumerable;
 use Psalm\Codebase;
-use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AccessorInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AttributeAccessorInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\CastInfo;
@@ -273,19 +272,19 @@ final class ModelSerializationShapeBuilder
         // Enumerable::toArray() keeps keys, maps each element via Arrayable::toArray(); needs a declared value.
         if ($atomic instanceof TGenericObject
             && isset($atomic->type_params[1])
-            && UnionTypeComparator::isContainedBy($codebase, $single, new Union([new TNamedObject(Enumerable::class)]))) {
+            && $codebase->isTypeContainedByType($single, new Union([new TNamedObject(Enumerable::class)]))) {
             return new TArray([
                 $atomic->type_params[0],
                 self::collapseArrayableValues($codebase, $atomic->type_params[1]),
             ]);
         }
 
-        if (UnionTypeComparator::isContainedBy($codebase, $single, new Union([new TNamedObject(Arrayable::class)]))) {
+        if ($codebase->isTypeContainedByType($single, new Union([new TNamedObject(Arrayable::class)]))) {
             return new TArray([Type::getArrayKey(), Type::getMixed()]);
         }
 
         if ($isModern
-            && UnionTypeComparator::isContainedBy($codebase, $single, new Union([new TNamedObject(\DateTimeInterface::class)]))) {
+            && $codebase->isTypeContainedByType($single, new Union([new TNamedObject(\DateTimeInterface::class)]))) {
             return new TString();
         }
 
@@ -305,7 +304,7 @@ final class ModelSerializationShapeBuilder
         $combined = null;
         foreach ($value->getAtomicTypes() as $atomic) {
             $mapped = $atomic instanceof TNamedObject
-                && UnionTypeComparator::isContainedBy($codebase, new Union([$atomic]), $arrayable)
+                && $codebase->isTypeContainedByType(new Union([$atomic]), $arrayable)
                 ? new TArray([Type::getArrayKey(), Type::getMixed()])
                 : $atomic;
             if ($mapped !== $atomic) {

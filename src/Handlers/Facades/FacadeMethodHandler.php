@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Facades;
 
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\Event\MethodExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -246,7 +246,7 @@ final class FacadeMethodHandler
         // Non-public methods are intentionally not surfaced on the facade — mirrors runtime
         // behaviour (only public methods are callable through `__callStatic`) and keeps us
         // out of Psalm's visibility-provider layer.
-        if ($methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+        if ($methodStorage->visibility !== Visibility::PUBLIC) {
             return null;
         }
 

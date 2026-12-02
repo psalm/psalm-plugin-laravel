@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Blade;
 
+use Psalm\Codebase;
 use Psalm\Config;
-use Psalm\Internal\Analyzer\ProjectAnalyzer;
 
 /**
  * Registers Blade shadows with the running Psalm analysis.
@@ -28,7 +28,7 @@ final class PsalmShadowRegistrar implements ShadowRegistrar
     /**
      * @psalm-mutation-free
      */
-    public function __construct(private readonly ProjectAnalyzer $projectAnalyzer) {}
+    public function __construct(private readonly Codebase $codebase) {}
 
     /**
      * @inheritDoc
@@ -38,7 +38,7 @@ final class PsalmShadowRegistrar implements ShadowRegistrar
     #[\Override]
     public function makeTemplatesReportable(array $templatePaths): void
     {
-        $this->projectAnalyzer->getCodebase()->addReportableFiles($templatePaths);
+        $this->codebase->addReportableFiles($templatePaths);
     }
 
     /**
@@ -47,14 +47,14 @@ final class PsalmShadowRegistrar implements ShadowRegistrar
     #[\Override]
     public function registerShadowsForAnalysis(array $shadowPaths): void
     {
-        $this->projectAnalyzer->getCodebase()->addFilesToAnalyze(\array_combine($shadowPaths, $shadowPaths));
+        $this->codebase->addFilesToAnalyze(\array_combine($shadowPaths, $shadowPaths));
     }
 
     /** @inheritDoc */
     #[\Override]
     public function queueClassLikesForScanning(array $classNames): void
     {
-        $codebase = $this->projectAnalyzer->getCodebase();
+        $codebase = $this->codebase;
 
         foreach ($classNames as $className) {
             // store_failure=false: every name reaching here is queued speculatively — a compiled
@@ -69,7 +69,7 @@ final class PsalmShadowRegistrar implements ShadowRegistrar
     #[\Override]
     public function queueResolvableClassLikesForScanning(array $candidates): void
     {
-        $config = $this->projectAnalyzer->getCodebase()->config;
+        $config = $this->codebase->config;
 
         $this->queueClassLikesForScanning(\array_values(\array_filter(
             $candidates,
@@ -81,7 +81,7 @@ final class PsalmShadowRegistrar implements ShadowRegistrar
     #[\Override]
     public function queueFilesForScanning(array $paths): void
     {
-        $scanner = $this->projectAnalyzer->getCodebase()->scanner;
+        $scanner = $this->codebase->scanner;
 
         foreach ($paths as $path) {
             if (!\is_file($path)) {

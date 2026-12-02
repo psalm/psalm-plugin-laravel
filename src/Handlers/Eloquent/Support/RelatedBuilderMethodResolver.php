@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use PhpParser\Node\Arg;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\Call\ClassTemplateParamCollector;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
@@ -19,6 +18,7 @@ use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\BuilderScopeHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\CustomBuilderMethodHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelMethodHandler;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Storage\MethodStorage;
@@ -301,7 +301,7 @@ final class RelatedBuilderMethodResolver
             return self::$declaredMethodCache[$cacheKey] = null;
         }
 
-        if ($methodStorage->is_static || $methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+        if ($methodStorage->is_static || $methodStorage->visibility !== Visibility::PUBLIC) {
             return self::$declaredMethodCache[$cacheKey] = null;
         }
 

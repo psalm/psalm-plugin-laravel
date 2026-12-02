@@ -10,7 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\LaravelPlugin\Handlers\Magic\ReturnTypeResolver;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
@@ -58,11 +57,6 @@ final class ModelBuilderMixinHandler implements MethodReturnTypeProviderInterfac
     public static function getMethodReturnType(MethodReturnTypeProviderEvent $event): ?Union
     {
         $source = $event->getSource();
-
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
         $codebase = $source->getCodebase();
         $methodName = $event->getMethodNameLowercase();
 

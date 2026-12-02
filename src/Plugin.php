@@ -87,8 +87,11 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
                 InternalErrorReporter::reportDegradedBoot($bootstrapError, $output, $pluginConfig);
             }
 
-            if ($pluginConfig->shouldUseMigrations()) {
-                $this->buildSchema($pluginConfig);
+            // Psalm always hands its PluginRegistrationSocket to the entry point; only a test double has no codebase.
+            $codebase = $registration instanceof \Psalm\PluginRegistrationSocket ? $registration->codebase : null;
+
+            if ($pluginConfig->shouldUseMigrations() && $codebase instanceof \Psalm\Codebase) {
+                $this->buildSchema($pluginConfig, $codebase);
             }
 
             // Build facade → service class map before registering handlers.
@@ -128,12 +131,12 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
             // write to the source tree. Absent for every ordinary psalm run (#1524).
             $annotate = Blade\Annotate\AnnotateRequest::fromEnvironment();
 
-            if ($annotate instanceof Blade\Annotate\AnnotateRequest) {
+            if ($annotate instanceof Blade\Annotate\AnnotateRequest && $codebase instanceof \Psalm\Codebase) {
                 // The codemod reads call-site types only. Psalm 7 builds the taint graph by default,
                 // and here nothing reports it, so dropping it saves analysis time and memory. The
                 // graph exists already (taint is set up before plugins load); taint handlers bail
                 // without it.
-                ProjectAnalyzer::getInstance()->getCodebase()->taint_flow_graph = null;
+                $codebase->taint_flow_graph = null;
             }
 
             // A request force-enables Blade even for a project that has it off: the user ran the
@@ -145,7 +148,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
             // handler below would read an empty registry and, worse, report on templates whose
             // facts were never collected (#1518).
             $bladeActive = ($pluginConfig->bladeEnabled || $annotate instanceof Blade\Annotate\AnnotateRequest)
-                && $this->initBladeAnalysis($pluginConfig, $output, $annotate);
+                && $codebase instanceof \Psalm\Codebase
+                && $this->initBladeAnalysis($codebase, $pluginConfig, $output, $annotate);
 
             $this->initNoEnvOutsideConfigHandler($pluginConfig, $output);
             Handlers\Console\CliOnlyConsoleCodeHandler::init(ApplicationProvider::getApp());
@@ -1089,9 +1093,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
      *
      * @throws Blade\BladeDisabledException when Blade disabled itself and `failOnInternalError` is on
      */
-    private function initBladeAnalysis(PluginConfig $pluginConfig, \Psalm\Progress\Progress $output, ?Blade\Annotate\AnnotateRequest $annotate): bool
+    private function initBladeAnalysis(\Psalm\Codebase $codebase, PluginConfig $pluginConfig, \Psalm\Progress\Progress $output, ?Blade\Annotate\AnnotateRequest $annotate): bool
     {
-        $registrar = new Blade\PsalmShadowRegistrar(ProjectAnalyzer::getInstance());
+        $registrar = new Blade\PsalmShadowRegistrar($codebase);
 
         $bootstrapper = new Blade\BladeBootstrapper(
             ApplicationProvider::getApp(),
@@ -1166,7 +1170,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         return $factory;
     }
 
-    private function buildSchema(PluginConfig $pluginConfig): void
+    private function buildSchema(PluginConfig $pluginConfig, \Psalm\Codebase $codebase): void
     {
         $app = ApplicationProvider::getApp();
 
@@ -1178,7 +1182,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
             return;
         }
 
-        $codebase = ProjectAnalyzer::getInstance()->getCodebase();
         $cache = new Handlers\Eloquent\Schema\MigrationCache(self::getCacheLocation($pluginConfig));
 
         $aggregator = (new Handlers\Eloquent\Schema\MigrationSchemaBuilder($app, $codebase, $cache))->build();

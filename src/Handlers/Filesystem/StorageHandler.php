@@ -7,7 +7,6 @@ namespace Psalm\LaravelPlugin\Handlers\Filesystem;
 use PhpParser\Node\Arg;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\IssueBuffer;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Bootstrap\ConfigRepositoryProvider;
@@ -319,7 +318,7 @@ final class StorageHandler implements MethodReturnTypeProviderInterface, MethodP
      */
     private static function isRealMethod(Codebase $codebase, string $fqClassName, string $methodNameLower): bool
     {
-        return $codebase->methods->methodExists($codebase, new MethodIdentifier($fqClassName, $methodNameLower));
+        return $codebase->methodExists($fqClassName . '::' . $methodNameLower, is_used: false);
     }
 
     /**

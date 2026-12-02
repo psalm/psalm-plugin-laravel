@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Validation;
 
 use PhpParser\Node;
+use Psalm\Codebase;
 use Psalm\DocComment;
 use Psalm\Exception\DocblockParseException;
-use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\Type;
 use Psalm\Type\Atomic\TArray;
 use Psalm\Type\Atomic\TFalse;
@@ -143,7 +143,7 @@ final class ValidationRuleAnalyzer
      * @param class-string $formRequestClass
      * @return array<string, ResolvedRule>|null  field => ResolvedRule, null if unresolvable
      */
-    public static function getRulesForFormRequest(string $formRequestClass): ?array
+    public static function getRulesForFormRequest(string $formRequestClass, Codebase $codebase): ?array
     {
         $cacheKey = \strtolower($formRequestClass);
 
@@ -151,13 +151,13 @@ final class ValidationRuleAnalyzer
             return self::$cache[$cacheKey];
         }
 
-        $rawRules = self::extractRulesFromClass($formRequestClass);
+        $rawRules = self::extractRulesFromClass($formRequestClass, $codebase);
 
         if ($rawRules === null) {
             return self::$cache[$cacheKey] = null;
         }
 
-        return self::$cache[$cacheKey] = self::resolveRules($rawRules);
+        return self::$cache[$cacheKey] = self::resolveRules($rawRules, $codebase);
     }
 
     /**
@@ -168,7 +168,7 @@ final class ValidationRuleAnalyzer
      * @param list<Node\Arg> $args
      * @return array<string, ResolvedRule>|null
      */
-    public static function getRulesFromValidateArgs(array $args): ?array
+    public static function getRulesFromValidateArgs(array $args, Codebase $codebase): ?array
     {
         if ($args === []) {
             return null;
@@ -186,7 +186,7 @@ final class ValidationRuleAnalyzer
             return null;
         }
 
-        return self::resolveRules($rawRules);
+        return self::resolveRules($rawRules, $codebase);
     }
 
     /**
@@ -257,8 +257,9 @@ final class ValidationRuleAnalyzer
      * into a ResolvedRule with inferred type, taint escape bitmask, and modifier flags.
      *
      * @param list<string> $segments
+     * @param Codebase|null $codebase resolves the class-backed rules (`enum`, custom Rule classes); without it they stay opaque
      */
-    public static function resolveRuleSegments(array $segments): ResolvedRule
+    public static function resolveRuleSegments(array $segments, ?Codebase $codebase = null): ResolvedRule
     {
         $type = null;
         $removedTaints = 0;
@@ -293,7 +294,7 @@ final class ValidationRuleAnalyzer
             // the taint escape bitmask — the rule's runtime behavior (type,
             // nullable, required) is opaque to the plugin.
             if (\str_starts_with($segment, self::CLASS_SEGMENT_PREFIX)) {
-                $removedTaints |= self::classRuleRemovedTaints(\substr($segment, \strlen(self::CLASS_SEGMENT_PREFIX)));
+                $removedTaints |= self::classRuleRemovedTaints(\substr($segment, \strlen(self::CLASS_SEGMENT_PREFIX)), $codebase);
 
                 continue;
             }
@@ -372,7 +373,7 @@ final class ValidationRuleAnalyzer
             [$lower, $upper] = self::accumulateRangeBound($ruleName, $ruleParam, $lower, $upper);
 
             // Type-bearing rules (first one wins for type, all accumulate taint)
-            $ruleType = self::ruleToType($ruleName, $ruleParam);
+            $ruleType = self::ruleToType($ruleName, $ruleParam, $codebase);
 
             if ($ruleType instanceof Union && !$type instanceof Union) {
                 $type = $ruleType;
@@ -578,7 +579,7 @@ final class ValidationRuleAnalyzer
      *
      * Adding a new rule = adding one line to this match.
      */
-    private static function ruleToType(string $rule, ?string $param): ?Union
+    private static function ruleToType(string $rule, ?string $param, ?Codebase $codebase): ?Union
     {
         return match ($rule) {
             'string' => Type::getString(),
@@ -601,7 +602,7 @@ final class ValidationRuleAnalyzer
                 new TNamedObject(\Illuminate\Http\UploadedFile::class),
             ]),
             'in' => self::inRuleToLiteralUnion($param),
-            'enum' => self::enumRuleToType($param),
+            'enum' => self::enumRuleToType($param, $codebase),
             'uuid',
             'ulid',
             'alpha',
@@ -744,7 +745,7 @@ final class ValidationRuleAnalyzer
      *     constant expression, unresolvable docblock)                          → fall back
      *     to the base backing type (`int` or `string`) so we never over-narrow.
      */
-    private static function enumRuleToType(?string $param): Union
+    private static function enumRuleToType(?string $param, ?Codebase $codebase): Union
     {
         if ($param === null || $param === '') {
             return Type::getMixed();
@@ -752,9 +753,7 @@ final class ValidationRuleAnalyzer
 
         $enumFqn = \ltrim($param, '\\');
 
-        try {
-            $codebase = ProjectAnalyzer::getInstance()->getCodebase();
-        } catch (\RuntimeException|\Error) {
+        if (!$codebase instanceof Codebase) {
             return Type::getMixed();
         }
 
@@ -941,7 +940,7 @@ final class ValidationRuleAnalyzer
      * @param array<string, list<string>> $rawRules field => rule segments
      * @return array<string, ResolvedRule>
      */
-    private static function resolveRules(array $rawRules): array
+    private static function resolveRules(array $rawRules, Codebase $codebase): array
     {
         // Separate top-level fields from wildcard paths
         $topLevel = [];
@@ -964,7 +963,7 @@ final class ValidationRuleAnalyzer
                     continue;
                 }
 
-                $wildcardChildren[$parent][$child] = self::resolveRuleSegments($segments);
+                $wildcardChildren[$parent][$child] = self::resolveRuleSegments($segments, $codebase);
 
                 continue;
             }
@@ -972,13 +971,13 @@ final class ValidationRuleAnalyzer
             // 'items.*' pattern (direct wildcard element)
             if (\str_ends_with($field, '.*')) {
                 $parent = \substr($field, 0, -2);
-                $wildcardDirect[$parent] = self::resolveRuleSegments($segments);
+                $wildcardDirect[$parent] = self::resolveRuleSegments($segments, $codebase);
 
                 continue;
             }
 
             // Regular top-level field
-            $topLevel[$field] = self::resolveRuleSegments($segments);
+            $topLevel[$field] = self::resolveRuleSegments($segments, $codebase);
         }
 
         // Build list types from wildcards
@@ -1063,14 +1062,8 @@ final class ValidationRuleAnalyzer
      * @param class-string $formRequestClass
      * @return array<string, list<string>>|null  field => rule segments
      */
-    private static function extractRulesFromClass(string $formRequestClass): ?array
+    private static function extractRulesFromClass(string $formRequestClass, Codebase $codebase): ?array
     {
-        try {
-            $codebase = ProjectAnalyzer::getInstance()->getCodebase();
-        } catch (\RuntimeException|\Error) {
-            return null;
-        }
-
         $currentClass = \strtolower($formRequestClass);
 
         while ($currentClass !== '') {
@@ -1745,7 +1738,7 @@ final class ValidationRuleAnalyzer
      * The FQN is treated as an opaque string — if the class does not exist in
      * the codebase, the storage lookup below fails and we return 0.
      */
-    private static function classRuleRemovedTaints(string $classFqn): int
+    private static function classRuleRemovedTaints(string $classFqn, ?Codebase $codebase): int
     {
         $cacheKey = \strtolower($classFqn);
 
@@ -1763,9 +1756,7 @@ final class ValidationRuleAnalyzer
             return self::$classTaintCache[$cacheKey] = self::FIRST_PARTY_RULE_ESCAPES[$cacheKey];
         }
 
-        try {
-            $codebase = ProjectAnalyzer::getInstance()->getCodebase();
-        } catch (\RuntimeException|\Error) {
+        if (!$codebase instanceof Codebase) {
             return self::$classTaintCache[$cacheKey] = 0;
         }
 

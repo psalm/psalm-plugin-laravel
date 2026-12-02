@@ -102,7 +102,7 @@ final class AppFacadeRegistrationHandler implements AfterClassLikeVisitInterface
             return;
         }
 
-        $event->getCodebase()->scanner->queueClassLikeForScanning($rootClass);
+        $event->getCodebase()->queueClassLikeForScanning($rootClass);
     }
 
     #[\Override]

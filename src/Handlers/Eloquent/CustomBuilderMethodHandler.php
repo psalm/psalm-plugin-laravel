@@ -7,7 +7,6 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use PhpParser\Node\Expr\MethodCall;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\Plugin\EventHandler\Event\MethodExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
@@ -185,11 +184,6 @@ final class CustomBuilderMethodHandler
      */
     public static function getTraitMethodReturnTypeOnBuilder(MethodReturnTypeProviderEvent $event): ?Union
     {
-        $source = $event->getSource();
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
         /** @var class-string<Builder> $builderClass */
         $builderClass = $event->getFqClasslikeName();
         $methodName = $event->getMethodNameLowercase();
@@ -198,7 +192,7 @@ final class CustomBuilderMethodHandler
             return null;
         }
 
-        return new Union([ModelMethodHandler::builderType($builderClass, $modelClass, $source->getCodebase())]);
+        return new Union([ModelMethodHandler::builderType($builderClass, $modelClass, $event->getSource()->getCodebase())]);
     }
 
     /**
@@ -290,14 +284,9 @@ final class CustomBuilderMethodHandler
      */
     public static function getScopeMethodReturnTypeOnBuilder(MethodReturnTypeProviderEvent $event): ?Union
     {
-        $source = $event->getSource();
-        if (!$source instanceof StatementsAnalyzer) {
-            return null;
-        }
-
         /** @var class-string<Builder> $builderClass */
         $builderClass = $event->getFqClasslikeName();
-        $codebase = $source->getCodebase();
+        $codebase = $event->getSource()->getCodebase();
         $methodName = $event->getMethodNameLowercase();
         $modelClass = self::returnModel(
             $event,

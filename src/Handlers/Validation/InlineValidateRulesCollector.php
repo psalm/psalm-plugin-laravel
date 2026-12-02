@@ -527,7 +527,7 @@ final class InlineValidateRulesCollector implements
         // array_slice at index 0 returns the list verbatim for `validate` and
         // trims the bag-name arg for `validateWithBag`.
         $rulesArgs = \array_values(\array_slice($expr->getArgs(), $rulesArgIndex));
-        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs($rulesArgs);
+        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs($rulesArgs, $event->getCodebase());
 
         if ($rules === null) {
             return null;
@@ -758,8 +758,6 @@ final class InlineValidateRulesCollector implements
      * or extends `Illuminate\Http\Request` (covers FormRequest subclasses
      * too — they carry their own `rules()` method but may additionally
      * have an inline `$this->validate([...])` call).
-     *
-     * @psalm-capabilities read-props
      */
     private static function callerIsRequest(MethodCall $expr, StatementsSource $source, Codebase $codebase): bool
     {

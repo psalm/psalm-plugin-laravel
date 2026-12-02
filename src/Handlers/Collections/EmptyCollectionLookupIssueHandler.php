@@ -9,7 +9,6 @@ use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 use Psalm\Internal\Type\TemplateInferredTypeReplacer;
 use Psalm\Internal\Type\TemplateResult;
-use Psalm\Internal\TypeVisitor\TemplateTypeCollector;
 use Psalm\Issue\ArgumentIssue;
 use Psalm\Issue\ArgumentTypeCoercion;
 use Psalm\Issue\InvalidArgument;
@@ -196,7 +195,7 @@ final class EmptyCollectionLookupIssueHandler implements BeforeAddIssueInterface
 
             $valid = TemplateInferredTypeReplacer::replace($declared, new TemplateResult([], $upperBounds), $codebase);
 
-            if (UnionTypeComparator::isContainedBy($codebase, $provided, $valid)) {
+            if ($codebase->isTypeContainedByType($provided, $valid)) {
                 return true;
             }
         }
@@ -228,10 +227,7 @@ final class EmptyCollectionLookupIssueHandler implements BeforeAddIssueInterface
             }
 
             $rest = new Union(\array_values($others));
-            $collector = new TemplateTypeCollector();
-            $collector->traverse($rest);
-
-            foreach ($collector->getTemplateTypes() as $nested) {
+            foreach ($rest->getTemplateTypes() as $nested) {
                 if ($nested->param_name === $atomic->param_name && $nested->defining_class === $atomic->defining_class) {
                     // Also nested somewhere: `never` stays visible.
                     continue 2;

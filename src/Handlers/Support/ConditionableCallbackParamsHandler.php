@@ -18,13 +18,13 @@ use Psalm\Internal\Analyzer\Statements\ExpressionAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\AssertionReconciler;
-use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\BeforeExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\BeforeExpressionAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
+use Psalm\StatementsSource;
 use Psalm\Storage\Assertion;
 use Psalm\Storage\Assertion\Falsy;
 use Psalm\Storage\Assertion\Truthy;
@@ -211,10 +211,13 @@ final class ConditionableCallbackParamsHandler implements
         }
 
         $source = $event->getStatementsSource();
+        // The concrete analyzer is only for the internal ExpressionAnalyzer / AssertionReconciler re-entry;
+        // every other read goes through the StatementsSource interface.
+        $analyzer = $source instanceof StatementsAnalyzer ? $source : null;
         $context = $event->getContext();
         // A stash miss (static or forwarded call) leaves no receiver node to read.
         $call = (self::$calls[$args[0]] ?? null)?->get();
-        if (!$source instanceof StatementsAnalyzer || !$context instanceof Context || $call === null) {
+        if (!$source instanceof StatementsSource || !$analyzer instanceof StatementsAnalyzer || !$context instanceof Context || $call === null) {
             return null;
         }
 
@@ -223,13 +226,13 @@ final class ConditionableCallbackParamsHandler implements
             return null;
         }
 
-        $value = self::valueType($source, $context, $valueArg);
+        $value = self::valueType($source, $analyzer, $context, $valueArg);
         if (!$value instanceof Union) {
             return null;
         }
 
-        $truthy = self::reconcile(new Truthy(), $value, $source);
-        $falsy = self::reconcile(new Falsy(), $value, $source);
+        $truthy = self::reconcile(new Truthy(), $value, $analyzer);
+        $falsy = self::reconcile(new Falsy(), $value, $analyzer);
         $slotValues = $method === 'when'
             ? ['callback' => $truthy, 'default' => $falsy]
             : ['callback' => $falsy, 'default' => $truthy];
@@ -277,7 +280,7 @@ final class ConditionableCallbackParamsHandler implements
      * no subclass, and Psalm reads the expected param as the plain host, so `&static` is dropped.
      */
     private static function receiver(
-        StatementsAnalyzer $source,
+        StatementsSource $source,
         MethodCall|NullsafeMethodCall $call,
         string $dispatchedClass,
     ): ?TNamedObject {
@@ -322,8 +325,12 @@ final class ConditionableCallbackParamsHandler implements
      * declines. The pre-analysis restores the file's type-coverage counters afterwards: Psalm
      * analyzes the arg again, and counts every sub-expression each time (issues dedupe, counts don't).
      */
-    private static function valueType(StatementsAnalyzer $source, Context $context, ?Arg $arg): ?Union
-    {
+    private static function valueType(
+        StatementsSource $source,
+        StatementsAnalyzer $statementsAnalyzer,
+        Context $context,
+        ?Arg $arg,
+    ): ?Union {
         if (!$arg instanceof Arg) {
             return Type::getNull();
         }
@@ -339,7 +346,7 @@ final class ConditionableCallbackParamsHandler implements
             $counts = $analyzer->getMixedCountsForFile($filePath);
 
             try {
-                ExpressionAnalyzer::analyze($source, $arg->value, $probe);
+                ExpressionAnalyzer::analyze($statementsAnalyzer, $arg->value, $probe);
             } finally {
                 $analyzer->setMixedCountsForFile($filePath, $counts);
             }
@@ -405,7 +412,7 @@ final class ConditionableCallbackParamsHandler implements
      * check of the default (`$v = null` then `if ($v === null)`).
      */
     private static function callbackType(
-        StatementsAnalyzer $source,
+        StatementsSource $source,
         Codebase $codebase,
         TNamedObject $receiver,
         Union $value,
@@ -426,7 +433,7 @@ final class ConditionableCallbackParamsHandler implements
 
             $declaredType = $declared[$offset] ?? null;
             $keep = $declaredType instanceof Union
-                && ($name === 'instance' || UnionTypeComparator::isContainedBy($codebase, $computed, $declaredType));
+                && ($name === 'instance' || $codebase->isTypeContainedByType($computed, $declaredType));
             $type = $keep ? $declaredType : $computed;
 
             $params[] = new FunctionLikeParameter($name, false, $type, $type, is_optional: false);
@@ -445,7 +452,7 @@ final class ConditionableCallbackParamsHandler implements
      * @return array<int, Union>|null
      */
     private static function declaredParamTypes(
-        StatementsAnalyzer $source,
+        StatementsSource $source,
         Codebase $codebase,
         Closure|ArrowFunction $literal,
     ): ?array {
@@ -468,7 +475,7 @@ final class ConditionableCallbackParamsHandler implements
 
     /** @return array<int, Union>|null */
     private static function readDeclaredParamTypes(
-        StatementsAnalyzer $source,
+        StatementsSource $source,
         Codebase $codebase,
         Closure|ArrowFunction $literal,
     ): ?array {

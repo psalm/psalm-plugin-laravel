@@ -12,7 +12,6 @@ use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\Issue\UndefinedMagicMethod;
 use Psalm\IssueBuffer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
@@ -184,7 +183,7 @@ final class UndefinedBuilderMethodHandler implements AfterExpressionAnalysisInte
         // case-insensitively, so the lowercased name is correct. is_used: false keeps this an
         // existence probe, not a usage mark, so unused-code analysis is unaffected.
         foreach ([Builder::class, QueryBuilder::class] as $class) {
-            if ($codebase->methodExists(new MethodIdentifier($class, $methodNameLc), is_used: false)) {
+            if ($codebase->methodExists($class . '::' . $methodNameLc, is_used: false)) {
                 return true;
             }
         }

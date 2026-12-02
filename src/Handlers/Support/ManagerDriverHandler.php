@@ -9,15 +9,14 @@ use Illuminate\Support\Str;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\Call\ClassTemplateParamCollector;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TemplateInferredTypeReplacer;
 use Psalm\Internal\Type\TemplateResult;
 use Psalm\Internal\Type\TypeExpander;
-use Psalm\Internal\TypeVisitor\TemplateTypeCollector;
 use Psalm\LaravelPlugin\Internal\Arg;
 use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
@@ -113,7 +112,7 @@ final class ManagerDriverHandler implements MethodReturnTypeProviderInterface
             // method_exists() finds it at runtime and Manager forwards it through __call().
             foreach (\array_keys($storage->parent_classes) as $parent) {
                 foreach ($codebase->classlike_storage_provider->get($parent)->declaring_method_ids as $name => $id) {
-                    if (self::isCreatorName($name) && $codebase->methods->getStorage($id)->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
+                    if (self::isCreatorName($name) && $codebase->methods->getStorage($id)->visibility === Visibility::PRIVATE) {
                         return null;
                     }
                 }
@@ -169,7 +168,7 @@ final class ManagerDriverHandler implements MethodReturnTypeProviderInterface
 
         // Manager::createDriver() calls `$this->$method()` from Manager's scope: a private
         // creator on a subclass/trait is unreachable there, so PHP routes it to __call().
-        if ($creatorStorage->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
+        if ($creatorStorage->visibility === Visibility::PRIVATE) {
             return null;
         }
 
@@ -203,10 +202,7 @@ final class ManagerDriverHandler implements MethodReturnTypeProviderInterface
             $expanded = TemplateInferredTypeReplacer::replace($expanded, new TemplateResult([], $templateParams), $codebase);
         }
 
-        $templates = new TemplateTypeCollector();
-        $templates->traverse($expanded);
-
-        return $templates->getTemplateTypes() === [] ? $expanded : null;
+        return $expanded->getTemplateTypes() === [] ? $expanded : null;
     }
 
     /** @psalm-pure */

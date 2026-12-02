@@ -6,9 +6,9 @@ namespace Psalm\LaravelPlugin\Handlers\Application;
 
 use Illuminate\Contracts\Container\Container;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Storage\ClassLikeStorage;
@@ -145,7 +145,7 @@ final class ContractMethodBridgeHandler implements AfterCodebasePopulatedInterfa
             // Public surface only: bridging a protected/private method turns a clear
             // UndefinedInterfaceMethod into a misleading InaccessibleMethod.
             $methodStorage = self::getMethodStorage($codebase, $concreteMethodId);
-            if (!$methodStorage instanceof \Psalm\Storage\MethodStorage || $methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+            if (!$methodStorage instanceof \Psalm\Storage\MethodStorage || $methodStorage->visibility !== Visibility::PUBLIC) {
                 continue;
             }
 

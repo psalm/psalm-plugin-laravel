@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Validation;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Psalm\Internal\Analyzer\ProjectAnalyzer;
+use Psalm\Codebase;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\PropertyExistenceProviderEvent;
@@ -50,10 +50,17 @@ final class FormRequestPropertyHandler implements AfterCodebasePopulatedInterfac
      */
     private static array $cache = [];
 
+    /**
+     * The codebase of the latest {@see afterCodebasePopulated}. The property providers get a nullable
+     * source and no codebase, so it is kept from the event that registered them.
+     */
+    private static ?Codebase $codebase = null;
+
     public static function reset(): void
     {
         self::$formRequestClasses = [];
         self::$cache = [];
+        self::$codebase = null;
     }
 
     /**
@@ -70,6 +77,8 @@ final class FormRequestPropertyHandler implements AfterCodebasePopulatedInterfac
         self::$cache = [];
 
         $codebase = $event->getCodebase();
+        self::$codebase = $codebase;
+
         $formRequestFqcn = \strtolower(FormRequest::class);
 
         foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
@@ -164,14 +173,20 @@ final class FormRequestPropertyHandler implements AfterCodebasePopulatedInterfac
 
     private static function doResolve(string $fqClasslikeName, string $propertyName): ?ResolvedRule
     {
+        $codebase = self::$codebase;
+
+        if (!$codebase instanceof Codebase) {
+            return null;
+        }
+
         // null (storage unavailable) or true (declared) → refuse to narrow,
         // rather than risk shadowing a real declaration.
-        if (self::hasDeclaredProperty($fqClasslikeName, $propertyName) !== false) {
+        if (self::hasDeclaredProperty($codebase, $fqClasslikeName, $propertyName) !== false) {
             return null;
         }
 
         /** @var class-string $fqClasslikeName — guaranteed by the discovery gating */
-        $rules = ValidationRuleAnalyzer::getRulesForFormRequest($fqClasslikeName);
+        $rules = ValidationRuleAnalyzer::getRulesForFormRequest($fqClasslikeName, $codebase);
         $rule = $rules[$propertyName] ?? null;
 
         return $rule instanceof ResolvedRule && $rule->guaranteesPresence() ? $rule : null;
@@ -188,14 +203,8 @@ final class FormRequestPropertyHandler implements AfterCodebasePopulatedInterfac
      *
      * @psalm-mutation-free
      */
-    private static function hasDeclaredProperty(string $fqClasslikeName, string $propertyName): ?bool
+    private static function hasDeclaredProperty(Codebase $codebase, string $fqClasslikeName, string $propertyName): ?bool
     {
-        try {
-            $codebase = ProjectAnalyzer::getInstance()->getCodebase();
-        } catch (\RuntimeException|\Error) {
-            return null;
-        }
-
         try {
             $classStorage = $codebase->classlike_storage_provider->get($fqClasslikeName);
         } catch (\InvalidArgumentException) {

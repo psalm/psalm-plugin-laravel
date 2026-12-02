@@ -196,7 +196,7 @@ final class ReturnTypeResolver
 
         $returnType = $methodStorage->return_type;
 
-        return $returnType instanceof Union && $returnType->isSingle() && self::returnTypeIndicatesSelf($returnType, $forwarded);
+        return $returnType instanceof Union && $returnType->isSingleAtomic() && self::returnTypeIndicatesSelf($returnType, $forwarded);
     }
 
     /**

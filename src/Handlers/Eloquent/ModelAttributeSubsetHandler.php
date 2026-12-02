@@ -7,7 +7,6 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Concerns\HasAttributes;
 use PhpParser\Node\Arg;
 use Psalm\Codebase;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\NodeTypeProvider;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Type;
@@ -73,14 +72,15 @@ final class ModelAttributeSubsetHandler
      * True when `$modelClass::only()` resolves to Laravel's `HasAttributes::only()`
      * (i.e., no override on the concrete class or an intervening trait).
      *
-     * @psalm-mutation-free
+     * @psalm-pure
      */
     private static function isLaravelOnly(Codebase $codebase, string $modelClass): bool
     {
-        $declaring = $codebase->methods->getDeclaringMethodId(new MethodIdentifier($modelClass, 'only'));
+        $declaring = $codebase->getDeclaringMethodId($modelClass . '::only');
 
-        return $declaring instanceof \Psalm\Internal\MethodIdentifier
-            && \strtolower($declaring->fq_class_name) === \strtolower(HasAttributes::class);
+        // The id is "Fqcn::method" with the method part lowercased.
+        return $declaring !== null
+            && \str_starts_with(\strtolower($declaring), \strtolower(HasAttributes::class) . '::');
     }
 
     /**

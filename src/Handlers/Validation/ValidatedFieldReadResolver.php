@@ -13,7 +13,6 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Scalar\Float_;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
-use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TNamedObject;
@@ -139,7 +138,7 @@ final class ValidatedFieldReadResolver
         $accessorClass = $formRequest ?? ($method !== 'validated' ? $validatedInput : null);
 
         if ($accessorClass !== null) {
-            $removed |= self::ruleEscape(ValidationRuleAnalyzer::getRulesForFormRequest($accessorClass), $key);
+            $removed |= self::ruleEscape(ValidationRuleAnalyzer::getRulesForFormRequest($accessorClass, $event->getCodebase()), $key);
         }
 
         return $removed | self::ruleEscape(self::lookupInlineValidateRules($event, $expr), $key);
@@ -175,13 +174,7 @@ final class ValidatedFieldReadResolver
             return null;
         }
 
-        $analyzer = $event->getStatementsSource();
-
-        if (!$analyzer instanceof StatementsAnalyzer) {
-            return null;
-        }
-
-        $type = $analyzer->node_data->getType($args[0]->value);
+        $type = $event->getStatementsSource()->getNodeTypeProvider()->getType($args[0]->value);
 
         if (!$type instanceof Union || !$type->isSingleStringLiteral()) {
             return null;
@@ -233,13 +226,7 @@ final class ValidatedFieldReadResolver
             return null;
         }
 
-        $statementsAnalyzer = $event->getStatementsSource();
-
-        if (!$statementsAnalyzer instanceof StatementsAnalyzer) {
-            return null;
-        }
-
-        $callerType = $statementsAnalyzer->node_data->getType($expr->var);
+        $callerType = $event->getStatementsSource()->getNodeTypeProvider()->getType($expr->var);
 
         if (!$callerType instanceof Union) {
             return null;
@@ -336,8 +323,6 @@ final class ValidatedFieldReadResolver
      * when `safe()` returns `ValidatedInput<static>`.
      *
      * @return class-string|null
-     *
-     * @psalm-capabilities read-props
      */
     private static function extractFormRequestFromValidatedInput(AddRemoveTaintsEvent $event): ?string
     {
@@ -347,13 +332,7 @@ final class ValidatedFieldReadResolver
             return null;
         }
 
-        $statementsAnalyzer = $event->getStatementsSource();
-
-        if (!$statementsAnalyzer instanceof StatementsAnalyzer) {
-            return null;
-        }
-
-        $callerType = $statementsAnalyzer->node_data->getType($expr->var);
+        $callerType = $event->getStatementsSource()->getNodeTypeProvider()->getType($expr->var);
 
         if (!$callerType instanceof Union) {
             return null;
@@ -405,8 +384,6 @@ final class ValidatedFieldReadResolver
      * @param class-string $baseClass
      *
      * @return class-string|null
-     *
-     * @psalm-capabilities read-props
      */
     private static function resolveCallerClass(AddRemoveTaintsEvent $event, string $baseClass): ?string
     {

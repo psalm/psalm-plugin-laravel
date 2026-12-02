@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent\Support;
 
 use Illuminate\Database\Eloquent\Attributes\Scope;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
+use Psalm\LaravelPlugin\Internal\Visibility;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\MethodStorage;
 
@@ -94,7 +94,7 @@ final class EloquentModelMethods
      */
     public static function hasScopeAttribute(MethodStorage $methodStorage): bool
     {
-        if ($methodStorage->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
+        if ($methodStorage->visibility === Visibility::PRIVATE) {
             return false;
         }
 
