@@ -102,9 +102,9 @@ final class ComponentTagCollector
         }
 
         return [
-            \array_map(static fn(int|string $key): string => \strval($key), \array_keys($classes)),
-            \array_map(static fn(int|string $key): string => \strval($key), \array_keys($slots)),
-            \array_map(static fn(int|string $key): string => \strval($key), \array_keys($views)),
+            \array_map(\strval(...), \array_keys($classes)),
+            \array_map(\strval(...), \array_keys($slots)),
+            \array_map(\strval(...), \array_keys($views)),
         ];
     }
 

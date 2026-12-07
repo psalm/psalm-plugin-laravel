@@ -61,9 +61,9 @@ Use it only when restructuring is impossible, and take the coverage hit delibera
 
 Restructure the code instead. Plugin self-analysis has no baseline file, and none may be introduced (the only baseline in the repo is the Application-fixture snapshot).
 
-## 5. Named callables in `array_map` count one mixed
+## 5. String and array callables in `array_map` count one mixed
 
-`array_map('strval', $keys)`, `array_map([self::class, 'fmt'], $keys)` and, since Psalm 7.25, a first-class callable of a builtin (`array_map(strval(...), $keys)`, [vimeo/psalm#16158](https://github.com/vimeo/psalm/issues/16158)) each count 1 mixed and report no issue. `ArrayMapReturnTypeProvider` analyzes a synthetic call on an array fetch whose offset is mixed, and suppresses `MixedArrayOffset` but not the counter. Use a typed closure (`array_map(static fn(int|string $key): string => (string) $key, $keys)`), which counts nothing. <!-- @todo-by https://github.com/vimeo/psalm/issues/16158 allow first-class callables of builtins again once fixed -->
+`array_map('strval', $keys)` and `array_map([self::class, 'fmt'], $keys)` each count 1 mixed and report no issue. `ArrayMapReturnTypeProvider` analyzes a synthetic call on an array fetch whose offset is mixed, and suppresses `MixedArrayOffset` but not the counter. Use a typed closure (`array_map(static fn(int|string $key): string => (string) $key, $keys)`) or a first-class callable (`array_map(strval(...), $keys)`), which count nothing.
 
 Worked example: the shared view names in `src/Blade/BladeBootstrapper.php` (#1854).
 
