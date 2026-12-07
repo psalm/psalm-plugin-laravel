@@ -76,6 +76,16 @@ abstract class Model implements ArrayAccess, Arrayable, CanBeEscapedWhenCastToSt
     public static function with($relations) {}
 
     /**
+     * A name that is not an attribute calls the model method of that name, like a relation name.
+     *
+     * @param  string  $key
+     * @return mixed
+     *
+     * @psalm-taint-sink callable $key
+     */
+    public function __get($key) {}
+
+    /**
      * The `<static>` template argument MUST stay literal. Replacing it with `<self>` or any
      * concrete class collapses the `&static` intersection that `: static`-returning callers
      * depend on, and `ModelMethodHandler::getMethodReturnType` deliberately defers to this

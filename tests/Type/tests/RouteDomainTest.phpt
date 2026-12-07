@@ -17,7 +17,7 @@ enum RouteDomainEnum: string
 function reported_chain(Route $route): void
 {
     $_named = $route->domain('api.example.com')->name('x');
-    /** @psalm-check-type-exact $_named = Route&static */
+    /** @psalm-check-type-exact $_named = Route */
 }
 
 function getter_and_setter(Route $route): void
@@ -29,22 +29,22 @@ function getter_and_setter(Route $route): void
     /** @psalm-check-type-exact $_explicit_null = string|null */
 
     $_set = $route->domain('api.example.com');
-    /** @psalm-check-type-exact $_set = Route&static */
+    /** @psalm-check-type-exact $_set = Route */
 }
 
 function backed_enum_argument(Route $route): void
 {
     $_set = $route->domain(RouteDomainEnum::Api);
-    /** @psalm-check-type-exact $_set = Route&static */
+    /** @psalm-check-type-exact $_set = Route */
 
     $_chained = $route->domain(RouteDomainEnum::Api)->name('x');
-    /** @psalm-check-type-exact $_chained = Route&static */
+    /** @psalm-check-type-exact $_chained = Route */
 }
 
 function nullable_variable_argument(Route $route, ?string $domain): void
 {
     $_result = $route->domain($domain);
-    /** @psalm-check-type-exact $_result = Illuminate\Routing\Route&static|null|string */
+    /** @psalm-check-type-exact $_result = Illuminate\Routing\Route|null|string */
 }
 
 /** A first-class callable binds `TDomain` per call, so each call picks its own branch. */
@@ -53,7 +53,7 @@ function first_class_callable(Route $route): void
     $fn = $route->domain(...);
 
     $_set = $fn('api.example.com');
-    /** @psalm-check-type-exact $_set = Route&static */
+    /** @psalm-check-type-exact $_set = Route */
 
     $_get = $fn();
     /** @psalm-check-type-exact $_get = string|null */
@@ -73,6 +73,17 @@ function subclass_native_return(RouteDomainChildRoute $child): void
 {
     $_result = $child->domain('x');
     /** @psalm-check-type-exact $_result = string */
+}
+
+/**
+ * A possibly-empty unpack may call the getter (`$args = []`) or the setter, so both branches are kept.
+ *
+ * @param list<string> $args
+ */
+function domain_possibly_empty_unpack(Route $route, array $args): void
+{
+    $_result = $route->domain(...$args);
+    /** @psalm-check-type-exact $_result = Route|null|string */
 }
 ?>
 --EXPECTF--

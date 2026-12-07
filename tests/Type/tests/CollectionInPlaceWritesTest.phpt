@@ -22,7 +22,7 @@ function consume(mixed $_value): void {}
 function prepend_widens_accumulator(Collection $dogs): void
 {
     $dogs->prepend(new Cat());
-    /** @psalm-check-type-exact $dogs = Collection<int, Cat|Dog>&static */
+    /** @psalm-check-type-exact $dogs = Collection<int, Cat|Dog> */
     consume($dogs);
 }
 
@@ -30,7 +30,7 @@ function prepend_widens_accumulator(Collection $dogs): void
 function prepend_with_key_widens_key_and_value(Collection $ints, string $label, string $value): void
 {
     $ints->prepend($value, $label);
-    /** @psalm-check-type-exact $ints = Collection<string, int|string>&static */
+    /** @psalm-check-type-exact $ints = Collection<string, int|string> */
     consume($ints);
 }
 
@@ -38,7 +38,7 @@ function prepend_with_key_widens_key_and_value(Collection $ints, string $label, 
 function unshift_widens_accumulator(Collection $dogs): void
 {
     $dogs->unshift(new Cat());
-    /** @psalm-check-type-exact $dogs = Collection<int, Cat|Dog>&static */
+    /** @psalm-check-type-exact $dogs = Collection<int, Cat|Dog> */
     consume($dogs);
 }
 
@@ -46,7 +46,7 @@ function unshift_widens_accumulator(Collection $dogs): void
 function add_widens_accumulator(Collection $dogs): void
 {
     $dogs->add(new Cat());
-    /** @psalm-check-type-exact $dogs = Collection<int, Cat|Dog>&static */
+    /** @psalm-check-type-exact $dogs = Collection<int, Cat|Dog> */
     consume($dogs);
 }
 
@@ -54,8 +54,8 @@ function add_widens_accumulator(Collection $dogs): void
 function splice_widens_receiver_but_returns_removed_slice(Collection $dogs): void
 {
     $removed = $dogs->splice(0, 1, [new Cat()]);
-    /** @psalm-check-type-exact $removed = Collection<int, Dog>&static */
-    /** @psalm-check-type-exact $dogs = Collection<int, Cat|Dog>&static */
+    /** @psalm-check-type-exact $removed = Collection<int, Dog> */
+    /** @psalm-check-type-exact $dogs = Collection<int, Cat|Dog> */
     consume($removed);
     consume($dogs);
 }
@@ -65,7 +65,7 @@ function get_or_put_widens_key_and_value(Collection $ints, int $id, float $defau
 {
     $value = $ints->getOrPut($id, $default);
     /** @psalm-check-type-exact $value = float|int */
-    /** @psalm-check-type-exact $ints = Collection<int|string, float|int>&static */
+    /** @psalm-check-type-exact $ints = Collection<int|string, float|int> */
     consume($value);
     consume($ints);
 }
@@ -74,7 +74,7 @@ function get_or_put_widens_key_and_value(Collection $ints, int $id, float $defau
 function get_or_put_string_key_keeps_key_type(Collection $ints, string $key): void
 {
     $ints->getOrPut($key, 1);
-    /** @psalm-check-type-exact $ints = Collection<string, int>&static */
+    /** @psalm-check-type-exact $ints = Collection<string, int> */
     consume($ints);
 }
 
@@ -82,7 +82,7 @@ function get_or_put_string_key_keeps_key_type(Collection $ints, string $key): vo
 function get_or_put_accepts_nullable_key(Collection $ints, ?string $key): void
 {
     $ints->getOrPut($key, 1);
-    /** @psalm-check-type-exact $ints = Collection<array-key, int>&static */
+    /** @psalm-check-type-exact $ints = Collection<array-key, int> */
     consume($ints);
 }
 
@@ -90,7 +90,7 @@ function get_or_put_accepts_nullable_key(Collection $ints, ?string $key): void
 function prepend_omitted_key_adds_int_key(Collection $ints): void
 {
     $ints->prepend(1);
-    /** @psalm-check-type-exact $ints = Collection<int|string, int>&static */
+    /** @psalm-check-type-exact $ints = Collection<int|string, int> */
     consume($ints);
 }
 
@@ -98,7 +98,7 @@ function prepend_omitted_key_adds_int_key(Collection $ints): void
 function prepend_explicit_null_key_adds_empty_string_key(Collection $ints): void
 {
     $ints->prepend(1, null);
-    /** @psalm-check-type-exact $ints = Collection<string, int>&static */
+    /** @psalm-check-type-exact $ints = Collection<string, int> */
     consume($ints);
 }
 
@@ -106,7 +106,7 @@ function prepend_explicit_null_key_adds_empty_string_key(Collection $ints): void
 function prepend_explicit_null_key_on_int_keys(Collection $names, string $name): void
 {
     $names->prepend($name, null);
-    /** @psalm-check-type-exact $names = Collection<''|int, string>&static */
+    /** @psalm-check-type-exact $names = Collection<''|int, string> */
     consume($names);
 }
 
@@ -114,14 +114,14 @@ function prepend_explicit_null_key_on_int_keys(Collection $names, string $name):
 function prepend_nullable_int_key_may_add_empty_string_key(Collection $names, string $name, ?int $key): void
 {
     $names->prepend($name, $key);
-    /** @psalm-check-type-exact $names = Collection<''|int, string>&static */
+    /** @psalm-check-type-exact $names = Collection<''|int, string> */
     consume($names);
 }
 
 function fluent_chain_widens(string $name, int $count): void
 {
     $chain = collect()->add($name)->prepend($count);
-    /** @psalm-check-type-exact $chain = Collection<int, int|string>&static */
+    /** @psalm-check-type-exact $chain = Collection<int, int|string> */
     consume($chain);
 }
 
@@ -133,7 +133,7 @@ function get_or_put_closure_default_keeps_receiver(Collection $ints): void
 {
     $value = $ints->getOrPut('k', static fn (): int => 1);
     /** @psalm-check-type-exact $value = int */
-    /** @psalm-check-type-exact $ints = Collection<string, int>&static */
+    /** @psalm-check-type-exact $ints = Collection<string, int> */
     consume($value);
     accepts_string_int_collection($ints);
 }
@@ -143,7 +143,7 @@ function get_or_put_untyped_closure_binds_closure_return(Collection $ints): void
 {
     $value = $ints->getOrPut('k', fn () => 1);
     /** @psalm-check-type-exact $value = int */
-    /** @psalm-check-type-exact $ints = Collection<string, int>&static */
+    /** @psalm-check-type-exact $ints = Collection<string, int> */
     consume($value);
     accepts_string_int_collection($ints);
 }
@@ -153,7 +153,7 @@ function get_or_put_closure_default_widens_by_closure_return(Collection $ints, s
 {
     $value = $ints->getOrPut('k', static fn (): string => $label);
     /** @psalm-check-type-exact $value = int|string */
-    /** @psalm-check-type-exact $ints = Collection<string, int|string>&static */
+    /** @psalm-check-type-exact $ints = Collection<string, int|string> */
     consume($value);
     consume($ints);
 }
@@ -191,7 +191,7 @@ function get_or_put_iterable_value_stays_precise(Collection $lists, iterable $fa
 {
     $value = $lists->getOrPut('k', $fallback);
     /** @psalm-check-type-exact $value = iterable<int, int> */
-    /** @psalm-check-type-exact $lists = Collection<string, iterable<int, int>>&static */
+    /** @psalm-check-type-exact $lists = Collection<string, iterable<int, int>> */
     consume($value);
     consume($lists);
 }
@@ -201,7 +201,7 @@ function get_or_put_interface_value_stays_precise(Collection $items, Countable $
 {
     $value = $items->getOrPut('k', $fallback);
     /** @psalm-check-type-exact $value = Countable */
-    /** @psalm-check-type-exact $items = Collection<string, Countable>&static */
+    /** @psalm-check-type-exact $items = Collection<string, Countable> */
     consume($value);
     consume($items);
 }

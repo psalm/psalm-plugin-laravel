@@ -88,13 +88,13 @@ function unrelated_model_is_still_rejected(LengthAwarePaginator $paginator): voi
 function through_with_typed_closure(LengthAwarePaginator $lengthAware, Paginator $simple, CursorPaginator $cursor): void
 {
     $_lengthAware = $lengthAware->through(fn (MechanicSpecialization $s): int => \strlen($s->getTable()));
-    /** @psalm-check-type-exact $_lengthAware = LengthAwarePaginator<int, int<0, max>>&static */
+    /** @psalm-check-type-exact $_lengthAware = LengthAwarePaginator<int, int<0, max>> */
 
     $_simple = $simple->through(fn (MechanicSpecialization $s): int => \strlen($s->getTable()));
-    /** @psalm-check-type-exact $_simple = Paginator<int, int<0, max>>&static */
+    /** @psalm-check-type-exact $_simple = Paginator<int, int<0, max>> */
 
     $_cursor = $cursor->through(fn (MechanicSpecialization $s): int => \strlen($s->getTable()));
-    /** @psalm-check-type-exact $_cursor = CursorPaginator<int, int<0, max>>&static */
+    /** @psalm-check-type-exact $_cursor = CursorPaginator<int, int<0, max>> */
 }
 --EXPECTF--
 InvalidArgument on line %d: Argument 1 of length_aware_takes_specialization expects Illuminate\Pagination\LengthAwarePaginator<int, App\Models\MechanicSpecialization>, but Illuminate\Pagination\LengthAwarePaginator<int, App\Models\Mechanic> provided

@@ -42,7 +42,7 @@ function remapped_template_subclass_defers(Issue1884Reversed $c): void
 function callback_or_array_union_defers(Collection $c, callable|array $by): void
 {
     $_grouped = $c->groupBy($by);
-    /** @psalm-check-type-exact $_grouped = Collection<array-key, Collection<int, mixed>&static>&static */
+    /** @psalm-check-type-exact $_grouped = Collection<array-key, Collection<int, mixed>> */
 }
 
 /** @param Collection<int, Customer> $c */
@@ -77,10 +77,10 @@ function mixed_key_by_key_resolves_to_array_key(Collection $c): void
 function typed_callback_keeps_its_key_type(Collection $c): void
 {
     $_grouped = $c->groupBy(fn (Customer $r): string => $r->getTable());
-    /** @psalm-check-type-exact $_grouped = Collection<string, Collection<int, Customer>&static>&static */
+    /** @psalm-check-type-exact $_grouped = Collection<string, Collection<int, Customer>> */
 
     $_keyed = $c->keyBy(fn (Customer $r): string => $r->getTable());
-    /** @psalm-check-type-exact $_keyed = Collection<string, Customer>&static */
+    /** @psalm-check-type-exact $_keyed = Collection<string, Customer> */
 }
 
 function fixed_template_subclass_defers(Issue1884FixedCollection $c): void
@@ -121,7 +121,7 @@ function receiver_union_and_chained_static_still_answer($c): void
 function chained_static_receiver_still_answers(Collection $c): void
 {
     $_chained = $c->map(fn (Customer $r) => $r)->keyBy(fn ($r) => $r->unknown_prop ?? 'unknown');
-    /** @psalm-check-type-exact $_chained = Collection<array-key, Customer>&static */
+    /** @psalm-check-type-exact $_chained = Collection<array-key, Customer> */
 }
 ?>
 --EXPECTF--

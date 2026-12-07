@@ -16,21 +16,21 @@ function length_aware_through_inline(LengthAwarePaginator $paginator): LengthAwa
 function length_aware_through_remaps_value(LengthAwarePaginator $paginator): void
 {
     $_mapped = $paginator->through(fn (string $value): array => [$value, (int) $value]);
-    /** @psalm-check-type-exact $_mapped = LengthAwarePaginator<int, list{string, int}>&static */
+    /** @psalm-check-type-exact $_mapped = LengthAwarePaginator<int, list{string, int}> */
 }
 
 /** @param Paginator<int, string> $paginator */
 function paginator_through_remaps_value(Paginator $paginator): void
 {
     $_mapped = $paginator->through(fn (string $value): int => (int) $value);
-    /** @psalm-check-type-exact $_mapped = Paginator<int, int>&static */
+    /** @psalm-check-type-exact $_mapped = Paginator<int, int> */
 }
 
 /** @param CursorPaginator<int, string> $paginator */
 function cursor_through_remaps_value(CursorPaginator $paginator): void
 {
     $_mapped = $paginator->through(fn (string $value): int => (int) $value);
-    /** @psalm-check-type-exact $_mapped = CursorPaginator<int, int>&static */
+    /** @psalm-check-type-exact $_mapped = CursorPaginator<int, int> */
 }
 
 /** @param LengthAwarePaginator<int, string> $paginator */

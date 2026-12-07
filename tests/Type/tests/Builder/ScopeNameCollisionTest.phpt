@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
  *      scope is unreachable dead code. The producer skips these names (it tests PHP's runtime
  *      method_exists on the real class), so Psalm uses the real method's return type:
  *        - find() returns TModel|null  -> CollidingScopeModel|null (the real signature; #1039).
- *        - latest() returns $this      -> Builder<M>&static.
+ *        - latest() returns $this      -> Builder<M>.
  *
  *   B. Names a scope may legitimately shadow via __call (count is passthru-only on
  *      Eloquent\Builder; whereActive is a dynamic where): __call DOES fire and hasNamedScope
@@ -69,12 +69,12 @@ function test_count_passthru_aggregate_is_shadowed_by_scope(): void
 
 /**
  * latest() is a real Eloquent\Builder method (@return $this), so the producer skips the like-named
- * scope and Psalm uses the real signature: Builder<M>&static. The dead scope never participates.
+ * scope and Psalm uses the real signature: Builder<M>. The dead scope never participates.
  */
 function test_latest_real_eloquent_method_returns_builder(): void
 {
     $_result = CollidingScopeModel::query()->latest('created_at');
-    /** @psalm-check-type-exact $_result = Builder<CollidingScopeModel>&static */
+    /** @psalm-check-type-exact $_result = Builder<CollidingScopeModel> */
 }
 
 /**

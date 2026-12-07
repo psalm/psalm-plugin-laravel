@@ -58,7 +58,7 @@ function narrowing(Collection $collection, Collection $union, ?Collection $nulla
     /** @psalm-check-type-exact $_notNull = Collection<*, Customer> */
 
     $_lateStatic = $collection->reverse()->whereNotNull();
-    /** @psalm-check-type-exact $_lateStatic = Collection<*, Customer>&static */
+    /** @psalm-check-type-exact $_lateStatic = Collection<*, Customer> */
 
     // The provider answers per atomic: the `*` branch is found by its own arguments, not as the first of its class.
     $_union = $union->whereNotNull();

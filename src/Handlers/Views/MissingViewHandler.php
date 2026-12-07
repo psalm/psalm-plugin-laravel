@@ -556,8 +556,12 @@ final class MissingViewHandler implements AfterExpressionAnalysisInterface, Func
             }
 
             if ($item->key === null) {
-                $key = $nextIndex;
-            } elseif ($item->key instanceof \PhpParser\Node\Scalar\Int_) {
+                $entries[$nextIndex++] = $item->value;
+
+                continue;
+            }
+
+            if ($item->key instanceof \PhpParser\Node\Scalar\Int_) {
                 $key = $item->key->value;
             } elseif ($item->key instanceof String_) {
                 // PHP normalizes decimal-integer string keys ('0') to ints

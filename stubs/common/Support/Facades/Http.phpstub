@@ -14,10 +14,8 @@ namespace Illuminate\Support\Facades;
  * whose PendingRequest namesake has a different signature is restated with the facade tag below.
  * The Macroable statics (`macro`, `mixin`, `hasMacro`, `flushMacros`) share one signature on both.
  *
- * Caveats: the mixin must stay non-generic (`@mixin PendingRequest<bool>` makes Psalm resolve `$this` to
- * the facade). Psalm forwards on a receiver without template arguments, so a fluent result is
- * `PendingRequest&static` and a typed callback of `tap(Http::withHeaders(...), ...)` reports a false
- * ArgumentTypeCoercion (HttpFacadeTapKnownLimitation.phpt).
+ * Caveat: the mixin must stay non-generic (`@mixin PendingRequest<bool>` makes Psalm resolve `$this` to
+ * the facade).
  *
  * The stub docblock replaces the sealing flag Laravel's `@method` tags set on the vendor class, so the
  * seal is restated to keep an unknown call (`Http::definitelyNotAMethod()`) reported.

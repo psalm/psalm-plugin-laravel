@@ -124,7 +124,7 @@ final class ClassLineage
 
         $value = $storage->template_extended_params[$ancestor][$template] ?? null;
         for ($hops = 0; $hops < 8 && $value instanceof Union; ++$hops) {
-            $forwarded = $value->isSingle() ? $value->getSingleAtomic() : null;
+            $forwarded = $value->isSingleAtomic() ? $value->getSingleAtomic() : null;
             if (!$forwarded instanceof TTemplateParam) {
                 return $value;
             }

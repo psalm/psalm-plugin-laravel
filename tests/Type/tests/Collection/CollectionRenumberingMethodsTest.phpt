@@ -22,17 +22,17 @@ final class CollectionRenumberingMethodsTest
         /** @psalm-check-type-exact $_oneExplicit = int|null */
 
         $_manyPop = $items->pop(3);
-        /** @psalm-check-type-exact $_manyPop = Collection<int, int>&static */
+        /** @psalm-check-type-exact $_manyPop = Collection<int, int> */
 
         $_manyShift = $items->shift(2);
-        /** @psalm-check-type-exact $_manyShift = Collection<int, int>&static */
+        /** @psalm-check-type-exact $_manyShift = Collection<int, int> */
     }
 
     /** @param Collection<string, int> $items */
     public function shuffleRenumbers(Collection $items): void
     {
         $_shuffled = $items->shuffle();
-        /** @psalm-check-type-exact $_shuffled = Collection<int, int>&static */
+        /** @psalm-check-type-exact $_shuffled = Collection<int, int> */
     }
 
     /**
@@ -43,10 +43,10 @@ final class CollectionRenumberingMethodsTest
     public function concatKeepsKeyOrInt(Collection $items, array $strings, array $floats): void
     {
         $_concat = $items->concat($strings);
-        /** @psalm-check-type-exact $_concat = Collection<int|string, int|string>&static */
+        /** @psalm-check-type-exact $_concat = Collection<int|string, int|string> */
 
         $_concatKeyed = $items->concat($floats);
-        /** @psalm-check-type-exact $_concatKeyed = Collection<int|string, float|int>&static */
+        /** @psalm-check-type-exact $_concatKeyed = Collection<int|string, float|int> */
     }
 
     /** @param EloquentCollection<int, Customer> $customers */
@@ -56,10 +56,10 @@ final class CollectionRenumberingMethodsTest
         /** @psalm-check-type-exact $_one = Customer|null */
 
         $_many = $customers->pop(2);
-        /** @psalm-check-type-exact $_many = EloquentCollection<int, Customer>&static */
+        /** @psalm-check-type-exact $_many = EloquentCollection<int, Customer> */
 
         $_shuffled = $customers->shuffle();
-        /** @psalm-check-type-exact $_shuffled = EloquentCollection<int, Customer>&static */
+        /** @psalm-check-type-exact $_shuffled = EloquentCollection<int, Customer> */
     }
 }
 ?>

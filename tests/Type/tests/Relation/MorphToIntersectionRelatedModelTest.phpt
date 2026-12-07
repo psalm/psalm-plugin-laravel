@@ -36,7 +36,7 @@ function test_morph_to_intersection_trait_alias_get_related(MorphIntersectionOwn
 function test_trait_this_declaring_model_getParent(MorphIntersectionOwner $owner): MorphIntersectionOwner
 {
     $parent = $owner->titleableThroughTrait()->getParent();
-    /** @psalm-check-type-exact $parent = MorphIntersectionOwner&static */
+    /** @psalm-check-type-exact $parent = MorphIntersectionOwner */
     return $parent;
 }
 
@@ -50,7 +50,7 @@ function test_inherited_self_declaring_model_stays_base(MorphIntersectionOwnerCh
 function test_inherited_trait_this_binds_to_child(MorphIntersectionOwnerChild $owner): MorphIntersectionOwnerChild
 {
     $parent = $owner->titleableThroughTrait()->getParent();
-    /** @psalm-check-type-exact $parent = MorphIntersectionOwnerChild&static */
+    /** @psalm-check-type-exact $parent = MorphIntersectionOwnerChild */
     return $parent;
 }
 

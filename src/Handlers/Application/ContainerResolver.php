@@ -162,7 +162,7 @@ final class ContainerResolver
             return Type::combineUnionTypeArray($resolved, $codebase);
         }
 
-        if (!$firstArgType->isSingle()) {
+        if (!$firstArgType->isSingleAtomic()) {
             return null;
         }
 

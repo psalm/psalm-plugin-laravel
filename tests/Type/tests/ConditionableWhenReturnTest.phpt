@@ -41,7 +41,7 @@ final class ConditionableWhenReturnTest
     public function unpackedDefaultDeclines(Collection $c, bool $flag, array $rest): void
     {
         $_unpacked = $c->when($flag, fn (Collection $_x) => 'yes', ...$rest);
-        /** @psalm-check-type-exact $_unpacked = Collection<int, int>&static */
+        /** @psalm-check-type-exact $_unpacked = Collection<int, int> */
     }
 }
 ?>

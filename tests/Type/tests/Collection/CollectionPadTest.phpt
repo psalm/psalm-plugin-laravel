@@ -18,31 +18,31 @@ final class CollectionPadTest
     public function stringKeysAreKept(Collection $items): void
     {
         $_padded = $items->pad(5, 0);
-        /** @psalm-check-type-exact $_padded = Collection<int|string, int>&static */
+        /** @psalm-check-type-exact $_padded = Collection<int|string, int> */
 
         $_mixed = $items->pad(5, 'x');
-        /** @psalm-check-type-exact $_mixed = Collection<int|string, 'x'|int>&static */
+        /** @psalm-check-type-exact $_mixed = Collection<int|string, 'x'|int> */
     }
 
     /** @param Collection<int, string> $list */
     public function listStaysIntKeyed(Collection $list): void
     {
         $_padded = $list->pad(5, null);
-        /** @psalm-check-type-exact $_padded = Collection<int, null|string>&static */
+        /** @psalm-check-type-exact $_padded = Collection<int, null|string> */
     }
 
     /** @param LazyCollection<string, int> $items */
     public function lazyCollectionKeepsStringKeys(LazyCollection $items): void
     {
         $_padded = $items->pad(5, 0);
-        /** @psalm-check-type-exact $_padded = LazyCollection<int|string, int>&static */
+        /** @psalm-check-type-exact $_padded = LazyCollection<int|string, int> */
     }
 
     /** @param Enumerable<string, int> $items */
     public function enumerableInterface(Enumerable $items): void
     {
         $_padded = $items->pad(5, 0);
-        /** @psalm-check-type-exact $_padded = Enumerable<int|string, int>&static */
+        /** @psalm-check-type-exact $_padded = Enumerable<int|string, int> */
     }
 
     public function customCollectionSubclass(PadCustomCollection $items): void

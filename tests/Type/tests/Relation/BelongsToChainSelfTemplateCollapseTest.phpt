@@ -54,14 +54,14 @@ function call_913_via_method(Order $order): void
 }
 
 /**
- * The raw stub chain (what the method above wraps). The declaring-model arg carries the
- * late-static intersection Order&static because Order is non-final and belongsTo() returns
- * `static`. This is the precise type; the #913 collapse to `mixed` is gone.
+ * The raw stub chain (what the method above wraps). belongsTo() returns `static` as the declaring
+ * model, which Psalm binds to Order because `$order` is not late static. The #913 collapse to
+ * `mixed` is gone.
  */
 function call_913_raw_chain(Order $order): void
 {
     $_relation = $order->belongsTo(Customer::class)->withoutGlobalScopes();
-    /** @psalm-check-type-exact $_relation = BelongsTo<Customer, Order&static> */
+    /** @psalm-check-type-exact $_relation = BelongsTo<Customer, Order> */
 }
 
 ?>

@@ -280,7 +280,7 @@ final class ModelRelationReturnTypeHandler
         }
 
         $receiverType = $source->getNodeTypeProvider()->getType($stmt->var);
-        if (!$receiverType instanceof Union || !$receiverType->isSingle()) {
+        if (!$receiverType instanceof Union || !$receiverType->isSingleAtomic()) {
             return false;
         }
 

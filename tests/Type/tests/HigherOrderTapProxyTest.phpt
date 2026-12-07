@@ -16,25 +16,25 @@ use Illuminate\Support\Stringable;
 function tap_proxy_noarg(): void
 {
     $_r = (new Stringable('x'))->tap();
-    /** @psalm-check-type-exact $_r = HigherOrderTapProxy<Stringable&static> */
+    /** @psalm-check-type-exact $_r = HigherOrderTapProxy<Stringable> */
 }
 
 /** A proxied call returns the TARGET, not the called method's own return — and never errors. */
 function tap_proxy_chained_returns_target(): void
 {
     $_fluent = (new Stringable('x'))->tap()->upper();
-    /** @psalm-check-type-exact $_fluent = Stringable&static */
+    /** @psalm-check-type-exact $_fluent = Stringable */
 
     // isEmpty() normally returns bool; through the proxy it returns the target instead.
     $_nonFluent = (new Stringable('x'))->tap()->isEmpty();
-    /** @psalm-check-type-exact $_nonFluent = Stringable&static */
+    /** @psalm-check-type-exact $_nonFluent = Stringable */
 }
 
 /** The proxy exposes the target via $target. */
 function tap_proxy_target_property(): void
 {
     $_r = (new Stringable('x'))->tap()->target;
-    /** @psalm-check-type-exact $_r = Stringable&static */
+    /** @psalm-check-type-exact $_r = Stringable */
 }
 
 /** tap() with a callback still returns the instance — no proxy. */
@@ -43,31 +43,31 @@ function tap_proxy_with_callback(): void
     $_r = (new Stringable('x'))->tap(static function (Stringable $s): void {
         echo (string) $s;
     });
-    /** @psalm-check-type-exact $_r = Stringable&static */
+    /** @psalm-check-type-exact $_r = Stringable */
 }
 
 /** Works for any direct Tappable user, e.g. Http\Client\Response. */
 function tap_proxy_on_response(Response $response): void
 {
     $_proxy = $response->tap();
-    /** @psalm-check-type-exact $_proxy = HigherOrderTapProxy<Response&static> */
+    /** @psalm-check-type-exact $_proxy = HigherOrderTapProxy<Response> */
 
     $_target = $response->tap()->status();
-    /** @psalm-check-type-exact $_target = Response&static */
+    /** @psalm-check-type-exact $_target = Response */
 }
 
 /** A nullable callable could be either branch at runtime → union of proxy and instance. */
 function tap_proxy_nullable_callback(?callable $cb): void
 {
     $_r = (new Stringable('x'))->tap($cb);
-    /** @psalm-check-type-exact $_r = HigherOrderTapProxy<Stringable&static>|Stringable&static */
+    /** @psalm-check-type-exact $_r = HigherOrderTapProxy<Stringable>|Stringable */
 }
 
 /** An explicit literal `null` is the same as the no-arg form — the proxy, not the instance. */
 function tap_proxy_explicit_null(): void
 {
     $_r = (new Stringable('x'))->tap(null);
-    /** @psalm-check-type-exact $_r = HigherOrderTapProxy<Stringable&static> */
+    /** @psalm-check-type-exact $_r = HigherOrderTapProxy<Stringable> */
 }
 
 /**
@@ -103,13 +103,13 @@ function tap_proxy_callback_shapes_return_instance(): void
     $s = new Stringable('x');
 
     $_typed = $s->tap(static fn (Stringable $x): string => (string) $x);
-    /** @psalm-check-type-exact $_typed = Stringable&static */
+    /** @psalm-check-type-exact $_typed = Stringable */
 
     $_noParams = $s->tap(static function (): void {});
-    /** @psalm-check-type-exact $_noParams = Stringable&static */
+    /** @psalm-check-type-exact $_noParams = Stringable */
 
     $_firstClass = $s->tap(strlen(...));
-    /** @psalm-check-type-exact $_firstClass = Stringable&static */
+    /** @psalm-check-type-exact $_firstClass = Stringable */
 }
 ?>
 --EXPECTF--

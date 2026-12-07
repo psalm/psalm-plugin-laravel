@@ -295,7 +295,7 @@ class F extends Factory
 function factoryCount(): void
 {
     $_changed = box(F::new()->state([])->change())->same()->same();
-    /** @psalm-check-type-exact $_changed = Box<F<int<2, max>|null>&static> */;
+    /** @psalm-check-type-exact $_changed = Box<F<int<2, max>|null>> */;
 }
 ?>
 --EXPECTF--

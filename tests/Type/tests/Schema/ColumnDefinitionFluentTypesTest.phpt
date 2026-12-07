@@ -9,21 +9,21 @@ use Illuminate\Database\Schema\ForeignKeyDefinition;
 // and that chains keep their receiver type.
 function fluentChains(ColumnDefinition $c, ForeignKeyDefinition $f): void {
     $_nullable = $c->nullable();
-    /** @psalm-check-type-exact $_nullable = ColumnDefinition&static */
+    /** @psalm-check-type-exact $_nullable = ColumnDefinition */
 
     $_afterNullable = $c->after('x')->nullable(false);
-    /** @psalm-check-type-exact $_afterNullable = ColumnDefinition&static */
+    /** @psalm-check-type-exact $_afterNullable = ColumnDefinition */
 
     $_defaultUnique = $c->default(1)->unique();
-    /** @psalm-check-type-exact $_defaultUnique = ColumnDefinition&static */
+    /** @psalm-check-type-exact $_defaultUnique = ColumnDefinition */
 
     // Stubbed method: the chain continues into vendor @method tags.
     $_lockThenNullable = $c->lock('none')->nullable();
-    /** @psalm-check-type-exact $_lockThenNullable = ColumnDefinition&static */
+    /** @psalm-check-type-exact $_lockThenNullable = ColumnDefinition */
 
     // length() is undocumented in vendor @method but works through Fluent::__call(); stubbed.
     $_lengthThenNullable = $c->length(50)->nullable();
-    /** @psalm-check-type-exact $_lengthThenNullable = ColumnDefinition&static */
+    /** @psalm-check-type-exact $_lengthThenNullable = ColumnDefinition */
 
     $_on = $f->on('t');
     /** @psalm-check-type-exact $_on = ForeignKeyDefinition */
@@ -32,7 +32,7 @@ function fluentChains(ColumnDefinition $c, ForeignKeyDefinition $f): void {
     /** @psalm-check-type-exact $_references = ForeignKeyDefinition */
 
     $_chain = $f->on('t')->references(['a'])->cascadeOnUpdate();
-    /** @psalm-check-type-exact $_chain = ForeignKeyDefinition&static */
+    /** @psalm-check-type-exact $_chain = ForeignKeyDefinition */
 
     $_onDelete = $f->onDelete('set null');
     /** @psalm-check-type-exact $_onDelete = ForeignKeyDefinition */

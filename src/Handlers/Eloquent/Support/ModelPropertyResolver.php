@@ -131,7 +131,7 @@ final class ModelPropertyResolver
      */
     public static function extractModelFromIterableValueType(?Union $argType, Codebase $codebase): ?string
     {
-        if (!$argType instanceof Union || !$argType->isSingle()) {
+        if (!$argType instanceof Union || !$argType->isSingleAtomic()) {
             return null;
         }
 

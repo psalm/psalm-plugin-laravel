@@ -54,7 +54,7 @@ function test_hasOne_getParent_returns_workOrder(): WorkOrder
 function test_latest_preserves_relation_type(): HasOne
 {
     $relation = (new WorkOrder())->invoice();
-    /** @psalm-check-type-exact $latest = HasOne<Invoice, WorkOrder>&static */
+    /** @psalm-check-type-exact $latest = HasOne<Invoice, WorkOrder> */
     $latest = $relation->latest();
     return $latest;
 }

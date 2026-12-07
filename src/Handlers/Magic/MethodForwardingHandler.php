@@ -182,7 +182,8 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         // relation from a bare param list would turn `HasMany<*, X>` into `HasMany<Bound, X>`. It also
         // supplies the params when the event has none (Path 2 `__call` dispatch does not always pass them).
         $receiver = GenericReceiver::of($event, $fqClassName);
-        $templateParams = $event->getTemplateTypeParameters() ?? $receiver?->type_params;
+        // @todo-by https://github.com/vimeo/psalm/issues/16137 prefer the event's arguments again once they are the host's
+        $templateParams = $receiver?->type_params ?? $event->getTemplateTypeParameters();
 
         $relationAtomic = $templateParams !== null
             ? GenericReceiver::rebuild($receiver, $fqClassName, $templateParams)
@@ -632,7 +633,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         $stmt = $event->getStmt();
         $receiverType = $stmt instanceof MethodCall ? $event->getSource()->getNodeTypeProvider()->getType($stmt->var) : null;
 
-        if ($receiverType instanceof Union && !$receiverType->isSingle()) {
+        if ($receiverType instanceof Union && !$receiverType->isSingleAtomic()) {
             return null;
         }
 

@@ -46,7 +46,7 @@ function key_by_on_eloquent_collection(EloquentCollection $items): void
 
     // A string-backed enum would key by string, which the handler does not model, so it declines.
     $_stringEnum = $items->keyBy('label');
-    /** @psalm-check-type-exact $_stringEnum = EloquentCollection<array-key, CollectionGroupingModel>&static */
+    /** @psalm-check-type-exact $_stringEnum = EloquentCollection<array-key, CollectionGroupingModel> */
 }
 
 function group_by_on_eloquent_collection(): void
@@ -75,10 +75,10 @@ function key_by_on_custom_collection(CollectionGroupingCollection $items): void
 function union_models_and_nullable_columns_defer(Collection $items): void
 {
     $_union = $items->groupBy('foreign_id');
-    /** @psalm-check-type-exact $_union = Collection<array-key, Collection<int, CollectionGroupingModel|Customer>&static>&static */
+    /** @psalm-check-type-exact $_union = Collection<array-key, Collection<int, CollectionGroupingModel|Customer>> */
 
     $_nullable = $items->keyBy('nullable_id');
-    /** @psalm-check-type-exact $_nullable = Collection<array-key, CollectionGroupingModel|Customer>&static */
+    /** @psalm-check-type-exact $_nullable = Collection<array-key, CollectionGroupingModel|Customer> */
 
 }
 
@@ -90,4 +90,4 @@ function ambiguous_custom_collection_pluck_defers(AmbiguousCollectionGroupingCol
 }
 ?>
 --EXPECTF--
-InvalidTemplateParam on line %d: Extended template param TModel of Illuminate\Database\Eloquent\Collection<int, Illuminate\Database\Eloquent\Collection<int, App\Models\CollectionGroupingModel>>&static expects type Illuminate\Database\Eloquent\Model, type Illuminate\Database\Eloquent\Collection<int, App\Models\CollectionGroupingModel> given
+InvalidTemplateParam on line %d: Extended template param TModel of Illuminate\Database\Eloquent\Collection<int, Illuminate\Database\Eloquent\Collection<int, App\Models\CollectionGroupingModel>> expects type Illuminate\Database\Eloquent\Model, type Illuminate\Database\Eloquent\Collection<int, App\Models\CollectionGroupingModel> given

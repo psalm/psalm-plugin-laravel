@@ -303,7 +303,7 @@ function test_unpacked_arguments_decline(array $a, array $b): void
 function test_single_argument_form_unchanged(?int $n): void
 {
     $_r = Customer::query()->when($n);
-    /** @psalm-check-type-exact $_r = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_r = Builder<Customer> */
 }
 
 /**
@@ -318,10 +318,10 @@ function test_enumerable_receiver_accepts_value_argument(Enumerable $e, ?int $n)
     $_when = $e->when($n, function (Enumerable $q, ?int $_v): void {
         $q->count();
     });
-    /** @psalm-check-type-exact $_when = Enumerable<int, string>&static|null */
+    /** @psalm-check-type-exact $_when = Enumerable<int, string>|null */
 
     $_unless = $e->unless($n, fn (Enumerable $_q, ?int $_v) => null, fn (Enumerable $q, ?int $_v) => $q->count());
-    /** @psalm-check-type-exact $_unless = Enumerable<int, string>&static|int|null */
+    /** @psalm-check-type-exact $_unless = Enumerable<int, string>|int|null */
 }
 
 /** $value is analyzed on a cloned context: its side effects run once, so `$i` is 1 afterwards. */
