@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796669556757,
+  "lastUpdate": 1796677359553,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20360,6 +20360,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 39.37,
             "range": "± 1.08",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1187,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e0773e8b5f915631cda2d45ce933a57b96f68e19",
+          "message": "fix(stubs): sync SimilaritySearch with laravel/ai 1.4.3 (#2412)\n\nlaravel/ai 1.4.3 made the constructor's $using optional (?Closure = null) and added\nprotected search(), so the parity check failed on the floating laravel/ai leg. Both are\ntagged @since 1.4.3: the checker skips them while an older release is installed.",
+          "timestamp": "2026-12-07T21:59:53+01:00",
+          "tree_id": "f84783d68d2ceb13a4d6b614ab9666736ec76014",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/e0773e8b5f915631cda2d45ce933a57b96f68e19"
+        },
+        "date": 1796677357867,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 24.76,
+            "range": "± 0.82",
             "unit": "s"
           },
           {
