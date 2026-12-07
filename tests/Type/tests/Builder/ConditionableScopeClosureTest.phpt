@@ -13,9 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
  * 1. The chain stays a builder. Conditionable::when()/unless() are stubbed `@return $this`
  *    (stubs/common/Support/Traits/Conditionable.phpstub) because Psalm 7 collapses Laravel's
  *    templated `@return $this|TWhenReturnType` to mixed. So the closure's own return value is
- *    discarded and the chain keeps the receiver type — here Builder<Customer>&static. The outer
- *    `&static` is introduced by when()'s `@return $this` (Customer::query() alone is plain
- *    Builder<Customer>, per StaticBuilderMethodsTest::test_static_query).
+ *    discarded and the chain keeps the receiver type — here Builder<Customer>. Psalm binds when()'s
+ *    `@return $this` to the receiver, which isn't late static outside the class.
  *
  * 2. An UNANNOTATED closure parameter is typed from the call site. The stub types $callback as a
  *    bare `?callable`; ConditionableCallbackParamsHandler supplies
@@ -31,7 +30,7 @@ use Illuminate\Database\Eloquent\Builder;
 function test_scope_inside_when_arrow_closure_keeps_builder(bool $flag): void
 {
     $_result = Customer::query()->when($flag, fn ($q) => $q->active());
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /** Closure RETURNS void; the unannotated param is the receiver builder. */
@@ -47,7 +46,7 @@ function test_when_closure_parameter_is_receiver(bool $flag): void
 function test_scope_inside_unless_arrow_closure_keeps_builder(bool $flag): void
 {
     $_result = Customer::query()->unless($flag, fn ($q) => $q->active());
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /** Annotating the closure param keeps working and resolves the scope with no errors. */

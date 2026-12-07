@@ -44,7 +44,7 @@ final class BuilderFluentReturnHandler implements AfterCodebasePopulatedInterfac
             foreach ($storage->methods as $method_storage) {
                 // Psalm checks static methods regardless of probably_fluent.
                 $return_type = $method_storage->return_type;
-                if ($method_storage->is_static || $return_type === null || !$return_type->isSingle()) {
+                if ($method_storage->is_static || $return_type === null || !$return_type->isSingleAtomic()) {
                     continue;
                 }
 

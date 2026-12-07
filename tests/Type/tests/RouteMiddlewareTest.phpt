@@ -14,21 +14,21 @@ use Illuminate\Support\Facades\Route as RouteFacade;
 function middleware_setter_variants_return_this(Route $route): void
 {
     $_array = $route->middleware(['web']);
-    /** @psalm-check-type-exact $_array = Route&static */
+    /** @psalm-check-type-exact $_array = Route */
 
     $_string = $route->middleware('auth');
-    /** @psalm-check-type-exact $_string = Route&static */
+    /** @psalm-check-type-exact $_string = Route */
 
     // Variadic call form — the original reason `@psalm-variadic` lives on the stub.
     $_variadic = $route->middleware('auth', 'web');
-    /** @psalm-check-type-exact $_variadic = Route&static */
+    /** @psalm-check-type-exact $_variadic = Route */
 
     // No-arg form: the fix deliberately drops the `array` branch of the original
     // conditional return, so even `middleware()` resolves to `$this`. Pin this so a
     // future contributor restoring the conditional (`($middleware is null ? ...)`)
     // can't silently reintroduce #888.
     $_get = $route->middleware();
-    /** @psalm-check-type-exact $_get = Route&static */
+    /** @psalm-check-type-exact $_get = Route */
 }
 
 // The exact construct from the #888 reproducer title: chaining ->withoutScopedBindings()
@@ -37,7 +37,7 @@ function middleware_setter_variants_return_this(Route $route): void
 function middleware_then_without_scoped_bindings(Route $route): void
 {
     $_chain = $route->middleware(['web'])->withoutScopedBindings();
-    /** @psalm-check-type-exact $_chain = Route&static */
+    /** @psalm-check-type-exact $_chain = Route */
 }
 
 // Facade -> verb -> ->middleware([...]). The Route facade resolution path was flagged in
@@ -45,7 +45,7 @@ function middleware_then_without_scoped_bindings(Route $route): void
 function facade_chain_after_middleware(): void
 {
     $_chain = RouteFacade::get('/test', fn () => 'ok')->middleware(['web']);
-    /** @psalm-check-type-exact $_chain = Route&static */
+    /** @psalm-check-type-exact $_chain = Route */
 }
 
 // Passing the chain result to RouteCollectionInterface::add — the second concrete failure

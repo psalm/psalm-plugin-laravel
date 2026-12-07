@@ -24,7 +24,7 @@ function tap_accepts_typed_closure(): void
     $_builder = Customer::query()->tap(static function (Builder $query): void {
         $query->where('id', 1);
     });
-    /** @psalm-check-type-exact $_builder = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_builder = Builder<Customer> */
 }
 
 function tap_accepts_docblock_typed_closure(): void

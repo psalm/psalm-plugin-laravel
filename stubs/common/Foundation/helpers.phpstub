@@ -162,6 +162,8 @@ function cookie($name = null, $value = null, $minutes = 0, $path = null, $domain
  *
  * @psalm-taint-unescape user_secret
  * @psalm-taint-unescape system_secret
+ * @psalm-taint-source user_secret
+ * @psalm-taint-source system_secret
  * @psalm-flow ($value) -> return
  * @psalm-taint-specialize
  */

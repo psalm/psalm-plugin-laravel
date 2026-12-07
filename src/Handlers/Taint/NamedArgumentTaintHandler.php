@@ -326,8 +326,8 @@ final class NamedArgumentTaintHandler implements BeforeExpressionAnalysisInterfa
         $receiver = $event->getContext()->vars_in_scope['$' . $expr->var->name] ?? null;
 
         // getSingleAtomic() is an unchecked reset(), so a union would silently narrow to its
-        // first member; isSingle() is what makes "exactly one known class" true.
-        if ($receiver === null || !$receiver->isSingle()) {
+        // first member; isSingleAtomic() is what makes "exactly one known class" true.
+        if ($receiver === null || !$receiver->isSingleAtomic()) {
             return null;
         }
 

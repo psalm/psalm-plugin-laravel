@@ -319,7 +319,7 @@ function nested_template_creator(NestedTemplateCreatorManager $manager, string $
 function other_method_untouched(DeclineManager $manager): void
 {
     $_other = $manager->extend('foo', static fn () => new DeclineFooDriver());
-    /** @psalm-check-type-exact $_other = DeclineManager&static */
+    /** @psalm-check-type-exact $_other = DeclineManager */
 }
 
 /**

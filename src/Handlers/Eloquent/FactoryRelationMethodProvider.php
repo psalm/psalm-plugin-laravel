@@ -176,7 +176,7 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
     /** @psalm-pure */
     private static function named(Atomic $atomic): ?TNamedObject
     {
-        $atomic = $atomic instanceof TTemplateParam && $atomic->as->isSingle() ? $atomic->as->getSingleAtomic() : $atomic;
+        $atomic = $atomic instanceof TTemplateParam && $atomic->as->isSingleAtomic() ? $atomic->as->getSingleAtomic() : $atomic;
 
         return $atomic instanceof TNamedObject ? $atomic : null;
     }
@@ -193,7 +193,7 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
         foreach ($receivers as $atomic) {
             $named = self::named($atomic);
             $bound = $named instanceof TNamedObject ? ClassLineage::projectedTemplate($codebase, $named, Factory::class, 'TModel') : null;
-            $single = $bound instanceof Union && $bound->isSingle() ? $bound->getSingleAtomic() : null;
+            $single = $bound instanceof Union && $bound->isSingleAtomic() ? $bound->getSingleAtomic() : null;
             if (!$single instanceof TNamedObject
                 || !ClassLineage::isA($codebase, $single->value, Model::class)
                 || ($model !== null && \strcasecmp($model, $single->value) !== 0)

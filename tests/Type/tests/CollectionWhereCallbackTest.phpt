@@ -37,7 +37,7 @@ final class CollectionWhereCallbackTest
     public function whereWithGreaterThanCallback(): void
     {
         $_result = (new Collection([1, 2, 3, 4, 5, 6]))->where(fn (int $value): bool => $value > 2);
-        /** @psalm-check-type-exact $_result = Collection<int<0, 5>, 1|2|3|4|5|6>&static */
+        /** @psalm-check-type-exact $_result = Collection<int<0, 5>, 1|2|3|4|5|6> */
     }
 
     /**
@@ -47,7 +47,7 @@ final class CollectionWhereCallbackTest
     public function whereWithGreaterThanCallbackOnNonLiteral(Collection $numbers): void
     {
         $_result = $numbers->where(fn (int $value): bool => $value > 2);
-        /** @psalm-check-type-exact $_result = Collection<int, int>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, int> */
     }
 
     /**
@@ -57,7 +57,7 @@ final class CollectionWhereCallbackTest
     public function whereWithBooleanCallback(Collection $users): void
     {
         $_result = $users->where(fn (CollectionWhereCallbackTestUser $user): bool => !$user->blocked);
-        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestUser>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestUser> */
     }
 
     /**
@@ -106,7 +106,7 @@ final class CollectionWhereCallbackTest
 
             return $alias;
         });
-        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestAccount|null>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestAccount|null> */
     }
 
     /**
@@ -116,7 +116,7 @@ final class CollectionWhereCallbackTest
     public function whereWithColumnOperatorValueDoesNotNarrow(Collection $rows): void
     {
         $_result = $rows->where('age', '>', 18);
-        /** @psalm-check-type-exact $_result = Collection<int, array{age: int, name: string}>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, array{age: int, name: string}> */
     }
 
     /**
@@ -162,7 +162,7 @@ final class CollectionWhereCallbackTest
     public function whereWithVariadicIdentityDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (?CollectionWhereCallbackTestAccount ...$args) => $args);
-        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestAccount|null>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestAccount|null> */
     }
 
     /**
@@ -174,7 +174,7 @@ final class CollectionWhereCallbackTest
     public function whereWithStringCallableDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where('strlen');
-        /** @psalm-check-type-exact $_result = Collection<int, null|string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, null|string> */
     }
 
     /**
@@ -185,7 +185,7 @@ final class CollectionWhereCallbackTest
     {
         $callback = fn (?CollectionWhereCallbackTestAccount $value): ?CollectionWhereCallbackTestAccount => $value;
         $_result = $items->where($callback);
-        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestAccount|null>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestAccount|null> */
     }
 
     /**
@@ -275,7 +275,7 @@ final class CollectionWhereCallbackTest
     public function whereWithNegatedTypeCheckDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (string|int|null $value) => !is_string($value));
-        /** @psalm-check-type-exact $_result = Collection<int, int|null|string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, int|null|string> */
     }
 
     /**
@@ -347,7 +347,7 @@ final class CollectionWhereCallbackTest
     public function whereWithIsCallableSyntaxOnlyDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (mixed $value) => is_callable($value, true));
-        /** @psalm-check-type-exact $_result = Collection<int, mixed>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, mixed> */
     }
 
     /** @param Collection<int, string|null> $items */
@@ -385,7 +385,7 @@ final class CollectionWhereCallbackTest
     public function whereWithByRefParamDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (?string &$value) => $value);
-        /** @psalm-check-type-exact $_result = Collection<int, null|string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, null|string> */
     }
 
     /**
@@ -410,14 +410,14 @@ final class CollectionWhereCallbackTest
     public function whereWithCoercedClassCheckDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (string $value) => is_a($value, Countable::class, true));
-        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestLabel|string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, CollectionWhereCallbackTestLabel|string> */
     }
 
     /** @param Collection<int, int|string> $items */
     public function whereWithCoercedIntDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (string $value) => is_a($value, Countable::class, true));
-        /** @psalm-check-type-exact $_result = Collection<int, int|string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, int|string> */
     }
 
     /**
@@ -427,7 +427,7 @@ final class CollectionWhereCallbackTest
     public function whereWithClassCheckOnLiteralStringDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (string $value) => is_a($value, Countable::class, true));
-        /** @psalm-check-type-exact $_result = Collection<int, 'ArrayObject'>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, 'ArrayObject'> */
     }
 
     /**
@@ -437,7 +437,7 @@ final class CollectionWhereCallbackTest
     public function whereWithClassCheckOnRefinedStringDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (string $value) => is_a($value, Countable::class, true));
-        /** @psalm-check-type-exact $_result = Collection<int, lowercase-string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, lowercase-string> */
     }
 
     /**
@@ -447,14 +447,14 @@ final class CollectionWhereCallbackTest
     public function whereWithClassCheckOnTemplateDoesNotNarrow(Collection $items): void
     {
         $_result = $items->where(fn (mixed $value) => is_a($value, Countable::class));
-        /** @psalm-check-type-exact $_result = Collection<int, T>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, T> */
     }
 
     /** @param Collection<int, Countable|string> $items */
     public function whereWithNonLiteralAllowStringDoesNotNarrow(Collection $items, bool $allowString): void
     {
         $_result = $items->where(fn (Countable|string $value) => is_a($value, Stringable::class, $allowString));
-        /** @psalm-check-type-exact $_result = Collection<int, Countable|string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, Countable|string> */
     }
 }
 

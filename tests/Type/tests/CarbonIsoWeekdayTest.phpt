@@ -21,10 +21,10 @@ $_dow = Carbon::now()->isoWeekday();
 /** @psalm-check-type-exact $_dow = int<1, 7> */
 
 $_mondayInt = Carbon::now()->isoWeekday(1);
-/** @psalm-check-type-exact $_mondayInt = \Carbon\Carbon&static */
+/** @psalm-check-type-exact $_mondayInt = \Carbon\Carbon */
 
 $_mondayEnum = Carbon::now()->isoWeekday(WeekDay::Monday);
-/** @psalm-check-type-exact $_mondayEnum = \Carbon\Carbon&static */
+/** @psalm-check-type-exact $_mondayEnum = \Carbon\Carbon */
 
 $_weekday = Carbon::now()->weekday();
 /** @psalm-check-type-exact $_weekday = int<0, 6> */
@@ -33,6 +33,6 @@ $_zone = Carbon::now()->tz();
 /** @psalm-check-type-exact $_zone = string */
 
 $_utc = Carbon::now()->tz('UTC');
-/** @psalm-check-type-exact $_utc = \Carbon\Carbon&static */
+/** @psalm-check-type-exact $_utc = \Carbon\Carbon */
 ?>
 --EXPECTF--

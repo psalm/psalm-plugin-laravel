@@ -15,9 +15,8 @@ use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
  * `TypeExpander::expandUnion` with the lhs caller as the `$static_class_type`
  * argument; if the pseudo-method's `return_type` preserves the literal `static`
  * token (a `TNamedObject('static')`), the expander rewrites it to the caller.
- * Psalm renders the result as `Class&static` to signal that further chaining
- * keeps the late-bound type alive, and as `Class` when the caller is a final
- * class or a class name in a static call.
+ * Psalm renders the result as `Class&static` when the caller is late static
+ * (`$this` inside a non-final class), and as `Class` otherwise.
  *
  * Plugin invariant: `MacroRegistry::reflectionTypeToUnion()` MUST NOT flatten
  * `static` to a concrete FQCN for Closure callables. Macroable rebinds the
@@ -38,7 +37,7 @@ function test_fluent_macro_narrows_on_subclass_instance(): MacroFixtureChild
 function test_fluent_macro_returns_declaring_class_on_root_instance(): MacroFixtureBag
 {
     $_ = (new MacroFixtureBag())->fluentTest();
-    /** @psalm-check-type-exact $_ = Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag&static */
+    /** @psalm-check-type-exact $_ = Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag */
     return $_;
 }
 

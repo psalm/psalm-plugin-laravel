@@ -222,7 +222,7 @@ final class WithPivotSchemaColumnsEmissionTest extends TestCase
         );
         // The same on both paths: for a caller and in the relation body alike.
         $this->assertContains($this->usingRelation('$_delegated_hidden_scored', 'Team', 'Score&object{rank:mixed}'), $traces);
-        $this->assertContains($this->usingRelation('$relation', 'Team&static', 'Score&object{rank:mixed}') . '&static', $traces);
+        $this->assertContains($this->usingRelation('$relation', 'Team&static', 'Score&object{rank:mixed}'), $traces);
         // A cast's `static` is the caster, not the pivot, whether the column is in the pivot's table or not.
         $this->assertContains($this->usingRelation('$_caster_scored', 'Team', 'CasterScore&object{kind:mixed, rank:mixed}'), $traces);
         // Overriding a Laravel attribute method (`hasCast()`) proves no cast; the `casts()` method is no override.

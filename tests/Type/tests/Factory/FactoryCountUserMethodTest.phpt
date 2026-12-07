@@ -408,7 +408,7 @@ $_closureArgument = User::factory(3)->closureArgument()->make();
 /** @psalm-check-type-exact $_closureArgument = Collection<int, User> */;
 
 $_keepsOrValue = User::factory(3)->keepsOrValue(42);
-/** @psalm-check-type-exact $_keepsOrValue = UserFactory<int<2, max>>&static|42 */;
+/** @psalm-check-type-exact $_keepsOrValue = UserFactory<int<2, max>>|42 */;
 
 $_mayReplace = User::factory(3)->mayReplace(42, false);
 /** @psalm-check-type-exact $_mayReplace = UserFactory<int<2, max>|null>|int */;

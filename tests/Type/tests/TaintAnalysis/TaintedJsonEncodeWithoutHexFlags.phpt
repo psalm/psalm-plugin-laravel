@@ -28,14 +28,28 @@ function nonLiteralOr(\Illuminate\Http\Request $request): void {
     echo json_encode($v, (int) $request->input('flags') | JSON_HEX_TAG);
 }
 
+/**
+ * Psalm passes a spread of a known shape by position, so the handler reads the literal flags and drops the
+ * quotes. Psalm core only trusts constant flag expressions, so it keeps the HTML taint.
+ */
 function spreadFlagsLiteral(\Illuminate\Http\Request $request): void {
     $args = [(string) $request->input('v'), 15];
     echo json_encode(...$args);
 }
 
+/** The named `flags: 15` sets every JSON_HEX_* flag, so neither taint remains. */
 function spreadWithNamedFlags(\Illuminate\Http\Request $request): void {
     $args = [(string) $request->input('v')];
     echo json_encode(...$args, flags: 15);
+}
+
+/**
+ * A spread of an unknown shape may carry any flags, so both taints stay.
+ *
+ * @param list<int<1, 2147483647>> $flags
+ */
+function spreadUnknownShape(\Illuminate\Http\Request $request, array $flags): void {
+    echo json_encode((string) $request->input('v'), ...$flags);
 }
 
 /** Every possible value must carry the flag: 0 does not, so the union proves nothing. */
@@ -69,7 +83,6 @@ TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML
-TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML

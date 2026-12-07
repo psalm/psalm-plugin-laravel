@@ -923,7 +923,7 @@ final class AnnotationCollector implements AfterStatementAnalysisInterface
             return null;
         }
 
-        $ids = \array_map(strval(...), \array_keys($distinct));
+        $ids = \array_map(static fn(int|string $key): string => \strval($key), \array_keys($distinct));
         \sort($ids);
 
         return $ids;

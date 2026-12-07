@@ -113,7 +113,7 @@ function test_hasManyThrough_where_preserves_relation_type(): void {
 function test_limit_validates_arguments(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->limit(10);
-    /** @psalm-check-type-exact $_ = HasOne<Invoice, WorkOrder>&static */
+    /** @psalm-check-type-exact $_ = HasOne<Invoice, WorkOrder> */
 }
 ?>
 --EXPECTF--

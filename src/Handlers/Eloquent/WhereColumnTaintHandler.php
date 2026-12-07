@@ -833,7 +833,7 @@ final class WhereColumnTaintHandler implements
      */
     private static function isBoundValueMap(Union $type): bool
     {
-        if (!$type->isSingle()) {
+        if (!$type->isSingleAtomic()) {
             return false;
         }
 

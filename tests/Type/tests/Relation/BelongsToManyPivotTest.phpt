@@ -76,7 +76,7 @@ function test_create_infers_pivot_intersection(BelongsToMany $relation): void
 function test_using_narrows_pivot_class(BelongsToMany $relation): BelongsToMany
 {
     $narrowed = $relation->using(SpecializationPivot::class);
-    /** @psalm-check-type-exact $narrowed = BelongsToMany<MechanicSpecialization, Mechanic, SpecializationPivot, 'pivot'>&static */
+    /** @psalm-check-type-exact $narrowed = BelongsToMany<MechanicSpecialization, Mechanic, SpecializationPivot, 'pivot'> */
 
     return $narrowed;
 }

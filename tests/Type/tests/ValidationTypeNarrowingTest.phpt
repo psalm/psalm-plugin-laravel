@@ -82,7 +82,7 @@ function testWildcardRules(WildcardRequest $request): void
 function testSafeReturnsValidatedInput(StoreUserRequest $request): void
 {
     $_safe = $request->safe();
-    /** @psalm-check-type-exact $_safe = \Illuminate\Support\ValidatedInput<StoreUserRequest&static> */
+    /** @psalm-check-type-exact $_safe = \Illuminate\Support\ValidatedInput<StoreUserRequest> */
 }
 
 function testSafeWithKeys(StoreUserRequest $request): void

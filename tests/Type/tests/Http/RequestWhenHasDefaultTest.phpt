@@ -15,25 +15,25 @@ use Illuminate\Http\Request;
 function when_has_without_default(Request $request): void
 {
     $_result = $request->whenHas('key', static fn(): int => 1);
-    /** @psalm-check-type-exact $_result = 1|Request&static */
+    /** @psalm-check-type-exact $_result = 1|Request */
 }
 
 function when_has_with_default(Request $request): void
 {
     $_result = $request->whenHas('key', static fn(): int => 1, static fn(): string => 'x');
-    /** @psalm-check-type-exact $_result = 'x'|1|Request&static */
+    /** @psalm-check-type-exact $_result = 'x'|1|Request */
 }
 
 function when_filled_without_default(Request $request): void
 {
     $_result = $request->whenFilled('key', static fn(): int => 1);
-    /** @psalm-check-type-exact $_result = 1|Request&static */
+    /** @psalm-check-type-exact $_result = 1|Request */
 }
 
 function when_missing_with_default(Request $request): void
 {
     $_result = $request->whenMissing('key', static fn(): int => 1, static fn(): string => 'x');
-    /** @psalm-check-type-exact $_result = 'x'|1|Request&static */
+    /** @psalm-check-type-exact $_result = 'x'|1|Request */
 }
 ?>
 --EXPECTF--

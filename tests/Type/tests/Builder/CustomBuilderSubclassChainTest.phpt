@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 function step1_accessible(): void
 {
     $_a = Artist::query()->accessible();
-    /** @psalm-check-type-exact $_a = ArtistBuilder&static */
+    /** @psalm-check-type-exact $_a = ArtistBuilder */
 }
 
 /** Symptom regression: a PUBLIC subclass method at the end of the chain resolves (no UndefinedMagicMethod). */
@@ -43,14 +43,14 @@ function step2_subclass_method(): void
 function guard_declaring_generic_receiver(FavoriteableBuilder $b): void
 {
     $_g = $b->accessible();
-    /** @psalm-check-type-exact $_g = FavoriteableBuilder<Artist>&static */
+    /** @psalm-check-type-exact $_g = FavoriteableBuilder<Artist> */
 }
 
 /** Guard: a nullable native `?static` return keeps its null atom while the static atom rewrites. */
 function guard_nullable_native_static(): void
 {
     $_n = Artist::query()->accessibleOrNull();
-    /** @psalm-check-type-exact $_n = ArtistBuilder&static|null */
+    /** @psalm-check-type-exact $_n = ArtistBuilder|null */
 }
 
 /** Guard: a native `: self` return is NEVER rewritten to `static` — it stays the declaring parent. */

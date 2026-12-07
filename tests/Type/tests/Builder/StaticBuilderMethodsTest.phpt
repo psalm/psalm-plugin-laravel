@@ -19,13 +19,13 @@ use Illuminate\Database\Eloquent\Collection;
 function test_static_whereIn(): void
 {
     $_result = Customer::whereIn('id', [1, 2, 3]);
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 function test_static_orderBy(): void
 {
     $_result = Customer::orderBy('name');
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /** Chaining: forwarded method -> Eloquent\Builder method -> terminal. */

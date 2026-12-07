@@ -22,7 +22,7 @@ final class EloquentBuilderCustomerRepository
     public function getNewQuery(): Builder
     {
         $query = (new Customer())->newQuery();
-        /** @psalm-check-type-exact $query = Builder<Customer&static> */
+        /** @psalm-check-type-exact $query = Builder<Customer> */
         return $query;
     }
 
@@ -30,7 +30,7 @@ final class EloquentBuilderCustomerRepository
     public function getNewModelQuery(): Builder
     {
         $query = (new Customer())->newModelQuery();
-        /** @psalm-check-type-exact $query = Builder<Customer&static> */
+        /** @psalm-check-type-exact $query = Builder<Customer> */
         return $query;
     }
 
@@ -141,7 +141,7 @@ final class EloquentBuilderCustomerRepository
     public function setModelChangesBuilderTemplate(): void
     {
         $_result = Customer::query()->setModel(new Vehicle());
-        /** @psalm-check-type-exact $_result = Builder<Vehicle>&static */
+        /** @psalm-check-type-exact $_result = Builder<Vehicle> */
     }
 
 //    /** @return Collection<int, Customer> */
@@ -216,7 +216,7 @@ function test_non_eloquent_mixin_does_not_use_model_builder_forwarding(): void
 function test_scopes_on_builder_contract_preserves_concrete_builder_surface(BuilderContract $query): BuilderContract
 {
     $_result = $query->scopes(['active'])->whereNull('deleted_at');
-    /** @psalm-check-type-exact $_result = Builder<Model>&static */
+    /** @psalm-check-type-exact $_result = Builder<Model> */
     return $_result;
 }
 

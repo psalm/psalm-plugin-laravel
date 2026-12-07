@@ -62,18 +62,15 @@ function test_static_where_three_args(): void
 // Chained cursor: each() callback parameter must be the model, not stdClass.
 // The invoiceninja regression typed `function ($model)` as stdClass after this chain.
 //
-// The outer `LazyCollection<...>&static` reflects late-static binding: cursor()
-// is dispatched via the pseudo_static_methods path which threads `static` through
-// the return type; LazyCollection::each() then returns `$this`, preserving the
-// outer `&static` annotation. Do not "simplify" it — dropping `&static` will
-// re-introduce the bug it is pinning.
+// cursor() is dispatched via the pseudo_static_methods path, which threads `static` into the item
+// type (`Customer&static`); LazyCollection::each() returns `$this`, which Psalm binds to the receiver.
 function test_static_cursor_chain_each(): void
 {
     $_result = Customer::cursor()->each(function (Customer $customer): bool {
         /** @psalm-check-type-exact $customer = Customer&static */
         return $customer->exists;
     });
-    /** @psalm-check-type-exact $_result = LazyCollection<int, Customer&static>&static */
+    /** @psalm-check-type-exact $_result = LazyCollection<int, Customer&static> */
 }
 
 ?>

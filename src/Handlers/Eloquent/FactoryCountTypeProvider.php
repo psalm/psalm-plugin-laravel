@@ -102,12 +102,7 @@ final class FactoryCountTypeProvider implements MethodReturnTypeProviderInterfac
         // The base `Factory`, a class with an explicit TCount contract, and a count-owning class whose receiver is not
         // proven reach here: `forEachSequence()` counts the factory like `count()` does
         // (`state(...)->count(count($sequence))`), so it takes the same fallback.
-        $modelType = self::resolveModelType($event, $codebase);
-        if (!$modelType instanceof Union) {
-            return null;
-        }
-
-        return FactoryCount::baseFactory($modelType, $countType, GenericReceiver::of($event, Factory::class));
+        return FactoryCount::baseFactory(self::resolveModelType($event, $codebase), $countType, GenericReceiver::of($event, Factory::class));
     }
 
     /**
@@ -127,12 +122,12 @@ final class FactoryCountTypeProvider implements MethodReturnTypeProviderInterfac
      *
      * @psalm-mutation-free
      */
-    private static function resolveModelType(MethodReturnTypeProviderEvent $event, Codebase $codebase): ?Union
+    private static function resolveModelType(MethodReturnTypeProviderEvent $event, Codebase $codebase): Union
     {
         $templateParams = $event->getTemplateTypeParameters();
 
         if ($templateParams !== null) {
-            $modelType = $templateParams[0] ?? null;
+            $modelType = $templateParams[0];
             if (FactoryCount::isModelType($modelType, $codebase)) {
                 return $modelType;
             }

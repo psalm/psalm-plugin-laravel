@@ -94,7 +94,7 @@ final class ValidatorMakeTaintHandler implements AfterExpressionAnalysisInterfac
         }
 
         $type = $source->getNodeTypeProvider()->getType($expr);
-        $atomic = $type?->isSingle() ? $type->getSingleAtomic() : null;
+        $atomic = $type?->isSingleAtomic() ? $type->getSingleAtomic() : null;
 
         return $atomic instanceof TNamedObject
             && \in_array(

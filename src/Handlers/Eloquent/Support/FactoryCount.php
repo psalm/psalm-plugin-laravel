@@ -586,7 +586,7 @@ final class FactoryCount
         }
 
         $type = $event->getSource()->getNodeTypeProvider()->getType($stmt->var);
-        $atomic = $type instanceof Union && $type->isSingle() ? $type->getSingleAtomic() : null;
+        $atomic = $type instanceof Union && $type->isSingleAtomic() ? $type->getSingleAtomic() : null;
 
         return $atomic instanceof TNamedObject && \strtolower($atomic->value) === \strtolower($class) ? $atomic : null;
     }

@@ -31,7 +31,7 @@ final class CollectionWhereNotNullTest
     public function whereNotNullDoesNotRemoveFalse(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-        /** @psalm-check-type-exact $_filtered = Collection<int, false|string>&static */
+        /** @psalm-check-type-exact $_filtered = Collection<int, false|string> */
     }
 
     /**
@@ -62,7 +62,7 @@ final class CollectionWhereNotNullTest
     public function whereNotNullWithStringKeyDoesNotNarrow(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull('name');
-        /** @psalm-check-type-exact $_filtered = Collection<int, array{name: null|string}>&static */
+        /** @psalm-check-type-exact $_filtered = Collection<int, array{name: null|string}> */
     }
 
     /** @param LazyCollection<int, string|null> $collection */
@@ -79,7 +79,7 @@ final class CollectionWhereNotNullTest
     public function whereNotNullWithNothingToNarrow(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-        /** @psalm-check-type-exact $_filtered = Collection<int, string>&static */
+        /** @psalm-check-type-exact $_filtered = Collection<int, string> */
     }
 
     /**
@@ -90,7 +90,7 @@ final class CollectionWhereNotNullTest
         \Illuminate\Database\Eloquent\Collection $collection,
     ): void {
         $_filtered = $collection->whereNotNull();
-        /** @psalm-check-type-exact $_filtered = \Illuminate\Database\Eloquent\Collection<int, \Illuminate\Database\Eloquent\Model>&static */
+        /** @psalm-check-type-exact $_filtered = \Illuminate\Database\Eloquent\Collection<int, \Illuminate\Database\Eloquent\Model> */
     }
 
     /**
@@ -103,7 +103,7 @@ final class CollectionWhereNotNullTest
             ->map(fn (string $item): ?string => strlen($item) > 3 ? $item : null)
             ->whereNotNull();
         // non-empty-string: Psalm 7.9 narrows `$item` on `strlen($item) > 3`.
-        /** @psalm-check-type-exact $_filtered = Collection<int, non-empty-string>&static */
+        /** @psalm-check-type-exact $_filtered = Collection<int, non-empty-string> */
     }
 
     /**

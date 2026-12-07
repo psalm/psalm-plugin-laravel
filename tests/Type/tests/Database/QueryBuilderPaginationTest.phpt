@@ -50,7 +50,7 @@ function query_builder_paginate_concrete_only_methods(): void
     /** @psalm-check-type-exact $_links = \Illuminate\Support\Collection<array-key, mixed> */
 
     $_simple = DB::table('users')->simplePaginate()->hasMorePagesWhen(true);
-    /** @psalm-check-type-exact $_simple = Paginator<int, \stdClass>&static */
+    /** @psalm-check-type-exact $_simple = Paginator<int, \stdClass> */
 }
 
 /** Eloquent\Builder::paginate() is untouched — model rows keep their model template. */

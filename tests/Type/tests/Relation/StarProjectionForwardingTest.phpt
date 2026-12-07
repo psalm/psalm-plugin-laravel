@@ -70,7 +70,7 @@ function no_star(HasMany $relation): void
     /** @psalm-check-type-exact $_where = HasMany<Vehicle, Customer> */
 
     $_limit = $relation->limit(3);
-    /** @psalm-check-type-exact $_limit = HasMany<Vehicle, Customer>&static */
+    /** @psalm-check-type-exact $_limit = HasMany<Vehicle, Customer> */
 }
 
 /**

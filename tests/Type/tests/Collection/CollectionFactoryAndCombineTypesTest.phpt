@@ -21,10 +21,10 @@ final class CollectionFactoryAndCombineTypesTest
     public function combineUsesArrayKey(Collection $floats, Collection $keys): void
     {
         $_byFloat = $floats->combine(['a', 'b']);
-        /** @psalm-check-type-exact $_byFloat = Collection<array-key, 'a'|'b'>&static */
+        /** @psalm-check-type-exact $_byFloat = Collection<array-key, 'a'|'b'> */
 
         $_byKey = $keys->combine([true, false]);
-        /** @psalm-check-type-exact $_byKey = Collection<array-key, bool>&static */
+        /** @psalm-check-type-exact $_byKey = Collection<array-key, bool> */
     }
 
     /**

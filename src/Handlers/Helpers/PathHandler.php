@@ -81,12 +81,9 @@ final class PathHandler implements FunctionReturnTypeProviderInterface, MethodRe
             return null;
         }
 
-        /**
-         * @psalm-suppress MissingClosureReturnType
-         */
         return self::resolveReturnType($event->getCallArgs(), static function (array $args) use (
             $method_name_lowercase,
-        ) {
+        ): mixed {
             return ApplicationProvider::getApp()->{$method_name_lowercase}(...$args);
         });
     }

@@ -15,14 +15,14 @@ use Illuminate\Database\Eloquent\Builder;
 function test_order_by(): void {
     // both string literals are accepted
     $_asc = Customer::query()->orderBy('name', 'asc');
-    /** @psalm-check-type-exact $_asc = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_asc = Builder<Customer> */
 
     $_desc = Customer::query()->orderBy('name', 'desc');
-    /** @psalm-check-type-exact $_desc = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_desc = Builder<Customer> */
 
     // the new PHP 8.6 enum is accepted
     $_enum = Customer::query()->orderBy('name', \SortDirection::Ascending);
-    /** @psalm-check-type-exact $_enum = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_enum = Builder<Customer> */
 
     // From 13.8 the canonical non-lowercase form is the enum, so uppercase string literals
     // are rejected (use \SortDirection or lowercase). The common stub still tolerates these

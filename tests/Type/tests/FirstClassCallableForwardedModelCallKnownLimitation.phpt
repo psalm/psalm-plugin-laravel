@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
  * inferred closures are NOT the runtime ones, which pins today's behavior, not a goal:
  *
  * - `Customer::where(...)` is a closure over `Model::__callStatic('where', ...)`: variadic, returning the
- *   Builder. Psalm infers the Builder method's own signature and `Customer&static` as the return.
+ *   Builder. Psalm infers the Builder method's own signature and `Customer` as the return.
  * - `Customer::verified(...)` is a PUBLIC #[Scope]: PHP throws `Error` (non-static method) when the closure is
  *   created. Psalm infers the scope's own signature without an issue.
  * - `DirectScopeModel::active(...)` (protected #[Scope]) is a `__callStatic` closure returning the Builder.
@@ -26,7 +26,7 @@ use Illuminate\Database\Eloquent\Builder;
 function where_callable(): void
 {
     $_callable = Customer::where(...);
-    /** @psalm-check-type-exact $_callable = Closure[impure](Closure[impure](Builder<Customer&static>):mixed|Illuminate\Contracts\Database\Query\Expression|array<array-key, mixed>|string, mixed|null=, mixed|null=, string=):Customer&static */
+    /** @psalm-check-type-exact $_callable = Closure[impure](Closure[impure](Builder<Customer&static>):mixed|Illuminate\Contracts\Database\Query\Expression|array<array-key, mixed>|string, mixed|null=, mixed|null=, string=):Customer */
 }
 
 function public_attribute_scope_callable(): void

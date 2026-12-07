@@ -59,10 +59,6 @@ final class ShadowCompiler
             \restore_error_handler();
         }
 
-        if (PreludeBuilder::isComponentView($source) && !AttributesStripReassert::templateAssignsAttributes($source)) {
-            $compiled = AttributesStripReassert::apply($compiled);
-        }
-
         $prelude = $this->preludeBuilder->build($compiled, $source, $propTypes);
         $content = $prelude . $compiled;
 

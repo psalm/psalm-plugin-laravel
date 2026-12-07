@@ -12,25 +12,25 @@ use Illuminate\Pipeline\Pipeline;
 function pipeline_through_variadic(Pipeline $pipeline): void
 {
     $_single = $pipeline->through('auth');
-    /** @psalm-check-type-exact $_single = Pipeline&static */
+    /** @psalm-check-type-exact $_single = Pipeline */
 
     $_variadic = $pipeline->through('auth', 'throttle:60,1', 'verified');
-    /** @psalm-check-type-exact $_variadic = Pipeline&static */
+    /** @psalm-check-type-exact $_variadic = Pipeline */
 
     $_array = $pipeline->through(['auth', 'throttle:60,1']);
-    /** @psalm-check-type-exact $_array = Pipeline&static */
+    /** @psalm-check-type-exact $_array = Pipeline */
 }
 
 function pipeline_pipe_variadic(Pipeline $pipeline): void
 {
     $_single = $pipeline->pipe('middleware');
-    /** @psalm-check-type-exact $_single = Pipeline&static */
+    /** @psalm-check-type-exact $_single = Pipeline */
 
     $_variadic = $pipeline->pipe('auth', 'throttle:60,1');
-    /** @psalm-check-type-exact $_variadic = Pipeline&static */
+    /** @psalm-check-type-exact $_variadic = Pipeline */
 
     $_array = $pipeline->pipe(['auth', 'throttle:60,1']);
-    /** @psalm-check-type-exact $_array = Pipeline&static */
+    /** @psalm-check-type-exact $_array = Pipeline */
 }
 ?>
 --EXPECTF--

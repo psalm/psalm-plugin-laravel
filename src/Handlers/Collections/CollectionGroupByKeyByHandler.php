@@ -189,7 +189,7 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
             $extended = $storage->template_extended_params[Collection::class] ?? [];
             $passed = [];
             foreach ($extended as $union) {
-                $single = $union->isSingle() ? $union->getSingleAtomic() : null;
+                $single = $union->isSingleAtomic() ? $union->getSingleAtomic() : null;
                 $passed[] = $single instanceof TTemplateParam ? $single->param_name : null;
             }
 

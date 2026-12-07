@@ -64,7 +64,7 @@ final class CliOnlyConsoleCodeHandler implements AfterCodebasePopulatedInterface
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
-        $bases = \array_map(\strtolower(...), self::CLI_ONLY_BASES);
+        $bases = \array_map(static fn(string $base): string => \strtolower($base), self::CLI_ONLY_BASES);
 
         foreach ($event->getCodebase()->classlike_storage_provider::getAll() as $storage) {
             foreach ($bases as $base) {
