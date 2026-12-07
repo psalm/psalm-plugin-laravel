@@ -44,7 +44,10 @@ class SimilaritySearch implements Approvable, Tool
 
     protected ?int $rerankLimit = null;
 
-    public function __construct(public Closure $using) {}
+    /**
+     * @since 1.4.3
+     */
+    public function __construct(public ?Closure $using = null) {}
 
     public static function usingModel(
         string $model,
@@ -69,6 +72,11 @@ class SimilaritySearch implements Approvable, Tool
     public function withDescription(string $description): self {}
 
     public function rerank(Closure|array|string $by, ?int $limit = null): self {}
+
+    /**
+     * @since 1.4.3
+     */
+    protected function search(Request $request): mixed {}
 
     /**
      * @since 1.1.0
