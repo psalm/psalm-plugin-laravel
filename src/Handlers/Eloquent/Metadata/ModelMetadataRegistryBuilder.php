@@ -1649,7 +1649,7 @@ final class ModelMetadataRegistryBuilder
      */
     private static function isEnumClass(Codebase $codebase, string $class): bool
     {
-        return ClassLineage::storage($codebase, $class)?->is_enum ?? \enum_exists($class, false);
+        return ClassLineage::storage($codebase, $class)->is_enum ?? \enum_exists($class, false);
     }
 
     /**

@@ -291,7 +291,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             // targets the declaring class's node, the one Psalm checks for unused properties.
             foreach ($config['properties'] ?? [] as $name) {
                 $declaring = ClassLineage::storage($codebase, $storage->declaring_property_ids[$name] ?? '');
-                $property = $declaring?->properties[$name] ?? null;
+                $property = $declaring->properties[$name] ?? null;
                 if ($declaring instanceof \Psalm\Storage\ClassLikeStorage && $property !== null
                     && $property->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC && !$property->is_static
                 ) {
@@ -546,7 +546,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 'appearing' => $appearing,
                 'declaring' => $declaring,
                 'storage' => $method,
-                'visibility' => $appearingStorage?->trait_visibility_map[$name] ?? $method->visibility,
+                'visibility' => $appearingStorage->trait_visibility_map[$name] ?? $method->visibility,
             ];
         }
     }

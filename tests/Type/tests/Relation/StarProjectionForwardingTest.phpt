@@ -87,17 +87,15 @@ function star_write_is_rejected(HasMany $relation): void
 }
 
 /**
- * Builder's `TModel` is covariant, and Psalm binds a covariant `@mixin Builder<TRelatedModel>` of
- * `HasMany<*, Customer>` to `Builder<Model>` (a read of the bound), so the builder's parameters accept
- * any `Builder<Vehicle>`. The bound mixin is a receiver: writes through it should take `never`, while
- * what is read from it keeps the bound.
- *
- * @todo-by https://github.com/vimeo/psalm/pull/14660 expect `InvalidArgument ... Builder<never>` on mergeConstraintsFrom()
+ * Builder's `TModel` is covariant, and Psalm used to bind a covariant `@mixin Builder<TRelatedModel>`
+ * of `HasMany<*, Customer>` to `Builder<Model>` (a read of the bound), so the builder's parameters
+ * accepted any `Builder<Vehicle>`. The bound mixin is a receiver: writes through it take `never`,
+ * while what is read from it keeps the bound.
  *
  * @param HasMany<*, Customer> $relation
  * @param Builder<Vehicle> $vehicles
  */
-function star_write_through_covariant_mixin(HasMany $relation, Builder $vehicles): void
+function star_write_through_covariant_mixin_is_rejected(HasMany $relation, Builder $vehicles): void
 {
     $relation->mergeConstraintsFrom($vehicles);
 
@@ -107,3 +105,4 @@ function star_write_through_covariant_mixin(HasMany $relation, Builder $vehicles
 --EXPECTF--
 ArgumentTypeCoercion on line %d: Argument 1 of takes_model_relation expects Illuminate\Database\Eloquent\Relations\HasMany<Illuminate\Database\Eloquent\Model, App\Models\Customer>, but parent type Illuminate\Database\Eloquent\Relations\HasMany<*, App\Models\Customer> provided
 ArgumentTypeCoercion on line %d: Argument 1 of takes_model_relation expects Illuminate\Database\Eloquent\Relations\HasMany<Illuminate\Database\Eloquent\Model, App\Models\Customer>, but parent type Illuminate\Database\Eloquent\Relations\HasMany<*, App\Models\Customer> provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Builder::mergeConstraintsFrom expects Illuminate\Database\Eloquent\Builder<never>, but Illuminate\Database\Eloquent\Builder<App\Models\Vehicle> provided

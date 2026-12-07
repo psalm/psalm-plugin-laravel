@@ -98,4 +98,4 @@ final class ArrMapFixture
     }
 }
 --EXPECTF--
-InvalidScalarArgument on line %d: Type int should be a subtype of string
+InvalidScalarArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable[impure](int, string):string, but Closure[pure](string):string provided

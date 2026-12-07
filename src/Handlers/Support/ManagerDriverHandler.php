@@ -185,7 +185,7 @@ final class ManagerDriverHandler implements MethodReturnTypeProviderInterface
         // creator). `final: true` mirrors BuilderScopeHandler::appearingScopeClass()'s
         // reasoning: the called class is already exactly known here ($receiver), so `static`
         // collapses to the plain class rather than an open-ended intersection.
-        $selfClass = self::appearingMethodId($codebase, $receiver, $creator)?->fq_class_name ?? $creatorId->fq_class_name;
+        $selfClass = self::appearingMethodId($codebase, $receiver, $creator)->fq_class_name ?? $creatorId->fq_class_name;
 
         $expanded = TypeExpander::expandUnion(
             $codebase,

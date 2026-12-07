@@ -264,7 +264,7 @@ final class ProducerReturnTypeHandler implements MethodReturnTypeProviderInterfa
      */
     private static function realReturnType(Codebase $codebase, string $fqClasslikeName, string $methodNameLower): ?Union
     {
-        return self::storage($codebase, $fqClasslikeName)?->methods[$methodNameLower]->return_type ?? null;
+        return self::storage($codebase, $fqClasslikeName)->methods[$methodNameLower]->return_type ?? null;
     }
 
     /**
@@ -273,7 +273,7 @@ final class ProducerReturnTypeHandler implements MethodReturnTypeProviderInterfa
      */
     private static function pseudoReturnType(Codebase $codebase, string $canonicalFacade, string $methodNameLower): ?Union
     {
-        return self::storage($codebase, $canonicalFacade)?->pseudo_static_methods[$methodNameLower]->return_type ?? null;
+        return self::storage($codebase, $canonicalFacade)->pseudo_static_methods[$methodNameLower]->return_type ?? null;
     }
 
     /**
@@ -283,7 +283,7 @@ final class ProducerReturnTypeHandler implements MethodReturnTypeProviderInterfa
      */
     private static function pseudoMethodParams(Codebase $codebase, string $canonicalFacade, string $methodNameLower): ?array
     {
-        return self::storage($codebase, $canonicalFacade)?->pseudo_static_methods[$methodNameLower]->params ?? null;
+        return self::storage($codebase, $canonicalFacade)->pseudo_static_methods[$methodNameLower]->params ?? null;
     }
 
     /**

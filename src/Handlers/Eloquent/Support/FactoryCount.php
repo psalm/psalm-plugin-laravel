@@ -569,8 +569,8 @@ final class FactoryCount
             : ($event instanceof MethodReturnTypeProviderEvent ? GenericReceiver::of($event, $storage->name) : null);
 
         return new Union([GenericReceiver::rebuild($markers, $storage->name, $params)
-            ->setIntersectionTypes($receiver?->extra_types ?? [])
-            ->setIsStatic($receiver?->is_static ?? false, $receiver?->is_static_resolved ?? false)]);
+            ->setIntersectionTypes($receiver->extra_types ?? [])
+            ->setIsStatic($receiver->is_static ?? false, $receiver->is_static_resolved ?? false)]);
     }
 
     /**

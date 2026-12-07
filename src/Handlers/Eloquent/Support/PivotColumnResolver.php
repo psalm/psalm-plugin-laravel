@@ -261,7 +261,7 @@ final class PivotColumnResolver
     public static function columnTypes(Codebase $codebase, ?string $table, array $columns, ?string $parentClass, bool $visible, ?string $using = null): array
     {
         // On the `using()` path the relation table is read only on a visible chain: a hidden one may have swapped it.
-        $schemaTable = $table === null || $using !== null && !$visible ? null : SchemaStateProvider::getSchema()?->tables[$table] ?? null;
+        $schemaTable = $table === null || $using !== null && !$visible ? null : SchemaStateProvider::getSchema()->tables[$table] ?? null;
         $parent = $parentClass === null ? null : self::parentTimestamps($codebase, $parentClass);
         // A plain pivot's `fromAttributes()` switches its date casts on when its OWN `created_at` is selected. Any
         // `using()` pivot hydrates raw attributes and checks the parent's column instead, so only a visible chain
@@ -272,12 +272,12 @@ final class PivotColumnResolver
             : $raw && $parent !== null && $parent[0] !== null && \in_array($parent[0], $columns, true);
         $types = [];
         foreach ($columns as $column) {
-            $schemaColumn = $schemaTable?->columns[$column] ?? null;
-            $own = $using === null || self::isFramework($using) ? null : self::ownType($codebase, $using, $column, $schemaColumn?->nullable ?? true, $raw);
+            $schemaColumn = $schemaTable->columns[$column] ?? null;
+            $own = $using === null || self::isFramework($using) ? null : self::ownType($codebase, $using, $column, $schemaColumn->nullable ?? true, $raw);
             if ($own instanceof Union) {
                 $types[$column] = $own;
             } elseif ($parent !== null && ($column === $parent[0] || $column === $parent[1])) {
-                $types[$column] = $dates ? CastResolver::resolve($codebase, 'datetime', $schemaColumn?->nullable ?? true) : Type::getMixed();
+                $types[$column] = $dates ? CastResolver::resolve($codebase, 'datetime', $schemaColumn->nullable ?? true) : Type::getMixed();
             } elseif (
                 $parent === null || $schemaColumn === null
                 // A plain pivot's forceFill() runs before it has a parent, so it date-normalizes the DEFAULT

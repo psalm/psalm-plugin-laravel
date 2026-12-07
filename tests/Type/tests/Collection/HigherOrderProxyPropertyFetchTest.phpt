@@ -181,11 +181,13 @@ final class HigherOrderProxyPropertyFetchTest
     public function reanalysedNullsafeFetches(?Collection $c): int
     {
         $sum = 0;
-        foreach ($c?->map->n ?? [] as $n) {
+        $direct = $c?->map->n;
+        foreach ($direct ?? [] as $n) {
             $sum += $n;
         }
 
-        foreach (propFetchNullableIdentity($c)?->map->n ?? [] as $n) {
+        $viaCall = propFetchNullableIdentity($c)?->map->n;
+        foreach ($viaCall ?? [] as $n) {
             $sum += $n;
         }
 
