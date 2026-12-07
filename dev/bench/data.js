@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796163388793,
+  "lastUpdate": 1796667430106,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20290,6 +20290,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 43.54,
             "range": "± 0.58",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1181,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6d1d60792be3405eb2a7e5750381838dd9de55c8",
+          "message": "fix(console): mark Command, Migration and Seeder themselves CLI-only (#2408)\n\nOnly their subclasses were marked, so a migration overriding Migration::getConnection() or shouldRun() was reported as CliOnlyCall for overriding a method that may run outside of the command line.\n\nSymfony's Command stays unmarked: plain Symfony commands would report their calls to it. Overrides of the methods it declares, such as getHelp(), are still reported.",
+          "timestamp": "2026-12-07T19:12:22+01:00",
+          "tree_id": "3948704d66c369c88723d9741290ce3fbd57059e",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/6d1d60792be3405eb2a7e5750381838dd9de55c8"
+        },
+        "date": 1796667427973,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 40.09,
+            "range": "± 0.35",
             "unit": "s"
           },
           {
