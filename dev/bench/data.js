@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796667430106,
+  "lastUpdate": 1796669556757,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20330,6 +20330,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 1181,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b454c5bc79cdfa1bbb4b763bdea0f43d80275357",
+          "message": "chore: adapt to Psalm 7.30 (#2409)\n\nCI has been red since Psalm 7.24.1. Raise the floor to ^7.30.0 and adapt:\n\n- Type tests: Psalm binds `static` to a receiver that isn't late static, so `X&static` is `X` outside the class.\n- Move the resolved known limitations (fragment()/domain() unpack, vimeo/psalm#14556; Http::tap() typed callback) to regular tests.\n- Work around vimeo/psalm#16137: a @mixin host's return type provider receives the mixin's type arguments, which truncated relation types (`BelongsToMany<User>`).\n- Taint: decrypt() is a secret source again, as @psalm-taint-unescape no longer makes a call a source; json_encode() spreads of a known shape are read by position; sink the name of a dynamic attribute read (vimeo/psalm#15122).\n- Self-analysis: Union::isSingleAtomic(), typed closures instead of builtin first-class callables in array_map() (vimeo/psalm#16158), and a dynamic where rejected after existence was confirmed is reported by the handler.\n- Blade: drop the `$attributes` re-assert after a nested tag's strip, which Psalm no longer needs.\n- Fixtures: drop the InvalidStaticInvocation suppression (vimeo/psalm#14554) and declare the constant a factory fixture reads.",
+          "timestamp": "2026-12-07T19:48:50+01:00",
+          "tree_id": "6ee3ad22d32c9acbf4b46b117bcfc48df07d3606",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/b454c5bc79cdfa1bbb4b763bdea0f43d80275357"
+        },
+        "date": 1796669554544,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.37,
+            "range": "± 1.08",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1187,
             "unit": "MB"
           }
         ]
