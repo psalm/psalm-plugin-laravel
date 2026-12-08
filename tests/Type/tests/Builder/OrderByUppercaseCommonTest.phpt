@@ -16,13 +16,13 @@ use Illuminate\Database\Eloquent\Builder;
 
 function test_order_by_uppercase(): void {
     $_asc = Customer::query()->orderBy('name', 'asc');
-    /** @psalm-check-type-exact $_asc = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_asc = Builder<Customer> */
 
     $_ASC = Customer::query()->orderBy('name', 'ASC');
-    /** @psalm-check-type-exact $_ASC = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_ASC = Builder<Customer> */
 
     $_DESC = Customer::query()->orderBy('name', 'DESC');
-    /** @psalm-check-type-exact $_DESC = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_DESC = Builder<Customer> */
 }
 ?>
 --EXPECTF--
