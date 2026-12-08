@@ -91,19 +91,36 @@ final class GuardHandler implements MethodReturnTypeProviderInterface
 
         $authenticatable_fqcn = AuthConfigAnalyzer::instance()->getAuthenticatableFQCN($guard);
         if (!\is_string($authenticatable_fqcn)) {
-            return $default_return_type;
+            return self::narrowUser($default_return_type, $method_name_lowercase, $statement, $guard);
         }
 
-        return match ($method_name_lowercase) {
-            'user' => new Type\Union([
-                new Type\Atomic\TNamedObject($authenticatable_fqcn),
-                new Type\Atomic\TNull(),
-            ]),
-            default => new Type\Union([ // 'loginusingid', 'onceusingid'
-                new Type\Atomic\TNamedObject($authenticatable_fqcn),
-                new Type\Atomic\TFalse(),
-            ]),
-        };
+        return self::narrowUser(
+            match ($method_name_lowercase) {
+                'user' => new Type\Union([
+                    new Type\Atomic\TNamedObject($authenticatable_fqcn),
+                    new Type\Atomic\TNull(),
+                ]),
+                default => new Type\Union([ // 'loginusingid', 'onceusingid'
+                    new Type\Atomic\TNamedObject($authenticatable_fqcn),
+                    new Type\Atomic\TFalse(),
+                ]),
+            },
+            $method_name_lowercase,
+            $statement,
+            $guard,
+        );
+    }
+
+    /**
+     * Drops `null` from a `user()` call that {@see AuthenticatedUserScopeHandler} found inside a `check()` branch of the same guard.
+     *
+     * @psalm-impure
+     */
+    private static function narrowUser(Type\Union $type, string $method_name_lowercase, MethodCall $call, string $guard): Type\Union
+    {
+        return $method_name_lowercase === 'user'
+            ? AuthenticatedUserScopeHandler::withoutNullWhenAuthenticated($type, $call, $guard)
+            : $type;
     }
 
     /**
@@ -111,7 +128,7 @@ final class GuardHandler implements MethodReturnTypeProviderInterface
      * ->guard($guard) method call or auth($guard) helper call.
      * Return null when such method nof found (so we don't know which guard used).
      */
-    private static function findGuardNameInCallChain(MethodCall $methodCall, StatementsSource $source): ?string
+    public static function findGuardNameInCallChain(MethodCall $methodCall, StatementsSource $source): ?string
     {
         $call_contains_guard_name = null;
 

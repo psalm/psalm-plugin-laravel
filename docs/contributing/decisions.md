@@ -162,6 +162,15 @@ Registration order is preserved (relationship > factory > accessor > column).
 - **Explicit guard only:** an override is assumed to forward an explicit guard to `parent::user($guard)` but may pick its own default (Nova reads `config('nova.guard')`). Only an explicit literal string or string-backed enum case guard narrows on an override; no-arg, `null`, dynamic, unknown and unpacked guards decline. Plain `Request` keeps the default-guard narrowing.
 - **Declared return type wins, decided by Psalm itself:** registration takes every override; at call time the handler asks Psalm for its own return type of the called class's `user()` (`Methods::getMethodReturnType()` with the event's `StatementsAnalyzer`, the call `MethodCallReturnTypeFetcher` makes) and declines unless it is `mixed` or unresolved. Typed, docblock-typed, trait-aliased and ancestor-documented overrides keep Psalm's answer; an untyped `{@inheritDoc}` override narrows. Rejected: a registration-time gate mirroring Psalm's documenting/overridden-method resolution from storage, which diverged on trait aliases, child re-aliases, and a `: mixed` child under a docblock-typed parent. `Codebase::getMethodReturnType()` is not a substitute either: it passes no source analyzer, so it returns the documenting `mixed` over an override's own `?Admin`. The detailed trait, alias and inheritance cases are documented on `RequestHandler`.
 
+### `user()` narrowing inside `check()` / `@auth` branches is an AST tag, not flow state (#1875)
+
+**Decision:** `AuthenticatedUserScopeHandler` reads the condition of an `if`/`elseif`/`else`, a non-short ternary, `&&` or `||` before Psalm analyzes it. For the branch that condition proves authenticated (`check()` true, `guest()` false, through `!`, `&&`, `||`), `AuthenticatedUserMarker` tags every `user()` call with the resolved guard names. `GuardHandler` and `AuthMethodHandler` drop `null` only from a call tagged with the same resolved guard.
+
+- **Why not Psalm's own machinery:** `@psalm-assert-if-true !null $this->user()` is ignored, and a plain method call has no variable id, so no clause is recorded on the condition for later reads. Memoizing `user()` across statements would need a stateful flow handler, which the decline-with-`null` rule rules out.
+- **Scope is the AST of the branch:** nothing leaks past `@endauth`, the `else` or the ternary arm. The marker walks in source order, stops at the first `login`, `logout` or `setUser`-family call (any receiver) and never enters closures, arrow functions, functions or classes, because a closure may run after a logout.
+- **Guard identity by resolved name:** `auth()` and `auth('member')` match when `auth.defaults.guard` is `member`; `@auth('staff')` does not narrow `auth('member')->user()`.
+- **Not covered:** an early `return` on `guest()`, a `user()` stored in a variable before the check, closures, route middleware.
+
 ## Eloquent Model
 
 ### Property resolution

@@ -109,7 +109,7 @@ final class AuthMethodHandler implements MethodReturnTypeProviderInterface, Meth
             return null; // normally should not happen (e.g. empty or invalid auth.php)
         }
 
-        return match ($method_name_lowercase) {
+        $type = match ($method_name_lowercase) {
             'user', 'logoutotherdevices', 'getuser', 'getlastattempted' => new Type\Union([
                 new Type\Atomic\TNamedObject($authenticatable_fqcn),
                 new Type\Atomic\TNull(),
@@ -122,6 +122,11 @@ final class AuthMethodHandler implements MethodReturnTypeProviderInterface, Meth
                 new Type\Atomic\TNamedObject($authenticatable_fqcn),
             ]),
         };
+
+        // `auth()->user()` / `Auth::user()` read the default guard, which a `check()` of the same guard proves non-null.
+        return $method_name_lowercase === 'user'
+            ? AuthenticatedUserScopeHandler::withoutNullWhenAuthenticated($type, $event->getStmt(), $default_guard)
+            : $type;
     }
 
     /**
