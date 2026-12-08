@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796677359553,
+  "lastUpdate": 1796721939141,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20400,6 +20400,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 1187,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bdc5862e8730b9f9e5e5389e45be6a68a509c0f0",
+          "message": "chore: adapt to Psalm 7.31 (#2413)\n\n* chore: adapt to the next Psalm release\n\n- Drop the vimeo/psalm#16137 workaround: the mixin host's provider gets its own arguments again.\n- Expect the InvalidArgument for a write through a star-projected mixin (vimeo/psalm#14660).\n- Drop `?->` inside isset(), empty() and ??, now reported as RedundantNullsafeOperator.\n- Update the callback messages: Psalm infers a static call's templates before checking its closure\n  args, and checks a closure's mixed return against the template's bound.\n\n* refactor: restore the first-class callables in array_map()\n\nvimeo/psalm#16158 is fixed: a builtin's first-class callable given to array_map() no longer\ncounts a mixed expression, so the typed closures that kept type coverage at 100% go back.\n\n* chore: require Psalm 7.31.0\n\n7.31.0 ships the fixes the previous commits rely on (vimeo/psalm#16137, #14660, #16158).\nIt also hands each atom of a union receiver its own template params, so a scope on\nBuilder<A>|Builder<B> resolves per arm instead of declining to mixed.",
+          "timestamp": "2026-12-08T10:22:05+01:00",
+          "tree_id": "e96893dc3626fe3ed6072cd99b4554238223e362",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/bdc5862e8730b9f9e5e5389e45be6a68a509c0f0"
+        },
+        "date": 1796721937784,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31,
+            "range": "± 0.4",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1197,
             "unit": "MB"
           }
         ]
