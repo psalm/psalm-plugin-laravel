@@ -22,8 +22,12 @@ class PhpRedisConnection extends Connection implements ConnectionContract
     /**
      * Execute commands in a transaction.
      *
-     * @param  (callable(\Redis): mixed)|null  $callback
-     * @return ($callback is null ? (\Redis|false) : (list<mixed>|false))
+     * Typed through a template: with Laravel 13.45+ declaring its own `@phpstan-return` conditional, Psalm 6
+     * resolves a `$callback is null` conditional to the null branch for every call.
+     *
+     * @template TCallback of (callable(\Redis): mixed)|null
+     * @param  TCallback  $callback
+     * @return (TCallback is null ? (\Redis|false) : (list<mixed>|false))
      */
     public function transaction(?callable $callback = null) {}
 

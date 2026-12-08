@@ -89,6 +89,75 @@ final class DeltaReportTest extends TestCase
         $this->assertStringContainsString('💥 not-run: not run', $report);
     }
 
+    #[Test]
+    public function a_crash_shows_its_cause_not_the_psalm_banner(): void
+    {
+        $this->side('app', 'base', issues: true, perf: [10.0, 80.0, 100.0]);
+        $this->side('app', 'head', crash: \implode("\n", [
+            'Psalm crashed',
+            'while analysing App\Http\ChildController::index() at app/Http/ChildController.php:38',
+            'UnexpectedValueException: Cannot get method params for Illuminate\Database\Eloquent\Builder::grid',
+            '  at vendor/vimeo/psalm/src/Psalm/Internal/Codebase/Methods.php:367',
+            '#0 /home/runner/CallAnalyzer.php(566): Psalm\Internal\Codebase\Methods->getMethodParams()',
+            '',
+        ]));
+
+        $report = $this->render(['app'], details: true);
+
+        $this->assertStringContainsString(
+            '**head crash**: `UnexpectedValueException: Cannot get method params for Illuminate\Database\Eloquent\Builder::grid'
+            . ' (while analysing App\Http\ChildController::index() at app/Http/ChildController.php:38)`',
+            $report,
+        );
+        $this->assertStringNotContainsString('`Psalm crashed`', $report);
+    }
+
+    #[Test]
+    public function a_plugin_crash_keeps_its_context_and_ignores_deprecations_before_the_banner(): void
+    {
+        $this->side('app', 'base', issues: true, perf: [10.0, 80.0, 100.0]);
+        $this->side('app', 'head', crash: \implode("\n", [
+            'PHP Deprecated:  Foo is deprecated in /a/vendor/x.php on line 9',
+            'Psalm crashed, probably in plugin x/y',
+            'while analysing App\Foo::bar() at app/Foo.php:7',
+            'Uncaught TypeError: x in /a.php:3',
+            'Stack trace:',
+            '',
+        ]));
+
+        $this->assertStringContainsString(
+            '**head crash**: `TypeError: x (probably in plugin x/y, while analysing App\Foo::bar() at app/Foo.php:7)`',
+            $this->render(['app'], details: true),
+        );
+    }
+
+    #[Test]
+    public function a_crash_without_a_psalm_banner_drops_the_path_tail(): void
+    {
+        $this->side('app', 'base', crash: "PHP Fatal error:  Uncaught Error: Boom in /a/b.php:3\n");
+        $this->side('app', 'head', crash: "Psalm crashed\n");
+        // "Psalm crashed during startup" continues a PHP fatal message: not Psalm's headline.
+        $this->side('startup', 'head', crash: "PHP Fatal error:  Uncaught RuntimeException: Analyzer subprocess failed\nPsalm crashed during startup in Command line code:1\nStack trace:\n");
+
+        $report = $this->render(['app', 'startup'], details: true);
+
+        $this->assertStringContainsString('**base crash**: `PHP Fatal error:  Uncaught Error: Boom`', $report);
+        $this->assertStringContainsString('**head crash**: `Psalm crashed`', $report);
+        $this->assertStringContainsString('**head crash**: `PHP Fatal error:  Uncaught RuntimeException: Analyzer subprocess failed`', $report);
+    }
+
+    #[Test]
+    public function an_identical_crash_on_both_sides_is_printed_once(): void
+    {
+        $this->side('app', 'base', crash: "TypeError: nope\n");
+        $this->side('app', 'head', crash: "TypeError: nope\n");
+
+        $report = $this->render(['app'], details: true);
+
+        $this->assertSame(1, \substr_count($report, 'crash**'));
+        $this->assertStringContainsString('**base and head crash**: `TypeError: nope`', $report);
+    }
+
     /**
      * @param array{float, float, float} $base wall, coverage, memory
      * @param array{float, float, float} $head
@@ -305,7 +374,7 @@ final class DeltaReportTest extends TestCase
     /**
      * @param array{float, float, float|null}|null $perf wall, coverage, peak RSS
      */
-    private function side(string $app, string $side, bool|array $issues = false, ?array $perf = null, bool $crash = false): void
+    private function side(string $app, string $side, bool|array $issues = false, ?array $perf = null, bool|string $crash = false): void
     {
         $label = $side === 'base' ? 'base-aaaa' : 'pr-bbbb';
         @\mkdir($this->dir . '/' . $app);
@@ -323,8 +392,9 @@ final class DeltaReportTest extends TestCase
             ], \JSON_THROW_ON_ERROR));
         }
 
-        if ($crash) {
-            \file_put_contents($prefix . 'crash.log', "=== x ===\n--- stderr ---\nboom\n--- stdout ---\n");
+        if ($crash !== false) {
+            $stderr = \is_string($crash) ? $crash : "boom\n";
+            \file_put_contents($prefix . 'crash.log', "=== x ===\n--- stderr ---\n{$stderr}--- stdout ---\n");
         }
     }
 
@@ -340,7 +410,7 @@ final class DeltaReportTest extends TestCase
     }
 
     /** @param list<string> $apps */
-    private function render(array $apps): string
+    private function render(array $apps, bool $details = false): string
     {
         $process = \proc_open(
             [
@@ -350,6 +420,7 @@ final class DeltaReportTest extends TestCase
                 'base-aaaa',
                 'pr-bbbb',
                 '--apps=' . \implode(',', $apps),
+                ...($details ? ['--details'] : []),
             ],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
