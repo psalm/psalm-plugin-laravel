@@ -80,8 +80,8 @@ final class RelationResolver
             return false;
         }
 
-        $declaring = ClassLineage::storage($codebase, $modelFqcn)?->declaring_method_ids[$lcName] ?? null;
-        $base = ClassLineage::storage($codebase, Model::class)?->declaring_method_ids[$lcName] ?? null;
+        $declaring = ClassLineage::storage($codebase, $modelFqcn)->declaring_method_ids[$lcName] ?? null;
+        $base = ClassLineage::storage($codebase, Model::class)->declaring_method_ids[$lcName] ?? null;
         if ($declaring !== null && $base !== null && (string) $declaring === (string) $base) {
             return false;
         }

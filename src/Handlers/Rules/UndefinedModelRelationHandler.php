@@ -186,7 +186,7 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
 
             foreach (['with' => $metadata->with, 'withCount' => $metadata->withCount] as $property => $relations) {
                 $propertyStorage = self::ownDefaultProperty($storage, $modelFqcn, $property);
-                $location = $propertyStorage?->location ?? $storage->location;
+                $location = $propertyStorage->location ?? $storage->location;
                 if (!$location instanceof CodeLocation) {
                     continue;
                 }

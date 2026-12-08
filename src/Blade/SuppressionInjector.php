@@ -85,7 +85,7 @@ final class SuppressionInjector
             return [];
         }
 
-        return \array_map(static fn(string $issue): string => \trim($issue), \explode(',', $matches[1]));
+        return \array_map(trim(...), \explode(',', $matches[1]));
     }
 
     /**

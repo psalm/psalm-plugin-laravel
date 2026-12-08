@@ -101,7 +101,7 @@ final class ValidationTaintHandler implements
     #[\Override]
     public static function removeTaints(AddRemoveTaintsEvent $event): int
     {
-        $removed = ValidatedFieldReadResolver::resolve($event)?->removedTaints ?? 0;
+        $removed = ValidatedFieldReadResolver::resolve($event)->removedTaints ?? 0;
 
         // Rule masks are built-in kinds only. A rule clearing every one of them
         // (numeric, in, enum, ...) also clears the custom taints psalm.xml

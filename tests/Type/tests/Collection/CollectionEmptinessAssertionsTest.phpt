@@ -109,7 +109,7 @@ final class CollectionEmptinessAssertionsTest
             $last = $badges->last();
             /** @psalm-check-type-exact $last = IsNotEmptyBadge|null */
 
-            return $first?->type ?? $last?->type ?? 0;
+            return $first->type ?? $last->type ?? 0;
         }
 
         return 0;

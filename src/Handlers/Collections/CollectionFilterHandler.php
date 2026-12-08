@@ -310,7 +310,7 @@ final class CollectionFilterHandler implements MethodReturnTypeProviderInterface
     private static function narrowByParamType(Closure|ArrowFunction $closure, Union $tValue, StatementsSource $source): ?Union
     {
         $param = $closure->params[0] ?? null;
-        $signature = self::closureType($closure, $source)?->params[0]->signature_type ?? null;
+        $signature = self::closureType($closure, $source)->params[0]->signature_type ?? null;
         if ($param === null || $param->variadic || $param->byRef || !$signature instanceof Union) {
             return null;
         }

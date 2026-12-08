@@ -440,7 +440,7 @@ final class CastResolver
     private static function nativeReturnTypeOfUndocumentedGet(Codebase $codebase, string $castClass): ?Union
     {
         $storage = ClassLineage::storage($codebase, $castClass);
-        $appearingId = $storage?->appearing_method_ids['get'] ?? null;
+        $appearingId = $storage->appearing_method_ids['get'] ?? null;
         $appearing = $appearingId === null ? null : ClassLineage::storage($codebase, $appearingId->fq_class_name);
         if (!$storage instanceof ClassLikeStorage || !$appearing instanceof ClassLikeStorage) {
             return null;

@@ -1157,7 +1157,7 @@ final class SchemaAggregator
         $referenced_table = $this->tables[$instance->getTable()] ?? null;
         $key_name = $this->asNonEmptyString($instance->getKeyName());
         $pk_column = $key_name !== null
-            ? $referenced_table?->columns[$key_name] ?? null
+            ? $referenced_table->columns[$key_name] ?? null
             : null;
 
         if ($pk_column !== null && $pk_column->type === 'string') {

@@ -47,23 +47,16 @@ final class GenericReceiver
         $class = \strtolower($class);
         $typeParams = $event->getTemplateTypeParameters();
 
-        $sameClass = [];
         foreach ($type->getAtomicTypes() as $atomic) {
-            if (!$atomic instanceof TGenericObject || \strtolower($atomic->value) !== $class) {
-                continue;
-            }
-
-            if ($typeParams === null || $atomic->type_params === $typeParams) {
+            if ($atomic instanceof TGenericObject
+                && \strtolower($atomic->value) === $class
+                && ($typeParams === null || $atomic->type_params === $typeParams)
+            ) {
                 return $atomic;
             }
-
-            $sameClass[] = $atomic;
         }
 
-        // Psalm 7.25+ hands the provider of a `@mixin` host (a Relation) the type arguments of the mixin
-        // (`Builder<TRelatedModel>`), not its own: the receiver is then the only atomic of the class.
-        // @todo-by https://github.com/vimeo/psalm/issues/16137 drop this fallback once the host gets its own arguments
-        return \count($sameClass) === 1 ? $sameClass[0] : null;
+        return null;
     }
 
     /**

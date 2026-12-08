@@ -85,7 +85,7 @@ final class LiteralHandler implements FunctionReturnTypeProviderInterface
         // (mirroring (object) $arguments over a mixed-key array).
         $properties = [];
         foreach ($args as $index => $arg) {
-            $key = $arg->name?->name ?? (string) $index;
+            $key = $arg->name->name ?? (string) $index;
             $properties[$key] = $node_type_provider->getType($arg->value) ?? Type::getMixed();
         }
 

@@ -996,11 +996,11 @@ final class ValidationRuleAnalyzer
             $topLevel[$parent] = new ResolvedRule(
                 $listType,
                 $elementRule->removedTaints,
-                $parentRule?->nullable ?? false,
-                $parentRule?->sometimes ?? false,
-                $parentRule?->required ?? false,
+                $parentRule->nullable ?? false,
+                $parentRule->sometimes ?? false,
+                $parentRule->required ?? false,
                 false,
-                $parentRule?->excluded ?? false,
+                $parentRule->excluded ?? false,
             );
         }
 
@@ -1045,11 +1045,11 @@ final class ValidationRuleAnalyzer
             $topLevel[$parent] = new ResolvedRule(
                 $listType,
                 $aggregatedTaint,
-                $parentRule?->nullable ?? false,
-                $parentRule?->sometimes ?? false,
-                $parentRule?->required ?? false,
+                $parentRule->nullable ?? false,
+                $parentRule->sometimes ?? false,
+                $parentRule->required ?? false,
                 false,
-                $parentRule?->excluded ?? false,
+                $parentRule->excluded ?? false,
             );
         }
 

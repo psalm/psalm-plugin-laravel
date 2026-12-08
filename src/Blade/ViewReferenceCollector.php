@@ -227,6 +227,6 @@ final class ViewReferenceCollector
      */
     private function names(array $names): array
     {
-        return \array_map(static fn(int|string $key): string => \strval($key), \array_keys($names));
+        return \array_map(\strval(...), \array_keys($names));
     }
 }

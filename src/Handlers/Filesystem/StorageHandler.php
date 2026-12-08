@@ -186,7 +186,7 @@ final class StorageHandler implements MethodReturnTypeProviderInterface, MethodP
             static fn(mixed $diskConfig): bool => \is_array($diskConfig) && isset($diskConfig['driver']),
         );
 
-        return \array_map(static fn(int|string $key): string => \strval($key), \array_keys($withDriver));
+        return \array_map(\strval(...), \array_keys($withDriver));
     }
 
     /**
