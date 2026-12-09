@@ -24,6 +24,7 @@ use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
+use Psalm\Storage\MethodStorage;
 use Psalm\Type;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TLiteralString;
@@ -183,8 +184,11 @@ final class ModelRelationReturnTypeHandler
      * generic argument of that method's declared `@return MorphTo<Related, ...>`, so a declared narrowing
      * (`Comment|Article`, `Model&HasTitle`) is satisfied by the returned expression. The stub can only say
      * `MorphTo<Model, static>`, because the morph map is selected at runtime; the declaration is the
-     * application's contract for it. Declines (null keeps the stub type) for any other call shape, or when the
-     * enclosing method does not declare exactly one parameterised MorphTo of named classes.
+     * application's contract for it. Declines (null keeps the stub type) unless the call is `morphTo()` on `$this` in
+     * the method body itself (not in a closure, on another receiver, via `parent::` or a trait alias), or when the
+     * enclosing method does not declare exactly one parameterised MorphTo of named classes. Psalm forwards
+     * `self::morphTo()`, `static::morphTo()` and `Reaction::morphTo()` inside Reaction as a virtual
+     * `$this->morphTo()`, so those get the declared type too.
      *
      * Called from {@see ModelMethodHandler::getMethodReturnType()}. `morphTo()` is declared on the
      * `HasRelationships` trait, and Psalm reports a trait-declared method under the trait, so the provider is
@@ -219,18 +223,19 @@ final class ModelRelationReturnTypeHandler
 
         try {
             $methodId = $codebase->methods->getDeclaringMethodId(MethodIdentifier::wrap($callingMethodId));
-            $declared = $methodId instanceof MethodIdentifier ? $codebase->methods->getStorage($methodId)->return_type : null;
+            $methodStorage = $methodId instanceof MethodIdentifier ? $codebase->methods->getStorage($methodId) : null;
         } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
             return null;
         }
 
-        if (!$declared instanceof Union) {
+        $declared = $methodStorage?->return_type;
+        if (!$methodStorage instanceof MethodStorage || !$declared instanceof Union) {
             return null;
         }
 
         // Method storage keeps `self`/`static`/aliases unresolved (a trait's `self` is the trait). Resolve the whole
         // declaration against the analyzed class like Psalm's return check: an alias that is itself a MorphTo
-        // becomes visible, and `static` in a final class collapses to the class (no `&static`). `static` is the
+        // becomes visible, and `static` in a final class or final method collapses to the class (no `&static`). `static` is the
         // class, not the flow-narrowed `$this`: an `instanceof` or `@psalm-if-this-is` narrowing is not the model.
         $declared = TypeExpander::expandUnion(
             $codebase,
@@ -238,7 +243,7 @@ final class ModelRelationReturnTypeHandler
             $context->self,
             $context->self,
             $context->parent,
-            final: $context->self !== null && ClassLineage::storage($codebase, $context->self)?->final === true,
+            final: $methodStorage->final || ($context->self !== null && ClassLineage::storage($codebase, $context->self)?->final === true),
         );
 
         $related = null;

@@ -69,6 +69,16 @@ final class FinalReaction extends Model
     }
 }
 
+/** A final method cannot be overridden, so a declared `static` collapses to the class even in a non-final model. */
+class FinalMethodReaction extends Model
+{
+    /** @return MorphTo<static, $this> */
+    final public function viaFinalMethod(): MorphTo
+    {
+        return $this->morphTo();
+    }
+}
+
 /** A trait alias of morphTo() is not the written `morphTo` call: it keeps the stub type. */
 class AliasedReaction extends Model
 {
@@ -87,6 +97,18 @@ class AliasedReaction extends Model
     }
 }
 
+/**
+ * @psalm-type CommentMorph = MorphTo<Comment, Reaction>
+ */
+class MorphAliases
+{
+}
+
+/**
+ * An imported alias is unresolved in method storage: only expanding the whole declaration sees its MorphTo.
+ *
+ * @psalm-import-type CommentMorph from MorphAliases
+ */
 class Reaction extends Model
 {
     use ReactsToTitleables;
@@ -150,6 +172,18 @@ class Reaction extends Model
         return $relation;
     }
 
+    /** @return MorphTo<Comment|Article, self> */
+    public function viaStatic(): MorphTo
+    {
+        return static::morphTo();
+    }
+
+    /** @return CommentMorph */
+    public function viaTypeAlias(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
     /** @return MorphTo<Comment, self> */
     public function closureKeepsStubType(): MorphTo
     {
@@ -159,9 +193,7 @@ class Reaction extends Model
 
             return $relation;
         };
-        /** @psalm-suppress MissingClosureReturnType the inferred return is what is asserted */
-        $arrow = fn() => $this->morphTo('other');
-        $fromArrow = $arrow();
+        $fromArrow = (fn() => $this->morphTo('other'))();
         /** @psalm-check-type-exact $fromArrow = MorphTo<Model, Reaction&static> */
         $this->setRelation('arrow', $fromArrow->getRelated());
         $closure();

@@ -68,7 +68,9 @@ trait HasRelationships
      *
      * A direct `$this->morphTo()` in a method declaring `@return MorphTo<Concrete|..., self>` gets the declared
      * related side instead, via ModelRelationReturnTypeHandler::morphToType()
-     * (tests/Type/tests/Relation/MorphToDeclaredRelatedModelTest.phpt); any other call keeps this type.
+     * (tests/Type/tests/Relation/MorphToDeclaredRelatedModelTest.phpt). That covers `$this->morphTo()` and the
+     * `self::`/`static::` forms Psalm forwards as `$this`; a closure, another receiver, `parent::` or a trait alias
+     * keeps this type.
      *
      * @return \Illuminate\Database\Eloquent\Relations\MorphTo<\Illuminate\Database\Eloquent\Model, static>
      */
