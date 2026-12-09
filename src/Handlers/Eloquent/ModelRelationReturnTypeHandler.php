@@ -230,14 +230,13 @@ final class ModelRelationReturnTypeHandler
 
         // Method storage keeps `self`/`static`/aliases unresolved (a trait's `self` is the trait). Resolve the whole
         // declaration against the analyzed class like Psalm's return check: an alias that is itself a MorphTo
-        // becomes visible, and `static` in a final class collapses to the class (no `&static`).
-        $thisAtomics = ($context->vars_in_scope['$this'] ?? null)?->getAtomicTypes() ?? [];
-        $thisAtomic = \count($thisAtomics) === 1 ? \reset($thisAtomics) : null;
+        // becomes visible, and `static` in a final class collapses to the class (no `&static`). `static` is the
+        // class, not the flow-narrowed `$this`: an `instanceof` or `@psalm-if-this-is` narrowing is not the model.
         $declared = TypeExpander::expandUnion(
             $codebase,
             $declared,
             $context->self,
-            $thisAtomic instanceof TNamedObject ? $thisAtomic : $context->self,
+            $context->self,
             $context->parent,
             final: $context->self !== null && ClassLineage::storage($codebase, $context->self)?->final === true,
         );
@@ -252,6 +251,11 @@ final class ModelRelationReturnTypeHandler
 
             // Two MorphTo alternatives in one declaration: no single related side to bind.
             if ($related instanceof Union) {
+                return null;
+            }
+
+            // `covariant X`, `contravariant X` and `*` hold the bound of an unknown type, not the model itself.
+            if ($atomic->getProjection(0)?->isUnknown() === true) {
                 return null;
             }
 

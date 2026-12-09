@@ -124,6 +124,32 @@ class Reaction extends Model
         return $relation;
     }
 
+    /** @return MorphTo<static, self> */
+    public function narrowedThisIsNotTheModel(): MorphTo
+    {
+        if ($this instanceof HasTitle) {
+            $relation = $this->morphTo();
+            /** @psalm-check-type-exact $relation = MorphTo<Reaction&static, Reaction&static> */
+
+            return $relation;
+        }
+
+        return $this->morphTo();
+    }
+
+    /**
+     * A projected related side is an unknown subtype, not the named model: the stub's MorphTo<Model, static> stays.
+     *
+     * @return MorphTo<contravariant Comment, self>
+     */
+    public function projected(): MorphTo
+    {
+        $relation = $this->morphTo();
+        /** @psalm-check-type-exact $relation = MorphTo<Model, Reaction&static> */
+
+        return $relation;
+    }
+
     /** @return MorphTo<Comment, self> */
     public function closureKeepsStubType(): MorphTo
     {
