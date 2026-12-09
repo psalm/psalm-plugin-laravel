@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796859239447,
+  "lastUpdate": 1796859489358,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20540,6 +20540,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 1198,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "dcf63881cd2b03c9bec2d25a3faa652859c48aa9",
+          "message": "fix(taint): gate mail address header sinks on installed CRLF guards (#2416)\n\nTainted mail addresses were reported as TaintedHeader even where laravel/framework\n(12.60+, 13.10+) or symfony/mime (6.4.40+, 7.4.12+, 8.0.12+) already rejects CR/LF\nin addresses (CVE-2026-45067). The nine address sinks move to stubs/gated/mail-address-sinks,\nloaded only when MailAddressGuard sees neither guard installed.\n\nRefs #2382",
+          "timestamp": "2026-12-10T00:33:56+01:00",
+          "tree_id": "635f1fcd3e6aa17463ec30e855153c9a02f97a74",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/dcf63881cd2b03c9bec2d25a3faa652859c48aa9"
+        },
+        "date": 1796859487558,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 41.38,
+            "range": "± 1.39",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1197,
             "unit": "MB"
           }
         ]
