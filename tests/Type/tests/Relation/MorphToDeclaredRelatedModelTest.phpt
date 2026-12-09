@@ -44,9 +44,46 @@ class Overrider extends Model
 {
     /** @return MorphTo<Model, static> */
     #[\Override]
-    public function morphTo(?string $name = null, ?string $type = null, ?string $id = null, ?string $ownerKey = null)
+    public function morphTo(mixed $name = null, mixed $type = null, mixed $id = null, mixed $ownerKey = null)
     {
         return parent::morphTo($name, $type, $id, $ownerKey);
+    }
+}
+
+/** A final model has no subclass, so a declared `static` must collapse to the class. */
+final class FinalReaction extends Model
+{
+    /** @return MorphTo<static, self> */
+    public function ownStatic(): MorphTo
+    {
+        $relation = $this->morphTo();
+        /** @psalm-check-type-exact $relation = MorphTo<FinalReaction, FinalReaction> */
+
+        return $relation;
+    }
+
+    /** @return MorphTo<static, $this> */
+    public function viaThis(): MorphTo
+    {
+        return $this->morphTo();
+    }
+}
+
+/** A trait alias of morphTo() is not the written `morphTo` call: it keeps the stub type. */
+class AliasedReaction extends Model
+{
+    use \Illuminate\Database\Eloquent\Concerns\HasRelationships {
+        morphTo as alternate;
+    }
+
+    /** @return MorphTo<Comment, self> */
+    public function viaAlias(): MorphTo
+    {
+        $relation = $this->alternate();
+        /** @psalm-check-type-exact $relation = MorphTo<Model, AliasedReaction&static> */
+        $this->setRelation('alias', $relation->getRelated());
+
+        return $this->morphTo();
     }
 }
 
@@ -96,9 +133,12 @@ class Reaction extends Model
 
             return $relation;
         };
-        $arrow = fn(): MorphTo => $this->morphTo('other');
+        /** @psalm-suppress MissingClosureReturnType the inferred return is what is asserted */
+        $arrow = fn() => $this->morphTo('other');
+        $fromArrow = $arrow();
+        /** @psalm-check-type-exact $fromArrow = MorphTo<Model, Reaction&static> */
+        $this->setRelation('arrow', $fromArrow->getRelated());
         $closure();
-        $arrow();
 
         return $this->morphTo();
     }

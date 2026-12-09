@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\MethodAnalyzer;
@@ -21,6 +22,7 @@ use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
+use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Type;
 use Psalm\Type\Atomic\TGenericObject;
@@ -196,13 +198,16 @@ final class ModelRelationReturnTypeHandler
         string $bindingClass,
     ): ?Union {
         // Closures and arrow functions inherit `calling_method_id`, so the analyzer type tells a method body
-        // from a closure inside it; another receiver or `parent::` is not the relation the method declares.
+        // from a closure inside it. Another receiver or `parent::` is not the relation the method declares, and a
+        // trait alias (`use HasRelationships { morphTo as alternate }`) reaches this provider under the written name.
         $stmt = $event->getStmt();
         $context = $event->getContext();
         $callingMethodId = $context->calling_method_id;
         if (
             $callingMethodId === null
             || !$stmt instanceof MethodCall
+            || !$stmt->name instanceof Identifier
+            || \strcasecmp($stmt->name->name, 'morphTo') !== 0
             || !$stmt->var instanceof Variable
             || $stmt->var->name !== 'this'
             || !$source->getSource() instanceof MethodAnalyzer
@@ -219,8 +224,26 @@ final class ModelRelationReturnTypeHandler
             return null;
         }
 
+        if (!$declared instanceof Union) {
+            return null;
+        }
+
+        // Method storage keeps `self`/`static`/aliases unresolved (a trait's `self` is the trait). Resolve the whole
+        // declaration against the analyzed class like Psalm's return check: an alias that is itself a MorphTo
+        // becomes visible, and `static` in a final class collapses to the class (no `&static`).
+        $thisAtomics = ($context->vars_in_scope['$this'] ?? null)?->getAtomicTypes() ?? [];
+        $thisAtomic = \count($thisAtomics) === 1 ? \reset($thisAtomics) : null;
+        $declared = TypeExpander::expandUnion(
+            $codebase,
+            $declared,
+            $context->self,
+            $thisAtomic instanceof TNamedObject ? $thisAtomic : $context->self,
+            $context->parent,
+            final: $context->self !== null && ClassLineage::storage($codebase, $context->self)?->final === true,
+        );
+
         $related = null;
-        foreach ($declared?->getAtomicTypes() ?? [] as $atomic) {
+        foreach ($declared->getAtomicTypes() as $atomic) {
             // Exact class name: `\is_a(..., true)` would autoload userland classes during analysis, and a
             // MorphTo subclass may reorder the templates.
             if (!$atomic instanceof TGenericObject || \strcasecmp($atomic->value, MorphTo::class) !== 0) {
@@ -238,10 +261,6 @@ final class ModelRelationReturnTypeHandler
         if (!$related instanceof Union) {
             return null;
         }
-
-        // Method storage keeps `self`/`static`/aliases unresolved (a trait's `self` is the trait): resolve them
-        // against the analyzed class the way Psalm does for a declared return type.
-        $related = TypeExpander::expandUnion($codebase, $related, $context->self, $context->self, $context->parent);
 
         foreach ($related->getAtomicTypes() as $relatedAtomic) {
             if (!$relatedAtomic instanceof TNamedObject) {
