@@ -1,0 +1,74 @@
+<?php
+
+namespace Illuminate\Mail;
+
+use Illuminate\Contracts\Mail\Mailable as MailableContract;
+use Illuminate\Contracts\Support\Renderable;
+
+/**
+ * Loaded only when the installed stack lacks both CRLF guards (see MailAddressGuard, #2382); the
+ * sink-free twin of these methods lives in stubs/common. Signatures and docblocks must match it
+ * (MailAddressSinkStubParityTest); the sink lines are the only difference. The class header repeats
+ * the source's, because Psalm wipes the reflected class_implements when a stub re-declares the class.
+ *
+ * Only the address is a header sink. Display names are CR/LF-stripped by Symfony's Address, and the
+ * subject is RFC 2047-encoded by UnstructuredHeader when Symfony serializes the message, so neither
+ * can inject a header (#1958).
+ */
+class Mailable implements MailableContract, Renderable
+{
+    /**
+     * Set the sender of the message.
+     *
+     * @param  object|array|string  $address
+     * @param  string|null  $name
+     * @return $this
+     *
+     * @psalm-taint-sink header $address
+     */
+    public function from($address, $name = null) {}
+
+    /**
+     * Set the recipients of the message.
+     *
+     * @param  object|array|string  $address
+     * @param  string|null  $name
+     * @return $this
+     *
+     * @psalm-taint-sink header $address
+     */
+    public function to($address, $name = null) {}
+
+    /**
+     * Set the cc recipients of the message.
+     *
+     * @param  object|array|string  $address
+     * @param  string|null  $name
+     * @return $this
+     *
+     * @psalm-taint-sink header $address
+     */
+    public function cc($address, $name = null) {}
+
+    /**
+     * Set the bcc recipients of the message.
+     *
+     * @param  object|array|string  $address
+     * @param  string|null  $name
+     * @return $this
+     *
+     * @psalm-taint-sink header $address
+     */
+    public function bcc($address, $name = null) {}
+
+    /**
+     * Set the "reply to" address of the message.
+     *
+     * @param  object|array|string  $address
+     * @param  string|null  $name
+     * @return $this
+     *
+     * @psalm-taint-sink header $address
+     */
+    public function replyTo($address, $name = null) {}
+}

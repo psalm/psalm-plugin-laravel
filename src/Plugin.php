@@ -15,6 +15,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaStateProvider;
 use Psalm\LaravelPlugin\Internal\ExperimentalIssuePolicy;
 use Psalm\LaravelPlugin\Internal\InternalErrorReporter;
 use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
+use Psalm\LaravelPlugin\Internal\MailAddressGuard;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
 use Psalm\LaravelPlugin\Issues\OctaneIncompatibleBinding;
@@ -297,6 +298,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $stubs = \array_merge(
             StubFileFinder::commonStubs($stubsRoot, $output),
             StubFileFinder::stubsForLaravelVersion($stubsRoot, Application::VERSION, $output),
+            // Re-declares common methods, so it must load after them and the version dirs (#2382).
+            MailAddressGuard::isGuarded() ? [] : StubFileFinder::gatedStubs($stubsRoot, 'mail-address-sinks', $output),
             $this->optionalIntegrationStubs($stubsRoot, $output),
         );
 

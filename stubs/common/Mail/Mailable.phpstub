@@ -7,21 +7,13 @@ use Illuminate\Contracts\Support\Renderable;
 
 class Mailable implements MailableContract, Renderable
 {
-    /*
-     * Only the address is a header sink. Display names are CR/LF-stripped by Symfony's Address, and the
-     * subject is RFC 2047-encoded by UnstructuredHeader when Symfony serializes the message, so neither can inject a header (#1958).
-     * An address can: a quoted local part or domain literal carrying CRLF reaches the header verbatim
-     * unless Laravel's Message::ensureAddressIsSafe() (12.60+/13.10+) or symfony/mime 7.4.12/8.0.12+
-     * (CVE-2026-45067) rejects it; supported 12.x releases below 12.60 have neither guard.
-     */
+    // from(), to(), cc(), bcc() and replyTo() carry their header sinks in stubs/gated/mail-address-sinks/ (#2382).
     /**
      * Set the sender of the message.
      *
      * @param  object|array|string  $address
      * @param  string|null  $name
      * @return $this
-     *
-     * @psalm-taint-sink header $address
      */
     public function from($address, $name = null) {}
 
@@ -31,8 +23,6 @@ class Mailable implements MailableContract, Renderable
      * @param  object|array|string  $address
      * @param  string|null  $name
      * @return $this
-     *
-     * @psalm-taint-sink header $address
      */
     public function to($address, $name = null) {}
 
@@ -42,8 +32,6 @@ class Mailable implements MailableContract, Renderable
      * @param  object|array|string  $address
      * @param  string|null  $name
      * @return $this
-     *
-     * @psalm-taint-sink header $address
      */
     public function cc($address, $name = null) {}
 
@@ -53,8 +41,6 @@ class Mailable implements MailableContract, Renderable
      * @param  object|array|string  $address
      * @param  string|null  $name
      * @return $this
-     *
-     * @psalm-taint-sink header $address
      */
     public function bcc($address, $name = null) {}
 
@@ -64,8 +50,6 @@ class Mailable implements MailableContract, Renderable
      * @param  object|array|string  $address
      * @param  string|null  $name
      * @return $this
-     *
-     * @psalm-taint-sink header $address
      */
     public function replyTo($address, $name = null) {}
 

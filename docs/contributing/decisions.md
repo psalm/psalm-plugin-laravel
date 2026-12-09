@@ -763,7 +763,9 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 
 **Rejected alternatives:**
 - Drop the address sinks too: misses CVE-2026-45067 on supported versions.
-- Gate the address sinks by Laravel version directory: a single `12.60.0` override dir would now suffice (every supported 13.x is above the 13.10.0 fix). It would still be blind to the installed symfony/mime version, which can close the hole independently.
+- Gate the address sinks by Laravel version directory: a version dir only adds declarations, and a later stub cannot remove a sink from a same-named parameter (only a renamed parameter drops it), so a `12.60.0` dir cannot switch the sinks off. Sinks loaded for the versions below 12.60 would also be blind to the installed symfony/mime, which can close the hole independently.
+
+**Mechanism (#2382):** the address sinks live in `stubs/gated/mail-address-sinks/` and `Plugin::registerStubs()` loads them only when `MailAddressGuard::isGuarded()` is false. The guard reads the installed laravel/framework and symfony/mime through `Composer\InstalledVersions` and reports a guarded stack when either meets its constraint (`^12.60 || ^13.10`, `^6.4.40 || ^7.4.12 || ^8.0.12`). A missing package never guards. Common keeps the sink-free declarations, so the gated copy only re-declares the same methods with the sinks added. Without this gate a project on a patched stack got false `TaintedHeader` reports for addresses that the framework rejects at runtime. `MailAddressSinkStubParityTest` keeps the two copies identical.
 
 **Known gaps (not covered):** Header-name injection via `metadata($key)`, and address sinks on `Illuminate\Mail\Message`, `Mailables\Address`, `Envelope` and `PendingMail`.
 

@@ -6,7 +6,6 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Mail\Mailable;
 use Illuminate\Validation\Rule;
 
 /**
@@ -14,7 +13,7 @@ use Illuminate\Validation\Rule;
  * wildcard rule on `'emails.*'`, then `$req->array('emails')` reads the
  * whole validated array. The rule's email escape applies at the call
  * expression's outgoing taint, so passing the array directly to a
- * header sink (`Mail::cc()` accepts iterable) does not fire
+ * header sink (`ResponseTrait::header()` accepts an array of values) does not fire
  * TaintedHeader.
  *
  * Foreach iteration over a FormRequest's `array()` is not exercised
@@ -37,8 +36,8 @@ final class WildcardEmailArrayRequest extends FormRequest
     }
 }
 
-function storeFormRequestArrayAccessor(WildcardEmailArrayRequest $request, Mailable $mail): void {
-    $mail->cc($request->array('emails'));
+function storeFormRequestArrayAccessor(WildcardEmailArrayRequest $request): \Illuminate\Http\RedirectResponse {
+    return redirect()->to('/')->header('X-Contact', $request->array('emails'));
 }
 ?>
 --EXPECTF--
