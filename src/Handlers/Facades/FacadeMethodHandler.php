@@ -6,6 +6,7 @@ namespace Psalm\LaravelPlugin\Handlers\Facades;
 
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\Type\TypeExpander;
 use Psalm\Plugin\EventHandler\Event\MethodExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -96,7 +97,26 @@ final class FacadeMethodHandler
             $rootClass,
         );
 
-        return $storage?->params;
+        if (!$storage instanceof MethodStorage) {
+            return null;
+        }
+
+        $codebase = $source->getCodebase();
+        $methodNameLower = $event->getMethodNameLowercase();
+
+        return \array_map(
+            static function (FunctionLikeParameter $param) use ($codebase, $rootClass, $methodNameLower): FunctionLikeParameter {
+                if (!$param->type instanceof Union) {
+                    return $param;
+                }
+
+                $expanded = self::expandForRoot($codebase, $param->type, $rootClass, $methodNameLower);
+
+                // setType() clones, so the shared method storage is never mutated.
+                return $expanded === $param->type ? $param : $param->setType($expanded);
+            },
+            $storage->params,
+        );
     }
 
     /** @param class-string $rootClass */
@@ -118,7 +138,49 @@ final class FacadeMethodHandler
         // would otherwise fall through to the UndefinedMethod path, even though
         // existence_provider claimed the method. Default to mixed so the call
         // succeeds — users can narrow via `@method` on the facade when needed.
-        return $storage->return_type ?? Type::getMixed();
+        if (!$storage->return_type instanceof Union) {
+            return Type::getMixed();
+        }
+
+        return self::expandForRoot(
+            $event->getSource()->getCodebase(),
+            $storage->return_type,
+            $rootClass,
+            $event->getMethodNameLowercase(),
+        );
+    }
+
+    /**
+     * Resolve `self`, `static` and `parent` in a type taken from the raw method storage.
+     *
+     * Psalm commits a provider's answer verbatim, and the storage keeps these unresolved on a
+     * trait method, so a raw `self` would reach the next call as a class named "self".
+     * `self` and `parent` are lexical: the class where the method appears (the class importing
+     * the trait, or the class declaring an inherited `@method` tag; either may be an ancestor of the
+     * root). `static` is the plain root, since a facade call proxies to the container-resolved
+     * instance; `final: true` drops the `&static` marker.
+     *
+     * @param class-string $rootClass
+     */
+    private static function expandForRoot(
+        Codebase $codebase,
+        Union $type,
+        string $rootClass,
+        string $methodNameLower,
+    ): Union {
+        try {
+            $rootStorage = $codebase->classlike_storage_provider->get($rootClass);
+            $selfClass = ($rootStorage->appearing_method_ids[$methodNameLower]
+                ?? $rootStorage->declaring_pseudo_method_ids[$methodNameLower]
+                ?? null)?->fq_class_name ?? $rootClass;
+            $parentClass = $selfClass === $rootClass
+                ? $rootStorage->parent_class
+                : $codebase->classlike_storage_provider->get($selfClass)->parent_class;
+        } catch (\InvalidArgumentException) {
+            return $type;
+        }
+
+        return TypeExpander::expandUnion($codebase, $type, $selfClass, $rootClass, $parentClass, final: true);
     }
 
     /**
