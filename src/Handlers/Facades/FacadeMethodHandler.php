@@ -7,7 +7,6 @@ namespace Psalm\LaravelPlugin\Handlers\Facades;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\Call\Method\MissingMethodCallHandler;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
 use Psalm\Plugin\EventHandler\Event\MethodExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
@@ -233,32 +232,28 @@ final class FacadeMethodHandler
             // Real methods win; otherwise honour the root's class-level `@method` tags.
             // Managers forward through `__call` and document the targets this way
             // (instance tags only: the facade's `__callStatic` invokes the root instance).
-            $tag = $storage->pseudo_methods[$methodNameLower] ?? null;
+            $method = $storage->pseudo_methods[$methodNameLower] ?? null;
+        } else {
+            try {
+                $method = $codebase->methods->getStorage($declaringId);
+            } catch (\InvalidArgumentException|\UnexpectedValueException) {
+                // Declaring method id points at a method storage that is missing (\InvalidArgumentException)
+                // or inconsistently indexed (\UnexpectedValueException — Psalm throws this when
+                // declaring_method_ids and method storage disagree). Both indicate Psalm's own
+                // populator dropped the method; nothing the plugin can do beyond treating the
+                // method as unknown and letting @method/native resolution take over.
+                return null;
+            }
 
-            return $tag === null
-                ? null
-                : self::resolveForRoot($codebase, $tag, $storage, $storage->declaring_pseudo_method_ids[$methodNameLower] ?? null);
+            // Non-public methods are intentionally not surfaced on the facade — mirrors runtime
+            // behaviour (only public methods are callable through `__callStatic`) and keeps us
+            // out of Psalm's visibility-provider layer.
+            if ($method->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+                return null;
+            }
         }
 
-        try {
-            $methodStorage = $codebase->methods->getStorage($declaringId);
-        } catch (\InvalidArgumentException|\UnexpectedValueException) {
-            // Declaring method id points at a method storage that is missing (\InvalidArgumentException)
-            // or inconsistently indexed (\UnexpectedValueException — Psalm throws this when
-            // declaring_method_ids and method storage disagree). Both indicate Psalm's own
-            // populator dropped the method; nothing the plugin can do beyond treating the
-            // method as unknown and letting @method/native resolution take over.
-            return null;
-        }
-
-        // Non-public methods are intentionally not surfaced on the facade — mirrors runtime
-        // behaviour (only public methods are callable through `__callStatic`) and keeps us
-        // out of Psalm's visibility-provider layer.
-        if ($methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
-            return null;
-        }
-
-        return self::resolveForRoot($codebase, $methodStorage, $storage, $storage->appearing_method_ids[$methodNameLower] ?? null);
+        return $method === null ? null : self::resolveForRoot($codebase, $method, $storage, $methodNameLower);
     }
 
     /**
@@ -273,42 +268,35 @@ final class FacadeMethodHandler
     private static function resolveForRoot(
         Codebase $codebase,
         MethodStorage $method,
-        ClassLikeStorage $rootStorage,
-        ?MethodIdentifier $lexicalId,
+        ClassLikeStorage $root,
+        string $methodNameLower,
     ): MethodStorage {
-        $selfStorage = $lexicalId instanceof MethodIdentifier
-            ? $codebase->classlike_storage_provider->get($lexicalId->fq_class_name)
-            : $rootStorage;
-        $static = new TNamedObject($rootStorage->name);
+        $lexicalId = $root->appearing_method_ids[$methodNameLower]
+            ?? $root->declaring_pseudo_method_ids[$methodNameLower]
+            ?? null;
+        $self = $lexicalId === null ? $root : $codebase->classlike_storage_provider->get($lexicalId->fq_class_name);
+        $static = new TNamedObject($root->name);
 
-        $resolved = MissingMethodCallHandler::resolveStaticInParams($codebase, $method, $selfStorage, $static, true);
+        $resolved = MissingMethodCallHandler::resolveStaticInParams($codebase, $method, $self, $static, true);
 
-        // The helper leaves `$this`/`static` in a closure param's `$this` type and out type, which
-        // Psalm would then bind to the facade.
-        $expand = static fn(Union $type): Union => TypeExpander::expandUnion(
-            $codebase,
-            $type,
-            $selfStorage->name,
-            $static,
-            $selfStorage->parent_class,
-            final: true,
-        );
-
+        // The helper skips a closure param's `$this` type, which Psalm would then bind to the facade.
         $resolved->setParams(\array_map(
-            static function (FunctionLikeParameter $param) use ($expand): FunctionLikeParameter {
-                if (!$param->closure_this_type instanceof Union && !$param->out_type instanceof Union) {
+            static function (FunctionLikeParameter $param) use ($codebase, $self, $static): FunctionLikeParameter {
+                $closureThis = $param->closure_this_type;
+
+                if (!$closureThis instanceof Union) {
                     return $param;
                 }
 
                 $param = clone $param;
-
-                if ($param->closure_this_type instanceof Union) {
-                    $param->closure_this_type = $expand($param->closure_this_type);
-                }
-
-                if ($param->out_type instanceof Union) {
-                    $param->out_type = $expand($param->out_type);
-                }
+                $param->closure_this_type = TypeExpander::expandUnion(
+                    $codebase,
+                    $closureThis,
+                    $self->name,
+                    $static,
+                    $self->parent_class,
+                    final: true,
+                );
 
                 return $param;
             },
