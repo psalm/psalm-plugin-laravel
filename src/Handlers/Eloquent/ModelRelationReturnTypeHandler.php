@@ -13,10 +13,13 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Expr\Variable;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
+use Psalm\Internal\Analyzer\MethodAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
+use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Type;
@@ -174,15 +177,16 @@ final class ModelRelationReturnTypeHandler
     }
 
     /**
-     * Types `$this->morphTo()` as `MorphTo<Related, Binding>` where Related is the first generic argument of
-     * the enclosing method's declared `@return MorphTo<Related, ...>`, so a declared narrowing
+     * Types a direct `$this->morphTo()` in a method body as `MorphTo<Related, Binding>`, where Related is the first
+     * generic argument of that method's declared `@return MorphTo<Related, ...>`, so a declared narrowing
      * (`Comment|Article`, `Model&HasTitle`) is satisfied by the returned expression. The stub can only say
      * `MorphTo<Model, static>`, because the morph map is selected at runtime; the declaration is the
-     * application's contract for it. Declines (null keeps the stub type) when the call is not inside a method
-     * declaring exactly one parameterised MorphTo, or the declared related side is not made of named classes.
+     * application's contract for it. Declines (null keeps the stub type) for any other call shape, or when the
+     * enclosing method does not declare exactly one parameterised MorphTo of named classes.
      *
-     * Called from {@see ModelMethodHandler::getMethodReturnType()}: `morphTo()` is declared on Model, so the
-     * Model-level provider sees it for every receiver class, registered with the plugin or not.
+     * Called from {@see ModelMethodHandler::getMethodReturnType()}. `morphTo()` is declared on the
+     * `HasRelationships` trait, and Psalm reports a trait-declared method under the trait, so the provider is
+     * registered for the trait as well as for Model.
      *
      * @internal
      */
@@ -191,8 +195,18 @@ final class ModelRelationReturnTypeHandler
         StatementsAnalyzer $source,
         string $bindingClass,
     ): ?Union {
-        $callingMethodId = $event->getContext()->calling_method_id;
-        if ($callingMethodId === null) {
+        // Closures and arrow functions inherit `calling_method_id`, so the analyzer type tells a method body
+        // from a closure inside it; another receiver or `parent::` is not the relation the method declares.
+        $stmt = $event->getStmt();
+        $context = $event->getContext();
+        $callingMethodId = $context->calling_method_id;
+        if (
+            $callingMethodId === null
+            || !$stmt instanceof MethodCall
+            || !$stmt->var instanceof Variable
+            || $stmt->var->name !== 'this'
+            || !$source->getSource() instanceof MethodAnalyzer
+        ) {
             return null;
         }
 
@@ -207,7 +221,9 @@ final class ModelRelationReturnTypeHandler
 
         $related = null;
         foreach ($declared?->getAtomicTypes() ?? [] as $atomic) {
-            if (!$atomic instanceof TGenericObject || !\is_a($atomic->value, MorphTo::class, true)) {
+            // Exact class name: `\is_a(..., true)` would autoload userland classes during analysis, and a
+            // MorphTo subclass may reorder the templates.
+            if (!$atomic instanceof TGenericObject || \strcasecmp($atomic->value, MorphTo::class) !== 0) {
                 continue;
             }
 
@@ -223,13 +239,17 @@ final class ModelRelationReturnTypeHandler
             return null;
         }
 
+        // Method storage keeps `self`/`static`/aliases unresolved (a trait's `self` is the trait): resolve them
+        // against the analyzed class the way Psalm does for a declared return type.
+        $related = TypeExpander::expandUnion($codebase, $related, $context->self, $context->self, $context->parent);
+
         foreach ($related->getAtomicTypes() as $relatedAtomic) {
             if (!$relatedAtomic instanceof TNamedObject) {
                 return null;
             }
         }
 
-        $bindingType = self::isStaticReceiver($source, $event->getStmt(), $bindingClass)
+        $bindingType = self::isStaticReceiver($source, $stmt, $bindingClass)
             ? (new TNamedObject($bindingClass, true))->setIsStatic(true, true)
             : new TNamedObject($bindingClass);
 

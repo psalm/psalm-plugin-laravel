@@ -24,6 +24,30 @@ trait ReactsToTitleables
     {
         return $this->morphTo();
     }
+
+    /**
+     * `self` in a trait names the trait in method storage; the call must see the using class.
+     *
+     * @return MorphTo<self, $this>
+     */
+    public function selfThroughTrait(): MorphTo
+    {
+        $relation = $this->morphTo();
+        /** @psalm-check-type-exact $relation = MorphTo<Reaction, Reaction&static> */
+
+        return $relation;
+    }
+}
+
+/** `parent::morphTo()` is not the relation this override declares: it keeps the stub type and its `static`. */
+class Overrider extends Model
+{
+    /** @return MorphTo<Model, static> */
+    #[\Override]
+    public function morphTo(?string $name = null, ?string $type = null, ?string $id = null, ?string $ownerKey = null)
+    {
+        return parent::morphTo($name, $type, $id, $ownerKey);
+    }
 }
 
 class Reaction extends Model
@@ -63,6 +87,32 @@ class Reaction extends Model
         return $relation;
     }
 
+    /** @return MorphTo<Comment, self> */
+    public function closureKeepsStubType(): MorphTo
+    {
+        $closure = function (): MorphTo {
+            $relation = $this->morphTo('other');
+            /** @psalm-check-type-exact $relation = MorphTo<Model, Reaction&static> */
+
+            return $relation;
+        };
+        $arrow = fn(): MorphTo => $this->morphTo('other');
+        $closure();
+        $arrow();
+
+        return $this->morphTo();
+    }
+
+    /** @return MorphTo<Comment, self> */
+    public function otherReceiverKeepsStubType(Article $article): MorphTo
+    {
+        $relation = $article->morphTo();
+        /** @psalm-check-type-exact $relation = MorphTo<Model, Article> */
+        $this->setRelation('other', $relation->getRelated());
+
+        return $this->morphTo();
+    }
+
     /** No declared generic: the stub's MorphTo<Model, static> stays. */
     public function nativeOnly(): MorphTo
     {
@@ -76,34 +126,6 @@ class Reaction extends Model
         /** @psalm-check-type-exact $relation = MorphTo<Model, Reaction&static> */
         return $relation->getRelated();
     }
-}
-
-function test_union_related_is_declared(Reaction $reaction): void
-{
-    $related = $reaction->union()->getRelated();
-    /** @psalm-check-type-exact $related = Article|Comment */
-    $related->getKey();
-}
-
-function test_intersection_related_is_declared(Reaction $reaction): string
-{
-    $related = $reaction->intersection()->getRelated();
-    /** @psalm-check-type-exact $related = Model&HasTitle */
-    return $related->title();
-}
-
-function test_trait_intersection_related_is_declared(Reaction $reaction): string
-{
-    $related = $reaction->titleableThroughTrait()->getRelated();
-    /** @psalm-check-type-exact $related = Model&HasTitle */
-    return $related->title();
-}
-
-function test_native_only_related_stays_model(Reaction $reaction): string
-{
-    $related = $reaction->nativeOnly()->getRelated();
-    /** @psalm-check-type-exact $related = Model */
-    return $related->getKeyName();
 }
 
 ?>
