@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796858147061,
+  "lastUpdate": 1796859239447,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20500,6 +20500,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 28.76,
             "range": "± 0.39",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1198,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1585157fd157dea23a26df362e1ad77e91f64dd1",
+          "message": "Take `morphTo()`'s related model from the declared `MorphTo` (#2415)\n\n* fix(relations): take morphTo()'s related model from the declared MorphTo\n\n$this->morphTo() is stubbed MorphTo<Model, static> because the morph map is chosen at runtime, so a method\ndeclaring @return MorphTo<Comment|Article, self> or MorphTo<Model&HasTitle, $this> reported\nMoreSpecificReturnType / LessSpecificReturnStatement or InvalidReturnType / InvalidReturnStatement.\n\nThe call now takes the related side from the enclosing method's declared MorphTo; it keeps the stub type\nwhen there is no such declaration.\n\n* fix(relations): type only a direct $this->morphTo() from the declared MorphTo\n\nClosures, `$other->morphTo()` and `parent::morphTo()` keep the stub type; the declared MorphTo is matched by exact class name (no autoload) and its related side is expanded so trait `self`/`static` and imported aliases resolve.\n\n* fix(relations): expand the whole declared MorphTo, final-aware\n\nExpanding the whole declaration (not just the related slot) resolves an alias that is itself a MorphTo, and `static` in a final model collapses to the class instead of reporting `FinalModel&static`. A trait alias of morphTo() no longer takes the declaration.\n\n* fix(relations): resolve static against the class, decline projected MorphTo slots\n\n`static` in the declared MorphTo is the analyzed class, not the flow-narrowed `$this`, so an instanceof narrowing no longer leaks into the related model. A related slot written as `contravariant X`, `covariant X` or `*` keeps the stub type.\n\n* fix(relations): treat a final method as final when expanding the declared MorphTo\n\n`static` in the declared MorphTo now collapses to the class for a final method as well as a final class, mirroring Psalm's return check. Docs and stub wording match the forwarded `self::`/`static::` forms; new phpt cases pin the final method, `static::morphTo()`, and an imported MorphTo alias.",
+          "timestamp": "2026-12-10T00:31:05+01:00",
+          "tree_id": "e0656ed247762714f67f8020a2ce33a1d2a16adf",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/1585157fd157dea23a26df362e1ad77e91f64dd1"
+        },
+        "date": 1796859237803,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 26.4,
+            "range": "± 0.16",
             "unit": "s"
           },
           {
