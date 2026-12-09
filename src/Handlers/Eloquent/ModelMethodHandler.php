@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasRelationships;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser\Node\Expr\MethodCall;
@@ -283,13 +284,16 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
+     * Model, plus the HasRelationships trait: Psalm reports a trait-declared method such as `morphTo()`
+     * under the trait, so the Model entry alone never sees it.
+     *
      * @return list<string>
      * @psalm-pure
      */
     #[\Override]
     public static function getClassLikeNames(): array
     {
-        return [Model::class];
+        return [Model::class, HasRelationships::class];
     }
 
     /**
@@ -781,6 +785,10 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
 
         if ($methodName === self::REGISTER_GLOBAL_SCOPES) {
             return self::registerGlobalScopesReturnType($event, $called_fq_classlike_name, $codebase);
+        }
+
+        if ($methodName === 'morphto') {
+            return ModelRelationReturnTypeHandler::morphToType($event, $source, $called_fq_classlike_name);
         }
 
         if (isset(self::INSTANCE_QUERY_CONSTRUCTION_METHODS[$methodName]) && self::hasConcreteModelReceiver($event)) {

@@ -9,18 +9,12 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 /**
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/913
  *
- * morphTo() sub-case of #913. Two distinct gaps stacked here:
- *
- *   1. (FIXED on this branch) morphTo() used to be stubbed MorphTo<Model, $this>, and the `$this`
- *      template arg collapsed the whole return to `mixed` even on a bare `return $this->morphTo();`.
- *      The `$this` -> `static` stub fix clears that collapse.
- *   2. (PINNED below) with the collapse gone, a method narrowing the related type
- *      (MorphTo<Image|Video, self>) raises MoreSpecificReturnType / LessSpecificReturnStatement,
- *      because the stub can only honestly return MorphTo<Model, static> — the concrete morph target
- *      is resolved at runtime via the morph map. Inherent to polymorphic relations; resolvable
- *      app-side (widen the annotation) or by a future morph-map-aware resolver. Tracked by the
- *      @todo on HasRelationships::morphTo(). This pins the current diagnostic so it flips when that
- *      resolver lands.
+ * morphTo() sub-case of #913: a bare `return $this->morphTo();` must stay `MorphTo`, not collapse to
+ * `mixed`. `plain()` (native return only) keeps the stub's `MorphTo<Model, static>`; `commentable()`
+ * narrows the related type (MorphTo<Image|Video, self>), which the call satisfies by taking the related side
+ * from the method's own declaration, because the morph map is selected at runtime (see
+ * MorphToDeclaredRelatedModelTest). Psalm 7 resolves the stub's old `$this` template arg to the same type as
+ * `static`, so the stub spelling is not observable here.
  */
 class Image extends Model
 {
@@ -32,6 +26,12 @@ class Video extends Model
 
 class Comment extends Model
 {
+    /** Native only: the handler declines and the stub type satisfies the bare return. */
+    public function plain(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
     /** @return MorphTo<Image|Video, self> */
     public function commentable(): MorphTo
     {
@@ -41,5 +41,3 @@ class Comment extends Model
 
 ?>
 --EXPECTF--
-MoreSpecificReturnType on line %d: The declared return type 'Illuminate\Database\Eloquent\Relations\MorphTo<Tests\Psalm\LaravelPlugin\Sandbox\Image|Tests\Psalm\LaravelPlugin\Sandbox\Video, Tests\Psalm\LaravelPlugin\Sandbox\Comment>' for Tests\Psalm\LaravelPlugin\Sandbox\Comment::commentable is more specific than the inferred return type 'Illuminate\Database\Eloquent\Relations\MorphTo<Illuminate\Database\Eloquent\Model, Tests\Psalm\LaravelPlugin\Sandbox\Comment&static>'
-LessSpecificReturnStatement on line %d: The type 'Illuminate\Database\Eloquent\Relations\MorphTo<Illuminate\Database\Eloquent\Model, Tests\Psalm\LaravelPlugin\Sandbox\Comment&static>' is more general than the declared return type 'Illuminate\Database\Eloquent\Relations\MorphTo<Tests\Psalm\LaravelPlugin\Sandbox\Image|Tests\Psalm\LaravelPlugin\Sandbox\Video, Tests\Psalm\LaravelPlugin\Sandbox\Comment>' for Tests\Psalm\LaravelPlugin\Sandbox\Comment::commentable
