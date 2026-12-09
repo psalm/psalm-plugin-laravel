@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796721939141,
+  "lastUpdate": 1796844015596,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20430,6 +20430,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 31,
             "range": "± 0.4",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1197,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8fef68d4862b6a7c7887aa20e1c26392e9cd0b66",
+          "message": "chore: adapt to Psalm 7.32 (#2417)\n\nPsalm 7.32.0 types a number concatenated with a possibly empty string as\nnon-empty-string instead of non-falsy-string, since `'' . 0` is `'0'`\n(vimeo/psalm#16146). ArrMapTest pinned the old, unsound type.\n\nRequire 7.32.0 so the expectation holds on the floor too.",
+          "timestamp": "2026-12-09T20:16:39+01:00",
+          "tree_id": "162073d1aae7bfb2e1974a08a1f481981a9693b9",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8fef68d4862b6a7c7887aa20e1c26392e9cd0b66"
+        },
+        "date": 1796844014235,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.56,
+            "range": "± 0.21",
             "unit": "s"
           },
           {
