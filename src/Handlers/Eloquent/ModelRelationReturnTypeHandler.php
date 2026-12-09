@@ -8,11 +8,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use Psalm\Codebase;
+use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
@@ -42,9 +44,10 @@ use Psalm\Type\Union;
  * {@see RelationMethodParser} parses the AST body to detect a relation factory call
  * (`$this->hasOne(X::class)`, `$this->belongsTo(X::class)`, ...) and returns the
  * properly templated concrete relation type (e.g. `HasOne<Invoice, WorkOrder>`,
- * `BelongsToMany<Tag, Post>`, not `Relation<...>`). `MorphTo` is deferred because its
- * target is selected at runtime; Psalm resolves a declared MorphTo generic natively.
- * `HasOneThrough`
+ * `BelongsToMany<Tag, Post>`, not `Relation<...>`). `MorphTo` is not parsed because its
+ * target is selected at runtime; instead the `$this->morphTo()` call itself takes its related
+ * model from the enclosing method's declared `@return MorphTo<Related, ...>` (see
+ * {@see self::morphToType()}, dispatched by {@see ModelMethodHandler}). `HasOneThrough`
  * and `HasManyThrough` require both factory class-string args (related and intermediate)
  * to resolve statically. The declaring-model generic comes from the receiver
  * (`$bindingClass`), not a factory arg, so it is always available; if either factory
@@ -168,6 +171,69 @@ final class ModelRelationReturnTypeHandler
 
         // A declared pivot shape is the user's contract, and Psalm keeps it for callers on its own (#1944).
         return $type instanceof Union && self::declaresPivotShape($source->getCodebase(), $declaringClass, $methodName) ? null : $type;
+    }
+
+    /**
+     * Types `$this->morphTo()` as `MorphTo<Related, Binding>` where Related is the first generic argument of
+     * the enclosing method's declared `@return MorphTo<Related, ...>`, so a declared narrowing
+     * (`Comment|Article`, `Model&HasTitle`) is satisfied by the returned expression. The stub can only say
+     * `MorphTo<Model, static>`, because the morph map is selected at runtime; the declaration is the
+     * application's contract for it. Declines (null keeps the stub type) when the call is not inside a method
+     * declaring exactly one parameterised MorphTo, or the declared related side is not made of named classes.
+     *
+     * Called from {@see ModelMethodHandler::getMethodReturnType()}: `morphTo()` is declared on Model, so the
+     * Model-level provider sees it for every receiver class, registered with the plugin or not.
+     *
+     * @internal
+     */
+    public static function morphToType(
+        MethodReturnTypeProviderEvent $event,
+        StatementsAnalyzer $source,
+        string $bindingClass,
+    ): ?Union {
+        $callingMethodId = $event->getContext()->calling_method_id;
+        if ($callingMethodId === null) {
+            return null;
+        }
+
+        $codebase = $source->getCodebase();
+
+        try {
+            $methodId = $codebase->methods->getDeclaringMethodId(MethodIdentifier::wrap($callingMethodId));
+            $declared = $methodId instanceof MethodIdentifier ? $codebase->methods->getStorage($methodId)->return_type : null;
+        } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
+            return null;
+        }
+
+        $related = null;
+        foreach ($declared?->getAtomicTypes() ?? [] as $atomic) {
+            if (!$atomic instanceof TGenericObject || !\is_a($atomic->value, MorphTo::class, true)) {
+                continue;
+            }
+
+            // Two MorphTo alternatives in one declaration: no single related side to bind.
+            if ($related instanceof Union) {
+                return null;
+            }
+
+            $related = $atomic->type_params[0] ?? null;
+        }
+
+        if (!$related instanceof Union) {
+            return null;
+        }
+
+        foreach ($related->getAtomicTypes() as $relatedAtomic) {
+            if (!$relatedAtomic instanceof TNamedObject) {
+                return null;
+            }
+        }
+
+        $bindingType = self::isStaticReceiver($source, $event->getStmt(), $bindingClass)
+            ? (new TNamedObject($bindingClass, true))->setIsStatic(true, true)
+            : new TNamedObject($bindingClass);
+
+        return new Union([new TGenericObject(MorphTo::class, [$related, new Union([$bindingType])])]);
     }
 
     /** @psalm-capabilities read-props */
