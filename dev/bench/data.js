@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796844015596,
+  "lastUpdate": 1796858147061,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20470,6 +20470,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 1197,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d445aaee0cc5d2d7f15e02057a1dfc5129e92a36",
+          "message": "fix(facades): resolve self, static and parent in methods forwarded by facades (#2418)\n\n- Resolve a forwarded root method (or `@method` tag) once per facade and method with Psalm's MissingMethodCallHandler::resolveStaticInParams()\n- `self`/`parent` are the class the method appears in; `static` is the root class\n- Resolve a closure param's `$this` type the same way\n- Fixes the 'Could not get class storage for self' crash on trait methods",
+          "timestamp": "2026-12-10T00:12:43+01:00",
+          "tree_id": "9140f463d3a13b14a6bbf39f9b8c6b5c97832ca9",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/d445aaee0cc5d2d7f15e02057a1dfc5129e92a36"
+        },
+        "date": 1796858145452,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.76,
+            "range": "± 0.39",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1198,
             "unit": "MB"
           }
         ]
