@@ -14,7 +14,7 @@ use Illuminate\Support\Arr;
 function test_map_keeps_string_keys(array $array): void
 {
     $_result = Arr::map($array, static fn (int $value, string $key): string => $key . $value);
-    /** @psalm-check-type-exact $_result = array<string, non-falsy-string> */
+    /** @psalm-check-type-exact $_result = array<string, non-empty-string> */
 }
 
 /** @param list<int> $list */
