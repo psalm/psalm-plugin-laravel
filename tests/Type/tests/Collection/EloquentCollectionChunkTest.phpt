@@ -1,3 +1,8 @@
+--SKIPIF--
+<?php
+require getcwd() . '/vendor/autoload.php';
+// Skip on Laravel < 12: Collection::chunk() gained $preserveKeys in 12.2.0, and this test calls chunk(3, false).
+\Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('12.2.0');
 --FILE--
 <?php declare(strict_types=1);
 
