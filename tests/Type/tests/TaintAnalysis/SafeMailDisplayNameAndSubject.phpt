@@ -11,8 +11,8 @@ use Illuminate\Notifications\Notification;
 /**
  * Mail display names and subjects are not header sinks (#1958): Symfony's `Address` strips CR/LF
  * from the name, and the subject header is RFC 2047-encoded, so neither can inject a header.
- * Only the recipient address is a sink; `mailableToAddressControl()` below is the positive control
- * that keeps every negative here from passing vacuously.
+ * The recipient address is a sink only on a stack without a CRLF address guard (#2382), so the
+ * positive control below is a response header: it keeps every negative here from passing vacuously on any stack.
  */
 
 function mailableFromName(Request $request): void
@@ -86,10 +86,10 @@ function sendWelcomeNotification(): void
     new WelcomeNotification((string) request()->input('full_name'));
 }
 
-/** Positive control: the address argument is still a header sink. */
-function mailableToAddressControl(Request $request): void
+/** Positive control: header sinks still report in this file. */
+function responseHeaderControl(Request $request): \Illuminate\Http\RedirectResponse
 {
-    (new Mailable())->to((string) $request->input('email'));
+    return redirect()->to('/')->header('X-Contact', (string) $request->input('email'));
 }
 ?>
 --EXPECTF--

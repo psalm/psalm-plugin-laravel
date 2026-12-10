@@ -1,3 +1,7 @@
+--SKIPIF--
+<?php
+require getcwd() . '/vendor/autoload.php';
+\Tests\Psalm\LaravelPlugin\Type\MailAddressCapability::skipIfGuarded();
 --ARGS--
 --no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis
 --FILE--

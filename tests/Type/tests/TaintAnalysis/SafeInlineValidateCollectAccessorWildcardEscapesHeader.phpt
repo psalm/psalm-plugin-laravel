@@ -3,8 +3,8 @@
 --FILE--
 <?php declare(strict_types=1);
 
+use Illuminate\Cookie\CookieJar;
 use Illuminate\Http\Request;
-use Illuminate\Mail\Mailable;
 
 /**
  * `collect()` is the sibling of `array()` — same data pool, different
@@ -14,8 +14,8 @@ use Illuminate\Mail\Mailable;
  * Foreach over a `Collection` does not propagate taint to elements in
  * Psalm 7 (Collection's iterator is opaque to taint flow), so this test
  * exercises the direct-pass shape: the Collection is passed to a sink
- * that accepts iterable arguments. The escape on the call expression's
- * outgoing taint applies — `Mail::cc()` does not fire `TaintedHeader`.
+ * that accepts mixed arguments (`CookieJar::queue()`). The escape on the call
+ * expression's outgoing taint applies, so no `TaintedHeader` fires.
  *
  * The companion `array()` test
  * (`SafeInlineValidateArrayAccessorWildcardEscapesHeader`) covers the
@@ -26,9 +26,9 @@ use Illuminate\Mail\Mailable;
  * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
  * for why these tests pin to a single Psalm thread.
  */
-function storeCollectAccessorWildcard(Request $request, Mailable $mail): void {
+function storeCollectAccessorWildcard(Request $request, CookieJar $cookies): void {
     $request->validate(['email.*' => 'email']);
-    $mail->cc($request->collect('email'));
+    $cookies->queue($request->collect('email'));
 }
 ?>
 --EXPECTF--

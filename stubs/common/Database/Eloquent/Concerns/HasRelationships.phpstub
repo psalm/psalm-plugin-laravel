@@ -66,11 +66,11 @@ trait HasRelationships
      * The related model type cannot be determined statically for polymorphic relations,
      * so TRelatedModel defaults to Model.
      *
-     * @todo #913: narrow TRelatedModel to the registered morph-map union
-     *       (Relation::$morphMap / Relation::requireMorphMap) so an app
-     *       `@return MorphTo<Concrete|..., self>` stops raising MoreSpecificReturnType.
-     *       Out of scope of the pivot-template-defaults work; the inherent-limitation
-     *       assertions stay pinned in tests/Type/tests/Relation/RelationStubKnownLimitationsTest.phpt.
+     * A direct `$this->morphTo()` in a method declaring `@return MorphTo<Concrete|..., self>` gets the declared
+     * related side instead, via ModelRelationReturnTypeHandler::morphToType()
+     * (tests/Type/tests/Relation/MorphToDeclaredRelatedModelTest.phpt). That covers `$this->morphTo()` and the
+     * `self::`/`static::` forms Psalm forwards as `$this`; a closure, another receiver, `parent::` or a trait alias
+     * keeps this type.
      *
      * @return \Illuminate\Database\Eloquent\Relations\MorphTo<\Illuminate\Database\Eloquent\Model, static>
      */

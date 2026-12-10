@@ -16,8 +16,7 @@ namespace Illuminate\Database;
  * so a non-default mode (e.g. PDO::FETCH_ASSOC) yields arrays, not stdClass objects. Each
  * @psalm-return keys off whether $fetchUsing is the empty-array default; a non-empty literal
  * degrades to mixed, and a non-literal array unions both branches (Psalm can't prove emptiness
- * statically), matching what the runtime can actually produce. select() already returns the
- * untyped `array`, so it makes no stdClass claim and needs no conditional.
+ * statically), matching what the runtime can actually produce.
  */
 class Connection implements ConnectionInterface
 {
@@ -28,9 +27,9 @@ class Connection implements ConnectionInterface
      * @param  array  $bindings
      * @param  bool  $useReadPdo
      * @param  array  $fetchUsing
-     * @return array
      *
      * @psalm-taint-sink sql $query
+     * @psalm-return ($fetchUsing is array{} ? list<\stdClass> : list<mixed>)
      */
     public function select($query, $bindings = [], $useReadPdo = true, array $fetchUsing = []) {}
 

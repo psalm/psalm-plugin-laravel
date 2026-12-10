@@ -15,6 +15,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaStateProvider;
 use Psalm\LaravelPlugin\Internal\ExperimentalIssuePolicy;
 use Psalm\LaravelPlugin\Internal\InternalErrorReporter;
 use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
+use Psalm\LaravelPlugin\Internal\MailAddressGuard;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
 use Psalm\LaravelPlugin\Stubs\AliasStubProvider;
@@ -280,6 +281,8 @@ final class Plugin implements PluginEntryPointInterface
         $stubs = \array_merge(
             StubFileFinder::commonStubs($stubsRoot, $output),
             StubFileFinder::stubsForLaravelVersion($stubsRoot, Application::VERSION, $output),
+            // Re-declares common methods, so it must load after them and the version dirs (#2382).
+            MailAddressGuard::isGuarded() ? [] : StubFileFinder::gatedStubs($stubsRoot, 'mail-address-sinks', $output),
             $this->optionalIntegrationStubs($stubsRoot, $output),
         );
 
@@ -389,6 +392,8 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Auth\AuthFunctionHandler::class);
         require_once __DIR__ . '/Handlers/Auth/GuardHandler.php';
         $registration->registerHooksFromClass(Handlers\Auth\GuardHandler::class);
+        require_once __DIR__ . '/Handlers/Auth/AuthenticatedUserScopeHandler.php';
+        $registration->registerHooksFromClass(Handlers\Auth\AuthenticatedUserScopeHandler::class);
         require_once __DIR__ . '/Handlers/Auth/RequestHandler.php';
         $registration->registerHooksFromClass(Handlers\Auth\RequestHandler::class);
         require_once __DIR__ . '/Handlers/Auth/SanctumTokenTemplateHandler.php';

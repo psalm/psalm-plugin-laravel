@@ -8,15 +8,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
 use Psalm\Codebase;
+use Psalm\Exception\UnpopulatedClasslikeException;
+use Psalm\Internal\Analyzer\MethodAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
+use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
+use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
+use Psalm\Storage\MethodStorage;
 use Psalm\Type;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TLiteralString;
@@ -42,9 +50,10 @@ use Psalm\Type\Union;
  * {@see RelationMethodParser} parses the AST body to detect a relation factory call
  * (`$this->hasOne(X::class)`, `$this->belongsTo(X::class)`, ...) and returns the
  * properly templated concrete relation type (e.g. `HasOne<Invoice, WorkOrder>`,
- * `BelongsToMany<Tag, Post>`, not `Relation<...>`). `MorphTo` is deferred because its
- * target is selected at runtime; Psalm resolves a declared MorphTo generic natively.
- * `HasOneThrough`
+ * `BelongsToMany<Tag, Post>`, not `Relation<...>`). `MorphTo` is not parsed because its
+ * target is selected at runtime; instead the `$this->morphTo()` call itself takes its related
+ * model from the enclosing method's declared `@return MorphTo<Related, ...>` (see
+ * {@see self::morphToType()}, dispatched by {@see ModelMethodHandler}). `HasOneThrough`
  * and `HasManyThrough` require both factory class-string args (related and intermediate)
  * to resolve statically. The declaring-model generic comes from the receiver
  * (`$bindingClass`), not a factory arg, so it is always available; if either factory
@@ -168,6 +177,108 @@ final class ModelRelationReturnTypeHandler
 
         // A declared pivot shape is the user's contract, and Psalm keeps it for callers on its own (#1944).
         return $type instanceof Union && self::declaresPivotShape($source->getCodebase(), $declaringClass, $methodName) ? null : $type;
+    }
+
+    /**
+     * Types a direct `$this->morphTo()` in a method body as `MorphTo<Related, Binding>`, where Related is the first
+     * generic argument of that method's declared `@return MorphTo<Related, ...>`, so a declared narrowing
+     * (`Comment|Article`, `Model&HasTitle`) is satisfied by the returned expression. The stub can only say
+     * `MorphTo<Model, static>`, because the morph map is selected at runtime; the declaration is the
+     * application's contract for it. Declines (null keeps the stub type) unless the call is `morphTo()` on `$this` in
+     * the method body itself (not in a closure, on another receiver, via `parent::` or a trait alias), or when the
+     * enclosing method does not declare exactly one parameterised MorphTo of named classes. Psalm forwards
+     * `self::morphTo()`, `static::morphTo()` and `Reaction::morphTo()` inside Reaction as a virtual
+     * `$this->morphTo()`, so those get the declared type too.
+     *
+     * Called from {@see ModelMethodHandler::getMethodReturnType()}. `morphTo()` is declared on the
+     * `HasRelationships` trait, and Psalm reports a trait-declared method under the trait, so the provider is
+     * registered for the trait as well as for Model.
+     *
+     * @internal
+     */
+    public static function morphToType(
+        MethodReturnTypeProviderEvent $event,
+        StatementsAnalyzer $source,
+        string $bindingClass,
+    ): ?Union {
+        // Closures and arrow functions inherit `calling_method_id`, so the analyzer type tells a method body
+        // from a closure inside it. Another receiver or `parent::` is not the relation the method declares, and a
+        // trait alias (`use HasRelationships { morphTo as alternate }`) reaches this provider under the written name.
+        $stmt = $event->getStmt();
+        $context = $event->getContext();
+        $callingMethodId = $context->calling_method_id;
+        if (
+            $callingMethodId === null
+            || !$stmt instanceof MethodCall
+            || !$stmt->name instanceof Identifier
+            || \strcasecmp($stmt->name->name, 'morphTo') !== 0
+            || !$stmt->var instanceof Variable
+            || $stmt->var->name !== 'this'
+            || !$source->getSource() instanceof MethodAnalyzer
+        ) {
+            return null;
+        }
+
+        $codebase = $source->getCodebase();
+
+        try {
+            $methodId = $codebase->methods->getDeclaringMethodId(MethodIdentifier::wrap($callingMethodId));
+            $methodStorage = $methodId instanceof MethodIdentifier ? $codebase->methods->getStorage($methodId) : null;
+        } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
+            return null;
+        }
+
+        $declared = $methodStorage?->return_type;
+        if (!$methodStorage instanceof MethodStorage || !$declared instanceof Union) {
+            return null;
+        }
+
+        // Method storage keeps `self`/`static`/aliases unresolved (a trait's `self` is the trait). Resolve the whole
+        // declaration against the analyzed class like Psalm's return check: an alias that is itself a MorphTo
+        // becomes visible, and `static` in a final class or final method collapses to the class (no `&static`). `static` is the
+        // class, not the flow-narrowed `$this`: an `instanceof` or `@psalm-if-this-is` narrowing is not the model.
+        $declared = TypeExpander::expandUnion(
+            $codebase,
+            $declared,
+            $context->self,
+            $context->self,
+            $context->parent,
+            final: $methodStorage->final || ($context->self !== null && ClassLineage::storage($codebase, $context->self)?->final === true),
+        );
+
+        $related = null;
+        foreach ($declared->getAtomicTypes() as $atomic) {
+            // Exact class name: `\is_a(..., true)` would autoload userland classes during analysis, and a
+            // MorphTo subclass may reorder the templates.
+            if (!$atomic instanceof TGenericObject || \strcasecmp($atomic->value, MorphTo::class) !== 0) {
+                continue;
+            }
+
+            // Two MorphTo alternatives in one declaration: no single related side to bind.
+            if ($related instanceof Union) {
+                return null;
+            }
+
+            // No projection guard here, unlike Psalm 7: Psalm 6 has no use-site variance projections and parses
+            // `covariant X` as plain `X`.
+            $related = $atomic->type_params[0] ?? null;
+        }
+
+        if (!$related instanceof Union) {
+            return null;
+        }
+
+        foreach ($related->getAtomicTypes() as $relatedAtomic) {
+            if (!$relatedAtomic instanceof TNamedObject) {
+                return null;
+            }
+        }
+
+        $bindingType = self::isStaticReceiver($source, $stmt, $bindingClass)
+            ? (new TNamedObject($bindingClass, true))->setIsStatic(true, true)
+            : new TNamedObject($bindingClass);
+
+        return new Union([new TGenericObject(MorphTo::class, [$related, new Union([$bindingType])])]);
     }
 
     /** @psalm-mutation-free */
