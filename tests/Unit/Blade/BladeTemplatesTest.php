@@ -464,32 +464,37 @@ final class BladeTemplatesTest extends TestCase
         }
     }
 
-    // `@auth('g')` / `@guest('g') ... @else` compile to an `if` on `auth()->guard('g')->check()` / `guest()`, and a
-    // `check()` ternary or `&&` asks the same question. Psalm cannot link that answer to a later `user()` call, so
-    // the plugin narrows `user()` of the SAME guard inside the guarded branch only.
+    // `@auth('g')`, `@elseauth('g')` and `@guest('g') ... @else` compile to an `if` on `auth()->guard('g')->check()` /
+    // `guest()`. Psalm cannot link that answer to a later `user()` call, so the plugin narrows `user()` of the SAME
+    // guard inside the guarded branch only.
 
-    /** The block, the `@else` of a `@guest`, the default guard, the `?:` and the `&&` form each read a non-null `user()`. */
+    /** The block, the `@else` of a `@guest`, the argument-less block and an `@elseauth` each read a non-null `user()`. */
     #[Test]
-    public function user_is_non_null_inside_the_branch_that_checked_the_same_guard(): void
+    public function user_is_non_null_inside_the_block_that_checked_the_same_guard(): void
     {
         $this->assertSilent('auth-narrowed.blade.php');
     }
 
-    /** A read under another guard's check, after the block, or in the `@guest` branch still reports, one finding per read. */
+    /** Another guard's block, after the block, `@guest`, a named read under the argument-less block, and a ternary. */
     #[Test]
-    public function user_stays_nullable_outside_the_branch_that_checked_its_guard(): void
+    public function user_stays_nullable_outside_the_block_that_checked_its_guard(): void
     {
         $this->assertCompiled('auth-not-narrowed.blade.php');
 
-        $lines = [];
+        $issues = $this->in('auth-not-narrowed.blade.php');
+        $found = \array_map(static fn(array $issue): string => $issue['type'] . ':' . $issue['line'], $issues);
+        \sort($found);
 
-        foreach ($this->in('auth-not-narrowed.blade.php') as $issue) {
-            $this->assertSame('PossiblyNullPropertyFetch', $issue['type'], \var_export($this->in('auth-not-narrowed.blade.php'), true));
-            $lines[] = $issue['line'];
-        }
-
-        // Template lines of the three `->name` reads: `@auth('staff')`, after `@endauth`, and `@guest`.
-        $this->assertSame([2, 7, 9], $lines);
+        $this->assertSame(
+            [
+                'PossiblyNullPropertyFetch:12',
+                'PossiblyNullPropertyFetch:14',
+                'PossiblyNullPropertyFetch:2',
+                'PossiblyNullPropertyFetch:7',
+                'PossiblyNullPropertyFetch:9',
+            ],
+            $found,
+        );
     }
 
     /** Psalm silently clamps `--threads` to 1 on Windows or without pcntl, so the proof would fail there instead of proving anything. */

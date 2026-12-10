@@ -10,43 +10,50 @@ use PhpParser\Node\Expr\BinaryOp\BooleanOr;
 use PhpParser\Node\Expr\BinaryOp\LogicalAnd;
 use PhpParser\Node\Expr\BinaryOp\LogicalOr;
 use PhpParser\Node\Expr\BooleanNot;
+use PhpParser\Node\Expr\CallLike;
+use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
-use PhpParser\Node\Expr\Ternary;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Stmt\Else_;
 use PhpParser\Node\Stmt\If_;
+use Psalm\LaravelPlugin\Handlers\Auth\Concerns\ExtractsGuardNameFromCallLike;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
-use Psalm\Plugin\EventHandler\BeforeExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\BeforeStatementAnalysisInterface;
-use Psalm\Plugin\EventHandler\Event\BeforeExpressionAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\BeforeStatementAnalysisEvent;
 use Psalm\StatementsSource;
-use Psalm\Type\Union;
 
 /**
- * Narrows `user()` to non-null inside the branch a `check()` / `guest()` condition guards, for the
- * SAME guard: `auth('member')->check() ? auth('member')->user()->name : ''`,
- * `check() && foo(user())`, `guest() || user()->isAdmin()`, and the compiled Blade
- * `@auth('member')` / `@guest('member') ... @else` blocks (`if (auth()->guard('member')->check())`).
+ * Narrows `user()` to non-null inside the `if` / `elseif` / `else` branch that a `check()` or `guest()` of the
+ * SAME guard proves authenticated. This is what the Blade `@auth('member')`, `@elseauth` and
+ * `@guest('member') ... @else` blocks compile to (`if (auth()->guard('member')->check())`).
  *
- * Psalm cannot express "this call being true makes that call non-null" (an `@psalm-assert-if-true`
- * on `$this->user()` is ignored, and a plain method call has no variable id to narrow), so the
- * condition is read here instead: before Psalm analyzes the `if` / ternary / `&&` / `||`, the
- * `user()` calls of the guarded branch are tagged with the guards the condition proved, and
- * {@see GuardHandler} / {@see AuthMethodHandler} drop `null` from the type of a tagged call whose
- * resolved guard matches. The tag lives on the AST, so it cannot leak past the branch.
+ * Psalm cannot link a `check()` answer to a later `user()` call: the helper, `guard()` and facade calls are
+ * different receivers, so a memoized method result on one of them says nothing about the others. Before Psalm
+ * analyzes the `if`, the `user()` calls of each proven branch are tagged with the guards the conditions proved,
+ * and {@see GuardHandler} / {@see AuthMethodHandler} drop `null` from a tagged call of the same guard. The tag
+ * lives on the AST of the branch, so it cannot leak past it.
  *
- * Deliberately not narrowed: a guard Psalm cannot resolve to a name, a `user()` after an early
- * `return` on `guest()` (needs flow analysis), a `user()` inside a closure, and any `user()` after
- * a call that can log a user in or out (see {@see AuthenticatedUserMarker}).
+ * Guard identity is syntactic: an explicit name (`auth('member')`, `auth()->guard('member')`,
+ * `Auth::guard('member')`) or the current default (`auth()`, `auth()->guard()`, `Auth::check()`). The two
+ * never match each other, because the default can be switched at runtime (`Auth::shouldUse()`).
+ *
+ * Not narrowed: a ternary or `&&` / `||` operand, a `user()` after an early `return` on `guest()`, a `user()`
+ * inside a loop, closure or nested function, and any `user()` after a call that can change who is logged in
+ * (see {@see AuthenticatedUserMarker}).
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1875
  */
-final class AuthenticatedUserScopeHandler implements BeforeExpressionAnalysisInterface, BeforeStatementAnalysisInterface
+final class AuthenticatedUserScopeHandler implements BeforeStatementAnalysisInterface
 {
-    /** Node attribute: `list<string>` of guard names a surrounding condition proved authenticated. */
+    use ExtractsGuardNameFromCallLike;
+
+    /** Node attribute on a `user()` call: `array<string, true>` keyed by the guards a surrounding condition proved. */
     public const GUARDS_ATTRIBUTE = 'laravel_authenticated_guards';
+
+    /** Guard key of the current default guard; a literal `''` guard name resolves to it at runtime too. */
+    private const DEFAULT_GUARD = '';
 
     /** @inheritDoc */
     #[\Override]
@@ -61,137 +68,160 @@ final class AuthenticatedUserScopeHandler implements BeforeExpressionAnalysisInt
 
         AuthenticatedUserMarker::mark($stmt->stmts, self::guardsProvenBy($stmt->cond, true, $source));
 
+        if ($stmt->elseifs === [] && !$stmt->else instanceof Else_) {
+            return null;
+        }
+
         // Each later branch runs only when every earlier condition was false.
-        $guardsWhenEarlierFalse = self::guardsProvenBy($stmt->cond, false, $source);
+        $provenWhenEarlierFalse = self::guardsProvenBy($stmt->cond, false, $source);
 
         foreach ($stmt->elseifs as $elseif) {
-            AuthenticatedUserMarker::mark($elseif->cond, $guardsWhenEarlierFalse);
-            AuthenticatedUserMarker::mark(
-                $elseif->stmts,
-                [...$guardsWhenEarlierFalse, ...self::guardsProvenBy($elseif->cond, true, $source)],
-            );
-            $guardsWhenEarlierFalse = [
-                ...$guardsWhenEarlierFalse,
-                ...self::guardsProvenBy($elseif->cond, false, $source),
-            ];
-        }
-
-        if ($stmt->else instanceof \PhpParser\Node\Stmt\Else_) {
-            AuthenticatedUserMarker::mark($stmt->else->stmts, $guardsWhenEarlierFalse);
-        }
-
-        return null;
-    }
-
-    /** @inheritDoc */
-    #[\Override]
-    public static function beforeExpressionAnalysis(BeforeExpressionAnalysisEvent $event): ?bool
-    {
-        $expr = $event->getExpr();
-
-        if ($expr instanceof Ternary) {
-            if (!$expr->if instanceof \PhpParser\Node\Expr) {
-                return null; // `$a ?: $b` has no branch that runs only when the condition held
+            if ($provenWhenEarlierFalse !== [] && AuthenticatedUserMarker::changesSession($elseif->cond)) {
+                $provenWhenEarlierFalse = [];
             }
 
-            $source = $event->getStatementsSource();
-            AuthenticatedUserMarker::mark($expr->if, self::guardsProvenBy($expr->cond, true, $source));
-            AuthenticatedUserMarker::mark($expr->else, self::guardsProvenBy($expr->cond, false, $source));
-
-            return null;
+            AuthenticatedUserMarker::mark($elseif->cond, $provenWhenEarlierFalse);
+            AuthenticatedUserMarker::mark($elseif->stmts, $provenWhenEarlierFalse + self::guardsProvenBy($elseif->cond, true, $source));
+            $provenWhenEarlierFalse += self::guardsProvenBy($elseif->cond, false, $source);
         }
 
-        if ($expr instanceof BooleanAnd || $expr instanceof LogicalAnd) {
-            AuthenticatedUserMarker::mark($expr->right, self::guardsProvenBy($expr->left, true, $event->getStatementsSource()));
-
-            return null;
-        }
-
-        if ($expr instanceof BooleanOr || $expr instanceof LogicalOr) {
-            AuthenticatedUserMarker::mark($expr->right, self::guardsProvenBy($expr->left, false, $event->getStatementsSource()));
+        if ($stmt->else instanceof Else_) {
+            AuthenticatedUserMarker::mark($stmt->else->stmts, $provenWhenEarlierFalse);
         }
 
         return null;
     }
 
     /**
-     * Drops `null` from the type of a `user()` call a condition proved authenticated for `$guard`.
+     * Whether a condition around `$userCall` proved its guard authenticated.
      */
-    public static function withoutNullWhenAuthenticated(Union $type, Expr $userCall, string $guard): Union
+    public static function isAuthenticated(MethodCall|StaticCall $userCall, StatementsSource $source): bool
     {
-        /** @var list<string> $guards */
-        $guards = $userCall->getAttribute(self::GUARDS_ATTRIBUTE, []);
-        if (!\in_array($guard, $guards, true)) {
-            return $type;
+        $guards = $userCall->getAttribute(self::GUARDS_ATTRIBUTE);
+        if (!\is_array($guards)) {
+            return false;
         }
 
-        $builder = $type->getBuilder();
-        $builder->removeType('null');
+        $guard = self::guardKey($userCall, $source);
 
-        return $builder->freeze();
+        return $guard !== null && isset($guards[$guard]);
     }
 
     /**
      * The guards whose `user()` is non-null when `$cond` evaluates to `$outcome`.
      *
-     * @return list<string>
+     * @return array<string, true>
      */
     private static function guardsProvenBy(Expr $cond, bool $outcome, StatementsSource $source): array
     {
+        $guards = self::guardsAnsweredBy($cond, $outcome, $source);
+
+        // A condition that logs a user in or out answers for the session before that call, not after it.
+        return $guards !== [] && AuthenticatedUserMarker::changesSession($cond) ? [] : $guards;
+    }
+
+    /** @return array<string, true> */
+    private static function guardsAnsweredBy(Expr $cond, bool $outcome, StatementsSource $source): array
+    {
         if ($cond instanceof BooleanNot) {
-            return self::guardsProvenBy($cond->expr, !$outcome, $source);
+            return self::guardsAnsweredBy($cond->expr, !$outcome, $source);
         }
 
         if ($cond instanceof BooleanAnd || $cond instanceof LogicalAnd) {
             return $outcome
-                ? [...self::guardsProvenBy($cond->left, true, $source), ...self::guardsProvenBy($cond->right, true, $source)]
+                ? self::guardsAnsweredBy($cond->left, true, $source) + self::guardsAnsweredBy($cond->right, true, $source)
                 : [];
         }
 
         if ($cond instanceof BooleanOr || $cond instanceof LogicalOr) {
             return $outcome
                 ? []
-                : [...self::guardsProvenBy($cond->left, false, $source), ...self::guardsProvenBy($cond->right, false, $source)];
+                : self::guardsAnsweredBy($cond->left, false, $source) + self::guardsAnsweredBy($cond->right, false, $source);
         }
 
-        if (!$cond instanceof MethodCall && !$cond instanceof StaticCall) {
+        if (
+            !($cond instanceof MethodCall || $cond instanceof StaticCall)
+            || !$cond->name instanceof Identifier
+            || $cond->isFirstClassCallable()
+            || $cond->getArgs() !== []
+        ) {
             return [];
         }
-
-        if (!$cond->name instanceof Identifier || $cond->isFirstClassCallable() || $cond->getArgs() !== []) {
-            return [];
-        }
-
-        $method = $cond->name->toLowerString();
 
         // check() answers true for an authenticated user, guest() answers true for none.
-        if (($method !== 'check' || !$outcome) && ($method !== 'guest' || $outcome)) {
+        $method = $cond->name->toLowerString();
+        if (!($method === 'check' && $outcome) && !($method === 'guest' && !$outcome)) {
             return [];
         }
 
-        $guard = $cond instanceof MethodCall
-            ? GuardHandler::findGuardNameInCallChain($cond, $source)
-            : self::defaultGuardOfAuthFacade($cond);
+        $guard = self::guardKey($cond, $source);
 
-        return \is_string($guard) ? [$guard] : [];
+        return $guard === null ? [] : [$guard => true];
     }
 
-    /** `Auth::check()` / `Auth::guest()` ask the default guard. */
-    private static function defaultGuardOfAuthFacade(StaticCall $call): ?string
+    /**
+     * The guard a `check()` / `guest()` / `user()` call asks, or null when its receiver is not Laravel's auth:
+     * `auth('g')->x()`, `auth()->guard('g')->x()`, `Auth::guard('g')->x()` name a guard; `auth()->x()`,
+     * `auth()->guard()->x()` and `Auth::x()` ask the current default.
+     */
+    private static function guardKey(MethodCall|StaticCall $call, StatementsSource $source): ?string
     {
-        if (!$call->class instanceof Name) {
+        if ($call instanceof StaticCall) {
+            return self::isAuthFacade($call->class) ? self::DEFAULT_GUARD : null;
+        }
+
+        $receiver = $call->var;
+
+        if ($receiver instanceof FuncCall) {
+            return self::isAuthHelper($receiver) ? self::guardArgument($receiver, $source) : null;
+        }
+
+        if (
+            !($receiver instanceof MethodCall || $receiver instanceof StaticCall)
+            || !$receiver->name instanceof Identifier
+            || $receiver->name->toLowerString() !== 'guard'
+            || $receiver->isFirstClassCallable()
+        ) {
             return null;
         }
 
+        $isAuthManager = $receiver instanceof StaticCall
+            ? self::isAuthFacade($receiver->class)
+            : $receiver->var instanceof FuncCall && self::isAuthHelper($receiver->var) && $receiver->var->getArgs() === [];
+
+        return $isAuthManager ? self::guardArgument($receiver, $source) : null;
+    }
+
+    private static function guardArgument(CallLike $call, StatementsSource $source): ?string
+    {
+        return $call->isFirstClassCallable() ? null : self::getGuardNameFromFirstArgument($call, self::DEFAULT_GUARD, $source);
+    }
+
+    private static function isAuthHelper(FuncCall $call): bool
+    {
+        return $call->name instanceof Name && $call->name->toLowerString() === 'auth' && !$call->isFirstClassCallable();
+    }
+
+    private static function isAuthFacade(Expr|Name $class): bool
+    {
+        if (!$class instanceof Name) {
+            return false;
+        }
+
         /** @var string|null $resolved */
-        $resolved = $call->class->getAttribute('resolvedName');
-        $resolved = \strtolower($resolved ?? $call->class->toString());
+        $resolved = $class->getAttribute('resolvedName');
+        $resolved ??= $class->toString();
 
-        $facades = [
-            \strtolower(\Illuminate\Support\Facades\Auth::class),
-            ...\array_map(static fn(string $facade): string => \strtolower($facade), FacadeMapProvider::getFacadeClasses(\Illuminate\Auth\AuthManager::class)),
-        ];
+        if (\strcasecmp($resolved, \Illuminate\Support\Facades\Auth::class) === 0) {
+            return true;
+        }
 
-        return \in_array($resolved, $facades, true) ? AuthConfigAnalyzer::instance()->getDefaultGuard() : null;
+        foreach (FacadeMapProvider::getFacadeClasses(\Illuminate\Auth\AuthManager::class) as $alias) {
+            if (\strcasecmp($resolved, $alias) === 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

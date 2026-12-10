@@ -9,7 +9,8 @@
 @auth
     {{ auth()->user()->name }}
 @endauth
-{{ auth('member')->check() ? auth('member')->user()->name : '' }}
-@if (auth('member')->check() && auth('member')->user()->name !== '')
-    member
-@endif
+@auth('staff')
+    staff
+@elseauth('member')
+    {{ auth('member')->user()->name }}
+@endauth

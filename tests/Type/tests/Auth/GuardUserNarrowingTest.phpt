@@ -6,27 +6,6 @@ namespace App;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Auth;
 
-// The condition and the `user()` call must name the same guard.
-function _ternary(): ?string
-{
-    $_same = auth('web')->check() ? auth('web')->user() : null;
-    /** @psalm-check-type-exact $_same = User|null */
-
-    $_in = auth('web')->check() ? auth('web')->user() : 'guest';
-    /** @psalm-check-type-exact $_in = User|'guest' */
-
-    $_other = auth('web')->check() ? auth('admin')->user() : 'guest';
-    /** @psalm-check-type-exact $_other = User|'guest'|null */
-
-    $_else = auth('web')->check() ? 'in' : auth('web')->user();
-    /** @psalm-check-type-exact $_else = 'in'|User|null */
-
-    $_guest = auth('web')->guest() ? 'out' : auth('web')->user();
-    /** @psalm-check-type-exact $_guest = User|'out' */
-
-    return null;
-}
-
 function _if(): void
 {
     if (auth('web')->check()) {
@@ -56,7 +35,7 @@ function _if(): void
         /** @psalm-check-type-exact $_negatedElse = User */
     }
 
-    if (auth('admin')->check()) {
+    if (auth('api')->check()) {
         $_otherGuard = auth('web')->user();
         /** @psalm-check-type-exact $_otherGuard = User|null */
     }
@@ -74,46 +53,40 @@ function _compiledBlade(): void
         $_guest = auth('web')->user();
         /** @psalm-check-type-exact $_guest = User|null */
     } else {
-        $_else = auth('web')->user();
-        /** @psalm-check-type-exact $_else = User */
         $_viaGuard = auth()->guard('web')->user();
         /** @psalm-check-type-exact $_viaGuard = User */
+        $_viaFacade = Auth::guard('web')->user();
+        /** @psalm-check-type-exact $_viaFacade = User */
     }
 }
 
+/** Each later branch runs only when every earlier condition was false, the `elseif` condition included. */
 function _elseif(): void
 {
-    if (auth('admin')->guest()) {
-        $_a = auth('admin')->user();
+    if (auth('api')->guest()) {
+        $_a = auth('api')->user();
         /** @psalm-check-type-exact $_a = User|null */
-    } elseif (auth('web')->check()) {
-        $_b = [auth('admin')->user(), auth('web')->user()];
+    } elseif (auth('api')->user()->getAuthIdentifierName() !== '' && auth('web')->check()) {
+        $_b = [auth('api')->user(), auth('web')->user()];
         /** @psalm-check-type-exact $_b = list{User, User} */
     } else {
-        $_c = [auth('admin')->user(), auth('web')->user()];
+        $_c = [auth('api')->user(), auth('web')->user()];
         /** @psalm-check-type-exact $_c = list{User, User|null} */
     }
 }
 
-function _booleanOperators(): void
-{
-    $_and = auth('web')->check() && auth('web')->user()->getAuthIdentifierName() !== '';
-    /** @psalm-check-type-exact $_and = bool */
-
-    $_or = auth('web')->guest() || auth('web')->user()->getAuthIdentifierName() === '';
-    /** @psalm-check-type-exact $_or = bool */
-}
-
-/** A default-guard `check()` narrows the default guard's `user()` (`web` in the type-test app), not another guard's. */
+/** The default form matches the default form only: the default guard can be switched at runtime. */
 function _defaultGuard(): void
 {
     if (auth()->check()) {
-        $_default = auth()->user();
-        /** @psalm-check-type-exact $_default = User */
+        $_helper = auth()->user();
+        /** @psalm-check-type-exact $_helper = User */
         $_facade = Auth::user();
         /** @psalm-check-type-exact $_facade = User */
-        $_admin = auth('admin')->user();
-        /** @psalm-check-type-exact $_admin = User|null */
+        $_guard = auth()->guard()->user();
+        /** @psalm-check-type-exact $_guard = User */
+        $_named = auth('web')->user();
+        /** @psalm-check-type-exact $_named = User|null */
     }
 
     if (Auth::guest()) {
@@ -123,9 +96,56 @@ function _defaultGuard(): void
         $_else = auth()->user();
         /** @psalm-check-type-exact $_else = User */
     }
+
+    if (auth('web')->check()) {
+        $_default = auth()->user();
+        /** @psalm-check-type-exact $_default = User|null */
+    }
 }
 
-/** What the condition proved does not outlive a login, a logout, or a function boundary. */
+/** Only `if` statements narrow. */
+function _expressions(): void
+{
+    $_ternary = auth('web')->check() ? auth('web')->user() : 'guest';
+    /** @psalm-check-type-exact $_ternary = User|'guest'|null */
+}
+
+final class FeatureFlags
+{
+    public function guard(string $_name): self
+    {
+        return $this;
+    }
+
+    public function check(): bool
+    {
+        return true;
+    }
+}
+
+final class Session
+{
+    public function logout(): bool
+    {
+        return true;
+    }
+}
+
+/** A `check()` that is not Laravel's auth, or a condition that logs out, proves nothing. */
+function _notProven(FeatureFlags $flags, Session $session): void
+{
+    if ($flags->guard('web')->check()) {
+        $_flag = auth('web')->user();
+        /** @psalm-check-type-exact $_flag = User|null */
+    }
+
+    if (auth('web')->check() && $session->logout()) {
+        $_loggedOutInCondition = auth('web')->user();
+        /** @psalm-check-type-exact $_loggedOutInCondition = User|null */
+    }
+}
+
+/** What the condition proved does not outlive a login, a logout, a guard switch, a loop iteration or a function boundary. */
 function _invalidated(): void
 {
     if (auth('web')->check()) {
@@ -142,10 +162,39 @@ function _invalidated(): void
         /** @psalm-check-type-exact $_afterSetUser = User|null */
     }
 
+    if (auth()->check()) {
+        Auth::shouldUse('api');
+        $_afterSwitch = auth()->user();
+        /** @psalm-check-type-exact $_afterSwitch = User|null */
+    }
+
     if (auth('web')->check()) {
-        $_closure = static fn(): ?User => auth('web')->user();
-        /** @psalm-check-type-exact $_closure = Closure[impure]():(User|null) */
+        // read before login() runs, so it is still proven
+        auth('web')->login(auth('web')->user());
+    }
+
+    if (auth('web')->check()) {
+        foreach ([1, 2] as $_i) {
+            $_inLoop = auth('web')->user();
+            /** @psalm-check-type-exact $_inLoop = User|null */
+            auth('web')->logout();
+        }
+    }
+
+    if (auth('web')->check()) {
+        // a closure can run after a logout, so its body keeps the null
+        $_fromClosure = static fn(): string => auth('web')->user()->getAuthIdentifierName();
+    }
+
+    if (auth('web')->check()) {
+        (static function (): void {
+            auth('web')->logout();
+        })();
+        $_afterInvokedClosure = auth('web')->user();
+        /** @psalm-check-type-exact $_afterInvokedClosure = User|null */
     }
 }
 
+?>
 --EXPECTF--
+PossiblyNullReference on line %d: Cannot call method getAuthIdentifierName on possibly null value

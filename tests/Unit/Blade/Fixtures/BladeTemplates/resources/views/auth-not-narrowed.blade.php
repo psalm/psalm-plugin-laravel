@@ -8,3 +8,7 @@
 @guest('member')
     {{ auth('member')->user()->name }}
 @endguest
+@auth
+    {{ auth('member')->user()->name }}
+@endauth
+{{ auth('member')->check() ? auth('member')->user()->name : '' }}

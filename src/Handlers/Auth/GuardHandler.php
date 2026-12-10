@@ -74,10 +74,16 @@ final class GuardHandler implements MethodReturnTypeProviderInterface
             $app_possible_authenticatable_types[] = new Type\Atomic\TNamedObject($authenticatable_fqcn);
         }
 
-        $empty_return_type = $method_name_lowercase === 'user' ? new Type\Atomic\TNull() : new Type\Atomic\TFalse();
-        $default_return_type = new Type\Union([...$app_possible_authenticatable_types, $empty_return_type]);
-
         $statement = $event->getStmt();
+
+        // A `user()` inside an `@auth` / `check()` branch of its own guard is non-null.
+        $empty_return_types = match (true) {
+            $method_name_lowercase !== 'user' => [new Type\Atomic\TFalse()],
+            $statement instanceof MethodCall && AuthenticatedUserScopeHandler::isAuthenticated($statement, $event->getSource()) => [],
+            default => [new Type\Atomic\TNull()],
+        };
+        $default_return_type = new Type\Union([...$app_possible_authenticatable_types, ...$empty_return_types]);
+
         if (!$statement instanceof MethodCall) { // in theory, it can also be a StaticCall
             return $default_return_type;
         }
@@ -91,36 +97,10 @@ final class GuardHandler implements MethodReturnTypeProviderInterface
 
         $authenticatable_fqcn = AuthConfigAnalyzer::instance()->getAuthenticatableFQCN($guard);
         if (!\is_string($authenticatable_fqcn)) {
-            return self::narrowUser($default_return_type, $method_name_lowercase, $statement, $guard);
+            return $default_return_type;
         }
 
-        return self::narrowUser(
-            match ($method_name_lowercase) {
-                'user' => new Type\Union([
-                    new Type\Atomic\TNamedObject($authenticatable_fqcn),
-                    new Type\Atomic\TNull(),
-                ]),
-                default => new Type\Union([ // 'loginusingid', 'onceusingid'
-                    new Type\Atomic\TNamedObject($authenticatable_fqcn),
-                    new Type\Atomic\TFalse(),
-                ]),
-            },
-            $method_name_lowercase,
-            $statement,
-            $guard,
-        );
-    }
-
-    /**
-     * Drops `null` from a `user()` call that {@see AuthenticatedUserScopeHandler} found inside a `check()` branch of the same guard.
-     *
-     * @psalm-impure
-     */
-    private static function narrowUser(Type\Union $type, string $method_name_lowercase, MethodCall $call, string $guard): Type\Union
-    {
-        return $method_name_lowercase === 'user'
-            ? AuthenticatedUserScopeHandler::withoutNullWhenAuthenticated($type, $call, $guard)
-            : $type;
+        return new Type\Union([new Type\Atomic\TNamedObject($authenticatable_fqcn), ...$empty_return_types]);
     }
 
     /**
@@ -128,7 +108,7 @@ final class GuardHandler implements MethodReturnTypeProviderInterface
      * ->guard($guard) method call or auth($guard) helper call.
      * Return null when such method nof found (so we don't know which guard used).
      */
-    public static function findGuardNameInCallChain(MethodCall $methodCall, StatementsSource $source): ?string
+    private static function findGuardNameInCallChain(MethodCall $methodCall, StatementsSource $source): ?string
     {
         $call_contains_guard_name = null;
 
