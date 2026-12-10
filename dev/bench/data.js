@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796859489358,
+  "lastUpdate": 1796925370842,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20575,6 +20575,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 1197,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ff79457a7bc3f6d8c31febedfb6da5647a607ee1",
+          "message": "Unblock `laravel/framework` advisory versions in CI installs (#2424)\n\n* ci(composer): unblock laravel/framework advisory versions #0\n\nPKSA-t3j2 covers every Laravel 12 below 12.77.0, and 12.77.0 is\ninside the 1-day cooldown, so no Laravel 12 resolved and every CI\ninstall failed. CI only analyses the framework, never deploys it;\naudit still reports the advisories (on-audit: false).\n\n* style: auto-fix (rector + php-cs-fixer)\n\n---------\n\nCo-authored-by: GitHub Actions <actions@github.com>",
+          "timestamp": "2026-12-10T18:53:06+01:00",
+          "tree_id": "7ed73b57198e67ee322d2112022d5a9946e16d76",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/ff79457a7bc3f6d8c31febedfb6da5647a607ee1"
+        },
+        "date": 1796925369439,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.12,
+            "range": "± 0.26",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1196,
             "unit": "MB"
           }
         ]
