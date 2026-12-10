@@ -94,6 +94,18 @@ final class StubFileFinder
     }
 
     /**
+     * Collect stubs from `stubs/gated/<name>/`: declarations the caller loads only under a condition
+     * it checks itself (e.g. `mail-address-sinks`, see MailAddressGuard). A version directory cannot
+     * do this, because a later stub cannot remove a sink from a same-named parameter.
+     *
+     * @return list<string>
+     */
+    public static function gatedStubs(string $stubsRoot, string $name, Progress $output): array
+    {
+        return self::findIn($stubsRoot . '/gated/' . $name, $output);
+    }
+
+    /**
      * Collect stubs from all version directories that are <= the installed Laravel version.
      *
      * Supports both major-only directories (e.g. "12/", "13/") and patch-level directories

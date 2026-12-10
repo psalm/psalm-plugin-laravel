@@ -55,6 +55,30 @@ use Illuminate\Support\Collection as BaseCollection;
 class Collection extends BaseCollection implements QueueableCollection
 {
     /**
+     * Chunk the collection into chunks of the given size.
+     *
+     * Laravel's `static<int, static<...>>` puts the inner collection into `TModel of Model`, reported as
+     * InvalidTemplateParam (#1699); a `Support\Collection` outer avoids the bound. Psalm 7 re-declares
+     * this on Support\Collection with a `TValue is Model` conditional, which also reaches user subclasses.
+     * Psalm 6 cannot evaluate a conditional on a class template (it returns both branches), so here only
+     * Eloquent\Collection itself is covered: a method this stub adds does not reach user subclasses
+     * (vimeo/psalm#12158), which keep the InvalidTemplateParam.
+     *
+     * @param  int  $size
+     * @param  bool  $preserveKeys
+     * @return ($preserveKeys is true ? \Illuminate\Support\Collection<int, static<TKey, TModel>> : \Illuminate\Support\Collection<int, static<int, TModel>>)
+     */
+    public function chunk($size, $preserveKeys = true) {}
+
+    /**
+     * Chunk the collection into chunks with a callback. See chunk() for the Support\Collection outer.
+     *
+     * @param  callable(TModel, TKey, \Illuminate\Support\Collection<TKey, TModel>): bool  $callback
+     * @return \Illuminate\Support\Collection<int, static<TKey, TModel>>
+     */
+    public function chunkWhile(callable $callback) {}
+
+    /**
      * Find a model in the collection by key.
      *
      * @template TFindKey

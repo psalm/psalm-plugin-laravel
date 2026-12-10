@@ -6,13 +6,16 @@ namespace Psalm\LaravelPlugin\Handlers\Facades;
 
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\Type\TypeExpander;
 use Psalm\Plugin\EventHandler\Event\MethodExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\StatementsSource;
+use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Storage\MethodStorage;
 use Psalm\Type;
+use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
 
 /**
@@ -206,7 +209,6 @@ final class FacadeMethodHandler
         return $methods;
     }
 
-    /** @psalm-mutation-free */
     private static function lookupPublicMethod(
         Codebase $codebase,
         string $className,
@@ -229,27 +231,95 @@ final class FacadeMethodHandler
             // Real methods win; otherwise honour the root's class-level `@method` tags.
             // Managers forward through `__call` and document the targets this way
             // (instance tags only: the facade's `__callStatic` invokes the root instance).
-            return $storage->pseudo_methods[$methodNameLower] ?? null;
+            $method = $storage->pseudo_methods[$methodNameLower] ?? null;
+        } else {
+            try {
+                $method = $codebase->methods->getStorage($declaringId);
+            } catch (\InvalidArgumentException|\UnexpectedValueException) {
+                // Declaring method id points at a method storage that is missing (\InvalidArgumentException)
+                // or inconsistently indexed (\UnexpectedValueException — Psalm throws this when
+                // declaring_method_ids and method storage disagree). Both indicate Psalm's own
+                // populator dropped the method; nothing the plugin can do beyond treating the
+                // method as unknown and letting @method/native resolution take over.
+                return null;
+            }
+
+            // Non-public methods are intentionally not surfaced on the facade — mirrors runtime
+            // behaviour (only public methods are callable through `__callStatic`) and keeps us
+            // out of Psalm's visibility-provider layer.
+            if ($method->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+                return null;
+            }
         }
 
-        try {
-            $methodStorage = $codebase->methods->getStorage($declaringId);
-        } catch (\InvalidArgumentException|\UnexpectedValueException) {
-            // Declaring method id points at a method storage that is missing (\InvalidArgumentException)
-            // or inconsistently indexed (\UnexpectedValueException — Psalm throws this when
-            // declaring_method_ids and method storage disagree). Both indicate Psalm's own
-            // populator dropped the method; nothing the plugin can do beyond treating the
-            // method as unknown and letting @method/native resolution take over.
-            return null;
+        return $method === null ? null : self::resolveForRoot($codebase, $method, $storage, $methodNameLower);
+    }
+
+    /**
+     * Resolve `self`, `static` and `parent` of a method (or `@method` tag) forwarded through the root.
+     *
+     * Psalm commits a provider's answer verbatim, and the raw storage keeps them unresolved
+     * on a trait method, so a raw `self` would reach the next call as a class named "self".
+     * `self`/`parent` are lexical: the class where the method appears (the trait's importer, or the
+     * declaring class of an inherited tag), which may be an ancestor of the root. `static` is the
+     * plain root: a facade call proxies to the container-resolved instance.
+     */
+    private static function resolveForRoot(
+        Codebase $codebase,
+        MethodStorage $method,
+        ClassLikeStorage $root,
+        string $methodNameLower,
+    ): MethodStorage {
+        $lexicalId = $root->appearing_method_ids[$methodNameLower]
+            ?? $root->declaring_pseudo_method_ids[$methodNameLower]
+            ?? null;
+        $self = $lexicalId === null ? $root : $codebase->classlike_storage_provider->get($lexicalId->fq_class_name);
+        $static = new TNamedObject($root->name);
+
+        // Psalm 6 has no `MissingMethodCallHandler::resolveStaticInParams()` (Psalm 7), so this inlines it:
+        // params, return type and template bounds, plus the closure `$this` type the Psalm 7 helper skips
+        // (Psalm would otherwise bind it to the facade).
+        $expand = static fn(Union $type): Union => TypeExpander::expandUnion(
+            $codebase,
+            $type,
+            $self->name,
+            $static,
+            $self->parent_class,
+            final: true,
+        );
+
+        $resolved = clone $method;
+        $resolved->setParams(\array_map(
+            static function (FunctionLikeParameter $param) use ($expand): FunctionLikeParameter {
+                if ($param->type instanceof Union) {
+                    $param = $param->setType($expand($param->type));
+                }
+
+                $closureThis = $param->closure_this_type;
+
+                if (!$closureThis instanceof Union) {
+                    return $param;
+                }
+
+                $param = clone $param;
+                $param->closure_this_type = $expand($closureThis);
+
+                return $param;
+            },
+            $resolved->params,
+        ));
+
+        if ($resolved->return_type instanceof Union) {
+            $resolved->return_type = $expand($resolved->return_type);
         }
 
-        // Non-public methods are intentionally not surfaced on the facade — mirrors runtime
-        // behaviour (only public methods are callable through `__callStatic`) and keeps us
-        // out of Psalm's visibility-provider layer.
-        if ($methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
-            return null;
+        if ($resolved->template_types !== null) {
+            $resolved->template_types = \array_map(
+                static fn(array $bounds): array => \array_map($expand, $bounds),
+                $resolved->template_types,
+            );
         }
 
-        return $methodStorage;
+        return $resolved;
     }
 }

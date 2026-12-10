@@ -10,7 +10,7 @@ class Connection implements ConnectionInterface
      * @param  string  $query
      * @param  array  $bindings
      * @param  bool  $useReadPdo
-     * @return array
+     * @return list<\stdClass>
      *
      * @psalm-taint-sink sql $query
      */
@@ -22,7 +22,7 @@ class Connection implements ConnectionInterface
      * @param  string  $query
      * @param  array  $bindings
      * @param  bool  $useReadPdo
-     * @return mixed
+     * @return \stdClass|null
      *
      * @psalm-taint-sink sql $query
      */

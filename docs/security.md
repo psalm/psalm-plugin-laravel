@@ -38,7 +38,7 @@ Recommendations:
 | XSS             | A03:2021 | `Response::make()` with unescaped content                     |
 | XSS (Blade templates) | A03:2021 | 4.x only (Psalm 7): unescaped `{!! $userInput !!}` output, view data and class-component properties. See [Blade coverage](blade.md#security-coverage) |
 | Unsafe reflection (CWE-470) | A03:2021 | Request input used as an Eloquent relation name (`with()`, `load()`, `loadMissing()`, `whereHas()`, `withCount()`, ...) or as a container class (`app()`, `make()`), reported as `TaintedCallable`. See [Relation names](#relation-names-cwe-470) |
-| Header Injection | A03:2021 | `Response::make()`, `response()`, and `new Response()` with user-controlled header values; mail sender/recipient addresses (`Mailable` `from()`, `to()`, `cc()`, `bcc()`, `replyTo()`; `MailMessage` `from()`, `cc()`, `bcc()`, `replyTo()`) |
+| Header Injection | A03:2021 | `Response::make()`, `response()`, and `new Response()` with user-controlled header values; mail sender/recipient addresses (`Mailable` `from()`, `to()`, `cc()`, `bcc()`, `replyTo()`; `MailMessage` `from()`, `cc()`, `bcc()`, `replyTo()`), reported only when the installed Laravel (below 12.60, or 13.x below 13.10) and symfony/mime (below 6.4.40, 7.4.12 or 8.0.12) both lack the CRLF address check from CVE-2026-45067 |
 | SSRF            | A10:2021 | `Http::get()`, `head()`, `post()`, `put()`, `patch()`, `delete()`, `send()` and `query()` (Laravel 13.19+) with user-controlled URLs, on the facade and on `PendingRequest` |
 | File Traversal  | A01:2021 | `Storage::get()`, `File::delete()` with user-controlled paths |
 | Open Redirect   | A01:2021 | `redirect()`, `Redirect::to()` with user-controlled URLs      |
