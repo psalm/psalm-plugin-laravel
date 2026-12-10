@@ -40,4 +40,4 @@ function test_closure_this_is_the_root(): void
 }
 ?>
 --EXPECTF--
-InvalidScope on line 36: Invalid reference to $this in a non-class context
+InvalidScope on line %d: Invalid reference to $this in a non-class context

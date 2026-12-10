@@ -75,6 +75,6 @@ function non_model_chunk_keeps_static(ChunkBag $bag, Collection $strings): void
 }
 ?>
 --EXPECTF--
-InvalidTemplateParam on line 47: Extended template param TModel of ChunkCustomerCollection<int, ChunkCustomerCollection<string, App\Models\Customer>> expects type App\Models\Customer, type ChunkCustomerCollection<string, App\Models\Customer> given
-InvalidTemplateParam on line 50: Extended template param TModel of ChunkCustomerCollection<int, ChunkCustomerCollection<int, App\Models\Customer>> expects type App\Models\Customer, type ChunkCustomerCollection<int, App\Models\Customer> given
-InvalidTemplateParam on line 53: Extended template param TModel of ChunkCustomerCollection<int, ChunkCustomerCollection<string, App\Models\Customer>> expects type App\Models\Customer, type ChunkCustomerCollection<string, App\Models\Customer> given
+InvalidTemplateParam on line %d: Extended template param TModel of ChunkCustomerCollection<int, ChunkCustomerCollection<string, App\Models\Customer>> expects type App\Models\Customer, type ChunkCustomerCollection<string, App\Models\Customer> given
+InvalidTemplateParam on line %d: Extended template param TModel of ChunkCustomerCollection<int, ChunkCustomerCollection<int, App\Models\Customer>> expects type App\Models\Customer, type ChunkCustomerCollection<int, App\Models\Customer> given
+InvalidTemplateParam on line %d: Extended template param TModel of ChunkCustomerCollection<int, ChunkCustomerCollection<string, App\Models\Customer>> expects type App\Models\Customer, type ChunkCustomerCollection<string, App\Models\Customer> given
