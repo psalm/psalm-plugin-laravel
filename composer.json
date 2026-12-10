@@ -77,6 +77,14 @@
             "dealerdirect/phpcodesniffer-composer-installer": true
         },
         "policy": {
+            "advisories": {
+                "ignore": {
+                    "laravel/framework": {
+                        "reason": "CI installs every supported Laravel, floors included, only to analyse it; never deployed from here",
+                        "on-audit": false
+                    }
+                }
+            },
             "cooldown": {
                 "period": "1 day",
                 "ignore": {
