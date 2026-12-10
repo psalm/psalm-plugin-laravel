@@ -140,7 +140,7 @@ final class AuthenticatedUserScopeHandler implements BeforeStatementAnalysisInte
         }
 
         if (
-            !($cond instanceof MethodCall || $cond instanceof StaticCall)
+            !$cond instanceof MethodCall && !$cond instanceof StaticCall
             || !$cond->name instanceof Identifier
             || $cond->isFirstClassCallable()
             || $cond->getArgs() !== []
@@ -150,7 +150,7 @@ final class AuthenticatedUserScopeHandler implements BeforeStatementAnalysisInte
 
         // check() answers true for an authenticated user, guest() answers true for none.
         $method = $cond->name->toLowerString();
-        if (!($method === 'check' && $outcome) && !($method === 'guest' && !$outcome)) {
+        if (($method !== 'check' || !$outcome) && ($method !== 'guest' || $outcome)) {
             return [];
         }
 
@@ -177,7 +177,7 @@ final class AuthenticatedUserScopeHandler implements BeforeStatementAnalysisInte
         }
 
         if (
-            !($receiver instanceof MethodCall || $receiver instanceof StaticCall)
+            !$receiver instanceof MethodCall && !$receiver instanceof StaticCall
             || !$receiver->name instanceof Identifier
             || $receiver->name->toLowerString() !== 'guard'
             || $receiver->isFirstClassCallable()
