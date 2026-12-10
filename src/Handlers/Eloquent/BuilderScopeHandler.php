@@ -387,7 +387,7 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
 
         $scopeMethodId = new MethodIdentifier($modelClass, \strtolower($casedName));
 
-        return $codebase->methods->getAppearingMethodId($scopeMethodId)?->fq_class_name ?? $modelClass;
+        return $codebase->methods->getAppearingMethodId($scopeMethodId)->fq_class_name ?? $modelClass;
     }
 
     /**

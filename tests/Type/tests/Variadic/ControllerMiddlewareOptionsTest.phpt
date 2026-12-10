@@ -12,25 +12,25 @@ use Illuminate\Routing\ControllerMiddlewareOptions;
 function middleware_only_variadic(ControllerMiddlewareOptions $opts): void
 {
     $_variadic = $opts->only('show', 'edit');
-    /** @psalm-check-type-exact $_variadic = ControllerMiddlewareOptions&static */
+    /** @psalm-check-type-exact $_variadic = ControllerMiddlewareOptions */
 
     $_array = $opts->only(['show', 'edit']);
-    /** @psalm-check-type-exact $_array = ControllerMiddlewareOptions&static */
+    /** @psalm-check-type-exact $_array = ControllerMiddlewareOptions */
 
     $_single = $opts->only('show');
-    /** @psalm-check-type-exact $_single = ControllerMiddlewareOptions&static */
+    /** @psalm-check-type-exact $_single = ControllerMiddlewareOptions */
 }
 
 function middleware_except_variadic(ControllerMiddlewareOptions $opts): void
 {
     $_variadic = $opts->except('destroy', 'update');
-    /** @psalm-check-type-exact $_variadic = ControllerMiddlewareOptions&static */
+    /** @psalm-check-type-exact $_variadic = ControllerMiddlewareOptions */
 
     $_array = $opts->except(['destroy']);
-    /** @psalm-check-type-exact $_array = ControllerMiddlewareOptions&static */
+    /** @psalm-check-type-exact $_array = ControllerMiddlewareOptions */
 
     $_single = $opts->except('destroy');
-    /** @psalm-check-type-exact $_single = ControllerMiddlewareOptions&static */
+    /** @psalm-check-type-exact $_single = ControllerMiddlewareOptions */
 }
 ?>
 --EXPECTF--

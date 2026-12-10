@@ -106,7 +106,7 @@ final class FactoryUserMethodCountProvider implements AfterCodebasePopulatedInte
         }
 
         $keeps = self::keepsOnEveryDispatch($codebase, $storage, $name);
-        $single = $declared->isSingle() ? $declared->getSingleAtomic() : null;
+        $single = $declared->isSingleAtomic() ? $declared->getSingleAtomic() : null;
         if ($single instanceof TNamedObject && !self::isStatic($single) && self::isOwnClass($single, $declaring->fq_class_name)) {
             // `self` / the declaring class / bare `Factory`: the receiver itself when the body keeps the count.
             $receiver = FactoryCount::receiver($event, $calledClass);
@@ -153,13 +153,8 @@ final class FactoryUserMethodCountProvider implements AfterCodebasePopulatedInte
                 }
 
                 // Only the factory atomic's count changes: members the declared `F&Marker&static` intersects stay.
-                $type = (new TGenericObject(
-                    $this->receiver->value,
-                    $this->receiver->type_params,
-                    false,
-                    $this->receiver->is_static,
-                    $this->receiver->extra_types + $type->extra_types,
-                ))->setIsStatic($this->receiver->is_static, $this->receiver->is_static_resolved);
+                // The receiver atomic itself is kept, never rebuilt from its type arguments, so a `*` stays a `*`.
+                $type = $this->receiver->setIntersectionTypes($this->receiver->extra_types + $type->extra_types);
                 $this->replaced = true;
 
                 return self::DONT_TRAVERSE_CHILDREN;

@@ -14,7 +14,7 @@ use Illuminate\Support\Arr;
 function test_map_keeps_string_keys(array $array): void
 {
     $_result = Arr::map($array, static fn (int $value, string $key): string => $key . $value);
-    /** @psalm-check-type-exact $_result = array<string, non-falsy-string> */
+    /** @psalm-check-type-exact $_result = array<string, non-empty-string> */
 }
 
 /** @param list<int> $list */
@@ -98,4 +98,4 @@ final class ArrMapFixture
     }
 }
 --EXPECTF--
-InvalidScalarArgument on line %d: Type int should be a subtype of string
+InvalidScalarArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable[impure](int, string):string, but Closure[pure](string):string provided

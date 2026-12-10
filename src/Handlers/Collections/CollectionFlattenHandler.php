@@ -110,7 +110,7 @@ final class CollectionFlattenHandler implements MethodReturnTypeProviderInterfac
      */
     private static function extractInnerValue(Union $tValue, Codebase $codebase): ?Union
     {
-        if (!$tValue->isSingle()) {
+        if (!$tValue->isSingleAtomic()) {
             return null; // union TValue like Collection|array — too complex, bail
         }
 
@@ -122,7 +122,7 @@ final class CollectionFlattenHandler implements MethodReturnTypeProviderInterfac
         }
 
         // array<K, V> — extract V (index 1)
-        if ($atomic instanceof TArray && \count($atomic->type_params) >= 2) {
+        if ($atomic instanceof TArray) {
             return $atomic->type_params[1];
         }
 

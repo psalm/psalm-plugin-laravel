@@ -45,7 +45,7 @@ function rejected(Carbon $c, CarbonImmutable $i): string
 ?>
 --EXPECTF--
 InvalidArgument on line %d: Argument 2 of Illuminate\Support\Carbon::diffForHumans expects 0|1|2|3|array<array-key, mixed>|null, but true provided
-InvalidArgument on line %d: Argument 2 of Illuminate\Support\Carbon::diffForHumans cannot be false, 0|1|2|3|array<array-key, mixed>|null value expected
+InvalidArgument on line %d: Argument 2 of Illuminate\Support\Carbon::diffForHumans cannot be false, false value provided to parameter with type 0|1|2|3|array<array-key, mixed>|null
 InvalidArgument on line %d: Argument 2 of Illuminate\Support\Carbon::diffForHumans expects 0|1|2|3|array<array-key, mixed>|null, but 5 provided
 InvalidArgument on line %d: Argument 2 of Carbon\CarbonImmutable::diffForHumans expects 0|1|2|3|array<array-key, mixed>|null, but true provided
 InvalidArgument on line %d: Argument 2 of Carbon\CarbonImmutable::diffForHumans expects 0|1|2|3|array<array-key, mixed>|null, but 5 provided

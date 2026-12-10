@@ -23,35 +23,35 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 function test_static_select_variadic(): void
 {
     $_result = Customer::select('name', 'email');
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /** Static call with array arg. */
 function test_static_select_array(): void
 {
     $_result = Customer::select(['name', 'email']);
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /** addSelect() is also @psalm-variadic. */
 function test_static_addselect_variadic(): void
 {
     $_result = Customer::addSelect('name', 'email');
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /** distinct() has zero formal params — purely func_get_args(). */
 function test_static_distinct_variadic(): void
 {
     $_result = Customer::distinct('name');
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /** Custom builder model returns WorkOrderBuilder<WorkOrder>, not base Builder. */
 function test_custom_builder_static_select_variadic(): void
 {
     $_result = WorkOrder::select('title', 'body');
-    /** @psalm-check-type-exact $_result = WorkOrderBuilder<WorkOrder>&static */
+    /** @psalm-check-type-exact $_result = WorkOrderBuilder<WorkOrder> */
 }
 
 // --- Arity preservation: required params still enforced ---
@@ -75,7 +75,7 @@ function test_non_variadic_too_many_args(): void
 function test_relation_select_variadic(HasOne $r): void
 {
     $_result = $r->select('name', 'email');
-    /** @psalm-check-type-exact $_result = HasOne<Invoice, WorkOrder>&static */
+    /** @psalm-check-type-exact $_result = HasOne<Invoice, WorkOrder> */
 }
 
 /** addSelect/distinct go through Path 2 (MethodForwardingHandler __call). */

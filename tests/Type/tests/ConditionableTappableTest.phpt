@@ -48,7 +48,7 @@ function test_eloquent_builder_unless_fluent_chain(): void
 function test_eloquent_builder_when_return_type(Builder $builder): void
 {
     $_result = $builder->when(false, null, null);
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /**
@@ -59,7 +59,7 @@ function test_eloquent_builder_when_return_type(Builder $builder): void
 function test_eloquent_builder_unless_return_type(Builder $builder): void
 {
     $_result = $builder->unless(true, null, null);
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /**
@@ -76,7 +76,7 @@ function test_eloquent_builder_when_with_real_callback(Builder $query, ?string $
         $search,
         fn(Builder $q, string $v) => $q->where('name', 'like', "%$v%")
     );
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /**
@@ -90,7 +90,7 @@ function test_eloquent_builder_unless_with_real_callback(Builder $query): void
         false,
         fn(Builder $q, bool $_v) => $q->where('deleted_at', null)
     );
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 /**
@@ -139,7 +139,7 @@ function test_query_builder_when_fluent_chain(QueryBuilder $builder): void
 function test_query_builder_when_return_type(QueryBuilder $builder): void
 {
     $_result = $builder->when(false, null, null);
-    /** @psalm-check-type-exact $_result = Illuminate\Database\Query\Builder&static */
+    /** @psalm-check-type-exact $_result = Illuminate\Database\Query\Builder */
 }
 
 // --- Collection ---
@@ -150,7 +150,7 @@ function test_collection_when_fluent_chain(): void
     /** @var Collection<int, string> $collection */
     $collection = new Collection(['a', 'b', 'c']);
     $_result = $collection->when(false, null, null);
-    /** @psalm-check-type-exact $_result = Collection<int, string>&static */
+    /** @psalm-check-type-exact $_result = Collection<int, string> */
     $_result->values();
 }
 
@@ -160,7 +160,7 @@ function test_collection_when_fluent_chain(): void
 function test_stringable_when_fluent_chain(): void
 {
     $_result = (new Stringable('hello'))->when(false, null, null);
-    /** @psalm-check-type-exact $_result = Stringable&static */
+    /** @psalm-check-type-exact $_result = Stringable */
 }
 
 // --- Callback-return shapes (ConditionableWhenHandler, #993) ---
@@ -171,14 +171,14 @@ function test_when_callback_void(): void
     $_result = (new Stringable('hello'))->when(true, static function (Stringable $_s): void {
         // no-op
     });
-    /** @psalm-check-type-exact $_result = Stringable&static */
+    /** @psalm-check-type-exact $_result = Stringable */
 }
 
 /** Callback returns null → stays on the calling class (Laravel collapses null via ?? $this). */
 function test_when_callback_returns_null(): void
 {
     $_result = (new Stringable('hello'))->when(true, static function (Stringable $_s) { return null; });
-    /** @psalm-check-type-exact $_result = Stringable&static */
+    /** @psalm-check-type-exact $_result = Stringable */
 }
 
 /** Callback returns a type the receiver is NOT → narrows to `$this | <callback-return>`. */
@@ -199,7 +199,7 @@ function test_when_builder_callback_returns_builder(Builder $query): void
     $_result = $query->when(true, static function (Builder $q): Builder {
         return $q->whereNull('name');
     });
-    /** @psalm-check-type-exact $_result = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<Customer> */
 }
 
 // --- Tappable::tap() ---
@@ -210,7 +210,7 @@ function test_stringable_tap_with_callback(): void
     $_result = (new Stringable('hello'))->tap(static function (Stringable $s): void {
         echo (string) $s;
     });
-    /** @psalm-check-type-exact $_result = Stringable&static */
+    /** @psalm-check-type-exact $_result = Stringable */
 }
 
 /**
@@ -223,7 +223,7 @@ function test_stringable_tap_with_callback(): void
 function test_tap_without_callback(): void
 {
     $_result = (new Stringable('hello'))->tap();
-    /** @psalm-check-type-exact $_result = HigherOrderTapProxy<Stringable&static> */
+    /** @psalm-check-type-exact $_result = HigherOrderTapProxy<Stringable> */
 }
 /**
  * tap() on Http\Client\Response (another Tappable user) confirms trait-level application
@@ -234,7 +234,7 @@ function test_response_tap_with_callback(Response $response): void
     $_result = $response->tap(static function (Response $r): void {
         $r->status();
     });
-    /** @psalm-check-type-exact $_result = Response&static */
+    /** @psalm-check-type-exact $_result = Response */
 }
 ?>
 --EXPECTF--

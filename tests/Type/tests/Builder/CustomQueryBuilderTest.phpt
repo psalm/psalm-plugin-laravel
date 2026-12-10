@@ -92,7 +92,7 @@ function test_chain_multiple_custom_methods(): void
 function test_custom_method_chain_to_base_builder_method(): void
 {
     $_result = WorkOrder::query()->whereCompleted()->where('priority', 1);
-    /** @psalm-check-type-exact $_result = WorkOrderBuilder<WorkOrder>&static */
+    /** @psalm-check-type-exact $_result = WorkOrderBuilder<WorkOrder> */
 }
 
 /**
@@ -103,7 +103,7 @@ function test_custom_method_chain_to_base_builder_method(): void
 function test_base_builder_methods_preserve_custom_builder(): void
 {
     $_result = WorkOrder::query()->where('title', 'Hello');
-    /** @psalm-check-type-exact $_result = WorkOrderBuilder<WorkOrder>&static */
+    /** @psalm-check-type-exact $_result = WorkOrderBuilder<WorkOrder> */
 }
 
 /** Base Builder methods preserve custom builder type via static model forwarding. */
@@ -158,15 +158,13 @@ function test_find_via_custom_builder(): void
 /**
  * Query\Builder-only method (whereIn) works via static call on custom builder model.
  *
- * Returns WorkOrderBuilder<WorkOrder>&static (with &static) because this goes through the
- * __callStatic -> executeFakeCall proxy path, which preserves the static intersection.
- * Custom builder methods (whereCompleted) go through getReturnTypeForForwardedMethod
- * which returns WorkOrderBuilder<WorkOrder> without &static.
+ * Goes through the __callStatic -> executeFakeCall proxy path; custom builder methods
+ * (whereCompleted) go through getReturnTypeForForwardedMethod. Both give WorkOrderBuilder<WorkOrder>.
  */
 function test_query_builder_method_via_static_call(): void
 {
     $_result = WorkOrder::whereIn('id', [1, 2, 3]);
-    /** @psalm-check-type-exact $_result = WorkOrderBuilder<WorkOrder>&static */
+    /** @psalm-check-type-exact $_result = WorkOrderBuilder<WorkOrder> */
 }
 
 /** Custom method with parameters — exercises the getMethodParams provider path. */
@@ -303,19 +301,18 @@ function test_soft_deletes_chain_to_get(): void
 
 /**
  * restoreOrCreate returns the model type (static), not the builder — must NOT be remapped.
- * The &static intersection comes from Psalm's native @method static resolution.
  */
 function test_soft_deletes_restore_or_create_returns_model(): void
 {
     $_result = WorkOrder::restoreOrCreate(['slug' => 'test']);
-    /** @psalm-check-type-exact $_result = WorkOrder&static */
+    /** @psalm-check-type-exact $_result = WorkOrder */
 }
 
 /** createOrRestore also returns the model type, not the builder. */
 function test_soft_deletes_create_or_restore_returns_model(): void
 {
     $_result = WorkOrder::createOrRestore(['slug' => 'test']);
-    /** @psalm-check-type-exact $_result = WorkOrder&static */
+    /** @psalm-check-type-exact $_result = WorkOrder */
 }
 
 // -----------------------------------------------------------------------
@@ -440,7 +437,7 @@ function test_with_via_static_keyword_inside_model(): void
 function test_with_keeps_template_without_custom_builder(\App\Models\Customer $customer): void
 {
     $_result = $customer::with('vehicles')->where('id', 1);
-    /** @psalm-check-type-exact $_result = Builder<\App\Models\Customer>&static */
+    /** @psalm-check-type-exact $_result = Builder<\App\Models\Customer> */
 }
 
 /**

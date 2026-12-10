@@ -1061,11 +1061,14 @@ final class RelationCallbackParamsHandler implements
 
         $declared = self::$declared;
 
-        if (!isset($declared[$param])) {
-            $declared[$param] = [$param->type, $param->type_inferred];
+        $original = $declared[$param] ?? null;
+
+        if ($original === null) {
+            $original = [$param->type, $param->type_inferred];
+            $declared[$param] = $original;
         }
 
-        [$param->type, $param->type_inferred] = $declared[$param];
+        [$param->type, $param->type_inferred] = $original;
 
         if ($type instanceof Union && !$param->type instanceof Union) {
             $param->type = $type;
@@ -1079,8 +1082,12 @@ final class RelationCallbackParamsHandler implements
         $declared = self::$declared;
         $param = $declared instanceof \WeakMap ? self::closureParam($source, $closure) : null;
 
-        if ($declared instanceof \WeakMap && $param instanceof FunctionLikeParameter && isset($declared[$param])) {
-            [$param->type, $param->type_inferred] = $declared[$param];
+        if ($declared instanceof \WeakMap && $param instanceof FunctionLikeParameter) {
+            $original = $declared[$param] ?? null;
+
+            if ($original !== null) {
+                [$param->type, $param->type_inferred] = $original;
+            }
         }
     }
 

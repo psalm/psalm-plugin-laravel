@@ -237,6 +237,8 @@ final class Other
 /** @extends Factory<User> */
 final class Args extends Factory
 {
+    public const KIND = 'args';
+
     private string $label = 'x';
 
     /** @return array<string, mixed> */

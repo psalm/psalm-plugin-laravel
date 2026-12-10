@@ -253,6 +253,17 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 
 **Rejected:** A broader provider gate that declined for all explicit generic relation returns. It changed established non-MorphTo behavior: partial generic declarations with defaulted slots and `$this` receiver cases rely on AST binding to preserve concrete relation templates.
 
+**The `morphTo()` call itself:** the stub's `MorphTo<Model, static>` cannot satisfy a declared narrowing (`MorphTo<Comment|Article, self>`, `MorphTo<Model&HasTitle, $this>`) because the morph map is chosen at runtime. `ModelRelationReturnTypeHandler::morphToType()` types the call as `MorphTo<Related, Binding>`:
+
+- **What is typed:** Related is the first generic argument of the enclosing method's declared `@return MorphTo<...>`; Binding is the receiver class, keeping `&static` for a non-final model. Without such a declaration (native `: MorphTo` only, a union with a second MorphTo, a non-class related side) the stub type stays.
+- **Gate:** only `$this->morphTo()` written directly in the method body, under the written name `morphTo`. A closure or arrow function inside the method inherits `calling_method_id`, so the analyzer type (`MethodAnalyzer`) tells it apart; `$other->morphTo()`, `parent::morphTo()` and a trait alias (`morphTo as alternate`) keep the stub type. `self::morphTo()`, `static::morphTo()` and `Reaction::morphTo()` inside `Reaction` reach the provider as a virtual `$this` call (Psalm's forwarding) and are treated the same; `viaStatic()` in the phpt pins that dependency.
+- **Exact `MorphTo`:** the declared class is compared by name, not `is_a()`: that autoloads userland classes during analysis.
+- **Expansion:** the whole declared return goes through `TypeExpander::expandUnion()` against the analyzed class before the MorphTo is looked up, like Psalm's own return check. `static` means the analyzed class, not the flow-narrowed `$this` (an `instanceof` or `@psalm-if-this-is` narrowing is not the model). `self`/`static`/`$this` written in a trait method resolve to the using class, imported aliases (including an alias that is itself a `MorphTo`) resolve, and in a final class or final method `static` collapses to the class, so the related side matches the declaration instead of reporting `FinalModel&static`.
+- **Declines:** a related side that is still not made of named classes, and a related slot written with a Psalm 7 projection (`contravariant X`, `covariant X`, `*`), which names the bound of an unknown type, not the model.
+- **Dispatch:** `ModelMethodHandler` is registered for `Model` and the `HasRelationships` trait, because Psalm reports the trait-declared `morphTo()` under the trait.
+- **Accepted gaps:** another unreturned `$this->morphTo()` in the same method body (including the `self::`/`static::` forms) takes the same declaration, because the call site cannot tell which one the method returns; a `MorphTo` subclass in the declaration (possibly with reordered templates) is not matched and keeps the stub type; a model or app base model that overrides `morphTo()` becomes the declaring class, so Psalm never asks this handler, and a narrowed `@return` still fails for that model and its subclasses.
+- **Contract, not proof:** a wrong declared union is not reported at the call. Pinned by `MorphToDeclaredRelatedModelTest.phpt`.
+
 **Callback consumers:** `RelationCallbackParamsHandler` keeps using the AST-only `relationType()` helper for relation objects passed to eager-load callbacks. It explicitly declines `MorphTo` before eager resolution, so removing raw MorphTo reconstruction does not change callback relation typing.
 
 #### Dynamic `where{Column}()` takes a variadic `mixed` (#2067)
@@ -435,7 +446,7 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 
 **Accepted limitations:**
 - A fetch that is the direct operand of isset(), empty() or unset() keeps the item-level type. The proxy has no `__isset()`, so PHP's property check there finds nothing (isset() is false, empty() true); a never-null collection type would report "always isset". The scope entry Psalm writes there also keeps a later plain read of the same fetch item-level, and isset() on a fetch already read reports "always isset". Pinned by `HigherOrderProxyPropertyFetchIssetKnownLimitation`. Everywhere else PHP reads the fetch through `__get`, so it is wrapped: the left side of `??` (`$c->map->x ?? $d` is the collection) and a fetch behind an array dim, a property or a method call inside isset()/empty()/unset()/`??`.
-- The wrap is only as precise as Psalm's item-level type: a union of collections gets the combined item type in every branch, and a generic subclass (whose proxy comes from the vendor trait annotation) wraps `mixed`. Pinned by `HigherOrderProxyPropertyFetchItemTypeKnownLimitation`.
+- The wrap is only as precise as Psalm's item-level type: a union of collections gets the combined item type in every branch. Pinned by `HigherOrderProxyPropertyFetchItemTypeKnownLimitation`.
 
 **Rejected (probed dead ends):**
 - **`PropertyTypeProvider` on the proxy.** `PropertyTypeProviderEvent` has neither the fetch node nor the receiver's type params, so it cannot tell `map` from `filter` or read TKey.
@@ -454,7 +465,7 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 - **Trait-level `callable(static<TKey, TValue>)` or `callable(\Illuminate\Support\Enumerable<TKey, TValue>)`** in `EnumeratesValues`: the first still infers an unresolved `static`, the second rejects `fn (Collection $c)` with `ArgumentTypeCoercion`. `callable(self<...>)` in a trait stub no longer crashes Psalm, but it leaves an untyped closure param an unresolved `self<int, string>` that the call then rejects.
 - **`@return $this|T` with a plain `T` callable return** in the `whenEmpty()` family: a `void` or `null` callback leaves `|null` in the result although Laravel returns `$this` then.
 
-**Accepted limitation:** a user subclass keeps Laravel's `EnumeratesValues` declaration, because a stub override of a trait method does not reach subclasses (vimeo/psalm#12158), so `whenEmpty()`-family params on subclasses stay `mixed` (untyped `tap()`/`pipe()` params resolve to the subclass since Psalm 7.3, vimeo/psalm#13494); `chunkWhile()` is a `Collection` method and is typed there too. Pinned by `CollectionCallbackParamsSubclassKnownLimitation.phpt`. Once Psalm inherits the override, a subclass callback param becomes the base class, and a closure typed with the subclass (`fn (UserCollection $c)`) would be reported. <!-- @todo-by https://github.com/vimeo/psalm/issues/12158 drop the limitation and the subclass KnownLimitation phpt once stub trait-method overrides reach subclasses -->
+**Subclasses:** a user subclass keeps Laravel's `EnumeratesValues` declaration, because a stub override of a trait method does not reach subclasses (vimeo/psalm#12158). Its `callable($this)` params resolve to the subclass: `tap()`/`pipe()` since Psalm 7.3 (vimeo/psalm#13494), the `whenEmpty()` family since Psalm 7.13. `chunkWhile()` is a `Collection` method and is typed there too. Pinned by the `subclass()` case of `CollectionCallbackParamsTest.phpt`. Once Psalm inherits the override, a subclass callback param becomes the base class, and a closure typed with the subclass (`fn (UserCollection $c)`) would be reported. <!-- @todo-by https://github.com/vimeo/psalm/issues/12158 check the subclass() case once stub trait-method overrides reach subclasses -->
 
 ## Factories
 
@@ -529,7 +540,7 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - **An `AfterExpressionAnalysis` hook on `new UserFactory(3)`.** Unneeded: the stub constructor parameter infers it.
 - **Proving "no count" at the call site.** Sound for a chain of `new X()` / `X::new()` / `Model::factory()` followed by calls other than `count`/`times`/`forEachSequence`/`when`/`unless`, but a factory held in a variable or property still gets the union.
 
-**`resolveFactoryName()`:** the stub does not re-declare it, so Laravel's `class-string<Factory<TClass>>` takes the `TCount` default and `(new $class())->create()` is `TClass|Collection<int, TClass>`. Intended: a class-string cannot rule out a subclass that counts itself, the same rule as a factory held as the bare class. Pinned by `FactoryResolveFactoryNameTest`.
+**`resolveFactoryName()`:** the stub does not re-declare it, so Laravel's `class-string<Factory<TClass>>` takes the `TCount` default and `(new $class())->create()` is `Customer|Collection<int, Customer>` for `resolveFactoryName(Customer::class)` (Psalm 7.12 substitutes `TClass` inside the nested `class-string`, vimeo/psalm#14278). Intended: a class-string cannot rule out a subclass that counts itself, the same rule as a factory held as the bare class. Pinned by `FactoryResolveFactoryNameTest`.
 
 ### `has{Relation}()` / `for{Relation}()` are a return-type + params provider pair gated on a proven relation (#2215)
 
@@ -580,6 +591,22 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Rejected:** refining the slot while keeping it invariant. Every existing plain `Pivot` declaration on a `withPivot()` body then fails with `InvalidReturnStatement` / `InvalidArgument`.
 
+### A `*` type argument stays a `*` where a handler hands the argument through (#2380)
+
+**Decision:** every handler that answers a generic object over its receiver's type arguments builds it with `Internal\GenericReceiver::rebuild()` (relation forwarding, `filter()` / `whereNotNull()` narrowing, higher-order collection proxies, direct `keyBy()` / `groupBy()`, the factory count). The answer holds a `*` exactly in the slots handed the receiver's own Union instance; a slot the handler computes is a known type. Receivers without a `*` get the object that was always built.
+
+**Why:** Psalm keeps a `*` as a marker on the atomic, with no public getter or setter; `type_params` holds the bound. `new TGenericObject($class, $receiver->type_params)` therefore turns "unknown" into "exactly the bound" and accepts writes the receiver rejects (`each` returns the receiver itself).
+
+**Rejected:**
+- An equality gate (`setTypeParams()` on the receiver atomic, as #2378 first did). It keeps the marker of a recomputed slot that happens to equal the bound: `Collection<int, *>->map->foo()` (a proxied `mixed`) stayed `Collection<int, *>`, `Collection<*, X>->keyBy->getKey()` (an `array-key` key) stayed `Collection<*, X>`. It also picked the first atomic of a same-class union and made every answer a docblock type.
+- Psalm's outermost form for `partition`, `Collection<int<0, 1>, *>` (its rule for the declared `static<int<0, 1>, static<TKey, TValue>>`). Psalm must put the `*` on the outermost invariant argument because it cannot know the outer object is new. Laravel builds it (`newInstance([newInstance($passed), newInstance($failed)])`), so `Collection<int, Collection<*, X>>` is sound: both the result and a bucket reject the `array-key` typed parameter. A bucket of the outermost form reads `mixed`, and a plugin cannot create a marker anyway. The inner groups of `groupBy` follow the same rule.
+
+**Boundaries:**
+- A marker cannot move to another class or arity: the proxy `map` of an `Eloquent\Collection` answers the base `Collection` (`toBase()`), built new as before. A proxy answer that recomputes TKey or TValue keeps markers only on a class whose layout is proven `<TKey, TValue>`: identity cannot tell a reordered subclass's slots apart.
+- The answer is not a docblock type: without a surviving marker the newly built object is answered, so `RedundantCondition` on a forwarded relation stays the v4.23.1 kind (`RebuiltReceiverIssueKindTest.phpt`).
+- Template-bound receivers (`C of Collection<*, X>`) still lose the `*`: the node type holds the template, not the class.
+- Not a handler matter: `getQuery()` of a `HasMany<*, X>` is `Builder<Model>`. Psalm reads a `*` bound to a covariant argument as the bound, and the stub declares `Builder::TModel` covariant. The cost is the hole every upcast `Builder<Customer>` already has: `mergeConstraintsFrom(Builder<TModel>)` accepts any model's builder, where `Builder<*>` would reject it. Closing it needs an invariant `TModel`, a separate variance decision (`Relation/StarProjectionCovariantBuilderTest.phpt`).
+
 ## Facades and Stub Strategy
 
 ### First-party facade `mixed` pseudo-methods get per-method stubs, not root-signature promotion
@@ -602,21 +629,20 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Known limit:** a facade subclass inherits its parent's seal during population, before this hook runs, and keeps it.
 
-### AliasLoader aliases are `class_alias()` stub lines plus a storage bridge (#2128)
+### AliasLoader aliases are `class_alias()` stub lines (#2128)
 
-**Decision:** `AliasStubProvider` writes `class_alias(\Target\Fqcn::class, 'Alias');` for every AliasLoader alias, namespaced aliases included. A self-alias (`Introspect => Introspect`) and any alias that is part of a cycle in the AliasLoader map are skipped, because Psalm's `getUnAliasedName()` recurses without a cycle guard. The target is never autoloaded or reflected; its kind (class, interface, trait, enum) is Psalm's business. `ClassAliasStorageHandler` then registers the target's `ClassLikeStorage` under each alias name at `AfterCodebasePopulated`. It is registered last, so earlier hooks that iterate all storages never see the duplicate alias keys.
+**Decision:** `AliasStubProvider` writes `class_alias(\Target\Fqcn::class, 'Alias');` for every AliasLoader alias, namespaced aliases included. A self-alias (`Introspect => Introspect`) and any alias that is part of a cycle in the AliasLoader map are skipped, because Psalm's `getUnAliasedName()` recurses without a cycle guard. The target is never autoloaded or reflected; its kind (class, interface, trait, enum) is Psalm's business.
 
 **Why:**
 - The old `class Alias extends \Target {}` subclass was not the runtime class. An enum cannot be a parent, so `Alias::Case` stayed `UndefinedConstant` (#2128). A parameter typed `\Eloquent` rejected a plain `Model`. A `#[\ShortAttr]` alias reported `InvalidAttribute`. The root `\Response` alias missed the attachment exemption of the `Response::make()` taint handling. As `class_alias()`, Psalm canonicalizes the alias name in calls and types, so all four resolve to the target.
-- Psalm still reads storage by the raw alias name in a few places: `ClassConstAnalyzer:244`, `AttributesAnalyzer:76`, `ClassLikes::getClassConstantType()` (docblock `@param \Alias::CONST`) and `Methods::getStorage()` (callable `['Alias', 'method']`). A missing alias-keyed entry throws an uncaught `InvalidArgumentException` (the whole run dies) or loses the type. The bridge shares the target's storage object under the alias key, so `name` stays the target and types print the target.
-- The proper fix belongs in vimeo/psalm, where those analyzers should unalias first. Larastan and PHPStan ship no alias stubs and rely on the runtime `class_alias()` (larastan/larastan#2435).
+- Psalm resolves the alias before reading class storage everywhere since 7.0.0-rc23 (vimeo/psalm#12517): enum cases and interface constants (`ClassConstAnalyzer`), attributes, docblock `@param \Alias::CONST` and callable `['Alias', 'method']` used to throw an uncaught `InvalidArgumentException` that killed the run. Until the plugin required Psalm 7.22, `ClassAliasStorageHandler` bridged them by registering the target's storage under each alias name, through Psalm's internal `ClassLikeStorageProvider::addMore()`.
+- Larastan and PHPStan ship no alias stubs and rely on the runtime `class_alias()` (larastan/larastan#2435).
 
 **Kept on purpose:** alias names in `FacadeMapProvider` and `AppFacadeRegistrationHandler::isIlluminateAliasStub()`. laravel-ide-helper declares `class Date extends \Illuminate\Support\Facades\Date {}` and similar; once such a declaration is scanned, Psalm keeps the alias as a real class and providers keyed by the alias name are live again. For the same reason `ModelRegistrationHandler`'s `get_parent_class() === false` guard stays (ide-helper declares `class Eloquent extends Model`).
 
 **Known limits:**
 - `Alias::class` is typed as the target FQCN for class targets because Psalm canonicalizes; PHP evaluates it to the alias name.
 - A class used only through its alias still reports `UnusedClass` (unchanged from the `extends` stub).
-- The bridge is rebuilt per run. Psalm's language-server incremental rescans of a target file are not tracked beyond the handler re-running.
 - Psalm records the alias spelling, so a different-case spelling may report `InvalidClass` like any class.
 
 ### `Schema` facade: `@mixin Schema\Builder` types the introspection methods, with no handler whitelist (#1680)
@@ -652,7 +678,6 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 **Accepted trade-offs:**
 - The facade adopts Laravel's PendingRequest params: `pool()` `$concurrency` `non-negative-int|null`, `truncateExceptionsAt()` `int<1, max>`, typed `retry()`/`afterResponse()`/`pool()` callbacks. A bare `int`, `callable` or `Closure` variable, or the documented `retry(3, 100, fn (Exception $e, PendingRequest $r) => ...)` (Laravel passes a `Throwable`), now reports `ArgumentTypeCoercion`/`MixedArgumentTypeCoercion` on the facade, as the chained and instance forms already did.
 - Fluent results print `PendingRequest&static` instead of `PendingRequest`. `pool()` returns the element type of the installed Laravel's `PendingRequest::pool()` docblock; `when()`/`unless()` lose the `|mixed`.
-- Psalm forwards on a receiver without template arguments (`PendingRequest&static`, not the `PendingRequest<bool>&static` of a typed receiver), so on Laravel 12.43+ (generic `TAsync`) a typed callback of `tap(Http::withHeaders(...), ...)` reports a false `ArgumentTypeCoercion`, pinned in `HttpFacadeTapKnownLimitation.phpt`. Upstream: the mixin step should fill missing template arguments like a declared type does.
 
 **Rejected:** a generic `@mixin PendingRequest<bool>` (or `<false>`): Psalm then resolves `$this` returns to `Http&static`, so `Http::withToken('t')` stops being a PendingRequest. Native `TAsync` templates instead of `AsyncPendingRequest`: a bare `PendingRequest` reads the template bound, `PendingRequest<bool>` (probed on Psalm 7.2.0), so every verb on an injected client would be the sync|async union.
 
@@ -737,8 +762,9 @@ Only mark reads from genuinely external/untrusted sources (HTTP request input, e
 **Why:** Psalm tracks taint within a single analysis pass. It cannot follow data across requests (write in request A, read in request B). Marking `Cache::get()` or `Session::get()` as taint sources is a workaround for this limitation, but in practice 95%+ of cache/session reads contain trusted data (config, computed values, framework state).
 The false positive rate is high enough to cause alert fatigue, which leads developers to either suppress taint issues globally or disable taint analysis, losing coverage on the real vulnerabilities.
 
-**What to do instead:** Use `@psalm-flow` annotations on methods like `Cache::remember()` / `Session::put()` that pass data through callbacks or accept input.
-This catches the most dangerous pattern (user input flowing through storage in the same analysis pass) without false positives.
+**What to do instead:** Use `@psalm-flow` annotations on methods like `Cache::remember()` that pass data through callbacks, and a [keyed store](https://psalm.dev/docs/security_analysis/taint_flow/#keyed-stores) for storage read back by key.
+`Session\Store` writes (`put()`, `push()`, `flash()`, `now()`, `session([...])`) store into `\Illuminate\Contracts\Session\Session::$attributes[$key]`, and its reads (`get()`, `pull()`, `remove()`, `remember()`, `only()`, `all()`, `except()`, `session($key)`) return what is stored under the key, wherever the code storing it is: input stored under a key is reported where that key is read and used, and the values the application stores itself are not.
+`getOldInput()` and `previousUrl()` stay sources: Laravel stores the request's input and URL there itself.
 
 **Applies to:** Cache\Repository, Session\Store, Queue job payloads, and similar internal persistence layers.
 Does NOT apply to genuinely external data, `Http\Client\Response` (external API responses) and `Request::input()` (user input) remain legitimate taint sources.
@@ -766,7 +792,9 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 
 **Rejected alternatives:**
 - Drop the address sinks too: misses CVE-2026-45067 on supported versions.
-- Gate the address sinks by Laravel version directory: a single `12.60.0` override dir would now suffice (every supported 13.x is above the 13.10.0 fix). It would still be blind to the installed symfony/mime version, which can close the hole independently.
+- Gate the address sinks by Laravel version directory: a version dir only adds declarations, and a later stub cannot remove a sink from a same-named parameter (only a renamed parameter drops it), so a `12.60.0` dir cannot switch the sinks off. Sinks loaded for the versions below 12.60 would also be blind to the installed symfony/mime, which can close the hole independently.
+
+**Mechanism (#2382):** the address sinks live in `stubs/gated/mail-address-sinks/` and `Plugin::registerStubs()` loads them only when `MailAddressGuard::isGuarded()` is false. The guard reads the installed laravel/framework and symfony/mime through `Composer\InstalledVersions` and reports a guarded stack when either meets its constraint (`^12.60 || ^13.10`, `^6.4.40 || ^7.4.12 || ^8.0.12`). A missing package never guards. Common keeps the sink-free declarations, so the gated copy only re-declares the same methods with the sinks added. Without this gate a project on a patched stack got false `TaintedHeader` reports for addresses that the framework rejects at runtime. `MailAddressSinkStubParityTest` keeps the two copies identical.
 
 **Known gaps (not covered):** Header-name injection via `metadata($key)`, and address sinks on `Illuminate\Mail\Message`, `Mailables\Address`, `Envelope` and `PendingMail`.
 

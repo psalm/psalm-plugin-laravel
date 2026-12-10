@@ -65,7 +65,7 @@ final class CollectionFilterTest
     public function filterWithOpaqueCallbackDoesNotNarrow(Collection $collection): void
     {
         $_result = $collection->filter(fn (?string $item): bool => $item !== null && strlen($item) > 3);
-        /** @psalm-check-type-exact $_result = Collection<int, null|string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, null|string> */
     }
 
     /**
@@ -75,7 +75,7 @@ final class CollectionFilterTest
     public function filterWithKeyParamCallbackDoesNotNarrow(Collection $collection): void
     {
         $_result = $collection->filter(fn (?string $item, int $_key): bool => $item !== null);
-        /** @psalm-check-type-exact $_result = Collection<int, null|string>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, null|string> */
     }
 
     /**
@@ -87,7 +87,7 @@ final class CollectionFilterTest
         $_filtered = $collection
             ->map(fn (string $item): ?string => strlen($item) > 3 ? $item : null)
             ->filter();
-        /** @psalm-check-type-exact $_filtered = Collection<int, non-falsy-string>&static */
+        /** @psalm-check-type-exact $_filtered = Collection<int, non-falsy-string> */
     }
 
     /** @param LazyCollection<int, string|null> $collection */
@@ -146,7 +146,7 @@ final class CollectionFilterTest
     public function eloquentCollectionFilterPassesThrough(\Illuminate\Database\Eloquent\Collection $collection): void
     {
         $_filtered = $collection->filter();
-        /** @psalm-check-type-exact $_filtered = \Illuminate\Database\Eloquent\Collection<int, \Illuminate\Database\Eloquent\Model>&static */
+        /** @psalm-check-type-exact $_filtered = \Illuminate\Database\Eloquent\Collection<int, \Illuminate\Database\Eloquent\Model> */
     }
 
     /**
@@ -176,7 +176,7 @@ final class CollectionFilterTest
     public function filterWithNothingToNarrow(Collection $collection): void
     {
         $_filtered = $collection->filter();
-        /** @psalm-check-type-exact $_filtered = Collection<int, int>&static */
+        /** @psalm-check-type-exact $_filtered = Collection<int, int> */
     }
 }
 ?>

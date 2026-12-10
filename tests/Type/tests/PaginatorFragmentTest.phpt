@@ -31,7 +31,7 @@ function length_aware_fragment(LengthAwarePaginator $paginator): void
     /** @psalm-check-type-exact $_explicit_null = string|null */
 
     $_set = $paginator->fragment('foo');
-    /** @psalm-check-type-exact $_set = LengthAwarePaginator<int, string>&static */
+    /** @psalm-check-type-exact $_set = LengthAwarePaginator<int, string> */
 
     $_chained = $paginator->fragment('foo')->items();
     /** @psalm-check-type-exact $_chained = array<int, string> */
@@ -44,7 +44,7 @@ function simple_paginator_fragment(Paginator $paginator): void
     /** @psalm-check-type-exact $_get = string|null */
 
     $_set = $paginator->fragment('foo');
-    /** @psalm-check-type-exact $_set = Paginator<int, string>&static */
+    /** @psalm-check-type-exact $_set = Paginator<int, string> */
 
     $_chained = $paginator->fragment('foo')->items();
     /** @psalm-check-type-exact $_chained = array<int, string> */
@@ -57,7 +57,7 @@ function cursor_paginator_fragment(CursorPaginator $paginator): void
     /** @psalm-check-type-exact $_get = string|null */
 
     $_set = $paginator->fragment('foo');
-    /** @psalm-check-type-exact $_set = CursorPaginator<int, string>&static */
+    /** @psalm-check-type-exact $_set = CursorPaginator<int, string> */
 
     $_chained = $paginator->fragment('foo')->items();
     /** @psalm-check-type-exact $_chained = array<int, string> */
@@ -70,7 +70,7 @@ function length_aware_contract_fragment(LengthAwarePaginatorContract $paginator)
     /** @psalm-check-type-exact $_get = string|null */
 
     $_set = $paginator->fragment('foo');
-    /** @psalm-check-type-exact $_set = LengthAwarePaginatorContract<int, string>&static */
+    /** @psalm-check-type-exact $_set = LengthAwarePaginatorContract<int, string> */
 
     $_chained = $paginator->fragment('foo')->items();
     /** @psalm-check-type-exact $_chained = array<int, string> */
@@ -83,7 +83,7 @@ function cursor_contract_fragment(CursorPaginatorContract $paginator): void
     /** @psalm-check-type-exact $_get = string|null */
 
     $_set = $paginator->fragment('foo');
-    /** @psalm-check-type-exact $_set = CursorPaginatorContract<int, string>&static */
+    /** @psalm-check-type-exact $_set = CursorPaginatorContract<int, string> */
 }
 
 /**
@@ -104,10 +104,26 @@ class FragmentSubclassPaginator extends LengthAwarePaginator
 function subclass_fragment(FragmentSubclassPaginator $paginator): void
 {
     $_set = $paginator->fragment('foo');
-    /** @psalm-check-type-exact $_set = FragmentSubclassPaginator&static */
+    /** @psalm-check-type-exact $_set = FragmentSubclassPaginator */
 
     $_get = $paginator->fragment();
     /** @psalm-check-type-exact $_get = string|null */
+}
+
+/**
+ * A possibly-empty unpack may call the getter (`$args = []`) or the setter, so both branches are kept.
+ *
+ * @param LengthAwarePaginator<int, string> $p
+ * @param array{0?: string} $shape
+ * @param list<string> $list
+ */
+function fragment_possibly_empty_unpack(LengthAwarePaginator $p, array $shape, array $list): void
+{
+    $_shape = $p->fragment(...$shape);
+    /** @psalm-check-type-exact $_shape = LengthAwarePaginator<int, string>|null|string */
+
+    $_list = $p->fragment(...$list);
+    /** @psalm-check-type-exact $_list = LengthAwarePaginator<int, string>|null|string */
 }
 ?>
 --EXPECTF--

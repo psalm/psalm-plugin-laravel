@@ -26,31 +26,31 @@ final class CollectionSelectTest
     public function collectionSelectNonNull(Collection $collection): void
     {
         $_result = $collection->select(['a', 'b']);
-        /** @psalm-check-type-exact $_result = Collection<int, array<array-key, mixed>>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, array<array-key, mixed>> */
     }
 
     /** @param Collection<int, array{a: int, b: int, c: int}> $collection */
     public function collectionSelectNull(Collection $collection): void
     {
         $_result = $collection->select(null);
-        /** @psalm-check-type-exact $_result = Collection<int, array{a: int, b: int, c: int}>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, array{a: int, b: int, c: int}> */
     }
 
     /** @param LazyCollection<int, array{a: int, b: int, c: int}> $collection */
     public function lazyCollectionSelectBothBranches(LazyCollection $collection): void
     {
         $_selected = $collection->select(['a', 'b']);
-        /** @psalm-check-type-exact $_selected = LazyCollection<int, array<array-key, mixed>>&static */
+        /** @psalm-check-type-exact $_selected = LazyCollection<int, array<array-key, mixed>> */
 
         $_untouched = $collection->select(null);
-        /** @psalm-check-type-exact $_untouched = LazyCollection<int, array{a: int, b: int, c: int}>&static */
+        /** @psalm-check-type-exact $_untouched = LazyCollection<int, array{a: int, b: int, c: int}> */
     }
 
     /** @param Collection<int, array{a: int, b: int, c: int}> $collection */
     public function collectionSelectVariadic(Collection $collection): void
     {
         $_result = $collection->select('a', 'b');
-        /** @psalm-check-type-exact $_result = Collection<int, array<array-key, mixed>>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, array<array-key, mixed>> */
     }
 
     /** @param EloquentCollection<int, Customer> $customers */
@@ -64,7 +64,7 @@ final class CollectionSelectTest
     public function eloquentCollectionSelectNull(EloquentCollection $customers): void
     {
         $_result = $customers->select(null);
-        /** @psalm-check-type-exact $_result = EloquentCollection<int, Customer>&static */
+        /** @psalm-check-type-exact $_result = EloquentCollection<int, Customer> */
     }
 
     /**

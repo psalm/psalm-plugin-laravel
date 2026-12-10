@@ -24,6 +24,10 @@ use Psalm\Plugin\EventHandler\Event\BeforeFileAnalysisEvent;
  *
  * Psalm reads the flag only from the class whose method is being analyzed, never from its ancestors, so a
  * stub on the base classes would not reach userland subclasses; hence setting it on every subclass's storage.
+ * The base classes are marked too: a subclass overriding one of their methods (`Migration::getConnection()`)
+ * is otherwise reported as CliOnlyCall, for overriding a method that may run outside of the command line.
+ * Known gap: Symfony's `Command`, the parent of Laravel's, is not marked, as plain Symfony commands would then
+ * report their calls to it, so overriding a method it declares (`getHelp()`) is still reported.
  * Methods inherited from traits are analyzed under the trait and stay uncovered.
  *
  * Psalm never treats a file's top-level code as CLI-only on its own, so two kinds of files are marked too:
@@ -66,7 +70,12 @@ final class CliOnlyConsoleCodeHandler implements AfterCodebasePopulatedInterface
     {
         $bases = \array_map(\strtolower(...), self::CLI_ONLY_BASES);
 
-        foreach ($event->getCodebase()->classlike_storage_provider::getAll() as $storage) {
+        foreach ($event->getCodebase()->classlike_storage_provider::getAll() as $name => $storage) {
+            if (\in_array($name, $bases, true)) {
+                $storage->cli_only = true;
+                continue;
+            }
+
             foreach ($bases as $base) {
                 if (isset($storage->parent_classes[$base])) {
                     $storage->cli_only = true;

@@ -236,7 +236,7 @@ final class AuthMethodHandler implements MethodReturnTypeProviderInterface, Meth
             $declared = null; // facade storage missing — its @method tag remains authoritative
         }
 
-        return $declared?->params ?? [
+        return $declared->params ?? [
             new FunctionLikeParameter(
                 'name',
                 false,

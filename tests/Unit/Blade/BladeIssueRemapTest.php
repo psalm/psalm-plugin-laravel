@@ -644,28 +644,6 @@ final class BladeIssueRemapTest extends TestCase
     }
 
     /**
-     * #1543: {@see \Psalm\LaravelPlugin\Blade\AttributesStripReassert} must not fire on a plain
-     * caller — `compiler-bookkeeping.blade.php` carries a real `<x-alert>` tag's compiled inner
-     * `except()` strip, so a gate-less injection would still find something to match here, even
-     * though the template itself never mentions `@props`/`@aware`/`$attributes`/`$slot` and
-     * `isComponentView()` is false for it (#1543 review must-fix 1: the previous
-     * `"Hello {{ \$name }}\n"` fixture compiled to no strip block at all, so it passed with the
-     * `isComponentView()` gate deleted).
-     */
-    #[Test]
-    public function a_plain_caller_with_a_component_tag_gets_no_attributes_reassert(): void
-    {
-        $this->analyze('psalm.xml');
-        $template = 'resources/views/compiler-bookkeeping.blade.php';
-        $shadow = $this->shadowSourceFor($template);
-
-        // Guard against a vacuous pass: the tag must have actually compiled its strip block.
-        $this->assertStringContainsString('::ignoredParameterNames()); ?>', $shadow);
-
-        $this->assertStringNotContainsString('endif; /** @var', $shadow);
-    }
-
-    /**
      * #1525 acceptance (c): `$attributes->merge()` and `$slot` stay typed in a plain `@props`
      * component view. `Mixed*` is hidden in templates (#1495), so a missing `MixedMethodCall`
      * cannot prove the types: the prelude's `$attributes` and `$slot` declarations in the shadow do.
@@ -735,8 +713,9 @@ final class BladeIssueRemapTest extends TestCase
      * `PossiblyNullReference` on the `merge()` call used to be a survivor here too: the impossible
      * negative arm of the save/restore pair left Psalm holding the reconciled `null` from the
      * never-taken branch and re-unioning it into `$attributes`'s type at `endif`. Psalm 7.7 no longer
-     * does, so that `endif` gets no re-assert: one there is reported as UnnecessaryVarAnnotation,
-     * which this test's whole-issue-set check catches.
+     * does at the save/restore pair, and Psalm 7.24.1 no longer does at the inner strip `endif` either,
+     * so the shadow carries no `$attributes` re-assert; this test's whole-issue-set check would catch
+     * a regression to the old behaviour as a `PossiblyNullReference` there.
      */
     #[Test]
     public function ambient_guards_around_a_nested_component_tag_are_dropped(): void
@@ -885,6 +864,24 @@ final class BladeIssueRemapTest extends TestCase
         $this->assertSame(
             [2, 3],
             $this->linesFor($issues, 'RedundantCondition', 'session-value-save-authored.blade.php'),
+            \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /**
+     * vimeo/psalm#13126: the possibly-undefined stack on a compiled push is dropped, but an author who
+     * writes the push statement verbatim (line 2) keeps it, and so does every compiled push in that
+     * template (line 3).
+     */
+    #[Test]
+    public function an_author_written_stack_push_keeps_reporting_a_possibly_undefined_stack(): void
+    {
+        $issues = $this->analyze('psalm.xml');
+        $template = 'session-stack-push-authored.blade.php';
+
+        $this->assertSame(
+            [2, 3],
+            $this->linesFor($issues, 'PossiblyUndefinedGlobalVariable', $template),
             \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
         );
     }
@@ -1148,8 +1145,7 @@ final class BladeIssueRemapTest extends TestCase
     }
 
     /**
-     * #1543 trap 3: a read INSIDE the nested tag's own body degrades at the inner strip's `endif`,
-     * which {@see \Psalm\LaravelPlugin\Blade\AttributesStripReassert} re-asserts.
+     * #1543 trap 3: a read INSIDE the nested tag's own body stays non-null past the inner strip's `endif`.
      */
     #[Test]
     public function attributes_stays_non_null_for_a_read_inside_the_nested_tags_body(): void
@@ -1165,8 +1161,8 @@ final class BladeIssueRemapTest extends TestCase
     }
 
     /**
-     * #1543 negative: the reassert is scoped to `$attributes` by name. An author's own nullable
-     * local that merely happens to share a nested `<x-...>` tag's template must keep reporting.
+     * #1543 negative: an author's own nullable local that merely happens to share a nested
+     * `<x-...>` tag's template must keep reporting.
      */
     #[Test]
     public function an_authors_own_nullable_local_still_reports_after_a_nested_tag(): void
@@ -1182,12 +1178,10 @@ final class BladeIssueRemapTest extends TestCase
     }
 
     /**
-     * #1543 external review finding 2: the restore/strip `endif`s only prove LARAVEL'S OWN
-     * bookkeeping left `$attributes` non-null between the `<x-...>` tag's save and restore — never
-     * that an author's own reassignment inside the same view, between `@props` and the tag, didn't
-     * null it out again first. Laravel skips the save/strip/restore entirely on this path (the save
-     * is `isset($attributes)`-gated, and this reassignment runs AFTER it), so `$attributes` genuinely
-     * stays null at the read on line 4. The re-assert must not paper over it.
+     * #1543 external review finding 2: an author's own reassignment of `$attributes` inside the view,
+     * between `@props` and a nested `<x-...>` tag, can null it. Laravel skips the save/strip/restore
+     * entirely on this path (the save is `isset($attributes)`-gated, and this reassignment runs AFTER
+     * it), so `$attributes` genuinely stays null at the read on line 4.
      */
     #[Test]
     public function an_authors_own_reassignment_of_attributes_still_reports_after_a_nested_tag(): void

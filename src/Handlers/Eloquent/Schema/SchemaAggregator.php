@@ -468,8 +468,6 @@ final class SchemaAggregator
 
             $root_var = $stmt->expr;
 
-            $first_method_call = $root_var;
-
             $nullable = false;
             /** @var SchemaColumnDefault|null $default */
             $default = null;
@@ -1159,7 +1157,7 @@ final class SchemaAggregator
         $referenced_table = $this->tables[$instance->getTable()] ?? null;
         $key_name = $this->asNonEmptyString($instance->getKeyName());
         $pk_column = $key_name !== null
-            ? $referenced_table?->columns[$key_name] ?? null
+            ? $referenced_table->columns[$key_name] ?? null
             : null;
 
         if ($pk_column !== null && $pk_column->type === 'string') {

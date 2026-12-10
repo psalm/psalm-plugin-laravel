@@ -66,9 +66,11 @@ trait HasRelationships
      * The related model type cannot be determined statically for polymorphic relations,
      * so TRelatedModel defaults to Model.
      *
-     * Narrowing TRelatedModel to the registered morph-map union is not attempted, so an app
-     * `@return MorphTo<Concrete|..., self>` raises MoreSpecificReturnType; the inherent-limitation
-     * assertions are pinned in tests/Type/tests/Relation/RelationStubKnownLimitationsTest.phpt.
+     * A direct `$this->morphTo()` in a method declaring `@return MorphTo<Concrete|..., self>` gets the declared
+     * related side instead, via ModelRelationReturnTypeHandler::morphToType()
+     * (tests/Type/tests/Relation/MorphToDeclaredRelatedModelTest.phpt). That covers `$this->morphTo()` and the
+     * `self::`/`static::` forms Psalm forwards as `$this`; a closure, another receiver, `parent::` or a trait alias
+     * keeps this type.
      *
      * @return \Illuminate\Database\Eloquent\Relations\MorphTo<\Illuminate\Database\Eloquent\Model, static>
      */
@@ -175,4 +177,24 @@ trait HasRelationships
     public function morphedByMany($related, $name, $table = null, $foreignPivotKey = null,
                                   $relatedPivotKey = null, $parentKey = null,
                                   $relatedKey = null, $relation = null) {}
+
+    /**
+     * Create a pending has-many-through or has-one-through relationship.
+     *
+     * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  string|\Illuminate\Database\Eloquent\Relations\HasMany<TIntermediateModel, covariant $this>|\Illuminate\Database\Eloquent\Relations\HasOne<TIntermediateModel, covariant $this>  $relationship
+     * @return (
+     *     $relationship is string
+     *     ? \Illuminate\Database\Eloquent\PendingHasThroughRelationship<\Illuminate\Database\Eloquent\Model, $this>
+     *     : (
+     *          $relationship is \Illuminate\Database\Eloquent\Relations\HasMany<TIntermediateModel, $this>
+     *          ? \Illuminate\Database\Eloquent\PendingHasThroughRelationship<TIntermediateModel, $this, \Illuminate\Database\Eloquent\Relations\HasMany<TIntermediateModel, $this>>
+     *          : \Illuminate\Database\Eloquent\PendingHasThroughRelationship<TIntermediateModel, $this, \Illuminate\Database\Eloquent\Relations\HasOne<TIntermediateModel, $this>>
+     *     )
+     * )
+     *
+     * @psalm-taint-sink callable $relationship
+     */
+    public function through($relationship) {}
 }

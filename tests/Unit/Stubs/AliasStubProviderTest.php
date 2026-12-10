@@ -42,7 +42,6 @@ final class AliasStubProviderTest extends TestCase
     protected function tearDown(): void
     {
         AliasLoader::setInstance($this->originalLoader);
-        AliasStubProvider::reset();
 
         foreach (\array_diff(\scandir($this->dir) ?: [], ['.', '..']) as $entry) {
             $path = $this->dir . '/' . $entry;
@@ -144,7 +143,6 @@ final class AliasStubProviderTest extends TestCase
         AliasStubProvider::register($this->registrationExpectingStub($location), $location);
 
         $this->assertSame(self::EXPECTED_FOO_STUB, \file_get_contents($location));
-        $this->assertSame(['Foo' => 'Acme\\FooFacade'], AliasStubProvider::aliases());
     }
 
     #[Test]
@@ -175,7 +173,6 @@ final class AliasStubProviderTest extends TestCase
         AliasStubProvider::register($this->registrationExpectingStub($location), $location);
 
         $this->assertSame(self::EXPECTED_FOO_STUB, \file_get_contents($location));
-        $this->assertSame(['Foo' => 'Acme\\FooFacade'], AliasStubProvider::aliases());
     }
 
     #[Test]
@@ -193,7 +190,6 @@ final class AliasStubProviderTest extends TestCase
         AliasStubProvider::register($this->registrationExpectingStub($location), $location);
 
         $this->assertSame(self::EXPECTED_FOO_STUB, \file_get_contents($location));
-        $this->assertSame(['Foo' => 'Acme\\FooFacade'], AliasStubProvider::aliases());
     }
 
     #[Test]
@@ -204,7 +200,7 @@ final class AliasStubProviderTest extends TestCase
 
         AliasStubProvider::register($this->registrationExpectingStub($location), $location);
 
-        $this->assertSame(['Entry' => 'Ping'], AliasStubProvider::aliases());
+        $this->assertSame("<?php\n\nclass_alias(\\Ping::class, 'Entry');\n", \file_get_contents($location));
     }
 
     #[Test]
@@ -226,20 +222,6 @@ final class AliasStubProviderTest extends TestCase
         }
 
         $this->assertSame([], $requested);
-    }
-
-    #[Test]
-    public function it_exposes_exactly_the_written_aliases_and_forgets_them_on_reset(): void
-    {
-        $location = $this->dir . '/aliases.phpstub';
-
-        AliasStubProvider::register($this->registrationExpectingStub($location), $location);
-
-        $this->assertSame(['Foo' => 'Acme\\FooFacade', 'Ns\\Bar' => 'Acme\\Bar'], AliasStubProvider::aliases());
-
-        AliasStubProvider::reset();
-
-        $this->assertSame([], AliasStubProvider::aliases());
     }
 
     /**

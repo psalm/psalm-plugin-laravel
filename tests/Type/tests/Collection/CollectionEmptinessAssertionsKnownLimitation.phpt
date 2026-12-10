@@ -13,31 +13,23 @@ final class EmptinessLimitBadge
  * Known limitations of the `isEmpty()` / `isNotEmpty()` assertions in stubs/common/Support/Collection.phpstub
  * (see the `isEmpty()` docblock there). These pin today's Psalm behaviour; update them when it changes.
  *
- * 1. Inside the true branch of `isEmpty()`, a `class-string<X>` TValue reads `null|string`, not `null`.
- *    Psalm's NegatedAssertionReconciler adds `string` when reconciling any `!class-string` negation, even
- *    if the existing type has no string. The narrowing of the false branch (no `UndefinedClass`) is unaffected.
- * 2. The narrowing survives calls that mutate the collection through another reference: Psalm keeps memoized
+ * 1. UNSOUND: for a receiver union, `first()` loses `null` after an `isEmpty()` early return even when one
+ *    alternative's `TValue` is nullable, in either union order. Psalm keeps only the assertions every receiver
+ *    alternative makes (CallAnalyzer::getCommonAssertions()): the `TValue`-dependent if-false assertions
+ *    differ and drop, while the shared if-true `null` stays and its negation strips `null`. Regression in
+ *    Psalm 7.24.0 (7.23.0 kept `null`), reported at
+ *    https://github.com/vimeo/psalm/issues/14679#issuecomment-7264591283.
+ * 2. `isNotEmpty()` asserts only `count()`: a `TValue` assertion on first()/last() is not common to the
+ *    alternatives of a receiver union (`Collection<int, string>|Collection<int, int>`), so first() would
+ *    turn into `mixed`; a plain generic class reproduces it. first() therefore stays nullable after the guard.
+ * 3. The narrowing survives calls that mutate the collection through another reference: Psalm keeps memoized
  *    method-call results across function calls (rememberPropertyAssignmentsAfterCall). The old
  *    `isEmpty()` -> `null` assertion had the same gap.
- * 3. UNSOUND: for a receiver union, Psalm overwrites the call's assertions per receiver alternative
- *    (ExistingAtomicMethodCallAnalyzer), so only the last alternative's assertion applies and the result
- *    depends on the union order: `Collection<string|null>|EloquentCollection<Model>` loses null,
- *    the reversed order keeps it.
- * 4. `isNotEmpty()` asserts only `count()`: a `TValue` assertion on first()/last() would collapse a receiver
- *    union (`Collection<int, string>|Collection<int, int>` gives `int`) for the same per-alternative reason,
- *    and a plain generic class reproduces it. first() therefore stays nullable after the guard.
+ *
+ * @todo-by https://github.com/vimeo/psalm/issues/14679 assert `Model|null|string` for limitation 1 once fixed
  */
 final class CollectionEmptinessAssertionsKnownLimitation
 {
-    /** @param Collection<int, class-string<EmptinessLimitBadge>> $classes */
-    public function classStringInsideIsEmptyBranch(Collection $classes): void
-    {
-        if ($classes->isEmpty()) {
-            $_first = $classes->first();
-            /** @psalm-check-type-exact $_first = null|string */
-        }
-    }
-
     /** @param Collection<int, string|null>|EloquentCollection<int, Model> $items */
     public function receiverUnionLosesNull(Collection|EloquentCollection $items): void
     {
@@ -57,7 +49,7 @@ final class CollectionEmptinessAssertionsKnownLimitation
         }
 
         $_first = $items->first();
-        /** @psalm-check-type-exact $_first = Illuminate\Database\Eloquent\Model|null|string */
+        /** @psalm-check-type-exact $_first = Illuminate\Database\Eloquent\Model|string */
     }
 
     /** @param Collection<int, string>|Collection<int, int> $items */

@@ -486,7 +486,7 @@ final class BladeBootstrapper
         ?ViewDataContract $contract,
         ?array $dataIncludes = null,
     ): void {
-        foreach ($contract?->vars ?? [] as $name => $var) {
+        foreach ($contract->vars ?? [] as $name => $var) {
             // Psalm reads a raw docblock as written, so `string $x = null` types the body `string`
             // while the call-site check treats the key as `string|null`: say so at the declaration.
             if ($var->optional && !ContractParser::allowsNull($var->typeString)) {

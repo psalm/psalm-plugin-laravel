@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasRelationships;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser\Node\Expr\MethodCall;
@@ -16,6 +17,8 @@ use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
+use Psalm\Issue\UndefinedMagicMethod;
+use Psalm\IssueBuffer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\PrimaryKeyType;
@@ -281,13 +284,16 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
+     * Model, plus the HasRelationships trait: Psalm reports a trait-declared method such as `morphTo()`
+     * under the trait, so the Model entry alone never sees it.
+     *
      * @return list<string>
      * @psalm-pure
      */
     #[\Override]
     public static function getClassLikeNames(): array
     {
-        return [Model::class];
+        return [Model::class, HasRelationships::class];
     }
 
     /**
@@ -539,10 +545,9 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         // Strict camel-cased validation (`acceptsDynamicWhere`) gates the final return: a `false`
         // result means the lowercase backtracker over-accepted (e.g. `wherefoobar` with @property
         // `foo` and `bar` only matches via lowercase, not the camel-cased And/Or split that
-        // Laravel's runtime requires). Returning null in that case avoids claiming
-        // Builder<TModel> for a call Laravel would parse differently — existence remains
-        // confirmed so Psalm doesn't raise UndefinedMagicMethod, but the return type stays
-        // Psalm's default rather than a fabricated builder.
+        // Laravel's runtime requires). Existence was confirmed from the lowercase name alone, and
+        // Psalm trusts a confirmed existence, so the call Laravel cannot resolve is reported here
+        // as the UndefinedMagicMethod Psalm would raise for it unconfirmed.
         if (
             DynamicWhereResolver::isEnabled()
             && DynamicWhereResolver::isDynamicWhereMethod($methodName)
@@ -552,6 +557,16 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
             $originalMethodName = DynamicWhereResolver::originalMethodName($event->getStmt(), $methodName);
 
             if (!DynamicWhereResolver::acceptsDynamicWhere($codebase, $modelClass, $originalMethodName)) {
+                $codeLocation = $event->getCodeLocation();
+                IssueBuffer::maybeAdd(
+                    new UndefinedMagicMethod(
+                        'Magic method ' . $calledClass . '::' . $methodName . ' does not exist',
+                        $codeLocation,
+                        $calledClass . '::' . $methodName,
+                    ),
+                    $source->getSuppressedIssues(),
+                );
+
                 return null;
             }
 
@@ -770,6 +785,10 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
 
         if ($methodName === self::REGISTER_GLOBAL_SCOPES) {
             return self::registerGlobalScopesReturnType($event, $called_fq_classlike_name, $codebase);
+        }
+
+        if ($methodName === 'morphto') {
+            return ModelRelationReturnTypeHandler::morphToType($event, $source, $called_fq_classlike_name);
         }
 
         if (isset(self::INSTANCE_QUERY_CONSTRUCTION_METHODS[$methodName]) && self::hasConcreteModelReceiver($event)) {

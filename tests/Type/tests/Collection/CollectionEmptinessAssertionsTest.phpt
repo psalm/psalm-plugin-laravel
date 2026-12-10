@@ -24,8 +24,8 @@ final class IsNotEmptyOtherBadge
  * and a missing if-true half lets Laravel's `@phpstan-assert-if-true null $this->last()` merge in.
  * The if-false type is `(TValue is null ? mixed : TValue)`: Psalm also applies the negated if-true `null` to the
  * else branch, so a plain `TValue` would turn `int|null` into `int`. `isNotEmpty()` asserts nothing on
- * `first()`/`last()`: for a receiver union Psalm applies only the last alternative's expanded assertion
- * (see the known-limitation phpt). A nullable `TValue` therefore stays nullable (sound, not narrowed).
+ * `first()`/`last()`: a `TValue` assertion is not common to the alternatives of a receiver union, so `first()`
+ * would turn into `mixed` (see the known-limitation phpt). A nullable `TValue` therefore stays nullable (sound, not narrowed).
  * `$first->type` on the narrowed value proves the class templates resolve (an unresolved template
  * once leaked from a negated assertion and surfaced as a non-object property fetch).
  *
@@ -51,6 +51,15 @@ final class CollectionEmptinessAssertionsTest
     {
         if ($badges->isEmpty()) {
             $_first = $badges->first();
+            /** @psalm-check-type-exact $_first = null */
+        }
+    }
+
+    /** @param Collection<int, class-string<IsNotEmptyBadge>> $classes */
+    public function classStringIsNullInsideIsEmptyBranch(Collection $classes): void
+    {
+        if ($classes->isEmpty()) {
+            $_first = $classes->first();
             /** @psalm-check-type-exact $_first = null */
         }
     }
@@ -100,7 +109,7 @@ final class CollectionEmptinessAssertionsTest
             $last = $badges->last();
             /** @psalm-check-type-exact $last = IsNotEmptyBadge|null */
 
-            return $first?->type ?? $last?->type ?? 0;
+            return $first->type ?? $last->type ?? 0;
         }
 
         return 0;

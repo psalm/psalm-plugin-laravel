@@ -25,7 +25,6 @@ use Illuminate\Database\Eloquent\Builder;
 /** Abstract base queried via base Builder: the SoftDeletes pseudo-methods still resolve (not mixed). */
 function soft_deletes_on_abstract_typed_base_builder(AbstractSoftDeletable $instance): void
 {
-    /** @var Builder<AbstractSoftDeletable> $query */
     $query = $instance->newQuery();
     $_only = $query->onlyTrashed();
     /** @psalm-check-type-exact $_only = Builder<AbstractSoftDeletable> */

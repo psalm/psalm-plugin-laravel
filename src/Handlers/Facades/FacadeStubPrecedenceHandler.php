@@ -129,7 +129,7 @@ final class FacadeStubPrecedenceHandler implements AfterCodebasePopulatedInterfa
             return false;
         }
 
-        $filePath = $methodStorage->location?->file_path ?? $methodStorage->stmt_location?->file_path;
+        $filePath = $methodStorage->location->file_path ?? $methodStorage->stmt_location?->file_path;
 
         if ($filePath === null) {
             return false;

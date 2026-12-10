@@ -59,13 +59,13 @@ function legacy_self_param_scope_on_abstract_typed_instance(AbstractDocument $do
 
 /**
  * A Query\Builder method reachable only via forwarding (whereIn is not declared on
- * Eloquent\Builder) resolves on an abstract-typed receiver too. The &static intersection is the
- * existing forwarding shape (see Builder/StaticBuilderMethodsTest), unchanged by this fix.
+ * Eloquent\Builder) resolves on an abstract-typed receiver too, with the existing forwarding shape
+ * (see Builder/StaticBuilderMethodsTest), unchanged by this fix.
  */
 function forwarded_query_builder_method_on_abstract_typed_instance(AbstractDocument $document): void
 {
     $_result = $document->whereIn('id', [1, 2]);
-    /** @psalm-check-type-exact $_result = Builder<AbstractDocument>&static */
+    /** @psalm-check-type-exact $_result = Builder<AbstractDocument> */
 }
 
 /**

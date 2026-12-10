@@ -19,6 +19,7 @@ use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\LaravelPlugin\Internal\GenericReceiver;
 use Psalm\NodeTypeProvider;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Storage\ClassLikeStorage;
@@ -85,17 +86,11 @@ final class FactoryCount
      * Names served by `__call` (`for*` / `has*` forwarders, macros) are NOT here: Laravel checks the macro
      * registry first, so a macro named `hasBatch` can change the count.
      *
-     * Keyed for `isset()`: a negated `in_array()` over this many literals inside `||` makes Psalm's analysis of
-     * the caller exponential.
-     *
-     * @todo-by https://github.com/vimeo/psalm/issues/13603 a plain list with in_array() is fine again
-     *
-     * @var array<lowercase-string, true>
+     * @var list<lowercase-string>
      */
     private const COUNT_KEEPING_METHODS = [
-        'state' => true, 'sequence' => true, 'crossjoinsequence' => true, 'set' => true, 'for' => true,
-        'has' => true, 'hasattached' => true, 'aftermaking' => true, 'aftercreating' => true,
-        'connection' => true, 'recycle' => true, 'withoutparents' => true,
+        'state', 'sequence', 'crossjoinsequence', 'set', 'for', 'has', 'hasattached', 'aftermaking',
+        'aftercreating', 'connection', 'recycle', 'withoutparents',
     ];
 
     /**
@@ -279,7 +274,7 @@ final class FactoryCount
         }
 
         foreach ($calls as $call) {
-            if (!isset(self::COUNT_KEEPING_METHODS[$call]) || !self::isFactoryMethod($codebase, $receiver, $call)) {
+            if (!\in_array($call, self::COUNT_KEEPING_METHODS, true) || !self::isFactoryMethod($codebase, $receiver, $call)) {
                 return false;
             }
         }
@@ -567,8 +562,15 @@ final class FactoryCount
             $params[] = $param;
         }
 
-        return new Union([(new TGenericObject($storage->name, $params, false, $receiver?->is_static ?? false, $receiver?->extra_types ?? []))
-            ->setIsStatic($receiver?->is_static ?? false, $receiver?->is_static_resolved ?? false)]);
+        // A union receiver has no single atomic, but the branch this call answers for still carries its `*`;
+        // the late-static and intersection flags stay those of the single receiver only.
+        $markers = $receiver instanceof TGenericObject
+            ? $receiver
+            : ($event instanceof MethodReturnTypeProviderEvent ? GenericReceiver::of($event, $storage->name) : null);
+
+        return new Union([GenericReceiver::rebuild($markers, $storage->name, $params)
+            ->setIntersectionTypes($receiver->extra_types ?? [])
+            ->setIsStatic($receiver->is_static ?? false, $receiver->is_static_resolved ?? false)]);
     }
 
     /**
@@ -584,7 +586,7 @@ final class FactoryCount
         }
 
         $type = $event->getSource()->getNodeTypeProvider()->getType($stmt->var);
-        $atomic = $type instanceof Union && $type->isSingle() ? $type->getSingleAtomic() : null;
+        $atomic = $type instanceof Union && $type->isSingleAtomic() ? $type->getSingleAtomic() : null;
 
         return $atomic instanceof TNamedObject && \strtolower($atomic->value) === \strtolower($class) ? $atomic : null;
     }
@@ -632,11 +634,13 @@ final class FactoryCount
      * synthesized `TCount`): an explicit `@extends Factory<M, X>`, a user's own `@template TCount`, or a class that
      * owns its count and whose receiver {@see provenReceiver()} cannot prove.
      *
+     * @param TGenericObject|null $receiver the receiver when the call is on a base `Factory<...>` itself, whose
+     *                                      `*` model stays a `*` ({@see GenericReceiver::rebuild()})
      * @psalm-pure
      */
-    public static function baseFactory(Union $model, Union $count): Union
+    public static function baseFactory(Union $model, Union $count, ?TGenericObject $receiver = null): Union
     {
-        return new Union([new TGenericObject(Factory::class, [$model, $count])]);
+        return new Union([GenericReceiver::rebuild($receiver, Factory::class, [$model, $count])]);
     }
 
     /**

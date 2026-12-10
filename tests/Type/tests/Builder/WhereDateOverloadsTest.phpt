@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 function where_date_accepts_two_argument_datetime_value(): void
 {
     $_query = Customer::query()->whereDate('created_at', CarbonImmutable::now());
-    /** @psalm-check-type-exact $_query = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_query = Builder<Customer> */
 
     Customer::query()->whereDate('created_at', new DateTimeImmutable());
 }
@@ -22,7 +22,7 @@ function where_date_accepts_two_argument_datetime_value(): void
 function where_date_accepts_three_argument_operator_and_datetime_value(): void
 {
     $_query = Customer::query()->whereDate('created_at', '>=', CarbonImmutable::now());
-    /** @psalm-check-type-exact $_query = Builder<Customer>&static */
+    /** @psalm-check-type-exact $_query = Builder<Customer> */
 }
 ?>
 --EXPECTF--

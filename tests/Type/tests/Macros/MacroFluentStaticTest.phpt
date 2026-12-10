@@ -15,8 +15,8 @@ use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
  * `TypeExpander::expandUnion` with the lhs caller as the `$static_class_type`
  * argument; if the pseudo-method's `return_type` preserves the literal `static`
  * token (a `TNamedObject('static')`), the expander rewrites it to the caller.
- * Psalm renders the result as `Class&static` to signal that further chaining
- * keeps the late-bound type alive.
+ * Psalm renders the result as `Class&static` when the caller is late static
+ * (`$this` inside a non-final class), and as `Class` otherwise.
  *
  * Plugin invariant: `MacroRegistry::reflectionTypeToUnion()` MUST NOT flatten
  * `static` to a concrete FQCN for Closure callables. Macroable rebinds the
@@ -30,20 +30,20 @@ use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
 function test_fluent_macro_narrows_on_subclass_instance(): MacroFixtureChild
 {
     $_ = (new MacroFixtureChild())->fluentTest();
-    /** @psalm-check-type-exact $_ = Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild&static */
+    /** @psalm-check-type-exact $_ = Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild */
     return $_;
 }
 
 function test_fluent_macro_returns_declaring_class_on_root_instance(): MacroFixtureBag
 {
     $_ = (new MacroFixtureBag())->fluentTest();
-    /** @psalm-check-type-exact $_ = Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag&static */
+    /** @psalm-check-type-exact $_ = Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag */
     return $_;
 }
 
 function test_fluent_macro_chains_preserve_caller_type(): string
 {
-    // After fluentTest() narrows to MacroFixtureChild&static, the next call in
+    // After fluentTest() narrows to MacroFixtureChild, the next call in
     // the chain must still see the macros inherited from the declaring class.
     $_ = (new MacroFixtureChild())->fluentTest()->shoutTest();
     /** @psalm-check-type-exact $_ = string */
@@ -77,7 +77,7 @@ final class ProbeFluentMacroUser extends MacroFixtureBag
     public function callFluent(): static
     {
         $_ = $this->fluentTest();
-        /** @psalm-check-type-exact $_ = ProbeFluentMacroUser&static */
+        /** @psalm-check-type-exact $_ = ProbeFluentMacroUser */
         return $_;
     }
 }
@@ -89,7 +89,7 @@ function test_fluent_macro_static_call_narrows_on_subclass(): MacroFixtureChild
     // `AtomicStaticCallAnalyzer`, which threads the receiver class through
     // `TypeExpander` the same way the instance path does.
     $_ = MacroFixtureChild::fluentTest();
-    /** @psalm-check-type-exact $_ = Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild&static */
+    /** @psalm-check-type-exact $_ = Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild */
     return $_;
 }
 ?>

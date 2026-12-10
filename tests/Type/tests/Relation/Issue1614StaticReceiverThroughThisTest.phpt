@@ -54,17 +54,17 @@ class SubCustomer extends Customer
     public function probeTake(): void
     {
         $_take = $this->vehicles()->take(3);
-        /** @psalm-check-type-exact $_take = HasMany<Vehicle, SubCustomer&static>&static */
+        /** @psalm-check-type-exact $_take = HasMany<Vehicle, SubCustomer&static> */
 
         $_limit = $this->vehicles()->limit(3);
-        /** @psalm-check-type-exact $_limit = HasMany<Vehicle, SubCustomer&static>&static */
+        /** @psalm-check-type-exact $_limit = HasMany<Vehicle, SubCustomer&static> */
 
         $r = $this->vehicles();
         $_stored = $r->take(3);
-        /** @psalm-check-type-exact $_stored = HasMany<Vehicle, SubCustomer&static>&static */
+        /** @psalm-check-type-exact $_stored = HasMany<Vehicle, SubCustomer&static> */
 
         $_ordered = $this->vehicles()->orderBy('x')->take(3);
-        /** @psalm-check-type-exact $_ordered = HasMany<Vehicle, SubCustomer&static>&static */
+        /** @psalm-check-type-exact $_ordered = HasMany<Vehicle, SubCustomer&static> */
     }
 
     public function probeThis(): void
@@ -99,10 +99,10 @@ class SubAdmin extends Admin
     public function probeTake(): void
     {
         $_take = $this->customers()->take(3);
-        /** @psalm-check-type-exact $_take = MorphToMany<Customer, SubAdmin&static, MorphPivot, 'pivot'>&static */
+        /** @psalm-check-type-exact $_take = MorphToMany<Customer, SubAdmin&static, MorphPivot, 'pivot'> */
 
         $_limit = $this->customers()->limit(3);
-        /** @psalm-check-type-exact $_limit = MorphToMany<Customer, SubAdmin&static, MorphPivot, 'pivot'>&static */
+        /** @psalm-check-type-exact $_limit = MorphToMany<Customer, SubAdmin&static, MorphPivot, 'pivot'> */
     }
 
     public function probeThis(): void

@@ -185,4 +185,4 @@ function test_put_with_checked_resource_is_accepted(): void
 --EXPECTF--
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Facades\Storage::disk expects UnitEnum|null|string, but 42 provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Facades\Storage::disk expects UnitEnum|null|string, but 42 provided
-PossiblyFalseArgument on line %d: Argument 2 of Illuminate\Filesystem\FilesystemAdapter::put cannot be false, possibly %s value expected
+PossiblyFalseArgument on line %d: Argument 2 of Illuminate\Filesystem\FilesystemAdapter::put cannot be false, possibly false value provided

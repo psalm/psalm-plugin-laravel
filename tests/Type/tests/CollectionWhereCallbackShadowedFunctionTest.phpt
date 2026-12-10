@@ -39,16 +39,18 @@ namespace CollectionWhereCallbackShadowedFunctionTest {
         public function namespacedFunctionDoesNotNarrow(Collection $items): void
         {
             $_result = $items->where(fn (string|\stdClass $value) => is_a($value, \stdClass::class));
-            /** @psalm-check-type-exact $_result = Collection<int, \stdClass|string>&static */
+            /** @psalm-check-type-exact $_result = Collection<int, \stdClass|string> */
         }
 
         /** @param Collection<int, string|int> $items */
         public function importedFunctionDoesNotNarrow(Collection $items): void
         {
             $_result = $items->where(fn (string|int $value) => is_string($value));
-            /** @psalm-check-type-exact $_result = Collection<int, int|string>&static */
+            /** @psalm-check-type-exact $_result = Collection<int, int|string> */
         }
 
+        // The two-argument is_a() on a string is deprecated since PHP 8.6 (reported as DeprecatedFunction,
+        // see --EXPECTF--); the call stays because the narrowing of the unshadowed builtin is what is tested.
         /** @param Collection<int, string|\stdClass> $items */
         public function fullyQualifiedBuiltinNarrows(Collection $items): void
         {
@@ -67,9 +69,10 @@ namespace CollectionWhereCallbackShadowedFunctionTest {
         public function userlandGlobalIsRealDoesNotNarrow(Collection $items): void
         {
             $_result = $items->filter(fn (mixed $value): bool => is_real($value));
-            /** @psalm-check-type-exact $_result = Collection<int, float|null|string>&static */
+            /** @psalm-check-type-exact $_result = Collection<int, float|null|string> */
         }
     }
 }
 ?>
 --EXPECTF--
+DeprecatedFunction on line %d: Calling is_a() with a class name when allow_string is false is deprecated since PHP 8.6, check class_exists() first and pass true for allow_string

@@ -38,7 +38,7 @@ final class CollectionFlattenTest
     public function flattenZeroDefersToDefault(Collection $collection): void
     {
         $_result = $collection->flatten(0);
-        /** @psalm-check-type-exact $_result = Collection<int, mixed>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, mixed> */
     }
 
     /**
@@ -48,7 +48,7 @@ final class CollectionFlattenTest
     public function flattenInfDepthReturnsMixed(Collection $collection): void
     {
         $_result = $collection->flatten();
-        /** @psalm-check-type-exact $_result = Collection<int, mixed>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, mixed> */
     }
 
     /** @param LazyCollection<int, Collection<int, string>> $collection */
@@ -65,7 +65,7 @@ final class CollectionFlattenTest
     public function flattenOneOnFlatCollection(Collection $collection): void
     {
         $_result = $collection->flatten(1);
-        /** @psalm-check-type-exact $_result = Collection<int, mixed>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, mixed> */
     }
 
     /**
@@ -75,7 +75,7 @@ final class CollectionFlattenTest
     public function flattenTwoDefersToDefault(Collection $collection): void
     {
         $_result = $collection->flatten(2);
-        /** @psalm-check-type-exact $_result = Collection<int, mixed>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, mixed> */
     }
 
     /**
@@ -116,7 +116,7 @@ final class CollectionFlattenTest
     public function flattenOneUnionTValueDefersToDefault(Collection $collection): void
     {
         $_result = $collection->flatten(1);
-        /** @psalm-check-type-exact $_result = Collection<int, mixed>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, mixed> */
     }
 
     /**
@@ -133,7 +133,7 @@ final class CollectionFlattenTest
                 );
             })
             ->flatten(1);
-        /** @psalm-check-type-exact $_result = Collection<int, array{name: string, category: string}>&static */
+        /** @psalm-check-type-exact $_result = Collection<int, array{name: string, category: string}> */
     }
 }
 ?>

@@ -15,6 +15,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaStateProvider;
 use Psalm\LaravelPlugin\Internal\ExperimentalIssuePolicy;
 use Psalm\LaravelPlugin\Internal\InternalErrorReporter;
 use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
+use Psalm\LaravelPlugin\Internal\MailAddressGuard;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
 use Psalm\LaravelPlugin\Issues\OctaneIncompatibleBinding;
@@ -259,7 +260,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Handlers\Eloquent\Support\RelationResolver::reset();
         SchemaStateProvider::reset();
         Handlers\Facades\AppFacadeRegistrationHandler::reset();
-        AliasStubProvider::reset();
         Handlers\Facades\DateFacadeHandler::reset();
         Handlers\Facades\FacadeMethodHandler::reset();
         Handlers\Helpers\NowTodayHandler::reset();
@@ -298,6 +298,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $stubs = \array_merge(
             StubFileFinder::commonStubs($stubsRoot, $output),
             StubFileFinder::stubsForLaravelVersion($stubsRoot, Application::VERSION, $output),
+            // Re-declares common methods, so it must load after them and the version dirs (#2382).
+            MailAddressGuard::isGuarded() ? [] : StubFileFinder::gatedStubs($stubsRoot, 'mail-address-sinks', $output),
             $this->optionalIntegrationStubs($stubsRoot, $output),
         );
 
@@ -395,6 +397,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // @json directive would still report it. Global like the handler above, hence registered next to it.
         require_once __DIR__ . '/Handlers/Taint/JsonEncodeTaintHandler.php';
         $registration->registerHooksFromClass(Handlers\Taint\JsonEncodeTaintHandler::class);
+
+        require_once __DIR__ . '/Handlers/Http/InsecureCookieHandler.php';
+        $registration->registerHooksFromClass(Handlers\Http\InsecureCookieHandler::class);
 
         require_once __DIR__ . '/Handlers/Application/ContainerHandler.php';
         $registration->registerHooksFromClass(Handlers\Application\ContainerHandler::class);
@@ -630,6 +635,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Validation/ValidatedFieldReadResolver.php';
         require_once __DIR__ . '/Handlers/Validation/ValidationTaintHandler.php';
         $registration->registerHooksFromClass(Handlers\Validation\ValidationTaintHandler::class);
+        require_once __DIR__ . '/Handlers/Validation/ValidatorMakeTaintHandler.php';
+        $registration->registerHooksFromClass(Handlers\Validation\ValidatorMakeTaintHandler::class);
 
         require_once __DIR__ . '/Handlers/Helpers/CacheHandler.php';
         $registration->registerHooksFromClass(Handlers\Helpers\CacheHandler::class);
@@ -923,10 +930,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
             $registration->registerHooksFromClass(Blade\Annotate\AnnotationCollector::class);
             $registration->registerHooksFromClass(Blade\Annotate\AnnotationWriter::class);
         }
-
-        // Registered last, so earlier hooks that iterate classlike storages never see the duplicate alias keys.
-        require_once __DIR__ . '/Handlers/Facades/ClassAliasStorageHandler.php';
-        $registration->registerHooksFromClass(Handlers\Facades\ClassAliasStorageHandler::class);
     }
 
     /**

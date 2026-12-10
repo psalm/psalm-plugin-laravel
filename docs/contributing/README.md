@@ -30,6 +30,7 @@ flowchart TD
     H --- stubs["
         stubs/common/ (types + taint annotations)
         versioned dirs, ascending (e.g. stubs/12.42.0/, stubs/13.5.0/, stubs/13.8.0/)
+        stubs/gated/mail-address-sinks/ (only when no installed CRLF guard covers mail addresses)
         stubs/integrations/carbon/ (when nesbot/carbon is installed)
         aliases.phpstub (generated here from AliasLoader: one class_alias() line per alias)
     "]
@@ -43,9 +44,8 @@ flowchart TD
     I -.->|afterCodebasePopulated| FSP["FacadeStubPrecedenceHandler (drops conflicting facade @method pseudos when the plugin ships a real stubbed static method, or when the stub's @mixin target has that public method)"]
     I -.->|afterCodebasePopulated| FTF["FacadeTaintForwardingHandler (copies taint sinks from a facade's forwarding target onto its @method pseudo-methods)"]
     I -.->|afterCodebasePopulated| RCS["RedeclaredClassSealHandler (restores the sealAllMethods default on stub-re-declared classes with a throwing __call)"]
-    I -.->|afterCodebasePopulated| CLI["CliOnlyConsoleCodeHandler (sets Psalm's cli_only on every Command, Migration and Seeder subclass; at beforeAnalyzeFile it also marks migration files and routes/console.php CLI-only, #2298)"]
+    I -.->|afterCodebasePopulated| CLI["CliOnlyConsoleCodeHandler (sets Psalm's cli_only on Command, Migration and Seeder and every subclass of them; at beforeAnalyzeFile it also marks migration files and routes/console.php CLI-only, #2298)"]
     I -.->|afterCodebasePopulated| BCF["Blade CompileFailureReporter (only if a template failed to compile: reports BladeCompileError once Psalm knows the files passed on the command line, which it does not at plugin boot)"]
-    I -.->|afterCodebasePopulated| CAS["ClassAliasStorageHandler (registers each alias target's class storage under the alias name, so raw-name lookups such as Alias::Case cannot crash Psalm, #2128)"]
     J --- models["
         Discover Model subclasses
         Register per-model property/method closures:
@@ -125,6 +125,7 @@ Stubs override Laravel's type signatures. Place them in:
 
 - `stubs/common/`: shared across Laravel versions (includes both type stubs and taint annotations)
 - `stubs/<version>/`: version-specific overrides, loaded when the installed Laravel is `>=` the dir name (`version_compare`). Both major-only (`stubs/13/`) and patch-level (`stubs/13.8.0/`) names work
+- `stubs/gated/<name>/`: declarations loaded only when the plugin decides so at registration time. `mail-address-sinks/` holds the `header` sinks on mail address arguments (`Mailable` and `MailMessage`), loaded only while neither laravel/framework (12.60+, 13.10+) nor symfony/mime (6.4.40+, 7.4.12+, 8.0.12+) rejects CR/LF in addresses (`src/Internal/MailAddressGuard.php`, CVE-2026-45067). A version dir cannot do this, because a later stub cannot remove a sink from a same-named parameter. The gated files repeat the full class header and the identical signatures and docblocks of their `stubs/common/` twin, plus the sinks; `MailAddressSinkStubParityTest` fails on any drift.
 - `stubs/integrations/<package>/`: optional stubs for third-party packages, gated on the package being installed. Carbon's stubs load on every installed Carbon version (`src/Stubs/CarbonStubProvider.php`); `laravel-ai/` is one flat directory, see [the gate](#the-laravelai-integration-gate).
 
 Rules:
@@ -156,7 +157,7 @@ Splitting annotations for the same method across two stub files is therefore fra
 
 When a **class stub and a trait stub** both declare the same method, Psalm creates **separate** MethodStorage objects, one per class/trait. There is no cross-merging: if `Connection.phpstub` overrides a method defined in `ManagesTransactions.phpstub`, the trait's annotations (including taints) are ignored for that method. To keep both type and taint annotations, put them on the class stub.
 
-Registration order (`Plugin::registerStubs()`): all `common` files, then version dirs ascending (`array_merge`). Since type annotations are last-loaded-wins, this order (not alphabetical path) decides overrides.
+Registration order (`Plugin::registerStubs()`): all `common` files, then version dirs ascending, then `gated/mail-address-sinks` when `MailAddressGuard::isGuarded()` is false, then the optional integrations (`array_merge`). Since type annotations are last-loaded-wins, this order (not alphabetical path) decides overrides.
 
 A stub that re-declares a class merges into the class's vendor file only when Psalm scans the vendor file first. Psalm records a scanned stub as the class's file and then never queues the vendor file. A class that nothing names before stubs load therefore ends up with only its stubbed members (#1616, upstream vimeo/psalm#12075). `Plugin::registerStubs()` queues every class a plugin stub declares (`StubFileFinder::declaredClassLikes()`) during plugin init, which runs before Psalm's main scan, so a partial stub can rely on its unstubbed vendor members resolving. The same init window queues the classes the container's bindings resolve to (`ContainerResolver::queueBoundClassesForScanning()`, once, after stub registration, results discarded so analysis reads the live container), because `app()` narrowing names them; the former scan hook on the Application/Container interfaces re-ran every `make()` on each visit (2-5 times per run) and queued the classes while stubs were registering, so Psalm scanned them as stubs. <!-- @todo-by https://github.com/vimeo/psalm/issues/12075 drop the class-queueing workaround description once Psalm queues the vendor file itself -->
 

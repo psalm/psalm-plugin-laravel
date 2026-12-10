@@ -222,7 +222,7 @@ final class ModelFactoryMethodTypeProvider implements AfterCodebasePopulatedInte
     private static function boundTFactoryClass(ClassLikeStorage $storage): ?string
     {
         $bound = $storage->template_extended_params[HasFactory::class]['TFactory'] ?? null;
-        if (!$bound instanceof Union || !$bound->isSingle()) {
+        if (!$bound instanceof Union || !$bound->isSingleAtomic()) {
             return null;
         }
 

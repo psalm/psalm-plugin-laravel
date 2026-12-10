@@ -19,16 +19,16 @@ final class CollectionFlatMapTest
     public function collection(Collection $rows, Collection $inner): void
     {
         $_literalList = $rows->flatMap(static fn (array $row): array => [$row['id']]);
-        /** @psalm-check-type-exact $_literalList = Collection<int, int>&static */
+        /** @psalm-check-type-exact $_literalList = Collection<int, int> */
 
         $_list = $rows->flatMap(static fn (array $row): array => $row['tags']);
-        /** @psalm-check-type-exact $_list = Collection<int, string>&static */
+        /** @psalm-check-type-exact $_list = Collection<int, string> */
 
         $_stringKeys = $rows->flatMap(static fn (array $row): array => $row['meta']);
-        /** @psalm-check-type-exact $_stringKeys = Collection<string, bool>&static */
+        /** @psalm-check-type-exact $_stringKeys = Collection<string, bool> */
 
         $_fromCollection = $rows->flatMap(static fn (): Collection => $inner);
-        /** @psalm-check-type-exact $_fromCollection = Collection<string, float>&static */
+        /** @psalm-check-type-exact $_fromCollection = Collection<string, float> */
     }
 
     /**
@@ -47,10 +47,10 @@ final class CollectionFlatMapTest
     public function otherReceivers(LazyCollection $rows, Enumerable $enumerable): void
     {
         $_lazy = $rows->flatMap(static fn (array $row): array => $row);
-        /** @psalm-check-type-exact $_lazy = LazyCollection<int, string>&static */
+        /** @psalm-check-type-exact $_lazy = LazyCollection<int, string> */
 
         $_enumerable = $enumerable->flatMap(static fn (array $row): array => $row);
-        /** @psalm-check-type-exact $_enumerable = Enumerable<int, string>&static */
+        /** @psalm-check-type-exact $_enumerable = Enumerable<int, string> */
     }
 }
 ?>

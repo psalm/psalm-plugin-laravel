@@ -28,10 +28,10 @@ function day_of_year(Carbon $c, CarbonImmutable $i, IlluminateCarbon $a, CarbonI
     /** @psalm-check-type-exact $_interface = int<1, 366> */
 
     $_setter = $c->dayOfYear(5);
-    /** @psalm-check-type-exact $_setter = \Carbon\Carbon&static */
+    /** @psalm-check-type-exact $_setter = \Carbon\Carbon */
 
     $_immutableSetter = $i->dayOfYear(5);
-    /** @psalm-check-type-exact $_immutableSetter = \Carbon\CarbonImmutable&static */
+    /** @psalm-check-type-exact $_immutableSetter = \Carbon\CarbonImmutable */
 }
 
 function locale_getter(Carbon $c, CarbonInterface $n): void
@@ -43,17 +43,17 @@ function locale_getter(Carbon $c, CarbonInterface $n): void
     /** @psalm-check-type-exact $_carbon = string */
 
     $_setter = $c->locale('fr');
-    /** @psalm-check-type-exact $_setter = \Carbon\Carbon&static */
+    /** @psalm-check-type-exact $_setter = \Carbon\Carbon */
 }
 
 // Class-level tags without a real method stay.
 function class_level_tags(Carbon $c): void
 {
     $_year = $c->year(2020);
-    /** @psalm-check-type-exact $_year = \Carbon\Carbon&static */
+    /** @psalm-check-type-exact $_year = \Carbon\Carbon */
 
     $_added = $c->addWeeks(1.5);
-    /** @psalm-check-type-exact $_added = \Carbon\Carbon&static */
+    /** @psalm-check-type-exact $_added = \Carbon\Carbon */
 }
 
 function other_trait_tags(Carbon $c): void
@@ -71,7 +71,7 @@ function other_trait_tags(Carbon $c): void
 function protected_real_method(Carbon $c): void
 {
     $_resolved = $c->resolveCarbon('2026-01-01');
-    /** @psalm-check-type-exact $_resolved = \Carbon\Carbon&static */
+    /** @psalm-check-type-exact $_resolved = \Carbon\Carbon */
 }
 
 /** @method non-empty-string realMethod() */
@@ -187,7 +187,7 @@ function effective_visibility(AppPublicAdaptedChild $a, AppAliasedDay $c, AppPri
 
     // Private real method: tag stays.
     $_private = $d->dayOfYear(5);
-    /** @psalm-check-type-exact $_private = \AppPrivateDay&static */
+    /** @psalm-check-type-exact $_private = \AppPrivateDay */
 }
 ?>
 --EXPECTF--

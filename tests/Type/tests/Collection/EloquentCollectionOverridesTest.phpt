@@ -11,7 +11,7 @@ function eloquent_find_or_fail_arms(EloquentCollection $customers): void
     /** @psalm-check-type-exact $_one = Customer */
 
     $_many = $customers->findOrFail([1, 2]);
-    /** @psalm-check-type-exact $_many = EloquentCollection<int, Customer>&static */
+    /** @psalm-check-type-exact $_many = EloquentCollection<int, Customer> */
 
     $_byModel = $customers->findOrFail(new Customer());
     /** @psalm-check-type-exact $_byModel = Customer */

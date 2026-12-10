@@ -231,50 +231,75 @@ $loadJson = static function (string $path): ?array {
 };
 
 /**
- * First stderr line of each side's crash log (side => excerpt); a side without
- * a crash log is absent (never reached analysis, or did not run).
+ * Why each side crashed (side => excerpt); a side without a crash log is absent
+ * (never reached analysis, or did not run).
  *
  * delta-app.sh writes "<app>-<label>-<marker>--crash.log" as:
  *   === <app>/<label> exit N after Ms ===
  *   --- stderr ---
- *   <the Psalm/Composer error>          <- this line
+ *   <PHP deprecations, ignored>
+ *   Psalm crashed[ on <file>][, probably in plugin <pkg> | in plugin <pkg> (<Hook>, <handler>)]
+ *   while analysing <class::method()> at <file>:N     (optional)
+ *   <Class: message> | Uncaught <Class: message in /path:N>   <- the cause
+ *     at vendor/...:N, #N stack frames, "Stack trace:"        <- ignored
  *   --- stdout ---
- * The trailing " in /path:line" is dropped so the message stays readable.
+ * (Psalm\Internal\Crash\CrashReport::getSummary()). The excerpt is "<cause> (<headline detail>, <location>)".
+ * Without a "Psalm crashed" line (Composer error, PHP fatal) the first stderr line stands in.
+ * Either way a " in /path" tail is dropped.
  */
 $crashExcerpt = static function (string $app) use ($sideFile, $baseLabel, $headLabel): array {
     $sides = [];
     foreach (['base' => $baseLabel, 'head' => $headLabel] as $side => $label) {
         $path = $sideFile($app, $label, 'crash.log');
-        if (!is_file($path)) {
-            continue;
-        }
-
-        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        $lines = is_file($path) ? file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : false;
         if ($lines === false) {
             continue;
         }
 
+        $stderr = [];
         $inStderr = false;
         foreach ($lines as $line) {
             $text = trim($line);
-            if ($text === '--- stderr ---') {
-                $inStderr = true;
-                continue;
-            }
-
             if ($text === '--- stdout ---') {
                 break;
             }
 
             if ($inStderr && $text !== '') {
-                $cut = strpos($text, ' in /');
-                if ($cut !== false) {
-                    $text = substr($text, 0, $cut);
-                }
-
-                $sides[$side] = mb_strimwidth(str_replace('`', "'", $text), 0, 300, '…');
-                break;
+                $stderr[] = $text;
+            } elseif ($text === '--- stderr ---') {
+                $inStderr = true;
             }
+        }
+
+        $headline = null;
+        foreach ($stderr as $i => $text) {
+            if (preg_match('/^Psalm crashed(?: on .+?)?(?:, probably in plugin .+| in (?:a plugin|plugin .+) \(.+\))?$/', $text) === 1) {
+                $headline = $i;
+            }
+        }
+
+        // A CR below would break the markdown code span; ' in /' is PHP's "in /path:N" tail of the cause.
+        $tail = static fn(string $text): string => explode(' in /', $text, 2)[0];
+        if ($headline === null) {
+            $excerpt = isset($stderr[0]) ? $tail($stderr[0]) : null;
+        } else {
+            $excerpt = $stderr[$headline];
+            $context = [ltrim(substr($excerpt, 13), ', ')];
+            $next = $stderr[$headline + 1] ?? null;
+            if ($next !== null && str_starts_with($next, 'while analysing ')) {
+                $context[] = $next;
+                $next = $stderr[$headline + 2] ?? null;
+            }
+
+            if ($next !== null) {
+                $cause = $tail(str_starts_with($next, 'Uncaught ') ? substr($next, 9) : $next);
+                $context = implode(', ', array_filter($context, static fn(string $c): bool => $c !== ''));
+                $excerpt = $context === '' ? $cause : "{$cause} ({$context})";
+            }
+        }
+
+        if ($excerpt !== null) {
+            $sides[$side] = mb_strimwidth(str_replace(['`', "\r"], ["'", ' '], $excerpt), 0, 300, '…');
         }
     }
 
@@ -1112,8 +1137,13 @@ function detailsBody(array $p, bool $details, bool $entries): string
 
     // Exception text can name private classes or hosts: opt-in only.
     if ($details) {
-        foreach ($p['crash'] as $side => $excerpt) {
-            $parts[] = "**{$side} crash**: `{$excerpt}`";
+        $crash = $p['crash'];
+        if (count($crash) === 2 && $crash['base'] === $crash['head']) {
+            $parts[] = "**base and head crash**: `{$crash['base']}`";
+        } else {
+            foreach ($crash as $side => $excerpt) {
+                $parts[] = "**{$side} crash**: `{$excerpt}`";
+            }
         }
 
         if ($p['setup'] !== null) {

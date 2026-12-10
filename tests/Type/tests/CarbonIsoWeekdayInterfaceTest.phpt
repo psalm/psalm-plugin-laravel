@@ -25,7 +25,7 @@ function via_iface(CarbonInterface $c): int
 function set_via_iface(CarbonInterface $c): CarbonInterface
 {
     $monday = $c->isoWeekday(1);
-    /** @psalm-check-type-exact $monday = \Carbon\CarbonInterface&static */
+    /** @psalm-check-type-exact $monday = \Carbon\CarbonInterface */
     return $monday;
 }
 ?>

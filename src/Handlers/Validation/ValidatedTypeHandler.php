@@ -432,7 +432,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         // Extract the FormRequest class from the generic TRequest parameter
         $templateParams = $event->getTemplateTypeParameters();
 
-        if ($templateParams === null || !isset($templateParams[0])) {
+        if ($templateParams === null) {
             return null;
         }
 

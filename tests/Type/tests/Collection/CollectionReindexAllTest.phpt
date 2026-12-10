@@ -140,7 +140,7 @@ final class CollectionReindexAllTest
     {
         $r = $c->all();
         /** @psalm-check-type-exact $r = array<int, Customer> */;
-        echo array_values($r)[0]?->id ?? '';
+        echo array_values($r)[0]->id ?? '';
     }
 
     /**

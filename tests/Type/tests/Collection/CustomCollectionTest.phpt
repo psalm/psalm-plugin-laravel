@@ -93,7 +93,7 @@ function test_static_get(): WorkOrderCollection
 function test_custom_method_available(Builder $builder): WorkOrderCollection
 {
     $collection = $builder->get();
-    /** @psalm-check-type-exact $completed = WorkOrderCollection<int, WorkOrder>&static */
+    /** @psalm-check-type-exact $completed = WorkOrderCollection<int, WorkOrder> */
     $completed = $collection->completed();
     return $completed;
 }

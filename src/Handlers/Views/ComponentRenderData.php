@@ -311,8 +311,8 @@ final class ComponentRenderData
         }
 
         $declaring = ViewClassProperties::storage($codebase, $declaringClass);
-        $default = $declaring?->properties['except']->suggested_type ?? null;
-        $atomic = $default?->isSingle() === true ? $default->getSingleAtomic() : null;
+        $default = $declaring->properties['except']->suggested_type ?? null;
+        $atomic = $default?->isSingleAtomic() === true ? $default->getSingleAtomic() : null;
 
         if ($atomic instanceof TArray && $atomic->isEmptyArray()) {
             return [];
