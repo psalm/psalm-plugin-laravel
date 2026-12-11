@@ -223,6 +223,11 @@ User::query()->whereJsonContains('meta->tags', 'php')
        Result: Eloquent\Builder (not Query\Builder)
 ```
 
+The stub declares `__call()` as `@return $this|mixed` (Laravel declares `mixed`). Psalm reads the
+declared return of `__call()` to decide whether a fluent method reached through `@mixin Query\Builder`
+(`orderBy()`, `whereNotNull()`) is typed as this builder or as the mixin (vimeo/psalm#16718): without
+`$this` in it, such calls become `Query\Builder`.
+
 
 ### 3. Facades → Container Resolution (`__callStatic`)
 

@@ -67,7 +67,7 @@ function test_create_or_restore_static_on_model(): void
 
 ?>
 --EXPECTF--
-CheckType on line %d: Checked variable $_result = int does not match $_result = mixed
-CheckType on line %d: Checked variable $_result = int does not match $_result = mixed
-CheckType on line %d: Checked variable $_result = App\Models\Customer does not match $_result = mixed
-CheckType on line %d: Checked variable $_result = App\Models\Customer does not match $_result = mixed
+CheckType on line %d: Checked variable $_result = int does not match $_result = Illuminate\Database\Eloquent\Builder<App\Models\Customer>|mixed
+CheckType on line %d: Checked variable $_result = int does not match $_result = Illuminate\Database\Eloquent\Builder<App\Models\Customer>|mixed
+CheckType on line %d: Checked variable $_result = App\Models\Customer does not match $_result = Illuminate\Database\Eloquent\Builder<App\Models\Customer>|mixed
+CheckType on line %d: Checked variable $_result = App\Models\Customer does not match $_result = Illuminate\Database\Eloquent\Builder<App\Models\Customer>|mixed
