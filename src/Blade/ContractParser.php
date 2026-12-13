@@ -64,6 +64,9 @@ final class ContractParser
 
     private ?Parser $parser = null;
 
+    /** @psalm-mutation-free */
+    public function __construct(private readonly CompiledTemplateParser $compiledParser = new CompiledTemplateParser()) {}
+
     /**
      * {@see self::parseDeclarations()} plus the read set, for the UnusedViewData rule: a key the
      * call site passes that neither `$vars` nor `$readVariables` mentions is passed for nothing.
@@ -713,11 +716,9 @@ final class ContractParser
      */
     private function walkReads(string $compiled): array
     {
-        $parser = $this->parser();
+        $ast = $this->compiledParser->strict($compiled);
 
-        try {
-            $ast = $parser->parse($compiled) ?? [];
-        } catch (\Throwable) {
+        if ($ast === null) {
             // Unparseable, not empty: an empty read set reads as "the template reads nothing", which
             // would turn every key a call site passes into a false positive.
             return [[], [], true];

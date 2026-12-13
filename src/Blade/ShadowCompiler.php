@@ -21,9 +21,11 @@ final class ShadowCompiler
     /**
      * @psalm-mutation-free
      */
-    public function __construct(private readonly BladeCompiler $compiler)
-    {
-        $this->preludeBuilder = new PreludeBuilder();
+    public function __construct(
+        private readonly BladeCompiler $compiler,
+        CompiledTemplateParser $parser = new CompiledTemplateParser(),
+    ) {
+        $this->preludeBuilder = new PreludeBuilder($parser);
         $this->suppressionInjector = new SuppressionInjector();
     }
 
@@ -68,7 +70,7 @@ final class ShadowCompiler
         $suppressions = $this->suppressionInjector->resolve($content, $source, $lineMap, $markerPrefix);
         $content = $this->suppressionInjector->inject($content, $source, $lineMap, $markerPrefix);
 
-        return new ShadowResult($content, $lineMap, $suppressions);
+        return new ShadowResult($content, $lineMap, $suppressions, $compiled);
     }
 
     /**

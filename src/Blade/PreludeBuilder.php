@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Blade;
 
-use PhpParser\ErrorHandler\Collecting;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitorAbstract;
-use PhpParser\Parser;
-use PhpParser\ParserFactory;
 use Psalm\Exception\TypeParseTreeException;
 use Psalm\Internal\Type\ParseTree;
 use Psalm\Internal\Type\ParseTreeCreator;
@@ -55,7 +52,8 @@ final class PreludeBuilder
 
     private const COMPONENT_SLOT_TYPE = '\Illuminate\View\ComponentSlot';
 
-    private ?Parser $parser = null;
+    /** @psalm-mutation-free */
+    public function __construct(private readonly CompiledTemplateParser $parser = new CompiledTemplateParser()) {}
 
     /**
      * @param array<string, string> $propTypes variable name (without $) => the type a `@props` literal
@@ -332,32 +330,19 @@ final class PreludeBuilder
         return $names;
     }
 
-    /** One parser for every template in the pass: constructing one re-reads PHP's own token tables. */
-    private function parser(): Parser
-    {
-        return $this->parser ??= (new ParserFactory())->createForNewestSupportedVersion();
-    }
-
     /**
      * @param array<string, string> $declared
      * @return list<string> variable names (without $), sorted, deduplicated
      */
     private function undeclaredVariables(string $compiled, array $declared): array
     {
-        $parser = $this->parser();
-
-        // A collecting handler mirrors Psalm's own error-tolerant parse (StatementsProvider uses
-        // the same class): a syntax error anywhere in the compiled shadow must drop only the
-        // erroring statement, not the whole net — Psalm still analyzes every statement it recovers
-        // and would otherwise report UndefinedGlobalVariable for names this pass never sees.
-        // A null result (unrecoverable, e.g. brace imbalance) or a throw still drops the net,
-        // which is safe: Psalm's parse of that shadow yields no statements either, so nothing
-        // is analyzed and only ParseError is reported.
-        try {
-            $ast = $parser->parse($compiled, new Collecting()) ?? [];
-        } catch (\Throwable) {
-            return [];
-        }
+        // Error-tolerant, like Psalm's own parse (StatementsProvider): a syntax error anywhere in
+        // the compiled shadow must drop only the erroring statement, not the whole net — Psalm still
+        // analyzes every statement it recovers and would otherwise report UndefinedGlobalVariable
+        // for names this pass never sees. An unrecoverable source (e.g. brace imbalance) still drops
+        // the net, which is safe: Psalm's parse of that shadow yields no statements either, so
+        // nothing is analyzed and only ParseError is reported.
+        $ast = $this->parser->recoverable($compiled);
 
         $finder = new NodeFinder();
         /** @var array<int, string> $rootAssigns Assign node id => target name */

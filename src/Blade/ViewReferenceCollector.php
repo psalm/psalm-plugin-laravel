@@ -14,11 +14,8 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt;
 use PhpParser\Node\VariadicPlaceholder;
 use PhpParser\NodeFinder;
-use PhpParser\Parser;
-use PhpParser\ParserFactory;
 
 /**
  * Finds the compiled template references that inherit the including template's whole scope.
@@ -27,21 +24,8 @@ use PhpParser\ParserFactory;
  */
 final class ViewReferenceCollector
 {
-    private ?Parser $parser = null;
-
-
-    /** @return list<Stmt>|null null when the source does not parse */
-    private function parse(string $php): ?array
-    {
-        $this->parser ??= (new ParserFactory())->createForNewestSupportedVersion();
-
-        try {
-            return \array_values($this->parser->parse($php) ?? []);
-        } catch (\Throwable) {
-            return null;
-        }
-    }
-
+    /** @psalm-mutation-free */
+    public function __construct(private readonly CompiledTemplateParser $parser = new CompiledTemplateParser()) {}
 
     /**
      * Finds the subset of compiled template references that inherit the including template's whole
@@ -56,7 +40,7 @@ final class ViewReferenceCollector
      */
     public function collectDataIncludes(string $php): array
     {
-        $stmts = $this->parse($php);
+        $stmts = $this->parser->strict($php);
 
         if ($stmts === null) {
             return [[], true];

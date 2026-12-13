@@ -154,7 +154,7 @@ final class BladeBootstrapper
         $manifest = new ShadowManifest($shadowDir, $environmentHash);
         $manifest->load();
 
-        $shadows = $this->compileAll(new ShadowCompiler($compiler), $manifest, $templates, $roots, $failures, $trustedEnvironment);
+        $shadows = $this->compileAll($compiler, $manifest, $templates, $roots, $failures, $trustedEnvironment);
 
         if ($templatesFullyDiscovered) {
             $manifest->prune($templates);
@@ -315,7 +315,7 @@ final class BladeBootstrapper
      * @return array<string, string> template path => shadow path
      */
     private function compileAll(
-        ShadowCompiler $compiler,
+        BladeCompiler $bladeCompiler,
         ShadowManifest $manifest,
         array $templates,
         array $roots,
@@ -323,8 +323,11 @@ final class BladeBootstrapper
         bool $trustedEnvironment,
     ): array {
         $shadows = [];
-        $parser = new ContractParser();
-        $collector = $this->collectDataIncludes ? new ViewReferenceCollector() : null;
+        // One parser for the three readers of a compiled template, so that each template is parsed once.
+        $compiledParser = new CompiledTemplateParser();
+        $compiler = new ShadowCompiler($bladeCompiler, $compiledParser);
+        $parser = new ContractParser($compiledParser);
+        $collector = $this->collectDataIncludes ? new ViewReferenceCollector($compiledParser) : null;
         $requiredSlots = $this->collectDataIncludes ? ShadowManifest::SLOT_DATA_INCLUDES : 0;
 
         foreach ($templates as $template) {
@@ -379,12 +382,12 @@ final class BladeBootstrapper
             try {
                 // Built AFTER compile so the read set comes off compiled output.
                 $contract = $this->collectDataIncludes
-                    ? $parser->parseDataContract($source, $shadow->contents)
-                    : $parser->parseDeclarations($source, $shadow->contents);
+                    ? $parser->parseDataContract($source, $shadow->compiled)
+                    : $parser->parseDeclarations($source, $shadow->compiled);
 
                 // Null (not empty) when the pass is off, so isFresh() can tell "never collected"
                 // from "collected nothing".
-                $dataIncludes = $this->collectDataIncludes ? $collector?->collectDataIncludes($shadow->contents) : null;
+                $dataIncludes = $this->collectDataIncludes ? $collector?->collectDataIncludes($shadow->compiled) : null;
             } catch (\Throwable $throwable) {
                 $this->skipUncompiled(CompileFailureReason::fromThrowable($template, $throwable), $source, $roots, $failures);
 
