@@ -10,8 +10,7 @@
  * puts the source-ordinal-1 element at ordinal 0 — the raw column. recordNestedConditionPositions
  * therefore records nothing once any inner element carries a key, and the sink stands.
  *
- * Found in review of #1300; the float-key form emits no other issue at all, so nothing else would
- * have caught it.
+ * Found in review of #1300. Psalm also reports the float key itself (InvalidArrayOffset).
  *
  * Runs in the separate `--threads=1` ARGS group: the default taint group already holds five
  * keep-taint tests competing for the same where/whereNot/orWhereNot sink nodes, and the upstream
@@ -43,4 +42,5 @@ function unsafeNestedConditionDuplicateStringKey(\Illuminate\Http\Request $reque
 ?>
 --EXPECTF--
 TaintedSql on line %d: Detected tainted SQL
+InvalidArrayOffset on line %d: Cannot create offset of type 0|float(0.5), expecting array-key
 TaintedSql on line %d: Detected tainted SQL

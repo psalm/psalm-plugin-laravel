@@ -32,7 +32,6 @@ use Psalm\Issue\RedundantConditionGivenDocblockType;
 use Psalm\Issue\TooManyArguments;
 use Psalm\Issue\TypeDoesNotContainNull;
 use Psalm\Issue\TypeDoesNotContainType;
-use Psalm\Issue\UndefinedThisPropertyAssignment;
 use Psalm\Issue\UndefinedThisPropertyFetch;
 use Psalm\Issue\UnevaluatedCode;
 use Psalm\Issue\UnusedVariable;
@@ -394,23 +393,20 @@ final class ShadowIssueRelocator
                 return false;
             }
 
-            if (self::isGeneratedValueSave($issue, $target, \strlen('if ('))) {
+            if (self::isGeneratedValueSave($issue, $target)) {
+                return false;
+            }
+
+            // The `!empty($__sessionPrevious)` of the restore `@endsession`/`@endcontext` compile. The save
+            // above it leaves a stack known not to be empty, and Psalm reports the operand's type without
+            // naming the variable, so the name gate above cannot match.
+            if (\preg_match('/\A!?empty\(\$__(?:session|context)Previous\)\z/', self::selectedText($issue->code_location) ?? '') === 1) {
                 return false;
             }
 
             if (self::isGeneratedAttributesCheck($issue, $target)) {
                 return false;
             }
-        }
-
-        // `@endsession`/`@endcontext` compile to `unset($__sessionPrevious)` when the stack empties, so the
-        // next block's compiled push sees a possibly-undefined stack (vimeo/psalm#13126). PHP creates the
-        // array on append: compiler bookkeeping, never an author bug.
-        if (
-            ($issue instanceof PossiblyUndefinedGlobalVariable || $issue instanceof PossiblyUndefinedVariable)
-            && self::isGeneratedValueSave($issue, $target, \strlen('if (isset($value)) { '))
-        ) {
-            return false;
         }
 
         if ($issue instanceof TooManyArguments && self::isGeneratedArityMismatch($issue, $target)) {
@@ -461,28 +457,16 @@ final class ShadowIssueRelocator
             // receiver, none of which suppressed it — and maps normally once #1544 gives
             // `@php`/raw-PHP body lines their own markers, so an unmapped instance of this class is
             // always the synthesized duplicate, never a genuine `$this` fetch (#1545).
-            //
-            // `UndefinedThisPropertyAssignment` (the `__set` sibling) is DELIBERATELY not included
-            // here, despite coming from the identical kind of positionless synthesized node
-            // (`InstancePropertyAssignmentAnalyzer::analyzeSetCall()`): its twin,
-            // `UndefinedMagicPropertyAssignment`, requires a resolved `$var_id` and
-            // `InstancePropertyAssignmentAnalyzer` returns BEFORE emitting it when the receiver has
-            // none (a function/static-call result, an array offset — `Magic::make()->missing = 1`,
-            // `$objects[0]->missing = 1`). For those receivers the synthesized issue is the ONLY
-            // diagnostic, and this relocator sees one issue at a time with no way to know whether a
-            // twin fired for the same access, so the only sound choice is to never drop it: the
-            // pre-#1545 duplicate on line 1 with the `(unmapped)` suffix is the accepted trade-off
-            // (#1545 review; the corpus this issue was filed against was 100% the fetch shape).
             if ($issue instanceof UndefinedThisPropertyFetch) {
                 return false;
             }
 
             // Line -1 is Psalm's positionless sentinel (a location built from a synthesized,
-            // attribute-less node, e.g. the `UnhandledMatchError` branch of a desugared `match`).
+            // attribute-less node, e.g. the `UnhandledMatchError` branch of a desugared `match`, or the
+            // `__set()` twin of an `UndefinedMagicPropertyAssignment`).
             // IssueBuffer::isSuppressed() drops such an issue on plain PHP, so decline and let Psalm
-            // do the same instead of parking it on line 1 (#1801). The assignment shape above keeps
-            // the #1545 trade-off.
-            if ($issue->code_location->getLineNumber() === -1 && !$issue instanceof UndefinedThisPropertyAssignment) {
+            // do the same instead of parking it on line 1 (#1801).
+            if ($issue->code_location->getLineNumber() === -1) {
                 return null;
             }
 
@@ -828,19 +812,18 @@ final class ShadowIssueRelocator
     }
 
     /**
-     * Whether an issue sits inside the save `@session`/`@context` compile
-     * (`if (isset($value)) { $__sessionPrevious[] = $value; }`, CompilesSessions/CompilesContexts):
-     * on its `isset($value)`, which Psalm judges against whatever `$value` the author has in scope
-     * (#1724), or on its stack variable, which a preceding `@endsession`'s `unset()` leaves possibly
-     * undefined. `$selectedAt` is where the selection starts inside the statement. The statement
+     * Whether an issue sits on the `isset($value)` of the save `@session`/`@context` compile
+     * (`if (isset($value)) { $__sessionPrevious[] = $value; }`, CompilesSessions/CompilesContexts),
+     * which Psalm judges against whatever `$value` the author has in scope (#1724). The statement
      * must be absent from the template, so an author who writes it keeps the finding; in that
      * template every compiled save keeps it too.
      *
      * @psalm-mutation-free
      */
-    private static function isGeneratedValueSave(CodeIssue $issue, ShadowTarget $target, int $selectedAt): bool
+    private static function isGeneratedValueSave(CodeIssue $issue, ShadowTarget $target): bool
     {
         $selection = ShadowSelection::of($issue->code_location);
+        $selectedAt = \strlen('if (');
 
         // The statement must open exactly where the selection starts, less `$selectedAt`.
         if (

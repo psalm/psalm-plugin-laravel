@@ -154,50 +154,26 @@ function service_provider_commands_too_few(ServiceProvider $sp): void
 ?>
 --EXPECTF--
 TooFewArguments on line %d: Too few arguments for Illuminate\Container\Container::tag - expecting tags to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Container\Container::tag saw 1
 TooFewArguments on line %d: Too few arguments for Illuminate\Cache\Repository::tags - expecting names to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Cache\Repository::tags saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Filesystem\Filesystem::delete - expecting paths to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Filesystem\Filesystem::delete saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Pipeline\Pipeline::through - expecting pipes to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Pipeline\Pipeline::through saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Pipeline\Pipeline::pipe - expecting pipes to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Pipeline\Pipeline::pipe saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\Collection::has - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\Collection::has saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\Collection::zip - expecting items to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\Collection::zip saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Session\Store::has - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Session\Store::has saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Session\Store::hasAny - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Session\Store::hasany saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Session\Store::exists - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Session\Store::exists saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Routing\ControllerMiddlewareOptions::only - expecting methods to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Routing\ControllerMiddlewareOptions::only saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Routing\ControllerMiddlewareOptions::except - expecting methods to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Routing\ControllerMiddlewareOptions::except saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Routing\PendingResourceRegistration::only - expecting methods to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Routing\PendingResourceRegistration::only saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Routing\PendingResourceRegistration::except - expecting methods to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Routing\PendingResourceRegistration::except saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Http\Request::only - expecting keys to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\Traits\InteractsWithData::only saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Http\Request::except - expecting keys to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\Traits\InteractsWithData::except saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\LazyCollection::has - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\LazyCollection::has saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\LazyCollection::hasAny - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\LazyCollection::hasany saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\LazyCollection::doesntContain - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\LazyCollection::doesntcontain saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\LazyCollection::doesntContainStrict - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\LazyCollection::doesntcontainstrict saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\LazyCollection::zip - expecting items to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\LazyCollection::zip saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\MessageBag::has - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\MessageBag::has saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\MessageBag::missing - expecting key to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\MessageBag::missing saw 0
 TooFewArguments on line %d: Too few arguments for Illuminate\Support\ServiceProvider::commands - expecting commands to be passed
-TooFewArguments on line %d: Too few arguments for method Illuminate\Support\ServiceProvider::commands saw 0

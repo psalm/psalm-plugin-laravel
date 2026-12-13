@@ -308,23 +308,19 @@ final class BladeTemplatesTest extends TestCase
     }
 
     /**
-     * The `__set` counterpart is NOT dropped: its mapped twin needs a resolved `$var_id`, so for a
-     * non-variable receiver (`\Fx\Magic::make()->nope = 1`) the unmapped `UndefinedThisPropertyAssignment`
-     * is the ONLY diagnostic. The plain-variable receiver on line 8 keeps both, a real duplicate.
+     * The `__set` counterpart: the mapped `UndefinedMagicPropertyAssignment` fires for a variable (line 8),
+     * a static-call result (line 13) and an array offset (line 14) alike.
      */
     #[Test]
-    public function the_assignment_duplicate_is_kept_because_its_twin_is_not_unconditional(): void
+    public function the_assignment_duplicate_is_dropped_across_every_receiver_shape(): void
     {
         $this->assertCompiled('missing-prop.blade.php');
         $reported = $this->in('missing-prop.blade.php');
 
-        $unmapped = \array_values(\array_filter($reported, static fn(array $issue): bool => $issue['type'] === 'UndefinedThisPropertyAssignment'));
-        $this->assertCount(1, $unmapped, \var_export($reported, true));
-        $this->assertSame(1, $unmapped[0]['line']);
-        $this->assertStringContainsString('(unmapped)', $unmapped[0]['message']);
+        $this->assertNotContains('UndefinedThisPropertyAssignment', $this->typesIn('missing-prop.blade.php'));
 
         $mapped = \array_values(\array_filter($reported, static fn(array $issue): bool => $issue['type'] === 'UndefinedMagicPropertyAssignment'));
-        $this->assertSame([8], \array_column($mapped, 'line'), \var_export($reported, true));
+        $this->assertSame([8, 13, 14], \array_column($mapped, 'line'), \var_export($reported, true));
     }
 
     // A template the real Blade compiler throws on is reported as an issue on the `.blade.php` file.
