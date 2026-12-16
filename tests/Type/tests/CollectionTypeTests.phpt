@@ -28,14 +28,14 @@ final class TestStringsCollectionMethodReturnTypes
         });
     }
 
-    public function firstWithScalarDefaultTest(): string|int|null
+    public function firstWithScalarDefaultTest(): string|int
     {
         return $this->getCollection()->first(function (string $item) {
           return strlen($item) > 3;
         }, 42);
     }
 
-    public function firstWithClosureDefaultTest(): string|int|null
+    public function firstWithClosureDefaultTest(): string|int
     {
         return $this->getCollection()->first(function (string $item) {
           return strlen($item) > 3;
@@ -62,12 +62,12 @@ final class TestStringsCollectionMethodReturnTypes
         return $this->getCollection()->get(1);
     }
 
-    public function getTestWithScalarDefaultTest(): string|int|null
+    public function getTestWithScalarDefaultTest(): string|int
     {
         return $this->getCollection()->get(1, 42);
     }
 
-    public function getTestWithClosureDefaultTest(): string|int|null
+    public function getTestWithClosureDefaultTest(): string|int
     {
         return $this->getCollection()->get(1, function () {
           return 42;
@@ -79,12 +79,12 @@ final class TestStringsCollectionMethodReturnTypes
         return $this->getCollection()->pull(1);
     }
 
-    public function pullWitScalarDefaultTest(): string|int|null
+    public function pullWitScalarDefaultTest(): string|int
     {
         return $this->getCollection()->pull(1, 42);
     }
 
-    public function pullWithDefaultClosureTest(): string|int|null
+    public function pullWithDefaultClosureTest(): string|int
     {
         return $this->getCollection()->pull(1, function () {
           return 42;

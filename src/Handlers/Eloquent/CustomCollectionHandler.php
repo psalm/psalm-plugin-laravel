@@ -25,6 +25,7 @@ use Illuminate\Pagination\AbstractCursorPaginator;
 use Illuminate\Pagination\AbstractPaginator;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
+use Psalm\Internal\TypeVisitor\TypeVariableResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -193,6 +194,12 @@ final class CustomCollectionHandler implements MethodReturnTypeProviderInterface
         // it's index 0.
         $templateTypeParameters = $event->getTemplateTypeParameters();
         $templateUnion = $templateTypeParameters[1] ?? null;
+        if ($templateUnion instanceof Union) {
+            // setCollection(collect([...])) rebinds TValue to collect()'s open type variable (`` `_1 ``);
+            // the stub's own conditional resolves it the same way.
+            $templateUnion = TypeVariableResolver::resolveTopLevel($templateUnion, $source->getCodebase());
+        }
+
         $modelClass = ModelPropertyResolver::extractModelFromUnion($templateUnion, $source->getCodebase());
         if ($modelClass === null || self::hasMultipleModelTypes($templateUnion, $source->getCodebase())) {
             return null;

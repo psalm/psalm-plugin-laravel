@@ -16,7 +16,7 @@
  */
 final class LegacyPasswordHasher
 {
-    public function digest(string $password): string
+    public function digest(#[\SensitiveParameter] string $password): string
     {
         $normalised = strtolower(trim($password));
 

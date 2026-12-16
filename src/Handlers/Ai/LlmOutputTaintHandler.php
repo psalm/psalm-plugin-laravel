@@ -19,15 +19,8 @@ use Psalm\Type\Atomic\TNamedObject;
  * or filesystem sinks should report the matching `Tainted*` issue.
  *
  * Psalm ignores `@psalm-taint-source` on properties, which is why this handler
- * exists; the response stubs annotate the method returns declaratively.
- *
- * Array-access reads (`$response['field']`) are not sourced here or in the
- * stubs: Psalm drops the taint edge when it resolves the `[]` sugar
- * (https://github.com/vimeo/psalm/issues/11912). Use `offsetGet()` or
- * `toArray()`; the `*KnownLimitation.phpt` fixtures pin the gap and
- * `docs/contributing/taint-analysis.md` explains it.
- *
- * @todo-by https://github.com/vimeo/psalm/issues/11912 source array-access reads too, drop this caveat, and flip the *KnownLimitation.phpt fixtures (StructuredResponseArrayAccess, SubAgentToolDelegation) to positive tests
+ * exists; the response stubs annotate the method returns declaratively, and
+ * their `offsetGet()` annotation also sources `$response['field']`.
  *
  * @see https://genai.owasp.org/llmrisk/llm01-prompt-injection/ OWASP LLM01:2025
  * @see https://github.com/laravel/ai Laravel AI SDK
@@ -57,8 +50,7 @@ final class LlmOutputTaintHandler implements AfterExpressionAnalysisInterface
             'Laravel\\Ai\\Gateway\\StepResponse',
             'Laravel\\Ai\\Responses\\Data\\TranscriptionSegment',
         ],
-        // A plain `array`, so offset reads propagate; the array-access gap above
-        // concerns `$response['field']` on the response object.
+        // A plain `array`, so offset reads propagate.
         'structured' => [
             'Laravel\\Ai\\Responses\\StructuredAgentResponse',
             'Laravel\\Ai\\Responses\\StructuredTextResponse',

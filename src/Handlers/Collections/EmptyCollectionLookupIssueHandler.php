@@ -175,7 +175,7 @@ final class EmptyCollectionLookupIssueHandler implements BeforeAddIssueInterface
             }
         }
 
-        foreach (($storage->methods[$method] ?? null)?->params ?? [] as $param) {
+        foreach ($storage->methods[$method]->params ?? [] as $param) {
             $declared = $param->type;
 
             if (!$declared instanceof Union || !$declared->hasTemplate()) {

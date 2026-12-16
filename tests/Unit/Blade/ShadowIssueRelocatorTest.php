@@ -299,25 +299,17 @@ final class ShadowIssueRelocatorTest extends TestCase
     }
 
     /**
-     * #1545 review: `UndefinedThisPropertyAssignment` LOOKS like the identical `__set` sibling
-     * (same kind of synthesized, positionless `VirtualMethodCall` node via
-     * `InstancePropertyAssignmentAnalyzer::analyzeSetCall()`), but is deliberately NOT dropped.
-     * Its twin, `UndefinedMagicPropertyAssignment`, requires a resolved `$var_id` and is never
-     * emitted for a non-variable receiver (`Magic::make()->missing = 1`); for that receiver shape
-     * this unmapped issue is the ONLY diagnostic, and the relocator sees one issue at a time with
-     * no way to know whether a twin fired for the same access — so it stays reported on line 1,
-     * same as any other unmapped non-`MixedIssue`.
+     * #1545: the `__set` sibling of the fetch above comes from the positionless `VirtualMethodCall`
+     * of `InstancePropertyAssignmentAnalyzer::analyzeSetCall()`. Its `UndefinedMagicPropertyAssignment`
+     * twin reports at the real node for every receiver shape (vimeo/psalm#16510), so it is declined
+     * like any positionless issue rather than parked on line 1.
      */
     #[Test]
-    public function an_unmapped_undefined_this_property_assignment_is_still_reported_on_line_one(): void
+    public function a_positionless_undefined_this_property_assignment_is_declined(): void
     {
-        $issue = new UndefinedThisPropertyAssignment('Instance property Foo::$bar is not defined', $this->shadowLocation(2), 'Foo::$bar');
+        $issue = new UndefinedThisPropertyAssignment('Instance property Foo::$bar is not defined', $this->positionlessLocation(), 'Foo::$bar');
 
-        $relocated = $this->relocate($issue, $this->entry([2 => 0]));
-
-        $this->assertInstanceOf(UndefinedThisPropertyAssignment::class, $relocated);
-        $this->assertSame(1, $relocated->code_location->getLineNumber());
-        $this->assertSame('Instance property Foo::$bar is not defined (unmapped)', $relocated->message);
+        $this->assertNull($this->relocate($issue, $this->entry([2 => 0])));
     }
 
     /**

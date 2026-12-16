@@ -66,4 +66,4 @@ Trace on line %d: $_create_many_quietly: array<int, App\Models\MechanicSpecializ
 Trace on line %d: $_force_create: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
 Trace on line %d: $_force_create_quietly: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
 Trace on line %d: $specialization: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
-Trace on line %d: $_chunk_map: Illuminate\Support\Collection<int, Illuminate\Database\Eloquent\Relations\Pivot>
+Trace on line %d: $_chunk_map: Illuminate\Support\Collection<int, `_0:Illuminate\Database\Eloquent\Relations\Pivot>

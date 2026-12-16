@@ -836,8 +836,9 @@ final class BladeIssueRemapTest extends TestCase
     /**
      * #1724: `@session`/`@context` save an outer `$value` behind a compiled `isset($value)`, which
      * Psalm judged against the author's own `$value`: a foreach value (line 2), `null` (line 5,
-     * the `@context` twin) and a literal (line 8). The author's own `@if (isset($value))` on line
-     * 7 keeps reporting.
+     * the `@context` twin) and a literal (line 8). The save of an always-set `$value` also makes the
+     * compiled restore's `!empty()` always true (lines 2 and 8). The author's own
+     * `@if (isset($value))` on line 7 keeps reporting.
      */
     #[Test]
     public function the_compiled_session_value_save_is_not_judged_against_an_author_value(): void
@@ -869,19 +870,18 @@ final class BladeIssueRemapTest extends TestCase
     }
 
     /**
-     * vimeo/psalm#13126: the possibly-undefined stack on a compiled push is dropped, but an author who
-     * writes the push statement verbatim (line 2) keeps it, and so does every compiled push in that
-     * template (line 3).
+     * The always-true `!empty()` of a compiled restore is dropped only while the restore statement is
+     * absent from the template: an author who writes it (line 3) keeps the finding on every compiled
+     * restore in that template (line 2).
      */
     #[Test]
-    public function an_author_written_stack_push_keeps_reporting_a_possibly_undefined_stack(): void
+    public function an_author_written_stack_restore_keeps_reporting(): void
     {
         $issues = $this->analyze('psalm.xml');
-        $template = 'session-stack-push-authored.blade.php';
 
         $this->assertSame(
-            [2, 3],
-            $this->linesFor($issues, 'PossiblyUndefinedGlobalVariable', $template),
+            [2],
+            $this->linesFor($issues, 'RedundantCondition', 'session-restore-authored.blade.php'),
             \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
         );
     }

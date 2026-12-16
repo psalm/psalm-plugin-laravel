@@ -35,7 +35,7 @@
         "psalm/psalm-plugin-api": "^0.4.5 || ^0.5",
         "sebastian/diff": "^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0 || ^9.0",
         "symfony/console": "^6.4 || ^7.0 || ^8.0",
-        "vimeo/psalm": "^7.32.0@stable"
+        "vimeo/psalm": "^7.42.0@stable"
     },
     "require-dev": {
         "alies-dev/psalm-tester": "^0.4",
@@ -77,6 +77,10 @@
         "policy": {
             "advisories": {
                 "ignore": {
+                    "laravel/ai": {
+                        "reason": "CI installs the supported 1.0.0 floor only to analyse it; never deployed from here",
+                        "on-audit": false
+                    },
                     "laravel/framework": {
                         "reason": "CI installs every supported Laravel, floors included, only to analyse it; never deployed from here",
                         "on-audit": false

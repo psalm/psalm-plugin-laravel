@@ -203,11 +203,12 @@ Source kinds (one example each):
 
 * **Response text.** `AgentResponse::$text`, including its string cast.
 * **Reasoning.** `TextResponse::$reasoning`.
-* **Structured payloads.** `StructuredAgentResponse::$structured`.
+* **Structured payloads.** `StructuredAgentResponse::$structured`, and `$response['field']`.
 * **Streamed deltas.** `TextDelta::$delta`.
 * **Transcripts.** `TranscriptionResponse::$text` (and its string cast). The audio was supplied by a
   user, so the transcript is attacker-authored text a speech model merely re-typed.
 * **Classification answers.** `ClassificationResponse::answer()`.
+* **Tool arguments.** `Tools\Request` reads inside a tool, such as `$request['task']`.
 * **Tool results.** `Contracts\Tool::handle()` returns a source so tool output keeps flowing into
   later prompt sinks.
 
@@ -275,7 +276,6 @@ Each is an upstream limitation rather than a judgement that the flow is safe, so
 * **Return-value sinks.** `Tool::description()` and `Agent::instructions()` are not covered: Psalm's `@psalm-taint-sink` matches parameter names only. Tracked in [#484](https://github.com/psalm/psalm-plugin-laravel/issues/484).
 * **Prompt macros.** Prompt taint is not tracked through the `AiServiceProvider` macros `Str::summarize()`, `Stringable::summarize()`, `Stringable::toAudio()`, `Str::decide()`, `Stringable::decide()`, `Collection::decide()` and `Collection::rerank()`: a macro is a `Macroable` pseudo-method with no per-method docblock on which to attach an `llm_prompt` sink, so `Str::summarize($request->input('d'))` and `collect($items)->rerank('name', $query)` report nothing even when the argument is tainted. Call the underlying `Classification::of()`, `Audio::of()`, `Reranking::of()` (`PendingReranking::rerank()` is sunk when called directly) or an agent's `prompt()` where the input is untrusted.
 * **Citation collection reads.** `StreamableAgentResponse::$citations` is a registered source, but reads through its `Collection` lose the taint, because Psalm drops the taint edge there.
-* **Array-access reads.** `$response['field']` and `$request['task']` are not covered on any class: Psalm drops the taint edge when it resolves the `[]` sugar, which affects every `ArrayAccess`-based taint source and is left for an upstream fix ([vimeo/psalm#11912](https://github.com/vimeo/psalm/issues/11912)). It is worth knowing about, because `Tools\AgentTool` uses exactly that shape to pass a task to a sub-agent. Prefer `Tools\Request::str()` / `string()` / `array()`, or an explicit `offsetGet()` call, all of which are covered. <!-- @todo-by https://github.com/vimeo/psalm/issues/11912 drop this gap once ArrayAccess taint edges survive the [] sugar -->
 
 Reading a single element back out of an array-typed source is covered. Both the `$structured` property and the `toArray()` return keep the taint through `$payload['body']`, so a sink reached that way reports like any other flow.
 

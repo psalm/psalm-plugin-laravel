@@ -54,7 +54,7 @@ function test_mapWithKeys_one_param_callback(array $list): void
 /** @param list<string> $list */
 function test_map_first_class_callable(array $list): void
 {
-    $_result = Arr::map($list, strtoupper(...));
+    $_result = Arr::map($list, ArrMapFixture::shout(...));
     /** @psalm-check-type-exact $_result = array<int<0, max>, string> */
 }
 
