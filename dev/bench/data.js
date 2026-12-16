@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796925370842,
+  "lastUpdate": 1797430780285,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20605,6 +20605,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 28.12,
             "range": "± 0.26",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 1196,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7d51c709e2c5a3b49b283d9a168ff6d6619c0c2c",
+          "message": "fix(collections): narrow filter() and flatten() through Psalm type variables (#2431)\n\ncollect() (since Psalm 7.40) and new Collection() leave TValue open as\na type variable, so filter(), whereNotNull(), filter(Closure), flatten(1)\nand collapse() saw one TTypeVariable atomic and declined.",
+          "timestamp": "2026-12-16T15:16:07+01:00",
+          "tree_id": "5ece348ded191dff6995bf456428bbb9d5f232b2",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/7d51c709e2c5a3b49b283d9a168ff6d6619c0c2c"
+        },
+        "date": 1797430778605,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.54,
+            "range": "± 0.07",
             "unit": "s"
           },
           {
