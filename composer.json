@@ -77,6 +77,10 @@
         "policy": {
             "advisories": {
                 "ignore": {
+                    "laravel/ai": {
+                        "reason": "CI installs the supported 1.0.0 floor only to analyse it; never deployed from here",
+                        "on-audit": false
+                    },
                     "laravel/framework": {
                         "reason": "CI installs every supported Laravel, floors included, only to analyse it; never deployed from here",
                         "on-audit": false

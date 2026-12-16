@@ -309,8 +309,8 @@ final class BladeTemplatesTest extends TestCase
 
     /**
      * The `__set` counterpart: the positionless `UndefinedThisPropertyAssignment` twin is dropped, and
-     * `UndefinedMagicPropertyAssignment` reports at the real node for a variable receiver (line 8) and
-     * a static-call result (line 13) alike.
+     * `UndefinedMagicPropertyAssignment` reports at the real node for a variable receiver (line 8), a
+     * static-call result (line 13) and an array offset (line 14) alike.
      */
     #[Test]
     public function the_assignment_duplicate_is_dropped_across_every_receiver_shape(): void
@@ -321,7 +321,7 @@ final class BladeTemplatesTest extends TestCase
         $this->assertNotContains('UndefinedThisPropertyAssignment', \array_column($reported, 'type'), \var_export($reported, true));
 
         $mapped = \array_values(\array_filter($reported, static fn(array $issue): bool => $issue['type'] === 'UndefinedMagicPropertyAssignment'));
-        $this->assertSame([8, 13], \array_column($mapped, 'line'), \var_export($reported, true));
+        $this->assertSame([8, 13, 14], \array_column($mapped, 'line'), \var_export($reported, true));
     }
 
     // A template the real Blade compiler throws on is reported as an issue on the `.blade.php` file.
