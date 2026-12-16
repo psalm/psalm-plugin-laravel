@@ -41,7 +41,8 @@ function string_and_array_callables(array $array): void
 /** @param list<string> $list */
 function builtin_first_class_callable(array $list): void
 {
-    Arr::map($list, strtoupper(...));
+    $_result = Arr::map($list, strtoupper(...));
+    /** @psalm-check-type-exact $_result = array<int<0, max>, string> */
 }
 --EXPECTF--
 PossiblyInvalidArgument on line %d: Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string, but possibly different type callable[pure](string):string provided

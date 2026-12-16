@@ -435,8 +435,8 @@ and runs the Builder method of that name (`truncate`), so every relation-name pa
   (`withOnly()`, the `load*()` / `loadMorph*()` family, `fresh()`, `where*Relation()`,
   `where*MorphedTo()`, `through()`), because a sink needs a stub method. Their signatures are
   identical from Laravel 12.0 to 13.x, so a `common` copy changes no type. One exception: Laravel's
-  `*` type arguments (`Relation<*, *, *>`) are a Psalm star projection that the plugin's Psalm 7.14
-  floor reports as `InvalidDocblock` in every analysed app, so the stubs spell them as a bare class
+  `*` type arguments (`Relation<*, *, *>`) are a Psalm star projection that Psalm before 7.16
+  reported as `InvalidDocblock` in every analysed app, so the stubs spell them as a bare class
   or a leading template (`Relation<TRelatedModel>`), like the older relation stubs. Remember
   `@psalm-variadic` where Laravel reads `func_get_args()`: the stub body is empty, so Psalm cannot
   infer it.
