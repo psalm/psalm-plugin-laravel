@@ -28,9 +28,7 @@ function castStructuredPayload(\Laravel\Ai\Responses\StructuredAgentResponse $re
 }
 
 function offsetGetStructuredPayload(\Laravel\Ai\Responses\StructuredAgentResponse $response): void {
-    // The explicit call is the covered counterpart to `$response['body']`, which
-    // Psalm's array-access desugaring silently strips of taint. See
-    // StructuredResponseArrayAccessKnownLimitation.phpt.
+    // The sugar form `$response['body']` is pinned by StructuredResponseArrayAccess.phpt.
     \Illuminate\Support\Facades\DB::select('SELECT * FROM notes WHERE body = ' . (string) $response->offsetGet('body'));
 }
 ?>

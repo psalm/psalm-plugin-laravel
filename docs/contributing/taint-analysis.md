@@ -293,7 +293,7 @@ A value passed only through `e()` (which escapes `html` and `has_quotes`) is sti
 
 Psalm skips taint graph nodes it already visited. A visited sink still reports, but two flows converging on a shared hop before the sink can lose one. So a second Tainted test against an already-covered stubbed sink routes through a per-file local sink (`@psalm-taint-sink html_url $url`), as `TaintedHtmlUrlEDoesNotEscape.phpt` does.
 
-**A negative assertion against a shared sink is unfalsifiable.** An empty `--EXPECTF--` reads as "the plugin does not detect this flow", but a flow reaching an already-visited node is dropped whether or not the edge exists, so the fixture stays green in both worlds. Any phpt whose point is that nothing is reported must route through a per-file local sink AND carry a positive control in the same file that does report, otherwise it proves nothing. `StructuredResponseArrayAccessKnownLimitation.phpt` and `SubAgentToolDelegationKnownLimitation.phpt` are the worked examples.
+**A negative assertion against a shared sink is unfalsifiable.** An empty `--EXPECTF--` reads as "the plugin does not detect this flow", but a flow reaching an already-visited node is dropped whether or not the edge exists, so the fixture stays green in both worlds. Any phpt whose point is that nothing is reported must route through a per-file local sink AND carry a positive control in the same file that does report, otherwise it proves nothing. `TaintAnalysis/CWE470/SafeRelationNameAllowlist.phpt` is the worked example.
 
 ## How the prompt-guard exemption reads an escape annotation
 
@@ -828,20 +828,16 @@ Casts are a separate path: `__toString()` is a method return, so it takes a plai
 
 Declare it in the stub only if the vendor class does. `StreamableAgentResponse` has none, and an invented one would tell Psalm that `(string) $response` type-checks when it fatals at runtime, suppressing a real `InvalidCast` (`StreamableResponseHasNoStringCast.phpt`). An invented member silences real errors instead of merely missing them.
 
-### Array-access sources do not work: `$response['field']` (upstream gap)
+### Array-access sources: `$response['field']` (stub annotation)
 
-`@psalm-taint-source` on `offsetGet()` sources an explicit `$response->offsetGet('field')` call and nothing else. Psalm's `ArrayFetchAnalyzer` resolves the `$response['field']` sugar by synthesizing a `VirtualMethodCall` to `offsetGet()`, analyzing it against a **cloned** node-data set, then copying back only the resulting type. Everything that call recorded about data flow stays in the clone and is discarded, so no edge reaches the outer expression. Type inference is unaffected, which is why the gap is invisible without a taint test.
+`@psalm-taint-source` on `offsetGet()` sources both an explicit `$response->offsetGet('field')` call and the `$response['field']` sugar: Psalm resolves the sugar into a virtual `offsetGet()` call and keeps that call's data flow ([vimeo/psalm#11912](https://github.com/vimeo/psalm/issues/11912), fixed in Psalm 7.42). An `ArrayAccess` source therefore needs only the stub annotation, not a handler branch on `ArrayDimFetch`.
 
-The loss is not specific to source annotations: any taint edge crossing the sugar is dropped, including a plain argument-to-return pass through `offsetGet()`. This is a Psalm core soundness bug, not a Laravel one, and it silently breaks every `ArrayAccess`-based taint source in any codebase. Filed upstream as [vimeo/psalm#11912](https://github.com/vimeo/psalm/issues/11912); `#1304` here was closed for the same reason. Do not add an annotation and assume the sugar is covered. <!-- @todo-by https://github.com/vimeo/psalm/issues/11912 ship the ArrayDimFetch branch or drop this section -->
+Pinned by:
 
-An `ArrayDimFetch` branch on `LlmOutputTaintHandler` would close it, and was prototyped, but is deliberately not shipped: `ArrayDimFetch` is among the hottest node types in any codebase, so the branch charges a per-expression cost on every analysis, and it becomes dead code the moment upstream lands. Keep the `offsetGet()` annotations anyway, since the explicit call form is genuinely covered by them.
+- `SubAgentToolDelegation.phpt`: `Tools\AgentTool::handle()` forwards `(string) $request['task']` straight into a sub-agent's `prompt()`.
+- `StructuredResponseArrayAccess.phpt`: `$response['field']` on the structured responses.
 
-What that costs, pinned by fixtures rather than left implicit:
-
-- `SubAgentToolDelegationKnownLimitation.phpt`: `Tools\AgentTool::handle()` forwards `(string) $request['task']` straight into a sub-agent's `prompt()`, so the whole delegation chain is silent.
-- `StructuredResponseArrayAccessKnownLimitation.phpt`: `$response['field']` on the structured responses.
-
-Both assert the current (wrong) behavior, so an upstream fix turns them red. Both follow the negative-assertion rule under [Testing-time pitfall](#testing-time-pitfall-psalms-per-sink-node-taint-de-duplication): per-file local sinks plus an explicit `offsetGet()` control that does report. Reading one element back out of an array-typed source (`$payload['body']` after `toArray()` or `$structured`) keeps the edge: `StructuredArrayElementRead.phpt`.
+Reading one element back out of an array-typed source (`$payload['body']` after `toArray()` or `$structured`) keeps the edge too: `StructuredArrayElementRead.phpt`.
 
 The handler self-disables when `Codebase::$taint_flow_graph === null`, so it costs nothing on non-taint runs.
 
