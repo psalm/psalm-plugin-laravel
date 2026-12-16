@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797430780285,
+  "lastUpdate": 1797436978791,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20645,6 +20645,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 1196,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9ef45bf3328354197ca9d2fd2945ee9abf0c2288",
+          "message": "chore: adapt to Psalm 7.42 (#2432)\n\nPsalm 7.36-7.42 changed messages, issues and inference the plugin and\nits tests relied on; require 7.42.0 so the expectations hold on the floor.\n\n- Resolve Psalm 7.40 type variables in CustomCollectionHandler; let Psalm\n  infer eager-load closure params from the params answer (#17293).\n- Drop Blade workarounds Psalm 7.37/7.38 made obsolete, and the new\n  RedundantCondition on the compiled stack restore.\n- Redis Connection stub uses @psalm-method over Laravel 13.47's @method.\n- Ignore the laravel/ai advisories that block the 1.0.0 floor in CI.\n- Act on closed todo-by tags: laravel/ai array-access reads are taint\n  sources since vimeo/psalm#11912; limitation 1 now tracks #17415.\n- Workarounds link vimeo/psalm#17412, #17413 and #17414.\n\nCo-authored-by: RM <ronan_morin@hotmail.com>",
+          "timestamp": "2026-12-16T16:58:28+01:00",
+          "tree_id": "ffafc30874bb86a7bddb690fd7e5014dc4f7421e",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/9ef45bf3328354197ca9d2fd2945ee9abf0c2288"
+        },
+        "date": 1797436977121,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 42.1,
+            "range": "± 0.17",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 995,
             "unit": "MB"
           }
         ]
