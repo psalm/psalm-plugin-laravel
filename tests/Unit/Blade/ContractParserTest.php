@@ -11,6 +11,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Blade\ContractParser;
+use Psalm\LaravelPlugin\Blade\ParsedTemplate;
 use Psalm\LaravelPlugin\Blade\ViewDataContract;
 
 #[CoversClass(ContractParser::class)]
@@ -28,7 +29,7 @@ final class ContractParserTest extends TestCase
 
     private function dataContract(string $source): ViewDataContract
     {
-        return $this->parser->parseDataContract($source, $this->compiler->compileString($source));
+        return $this->parser->parseDataContract($source, ParsedTemplate::parse($this->compiler->compileString($source)));
     }
 
     #[Test]
@@ -318,7 +319,7 @@ final class ContractParserTest extends TestCase
     #[Test]
     public function a_parse_failure_makes_the_read_set_unknown(): void
     {
-        $contract = $this->parser->parseDataContract("{{ \$name }}\n", '<?php $oops = ; ?>');
+        $contract = $this->parser->parseDataContract("{{ \$name }}\n", ParsedTemplate::parse('<?php $oops = ; ?>'));
 
         $this->assertTrue($contract->readsUnknown);
         $this->assertSame([], $contract->readVariables);
@@ -341,7 +342,7 @@ final class ContractParserTest extends TestCase
         // something a call site passes.
         $contract = (new ContractParser())->parseDataContract(
             '',
-            '<?php foreach ($rows as [$id, $name]): echo e($id) . e($name); endforeach;',
+            ParsedTemplate::parse('<?php foreach ($rows as [$id, $name]): echo e($id) . e($name); endforeach;'),
         );
 
         $this->assertSame(['id', 'name'], $contract->localVariables);
@@ -356,7 +357,7 @@ final class ContractParserTest extends TestCase
     {
         $contract = (new ContractParser())->parseDataContract(
             '',
-            "<?php (\$heading = 'Hello'); echo e(\$heading);",
+            ParsedTemplate::parse("<?php (\$heading = 'Hello'); echo e(\$heading);"),
         );
 
         $this->assertContains('heading', $contract->readVariables);
@@ -368,7 +369,7 @@ final class ContractParserTest extends TestCase
     {
         $contract = (new ContractParser())->parseDataContract(
             '',
-            '<?php echo e(array_map(function ($item) use ($sep) { return $item . $sep; }, $items));',
+            ParsedTemplate::parse('<?php echo e(array_map(function ($item) use ($sep) { return $item . $sep; }, $items));'),
         );
 
         $this->assertSame(['item'], $contract->localVariables);
@@ -514,7 +515,7 @@ final class ContractParserTest extends TestCase
     {
         $source = "<?php /** @var int \$n */ ?>\n@foreach (\$rows as \$row)\n<?php /** @var Row \$row */ ?>\n@endforeach\n<?php /** @var string \$title */ ?>\n";
 
-        $contract = $this->parser->parseDeclarations($source, $this->compiler->compileString($source));
+        $contract = $this->parser->parseDeclarations($source, ParsedTemplate::parse($this->compiler->compileString($source)));
 
         $this->assertSame(['n', 'title'], \array_keys($contract->vars), 'the loop alias is a local, not view data');
     }
