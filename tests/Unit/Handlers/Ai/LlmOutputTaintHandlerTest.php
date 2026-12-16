@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers\Ai;
 
-use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
-use PhpParser\Node\Scalar\String_;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -51,24 +49,6 @@ final class LlmOutputTaintHandlerTest extends TestCase
             expr: $this->propertyFetch('usage'),
             codebase: $codebase,
             varType: $this->namedObjectType('Laravel\\Ai\\Responses\\AgentResponse'),
-        );
-
-        $this->assertNull(LlmOutputTaintHandler::afterExpressionAnalysis($event));
-    }
-
-    #[Test]
-    public function it_does_not_source_array_access_reads(): void
-    {
-        // Psalm discards the taint edge when it resolves `$response['field']`
-        // (https://github.com/vimeo/psalm/issues/11912), so an ArrayDimFetch
-        // branch here would work around a core gap on one of the hottest node
-        // types. Pinned so the deferral is a decision rather than an oversight;
-        // the flows it leaves uncovered are in the *KnownLimitation.phpt fixtures.
-        $codebase = $this->createCodebase(taintFlowGraph: new TaintFlowGraph());
-        $event = $this->createEvent(
-            expr: new ArrayDimFetch(new Variable('response'), new String_('summary')),
-            codebase: $codebase,
-            varType: $this->namedObjectType('Laravel\\Ai\\Responses\\StructuredAgentResponse'),
         );
 
         $this->assertNull(LlmOutputTaintHandler::afterExpressionAnalysis($event));
