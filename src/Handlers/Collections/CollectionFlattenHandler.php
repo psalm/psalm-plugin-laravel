@@ -9,6 +9,7 @@ use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
 use PhpParser\Node\Scalar\Int_;
 use Psalm\Codebase;
+use Psalm\Internal\TypeVisitor\TypeVariableResolver;
 use Psalm\LaravelPlugin\Internal\Arg;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\LaravelPlugin\Internal\LateStatic;
@@ -69,11 +70,15 @@ final class CollectionFlattenHandler implements MethodReturnTypeProviderInterfac
             return null;
         }
 
-        $tValue = $templateTypeParameters[1];
-        $innerValue = self::extractInnerValue($tValue, $event->getSource()->getCodebase());
+        $codebase = $event->getSource()->getCodebase();
+        // collect() leaves TValue (and an inner collection's) open as a Psalm type variable; read the types that reached it.
+        $tValue = TypeVariableResolver::resolveTopLevel($templateTypeParameters[1], $codebase);
+        $innerValue = self::extractInnerValue($tValue, $codebase);
         if (!$innerValue instanceof \Psalm\Type\Union) {
             return null;
         }
+
+        $innerValue = TypeVariableResolver::resolveTopLevel($innerValue, $codebase);
 
         $className = $event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName();
 

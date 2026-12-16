@@ -409,6 +409,12 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 
 **Boundaries:** `first`, `each`, `every`, `contains`, `partition`, `sortBy`, `keyBy`, `groupBy` do not qualify (early exit, or the result is not a kept subset). The receiver variable is not narrowed, and `Enumerable`-typed receivers and higher-order proxies are not covered.
 
+### Narrowing handlers read what reached a type variable
+
+**Decision:** `collect()` (since Psalm 7.40, vimeo/psalm#17180) and `new Collection()` leave the invariant `TValue` open as a Psalm type variable (`` `_0 ``), so a handler that inspects TValue atomics sees one `TTypeVariable` and declines. `CollectionFilterHandler` and `CollectionFlattenHandler` resolve the inspected TValue with Psalm's `TypeVariableResolver::resolveTopLevel()`, which also counts items added later (`push()`) and follows nested variables, the same way Psalm resolves a `foreach` item. TKey and every other forwarded argument stay the event's own Union, so `GenericReceiver` keeps its identity check (#2380).
+
+**Why not in Psalm:** the variable has to stay open so later uses can widen it; resolving the event's template arguments for every provider would pin them. `Collection::make()` and `LazyCollection::make()` return `static<…>` and are pinned already.
+
 ### `toArray()` keeps Laravel's return type (probed dead end, Psalm 7.2.1)
 
 **Rejected:** a conditional `toArray()` return that maps `Arrayable` items to `array<array-key, mixed>`.
