@@ -70,7 +70,7 @@ final class ContractParser
      *
      * The compiled output is only read here, never fed back into it.
      */
-    public function parseDataContract(string $source, string $compiled): ViewDataContract
+    public function parseDataContract(string $source, ParsedTemplate $compiled): ViewDataContract
     {
         [$vars, $propsUnknown] = $this->parseSource($source);
         [$reads, $readsUnknown, $localVariables] = $this->parseReads($compiled);
@@ -90,11 +90,11 @@ final class ContractParser
      * from a type hint on a local needs the compiled body, which is only walked when the source
      * mentions a `@var` at all.
      */
-    public function parseDeclarations(string $source, ?string $compiled = null): ViewDataContract
+    public function parseDeclarations(string $source, ?ParsedTemplate $compiled = null): ViewDataContract
     {
         [$vars, $propsUnknown] = $this->parseSource($source);
 
-        if ($compiled !== null && \str_contains($source, '@var')) {
+        if ($compiled instanceof ParsedTemplate && \str_contains($source, '@var')) {
             $vars += self::rawContractVars($source, $this->parseReads($compiled)[2]);
         }
 
@@ -671,7 +671,7 @@ final class ContractParser
      * @return array{0: list<string>, 1: bool, 2: list<string>} names read, whether the set is only a
      *         lower bound, and the names the template binds for itself
      */
-    private function parseReads(string $compiled): array
+    private function parseReads(ParsedTemplate $compiled): array
     {
         [$names, $locals, $unknown] = $this->walkReads($compiled);
 
@@ -711,13 +711,11 @@ final class ContractParser
      * @return array{0: array<string, true>, 1: array<string, true>, 2: bool} names read, the names
      *         the body binds for itself, and whether it hides which names it reads
      */
-    private function walkReads(string $compiled): array
+    private function walkReads(ParsedTemplate $compiled): array
     {
-        $parser = $this->parser();
+        $ast = $compiled->strict();
 
-        try {
-            $ast = $parser->parse($compiled) ?? [];
-        } catch (\Throwable) {
+        if ($ast === null) {
             // Unparseable, not empty: an empty read set reads as "the template reads nothing", which
             // would turn every key a call site passes into a false positive.
             return [[], [], true];
@@ -732,12 +730,21 @@ final class ContractParser
 
             public bool $unknown = false;
 
+            /**
+             * Object ids of the variables an assignment writes, which are not reads. Kept here, not
+             * as a node attribute: the statements are shared with the other readers of the template.
+             *
+             * @var array<int, true>
+             */
+            private array $assignTargets = [];
+
+            /** @psalm-external-mutation-free */
             #[\Override]
             public function enterNode(Node $node): null
             {
                 if ($node instanceof Node\Expr\Assign || $node instanceof Node\Expr\AssignRef) {
                     if ($node->var instanceof Node\Expr\Variable) {
-                        $node->var->setAttribute('contractSkip', true);
+                        $this->assignTargets[\spl_object_id($node->var)] = true;
                     }
 
                     $this->bindLocals($node->var);
@@ -770,7 +777,7 @@ final class ContractParser
                         // `$$name`: what Blade's own `@props` / `@aware` output compiles to, and the
                         // one shape that reads (or injects) a name no static walk can enumerate.
                         $this->unknown = true;
-                    } elseif ($node->getAttribute('contractSkip') !== true) {
+                    } elseif (!isset($this->assignTargets[\spl_object_id($node)])) {
                         $this->names[$node->name] = true;
                     }
                 }

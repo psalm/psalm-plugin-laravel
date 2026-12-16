@@ -11,6 +11,9 @@ use Illuminate\View\Compilers\BladeCompiler;
  * line map back to the original template and `{{-- @psalm-suppress --}}`
  * comments carried across. Contract extraction (what `$contractVars` should
  * be for a given template) is the caller's responsibility.
+ *
+ * Two steps, so the caller parses Blade's output once and hands the same statements to every
+ * reader: {@see self::compileBlade()}, then {@see ParsedTemplate::parse()}, then {@see self::shadow()}.
  */
 final class ShadowCompiler
 {
@@ -27,11 +30,8 @@ final class ShadowCompiler
         $this->suppressionInjector = new SuppressionInjector();
     }
 
-    /**
-     * @param array<string, string> $propTypes variable name (without $) => the type a `@props` literal
-     *                                         default gives the body, see {@see ContractVar::$defaultType}
-     */
-    public function compile(string $templatePath, string $source, array $propTypes = []): ShadowResult|CompileFailureReason
+    /** Blade's own output for $source, with the line markers {@see self::shadow()} maps lines by. */
+    public function compileBlade(string $templatePath, string $source): string|CompileFailureReason
     {
         // The prefix is absent from author text, including real PHP comments.
         $markerPrefix = MarkerComment::prefixFor($source);
@@ -48,7 +48,7 @@ final class ShadowCompiler
         $this->compiler->setPath($templatePath);
 
         try {
-            $compiled = $this->compiler->compileString($marked);
+            return $this->compiler->compileString($marked);
         } catch (\Throwable $throwable) {
             $advice = $throwable instanceof \TypeError ? $this->typedArgumentAdvice($throwable) : null;
 
@@ -58,9 +58,18 @@ final class ShadowCompiler
         } finally {
             \restore_error_handler();
         }
+    }
 
+    /**
+     * @param ParsedTemplate        $compiled  {@see self::compileBlade()}'s output for the same $source
+     * @param array<string, string> $propTypes variable name (without $) => the type a `@props` literal
+     *                                         default gives the body, see {@see ContractVar::$defaultType}
+     */
+    public function shadow(string $source, ParsedTemplate $compiled, array $propTypes = []): ShadowResult
+    {
+        $markerPrefix = MarkerComment::prefixFor($source);
         $prelude = $this->preludeBuilder->build($compiled, $source, $propTypes);
-        $content = $prelude . $compiled;
+        $content = $prelude . $compiled->php;
 
         $preludeLines = \substr_count($prelude, "\n");
         $lineMap = LineMapBuilder::build($content, $preludeLines, $markerPrefix);
