@@ -1,3 +1,5 @@
+--CONFLICTS--
+collection-CollectionEmptinessAssertionsKnownLimitation
 --FILE--
 <?php declare(strict_types=1);
 
@@ -24,8 +26,12 @@ final class EmptinessLimitBadge
  *    turn into `mixed`; a plain generic class reproduces it. first() therefore stays nullable after the guard.
  * 3. The narrowing survives calls that mutate the collection through another reference: Psalm keeps memoized
  *    method-call results across function calls (rememberPropertyAssignmentsAfterCall). The old
- *    `isEmpty()` -> `null` assertion had the same gap.
+ *    `isEmpty()` -> `null` assertion had the same gap. Since Psalm 7.40 (vimeo/psalm#17291) the call forgets them
+ *    when Psalm knows `pop()` writes `$this->items`, which it reads from the method body only when the vendor
+ *    `Collection` file is deep-scanned, as it is once any analyzed class extends `Collection`. The `--CONFLICTS--`
+ *    key keeps this fixture out of the shared run, whose other fixtures declare such subclasses.
  *
+ * @todo-by https://github.com/vimeo/psalm/issues/17414 drop the --CONFLICTS-- key and assert the result Psalm then gives in the shared run for limitation 3
  * @todo-by https://github.com/vimeo/psalm/issues/14679 assert `Model|null|string` for limitation 1 once fixed
  */
 final class CollectionEmptinessAssertionsKnownLimitation

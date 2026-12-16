@@ -67,14 +67,8 @@ final class ShadowManifest
         $this->activeGenerations = [];
         $path = $this->manifestPath();
 
-        if (!\is_file($path)) {
-            $this->entries = [];
-
-            return;
-        }
-
         try {
-            $this->entries = $this->normalizeEntries(@include $path);
+            $this->entries = $this->normalizeEntries(\is_file($path) ? @include $path : null);
         } catch (\Throwable) {
             $this->entries = [];
         }

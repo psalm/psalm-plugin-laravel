@@ -98,8 +98,9 @@ final class PreludeBuilder
         }
 
         // `@session`/`@context` push an outer `$value` onto these stacks and pop it back in `@end…`
-        // (CompilesSessions, CompilesContexts). Undeclared they report PossiblyUndefinedGlobalVariable;
-        // `mixed`, the `array_pop()` and `!empty()` report Mixed*/RiskyTruthyFalsyComparison (#1722).
+        // (CompilesSessions, CompilesContexts). Undeclared, Psalm types them from the pushes alone
+        // (`list{mixed}`), and the restore's guards contradict that on every block; `mixed`, the
+        // `array_pop()` and `!empty()` report Mixed*/RiskyTruthyFalsyComparison (#1722).
         // Keyed on the compiled push, not the name. Accepted residual: an author's own same-named
         // variable in a template that also uses `@session` is typed `list<mixed>` too.
         foreach (['__sessionPrevious', '__contextPrevious'] as $stack) {

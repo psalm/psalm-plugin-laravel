@@ -32,7 +32,6 @@ use Psalm\Issue\RedundantConditionGivenDocblockType;
 use Psalm\Issue\TooManyArguments;
 use Psalm\Issue\TypeDoesNotContainNull;
 use Psalm\Issue\TypeDoesNotContainType;
-use Psalm\Issue\UndefinedThisPropertyAssignment;
 use Psalm\Issue\UndefinedThisPropertyFetch;
 use Psalm\Issue\UnevaluatedCode;
 use Psalm\Issue\UnusedVariable;
@@ -394,23 +393,17 @@ final class ShadowIssueRelocator
                 return false;
             }
 
-            if (self::isGeneratedValueSave($issue, $target, \strlen('if ('))) {
+            if (self::isGeneratedValueSave($issue, $target)) {
+                return false;
+            }
+
+            if (self::isGeneratedStackRestore($issue, $target)) {
                 return false;
             }
 
             if (self::isGeneratedAttributesCheck($issue, $target)) {
                 return false;
             }
-        }
-
-        // `@endsession`/`@endcontext` compile to `unset($__sessionPrevious)` when the stack empties, so the
-        // next block's compiled push sees a possibly-undefined stack (vimeo/psalm#13126). PHP creates the
-        // array on append: compiler bookkeeping, never an author bug.
-        if (
-            ($issue instanceof PossiblyUndefinedGlobalVariable || $issue instanceof PossiblyUndefinedVariable)
-            && self::isGeneratedValueSave($issue, $target, \strlen('if (isset($value)) { '))
-        ) {
-            return false;
         }
 
         if ($issue instanceof TooManyArguments && self::isGeneratedArityMismatch($issue, $target)) {
@@ -461,18 +454,6 @@ final class ShadowIssueRelocator
             // receiver, none of which suppressed it — and maps normally once #1544 gives
             // `@php`/raw-PHP body lines their own markers, so an unmapped instance of this class is
             // always the synthesized duplicate, never a genuine `$this` fetch (#1545).
-            //
-            // `UndefinedThisPropertyAssignment` (the `__set` sibling) is DELIBERATELY not included
-            // here, despite coming from the identical kind of positionless synthesized node
-            // (`InstancePropertyAssignmentAnalyzer::analyzeSetCall()`): its twin,
-            // `UndefinedMagicPropertyAssignment`, requires a resolved `$var_id` and
-            // `InstancePropertyAssignmentAnalyzer` returns BEFORE emitting it when the receiver has
-            // none (a function/static-call result, an array offset — `Magic::make()->missing = 1`,
-            // `$objects[0]->missing = 1`). For those receivers the synthesized issue is the ONLY
-            // diagnostic, and this relocator sees one issue at a time with no way to know whether a
-            // twin fired for the same access, so the only sound choice is to never drop it: the
-            // pre-#1545 duplicate on line 1 with the `(unmapped)` suffix is the accepted trade-off
-            // (#1545 review; the corpus this issue was filed against was 100% the fetch shape).
             if ($issue instanceof UndefinedThisPropertyFetch) {
                 return false;
             }
@@ -480,9 +461,12 @@ final class ShadowIssueRelocator
             // Line -1 is Psalm's positionless sentinel (a location built from a synthesized,
             // attribute-less node, e.g. the `UnhandledMatchError` branch of a desugared `match`).
             // IssueBuffer::isSuppressed() drops such an issue on plain PHP, so decline and let Psalm
-            // do the same instead of parking it on line 1 (#1801). The assignment shape above keeps
-            // the #1545 trade-off.
-            if ($issue->code_location->getLineNumber() === -1 && !$issue instanceof UndefinedThisPropertyAssignment) {
+            // do the same instead of parking it on line 1 (#1801). This also covers the `__set`
+            // sibling of the fetch above: `analyzeSetCall()`'s positionless
+            // `UndefinedThisPropertyAssignment` has its `UndefinedMagicPropertyAssignment` twin at
+            // the real node for every receiver (vimeo/psalm#16510), and where that twin is skipped
+            // (a property `isset()`/`property_exists()` found) plain PHP reports nothing either.
+            if ($issue->code_location->getLineNumber() === -1) {
                 return null;
             }
 
@@ -828,21 +812,20 @@ final class ShadowIssueRelocator
     }
 
     /**
-     * Whether an issue sits inside the save `@session`/`@context` compile
-     * (`if (isset($value)) { $__sessionPrevious[] = $value; }`, CompilesSessions/CompilesContexts):
-     * on its `isset($value)`, which Psalm judges against whatever `$value` the author has in scope
-     * (#1724), or on its stack variable, which a preceding `@endsession`'s `unset()` leaves possibly
-     * undefined. `$selectedAt` is where the selection starts inside the statement. The statement
+     * Whether an issue sits on the `isset($value)` of the save `@session`/`@context` compile
+     * (`if (isset($value)) { $__sessionPrevious[] = $value; }`, CompilesSessions/CompilesContexts),
+     * which Psalm judges against whatever `$value` the author has in scope (#1724). The statement
      * must be absent from the template, so an author who writes it keeps the finding; in that
      * template every compiled save keeps it too.
      *
      * @psalm-mutation-free
      */
-    private static function isGeneratedValueSave(CodeIssue $issue, ShadowTarget $target, int $selectedAt): bool
+    private static function isGeneratedValueSave(CodeIssue $issue, ShadowTarget $target): bool
     {
         $selection = ShadowSelection::of($issue->code_location);
+        $selectedAt = \strlen('if (');
 
-        // The statement must open exactly where the selection starts, less `$selectedAt`.
+        // The statement must open exactly where the selection starts, less `if (`.
         if (
             !$selection instanceof ShadowSelection
             || $selection->start < $selectedAt
@@ -852,6 +835,38 @@ final class ShadowIssueRelocator
         }
 
         return !TemplateSnippetMatcher::occursIn($save[0], $target->templateSource, $target->markerPrefix());
+    }
+
+    /**
+     * Whether an issue sits in the condition of a restore `@endsession`/`@endcontext` compiles
+     * (`if (isset($__sessionPrevious) && !empty($__sessionPrevious)) {`, and its `empty()` twin).
+     * Psalm judges the `!empty()`/`empty()` operand against the pushes it can prove, so a save of an
+     * always-set `$value` makes it `Operand of type true is always truthy`, a message that names no
+     * variable for {@see isAmbientGuardName()} to match. Same template gate as
+     * {@see isGeneratedValueSave()}.
+     *
+     * @psalm-mutation-free
+     */
+    private static function isGeneratedStackRestore(CodeIssue $issue, ShadowTarget $target): bool
+    {
+        $selection = ShadowSelection::of($issue->code_location);
+
+        if (
+            !$selection instanceof ShadowSelection
+            || \preg_match_all('/if \((isset\(\$(__(?:session|context)Previous)\) && !?empty\(\$\2\))\) \{/', $selection->snippet, $restores, \PREG_OFFSET_CAPTURE | \PREG_SET_ORDER) < 1
+        ) {
+            return false;
+        }
+
+        foreach ($restores as $restore) {
+            [$condition, $conditionStart] = $restore[1];
+
+            if ($selection->start >= $conditionStart && $selection->end <= $conditionStart + \strlen($condition)) {
+                return !TemplateSnippetMatcher::occursIn($restore[0][0], $target->templateSource, $target->markerPrefix());
+            }
+        }
+
+        return false;
     }
 
     /**
