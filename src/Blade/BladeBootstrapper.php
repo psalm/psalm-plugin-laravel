@@ -342,9 +342,7 @@ final class BladeBootstrapper
             ShadowRegistry::registerMarkerPrefix($template, MarkerComment::prefixFor($source));
 
             if ($trustedEnvironment && $manifest->isFresh($template, $source, $requiredSlots)) {
-                $shadowPath = $manifest->shadowPathFor($template, $source);
-                $shadows[$template] = $shadowPath;
-                $this->registerContract($template, $roots, $manifest->contractFor($shadowPath), $manifest->dataIncludesFor($shadowPath));
+                $shadows[$template] = $this->reuseShadow($manifest, $template, $source, $roots);
 
                 continue;
             }
@@ -376,6 +374,17 @@ final class BladeBootstrapper
                 continue;
             }
 
+            $compiledHash = ShadowManifest::compiledHash($compiled);
+
+            // Compiler inputs the fingerprint cannot cover (Livewire's precompilers) leave Blade's own
+            // output as the freshness proof: everything below derives from it and the source alone.
+            // An output that differs on every compile (`@once` mints a UUID) misses and is rebuilt.
+            if (!$trustedEnvironment && $manifest->isFresh($template, $source, $requiredSlots, $compiledHash)) {
+                $shadows[$template] = $this->reuseShadow($manifest, $template, $source, $roots);
+
+                continue;
+            }
+
             // Parsed once for the prelude, the contract and the includes: parsing is most of what a
             // template costs. The shadow adds only docblocks and comments, no statement they read.
             $parsed = ParsedTemplate::parse($compiled);
@@ -397,7 +406,7 @@ final class BladeBootstrapper
             }
 
             try {
-                $shadowPath = $manifest->store($template, $source, $shadow, $contract, $dataIncludes);
+                $shadowPath = $manifest->store($template, $source, $compiledHash, $shadow, $contract, $dataIncludes);
                 $shadows[$template] = $shadowPath;
                 $this->registerContract($template, $roots, $contract, $dataIncludes);
 
@@ -408,6 +417,19 @@ final class BladeBootstrapper
         }
 
         return $shadows;
+    }
+
+    /**
+     * Registers a shadow the manifest holds as fresh, with the contract and includes it recorded.
+     *
+     * @param list<array{0: string, 1: string|null}> $roots
+     */
+    private function reuseShadow(ShadowManifest $manifest, string $template, string $source, array $roots): string
+    {
+        $shadowPath = $manifest->shadowPathFor($template, $source);
+        $this->registerContract($template, $roots, $manifest->contractFor($shadowPath), $manifest->dataIncludesFor($shadowPath));
+
+        return $shadowPath;
     }
 
     /**
@@ -912,8 +934,9 @@ final class BladeBootstrapper
     }
 
     /**
-     * Debug only: the cost is about a second of recompiling per run and results are unaffected, and on
-     * most apps every input is a vendor package's (Livewire) that the user cannot change anyway.
+     * Debug only: the cost is Blade recompiling every template each run (a shadow is reused only when
+     * Blade's output is unchanged) and results are unaffected, and on most apps every input is a
+     * vendor package's (Livewire) that the user cannot change anyway.
      *
      * @param list<array{input: string, file: ?string}> $inputs
      */
@@ -921,11 +944,12 @@ final class BladeBootstrapper
     {
         $vendorDir = $this->vendorDirectory();
         $count = \count($inputs);
-        $message = 'Laravel plugin: Blade shadow cache skipped for this run ('
+        $message = 'Laravel plugin: Blade shadow cache checks compiled output for this run ('
             . ($count === 0
                 ? 'the compiler environment cannot be fingerprinted'
                 : ($count === 1 ? '1 compiler input cannot' : "{$count} compiler inputs cannot") . ' be fingerprinted')
-            . '): every template is recompiled. Slower only; analysis results are unaffected.';
+            . '): Blade recompiles every template, and a shadow is reused only when its compiled output is unchanged. '
+            . 'Slower only; analysis results are unaffected.';
 
         foreach ($inputs as ['input' => $input, 'file' => $file]) {
             $message .= "\n  - {$input}" . ($file === null ? '' : ' in ' . self::displayPath($file, $vendorDir === null ? null : \dirname($vendorDir)));

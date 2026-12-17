@@ -826,49 +826,61 @@ final class BladeBootstrapperTest extends TestCase
     }
 
     /**
-     * #1517 M3: positive-side coverage for the `$trustedEnvironment && $manifest->isFresh(...)`
-     * gate (`BladeBootstrapper::compileAll()`). An internal-function directive handler
-     * (`getFileName()` returns `false`) makes `CompilerEnvironment::describe()` report
-     * `trustworthy = false`, which must (a) stay out of the warnings (debug only, #1930), and
-     * (b) force a recompile even on a SECOND run against an unchanged template and an unchanged
-     * (still-untrustworthy) environment — the existing coverage only pins the negative side
-     * (`assertSame([], $this->progress->warnings)` elsewhere in this suite).
+     * #1517 M3: an internal-function directive handler (`getFileName()` returns `false`) makes
+     * `CompilerEnvironment::describe()` report `trustworthy = false`, which must stay out of the
+     * warnings (debug only, #1930). Freshness is then proven on Blade's output: a template that
+     * compiles to the same bytes reuses its shadow on the next run.
      */
     #[Test]
-    public function an_untrustworthy_environment_recompiles_every_run_without_a_warning(): void
+    public function an_untrustworthy_environment_reuses_a_shadow_whose_compiled_output_is_unchanged(): void
     {
-        $registerUntrustedDirective = static function (Container $app): void {
-            /** @var BladeCompiler $compiler */
-            $compiler = $app->make('blade.compiler');
-            $compiler->directive('shout', 'strtoupper');
-        };
+        $this->writeTemplate('profile.blade.php', "<p>{{ \$name }}</p>\n@shout('hi')\n");
 
-        $this->writeTemplate('profile.blade.php', "<p>{{ \$name }}</p>\n");
-
-        $firstApp = $this->app();
-        $registerUntrustedDirective($firstApp);
-        $first = new RecordingShadowRegistrar();
-        $this->bootstrapper($firstApp, $first)->boot();
+        $first = $this->bootUntrusted();
 
         $this->assertSame([], $this->progress->warnings, $this->progress->warningText());
         $debug = \implode('', $this->progress->debugMessages);
-        $this->assertStringContainsString('1 compiler input cannot be fingerprinted', $debug);
+        $this->assertStringContainsString('2 compiler inputs cannot be fingerprinted', $debug);
         $this->assertStringContainsString("directive 'shout' (internal function", $debug);
 
-        // A marker only a recompile would overwrite.
-        $shadow = $first->analyzedShadows[0];
-        \file_put_contents($shadow, "<?php // stale\n");
+        // A rebuild renames a fresh temp file over the shadow, which gives it another inode.
+        $inode = \fileinode($first->analyzedShadows[0]);
 
-        $secondApp = $this->app();
-        $registerUntrustedDirective($secondApp);
-        $second = new RecordingShadowRegistrar();
-        $this->bootstrapper($secondApp, $second)->boot();
+        $second = $this->bootUntrusted();
 
-        $this->assertNotSame(
-            "<?php // stale\n",
-            (string) \file_get_contents($second->analyzedShadows[0]),
-            'an untrustworthy environment must force a recompile even though nothing else changed',
-        );
+        $this->assertSame($first->analyzedShadows, $second->analyzedShadows);
+        \clearstatcache();
+        $this->assertSame($inode, \fileinode($second->analyzedShadows[0]), 'the same compiled output must reuse the shadow instead of rebuilding it');
+    }
+
+    /** Output that differs on every compile (`@once` mints a UUID) can never prove a shadow fresh. */
+    #[Test]
+    public function an_untrustworthy_environment_rebuilds_a_shadow_whose_compiled_output_changed(): void
+    {
+        $this->writeTemplate('profile.blade.php', "<p>{{ \$name }}</p>\n@stamp('x')\n");
+
+        $first = $this->bootUntrusted();
+        $inode = \fileinode($first->analyzedShadows[0]);
+
+        $second = $this->bootUntrusted();
+
+        \clearstatcache();
+        $this->assertNotSame($inode, \fileinode($second->analyzedShadows[0]), 'a changed compiled output must rebuild the shadow');
+    }
+
+    /** One run under directives the fingerprint cannot cover: `@shout` compiles stably, `@stamp` never does. */
+    private function bootUntrusted(): RecordingShadowRegistrar
+    {
+        $app = $this->app();
+        /** @var BladeCompiler $compiler */
+        $compiler = $app->make('blade.compiler');
+        $compiler->directive('shout', 'strtoupper');
+        $compiler->directive('stamp', 'uniqid');
+
+        $registrar = new RecordingShadowRegistrar();
+        $this->bootstrapper($app, $registrar)->boot();
+
+        return $registrar;
     }
 
     /** The caller throws instead (Plugin::initBladeAnalysis()), so warning here would report the disable twice. */
