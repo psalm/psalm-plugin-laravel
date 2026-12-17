@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797467959692,
+  "lastUpdate": 1797504938675,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20745,6 +20745,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 35.47,
             "range": "± 1.05",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 994,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "62b86b7ea398f084f8471b17e7e09b30f7148041",
+          "message": "chore: adapt to Psalm 7.43 (#2440)\n\nPsalm 7.43 changed an inference and an issue type the plugin and its\ntests relied on; require 7.43.0 so the expectations hold on the floor.\n\n- ShadowManifest: narrow ini_get()'s false before concatenating it into\n  the fingerprint (PossiblyFalseOperand).\n- CollectionEmptinessAssertionsKnownLimitation: limitation 1 is fixed by\n  vimeo/psalm#17415, so first() after an isEmpty() early return on a\n  receiver union keeps `null`; assert Model|null|string and drop the tag.\n- StarProjectionCollectionTest: keyBy()/groupBy() with a mixed-returning\n  closure on Collection<int, *> now report MixedArgumentTypeCoercion\n  instead of InvalidArgument \"expects never\".",
+          "timestamp": "2026-12-17T11:51:55+01:00",
+          "tree_id": "79e4db7e648ee033954e7707e0b3c3a0f5c6572e",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/62b86b7ea398f084f8471b17e7e09b30f7148041"
+        },
+        "date": 1797504936758,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.28,
+            "range": "± 0.79",
             "unit": "s"
           },
           {
