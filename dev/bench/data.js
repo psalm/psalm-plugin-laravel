@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797541794142,
+  "lastUpdate": 1797544960557,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20820,6 +20820,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 995,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "23a2aad153746dabe089f17cf6d98c63cc80a761",
+          "message": "fix(redis): stop sealing Redis Connection methods (#2437)\n\n- The @psalm-method tags added for pipeline() and transaction() sealed the stubbed class, so every Redis command the stub does not list (ping on Laravel < 13.47, module and Predis-only commands) reported UndefinedMagicMethod instead of reaching __call.\n- Add @psalm-no-seal-methods and a type test for an unlisted command.",
+          "timestamp": "2026-12-17T22:58:59+01:00",
+          "tree_id": "6c4713f18fb0da298b17da6928b8bd8a4e9af969",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/23a2aad153746dabe089f17cf6d98c63cc80a761"
+        },
+        "date": 1797544958604,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.21,
+            "range": "± 0.06",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 994,
             "unit": "MB"
           }
         ]
