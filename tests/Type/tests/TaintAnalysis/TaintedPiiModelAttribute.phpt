@@ -96,7 +96,7 @@ function childInherits(PiiAdmin $admin): void {
     error_log($admin->email);
 }
 
-/** Psalm answers the second read from the scope, a path that does not dispatch `AddTaintsInterface`. */
+/** Psalm answers the second read from the scope: the source must be added to that read too. */
 function scopedSecondRead(PiiUser $user): void {
     if ($user->email !== '') {
         $message = 'Login of ' . $user->email;
@@ -139,9 +139,15 @@ function provenAggregateRead(): void {
     error_log((string) Shop::withCount('workOrders')->firstOrFail()->work_orders_count);
 }
 
-/** An assignment gives what the marked attribute now holds. */
-function assignmentValue(PiiUser $user): void {
-    error_log($user->email = 'jane@example.com');
+/** @psalm-taint-source pii $email */
+class MarkedDeclaredEmail extends Model
+{
+    public string $email = '';
+}
+
+/** Control for `SafeModelAttributeWriteKeepsChildOptOut.phpt`: a read on the marked parent reports. */
+function ordinaryDeclaredRead(MarkedDeclaredEmail $user): void {
+    error_log($user->email);
 }
 
 function literalPropertyNames(PiiUser $user): void {

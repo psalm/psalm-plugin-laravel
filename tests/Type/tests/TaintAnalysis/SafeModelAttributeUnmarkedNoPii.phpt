@@ -119,6 +119,7 @@ function notAModel(NotAModel $object): void {
 function write(MarkedUser $user, string $address): void {
     $user->email = $address;
     error_log($address);
+    error_log($user->email = 'jane@example.com');
 }
 
 /** Showing personal data to its owner is not a leak: only `pii` / `log` sinks report it. */

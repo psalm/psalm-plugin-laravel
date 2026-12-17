@@ -10,10 +10,10 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Class_;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
-use Psalm\Plugin\EventHandler\AddTaintsInterface;
 use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
-use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
+use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
+use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TTemplateParam;
@@ -27,17 +27,21 @@ use Psalm\Type\Union;
  *
  * - Scan: the class docblock is parsed once into the class storage (`custom_metadata`), which Psalm
  *   caches, restores and ships from scan workers with every other docblock fact.
- * - Analysis: on a property read of a model (`AddTaintsInterface`, which Psalm dispatches for every
- *   read, scoped ones included), the nearest class in the receiver's hierarchy that names the
- *   attribute decides, so a child inherits its parent's marks and a sole `none` opts it out.
+ * - Analysis: after a property read on a model, the nearest class in the receiver's hierarchy that
+ *   names the attribute decides, so a child inherits its parent's marks and a sole `none` opts it out.
  *
  * Holds no static state, so it needs no `reset()`.
  *
  * Not sources (pinned by `TaintedPiiModelAttributeKnownLimitation.phpt`): `getAttribute('email')`,
  * `$user['email']`, the whole model (`toArray()`, `toJson()`, `(string) $user`) and values read
  * without the model (`pluck('email')`, query builder rows).
+ *
+ * The source is added to the read itself, not through `AddTaintsInterface`: Psalm also dispatches that
+ * hook for an assignment target, an argument and a return. For a declared property it puts the
+ * target's mask on the shared property node, so a write through a marked parent would taint the later
+ * read of a child that opts out with `none`, and the trace would not name the attribute.
  */
-final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInterface, AddTaintsInterface
+final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInterface, AfterExpressionAnalysisInterface
 {
     private const METADATA_KEY = 'laravel_attribute_taint_sources';
 
@@ -76,33 +80,40 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
         $event->getStorage()->custom_metadata[self::METADATA_KEY] = $sources;
     }
 
+    /** @inheritDoc */
     #[\Override]
-    public static function addTaints(AddRemoveTaintsEvent $event): int
+    public static function afterExpressionAnalysis(AfterExpressionAnalysisEvent $event): ?bool
     {
         $expr = $event->getExpr();
         if (!$expr instanceof PropertyFetch) {
-            return 0;
+            return null;
         }
 
-        $types = $event->getStatementsSource()->getNodeTypeProvider();
+        $codebase = $event->getCodebase();
+        $source = $event->getStatementsSource();
+        if (!$codebase->tracksTaintFlow($source)) {
+            return null;
+        }
+
+        $types = $source->getNodeTypeProvider();
         if ($expr->name instanceof Identifier) {
             $attribute = $expr->name->name;
         } else {
             // `$user->{'email'}`, `$user->$key` with a literal `$key`
             $name = $types->getType($expr->name);
             if (!$name instanceof Union || !$name->isSingleStringLiteral()) {
-                return 0;
+                return null;
             }
 
             $attribute = $name->getSingleStringLiteral()->value;
         }
 
+        $type = $types->getType($expr);
         $receiver = $types->getType($expr->var);
-        if (!$receiver instanceof Union) {
-            return 0;
+        if (!$type instanceof Union || !$receiver instanceof Union) {
+            return null;
         }
 
-        $codebase = $event->getCodebase();
         $classes = [];
         foreach ($receiver->getAtomicTypes() as $atomic) {
             foreach (self::alternativesOf($atomic) as $members) {
@@ -110,12 +121,25 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
             }
         }
 
-        $taints = 0;
+        $sourced = $type;
         foreach ($classes as $class => $_) {
-            $taints |= self::sourcesOf($codebase, $class, $attribute);
+            $taints = self::sourcesOf($codebase, $class, $attribute);
+            if ($taints !== 0) {
+                // Labelled apart from Psalm's own `Class::$property` source, so a trace names the mark.
+                $sourced = $codebase->addTaintSource(
+                    $sourced,
+                    'eloquent-attribute ' . $class . '::$' . $attribute,
+                    new CodeLocation($source, $expr),
+                    $taints,
+                );
+            }
         }
 
-        return $taints;
+        if ($sourced !== $type) {
+            $types->setType($expr, $sourced);
+        }
+
+        return null;
     }
 
     /**

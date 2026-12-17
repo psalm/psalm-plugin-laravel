@@ -833,13 +833,13 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 
 **Constraint:** `ReturnAnalyzer` accumulates the removal returned for a returned expression into the enclosing function's removed taints, which then apply to every return path of that function. A handler that answered on that dispatch would silence `return $tainted;` in the same function. The handler answers only while the call's type is still unset, which is true for the dispatch that writes the edge and false for the return and argument dispatches. This is an internal-ordering heuristic, not counting, and it fails toward a retained finding if Psalm reorders it. The same leak exists in core for `htmlspecialchars()`.
 
-### Model attribute taint marks live in class storage and are added through `AddTaintsInterface` (#2436)
+### Model attribute taint marks live in class storage and are sourced on the read (#2436)
 
-**Decision:** `ModelAttributeTaintSourceHandler` parses the class-level `@psalm-taint-source <kind> $attribute` at scan into `ClassLikeStorage::$custom_metadata` and returns the marks from `AddTaintsInterface::addTaints()`.
+**Decision:** `ModelAttributeTaintSourceHandler` parses the class-level `@psalm-taint-source <kind> $attribute` at scan into `ClassLikeStorage::$custom_metadata` and adds the source to each read from `AfterExpressionAnalysisInterface` with `Codebase::addTaintSource()`, labelled apart from Psalm's own `Class::$property` source.
 
 **Why class storage, not `ModelMetadataRegistry`:** the registry reflects only models it can autoload at boot, so models declared in a `.phpt`, skipped models (import clash) and models that fail to load get no marks, and it would read the docblock from the runtime class, a second source of truth. Storage holds what Psalm scanned, and Psalm caches, restores and invalidates it with the file, so a warm run keeps the marks with no plugin state.
 
-**Why `AddTaintsInterface`:** since Psalm 7.44 (vimeo/psalm#17460) Psalm dispatches it for every property read, a read it answers from the scope included, and puts the taints on a node of that read, so a node type override after the read (`ModelAggregateLoadHandler`) must keep the read's parent nodes. Psalm also dispatches it for an assignment target, so `error_log($user->email = $x)` reports: the value is what the marked attribute now holds.
+**Why not `AddTaintsInterface`:** Psalm 7.44 dispatches it for every property read, scoped ones included (vimeo/psalm#17460), but also for assignment targets, argument binding and returns. For a declared property the mask of an assignment target lands on the shared `Class::$property` node, so a clean write through a marked parent taints the later read of a child that opts out with `none` (`SafeModelAttributeWriteKeepsChildOptOut.phpt`). Its traces also start at the sink and lose the attribute label. A source on the read touches nothing else; it only needs a node type override after the read to keep the read's parent nodes, which `ModelAggregateLoadHandler` does, so the registration order does not matter.
 
 ### Collection default lookups carry `@psalm-taint-specialize` (#2071)
 
