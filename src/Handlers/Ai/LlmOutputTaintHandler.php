@@ -6,10 +6,8 @@ namespace Psalm\LaravelPlugin\Handlers\Ai;
 
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Identifier;
-use Psalm\CodeLocation;
-use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
-use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
-use Psalm\Type;
+use Psalm\Plugin\EventHandler\AddTaintsInterface;
+use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
 use Psalm\Type\Atomic\TNamedObject;
 
 /**
@@ -19,7 +17,9 @@ use Psalm\Type\Atomic\TNamedObject;
  * or filesystem sinks should report the matching `Tainted*` issue.
  *
  * Psalm ignores `@psalm-taint-source` on properties, which is why this handler
- * exists; the response stubs annotate the method returns declaratively, and
+ * exists. Psalm asks {@see AddTaintsInterface} on every property read, so a
+ * repeated or scoped read of the same property is sourced too (vimeo/psalm#17460);
+ * the response stubs annotate the method returns declaratively, and
  * their `offsetGet()` annotation also sources `$response['field']`.
  *
  * @see https://genai.owasp.org/llmrisk/llm01-prompt-injection/ OWASP LLM01:2025
@@ -29,7 +29,7 @@ use Psalm\Type\Atomic\TNamedObject;
  *
  * @internal
  */
-final class LlmOutputTaintHandler implements AfterExpressionAnalysisInterface
+final class LlmOutputTaintHandler implements AddTaintsInterface
 {
     /**
      * Property => classes declaring it with model-generated contents. Keyed per
@@ -85,43 +85,31 @@ final class LlmOutputTaintHandler implements AfterExpressionAnalysisInterface
         ],
     ];
 
-    /** @inheritDoc */
+    /**
+     * The input taints of a read of a model-output property on a laravel/ai
+     * response (or a subclass of one), 0 for any other expression.
+     */
     #[\Override]
-    public static function afterExpressionAnalysis(AfterExpressionAnalysisEvent $event): ?bool
+    public static function addTaints(AddRemoveTaintsEvent $event): int
     {
         $expr = $event->getExpr();
 
-        if (!$expr instanceof PropertyFetch) {
-            return null;
-        }
-
-        if (!$expr->name instanceof Identifier) {
-            return null;
+        if (!$expr instanceof PropertyFetch || !$expr->name instanceof Identifier) {
+            return 0;
         }
 
         $taintedClasses = self::TAINTED_PROPERTIES[$expr->name->name] ?? null;
 
         if ($taintedClasses === null) {
-            return null;
+            return 0;
         }
 
         $codebase = $event->getCodebase();
-        $source = $event->getStatementsSource();
-
-        // After the node checks: this runs for every expression, and tracksTaintFlow() reads the suppressed issues
-        if (!$codebase->tracksTaintFlow($source)) {
-            return null;
-        }
-
-        $nodeTypeProvider = $source->getNodeTypeProvider();
-
-        $varType = $nodeTypeProvider->getType($expr->var);
+        $varType = $event->getStatementsSource()->getNodeTypeProvider()->getType($expr->var);
 
         if (!$varType instanceof \Psalm\Type\Union) {
-            return null;
+            return 0;
         }
-
-        $isLlmResponse = false;
 
         foreach ($varType->getAtomicTypes() as $atomic) {
             if (!$atomic instanceof TNamedObject) {
@@ -129,42 +117,19 @@ final class LlmOutputTaintHandler implements AfterExpressionAnalysisInterface
             }
 
             if (\in_array($atomic->value, $taintedClasses, true)) {
-                $isLlmResponse = true;
-                break;
+                return $codebase->getInputTaints();
             }
 
             // Subclasses, including a project's own response wrapper.
             if ($codebase->classExists($atomic->value)) {
                 foreach ($taintedClasses as $taintedClass) {
                     if ($codebase->classExtendsOrImplements($atomic->value, $taintedClass)) {
-                        $isLlmResponse = true;
-
-                        break 2;
+                        return $codebase->getInputTaints();
                     }
                 }
             }
         }
 
-        if (!$isLlmResponse) {
-            return null;
-        }
-
-        // Unresolved property type: fall back to `string` so the taint survives.
-        // Right for `$text`; a rare untyped `$structured` read is not worth a second lookup.
-        $exprType = $nodeTypeProvider->getType($expr) ?? Type::getString();
-
-        $taintId = 'llm-output-' . $expr->name->name
-            . '-' . $source->getFileName()
-            . ':' . $expr->getStartFilePos();
-
-        $taintedType = $codebase->addTaintSource(
-            $exprType,
-            $taintId,
-            new CodeLocation($source, $expr),
-        );
-
-        $nodeTypeProvider->setType($expr, $taintedType);
-
-        return null;
+        return 0;
     }
 }
