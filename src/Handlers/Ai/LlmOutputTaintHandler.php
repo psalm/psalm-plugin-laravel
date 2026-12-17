@@ -89,13 +89,6 @@ final class LlmOutputTaintHandler implements AfterExpressionAnalysisInterface
     #[\Override]
     public static function afterExpressionAnalysis(AfterExpressionAnalysisEvent $event): ?bool
     {
-        $codebase = $event->getCodebase();
-
-        // Performance gate: skip the per-expression type lookup unless taint is tracked here.
-        if (!$codebase->tracksTaintFlow($event->getStatementsSource())) {
-            return null;
-        }
-
         $expr = $event->getExpr();
 
         if (!$expr instanceof PropertyFetch) {
@@ -112,7 +105,14 @@ final class LlmOutputTaintHandler implements AfterExpressionAnalysisInterface
             return null;
         }
 
+        $codebase = $event->getCodebase();
         $source = $event->getStatementsSource();
+
+        // After the node checks: this runs for every expression, and tracksTaintFlow() reads the suppressed issues
+        if (!$codebase->tracksTaintFlow($source)) {
+            return null;
+        }
+
         $nodeTypeProvider = $source->getNodeTypeProvider();
 
         $varType = $nodeTypeProvider->getType($expr->var);
