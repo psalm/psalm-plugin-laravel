@@ -296,6 +296,43 @@ final class ShadowManifestTest extends TestCase
         $this->assertTrue($reloaded->isFresh('/a.blade.php', 'a'), 'without a hash, the fingerprint alone decides');
     }
 
+    /** Every output of one source shares the shadow path: a run that wrote another one and died before flush() leaves this. */
+    #[Test]
+    public function an_entry_is_not_fresh_over_the_shadow_another_output_wrote(): void
+    {
+        $first = ShadowManifest::compiledHash('<?php echo 1;');
+        $manifest = new ShadowManifest($this->shadowDir);
+        $manifest->load();
+        $manifest->store('/a.blade.php', 'a', $first, new ShadowResult('<?php echo 1;', [1 => 1]), $this->emptyContract());
+        $manifest->flush();
+
+        $crashed = new ShadowManifest($this->shadowDir);
+        $crashed->load();
+        $crashed->store('/a.blade.php', 'a', ShadowManifest::compiledHash('<?php echo 2;'), new ShadowResult("<?php\necho 2;", [1 => 1, 2 => 1]), $this->emptyContract());
+
+        $reloaded = new ShadowManifest($this->shadowDir);
+        $reloaded->load();
+
+        $this->assertFalse($reloaded->isFresh('/a.blade.php', 'a', 0, $first));
+    }
+
+    /** PHP's tokenizer reads `<?` as code only with `short_open_tag` on, so the same bytes give another read set. */
+    #[Test]
+    public function the_short_open_tag_setting_is_part_of_the_fingerprint(): void
+    {
+        $script = 'require ' . \var_export(\dirname(__DIR__, 3) . '/vendor/autoload.php', true) . '; echo (new \\'
+            . ShadowManifest::class . '("/shadows"))->shadowPathFor("/a.blade.php", "<? echo \$name; ?>");';
+        $paths = [];
+
+        foreach (['0', '1'] as $setting) {
+            $paths[] = \shell_exec(\escapeshellarg(\PHP_BINARY) . ' -d short_open_tag=' . $setting . ' -r ' . \escapeshellarg($script));
+        }
+
+        $this->assertStringStartsWith('/shadows/', (string) $paths[0]);
+        $this->assertStringStartsWith('/shadows/', (string) $paths[1]);
+        $this->assertNotSame($paths[0], $paths[1]);
+    }
+
     #[Test]
     public function store_throws_and_leaves_a_pre_existing_shadow_untouched_when_the_directory_is_unwritable(): void
     {

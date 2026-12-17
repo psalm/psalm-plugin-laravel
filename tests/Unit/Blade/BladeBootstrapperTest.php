@@ -843,17 +843,14 @@ final class BladeBootstrapperTest extends TestCase
         $this->assertStringContainsString('2 compiler inputs cannot be fingerprinted', $debug);
         $this->assertStringContainsString("directive 'shout' (internal function", $debug);
 
-        // A marker only a rebuild would overwrite.
-        \file_put_contents($first->analyzedShadows[0], "<?php // reused\n");
+        // A rebuild renames a fresh temp file over the shadow, which gives it another inode.
+        $inode = \fileinode($first->analyzedShadows[0]);
 
         $second = $this->bootUntrusted();
 
         $this->assertSame($first->analyzedShadows, $second->analyzedShadows);
-        $this->assertSame(
-            "<?php // reused\n",
-            (string) \file_get_contents($second->analyzedShadows[0]),
-            'the same compiled output must reuse the shadow instead of rebuilding it',
-        );
+        \clearstatcache();
+        $this->assertSame($inode, \fileinode($second->analyzedShadows[0]), 'the same compiled output must reuse the shadow instead of rebuilding it');
     }
 
     /** Output that differs on every compile (`@once` mints a UUID) can never prove a shadow fresh. */
@@ -863,15 +860,12 @@ final class BladeBootstrapperTest extends TestCase
         $this->writeTemplate('profile.blade.php', "<p>{{ \$name }}</p>\n@stamp('x')\n");
 
         $first = $this->bootUntrusted();
-        \file_put_contents($first->analyzedShadows[0], "<?php // stale\n");
+        $inode = \fileinode($first->analyzedShadows[0]);
 
         $second = $this->bootUntrusted();
 
-        $this->assertNotSame(
-            "<?php // stale\n",
-            (string) \file_get_contents($second->analyzedShadows[0]),
-            'a changed compiled output must rebuild the shadow',
-        );
+        \clearstatcache();
+        $this->assertNotSame($inode, \fileinode($second->analyzedShadows[0]), 'a changed compiled output must rebuild the shadow');
     }
 
     /** One run under directives the fingerprint cannot cover: `@shout` compiles stably, `@stamp` never does. */
