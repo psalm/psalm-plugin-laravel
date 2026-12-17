@@ -152,8 +152,9 @@ function receiver_matrix(
 }
 
 /**
- * The `InvalidArgument ... expects never` on both calls is Psalm's (a callable union parameter that
- * mentions a `*` template), not the handler's.
+ * The `MixedArgumentTypeCoercion` on both calls is Psalm's (the `mixed`-returning closure against a callable
+ * union parameter that mentions a `*` template), not the handler's. Before Psalm 7.43 it was
+ * `InvalidArgument ... expects never`.
  *
  * @param Collection<int, *> $collection
  */
@@ -178,8 +179,8 @@ function star_writes_are_rejected(Collection $nullable, Collection $collection):
     takes_array_key_collection($collection->partition->isDirty()->firstOrFail());
 }
 --EXPECTF--
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::keyBy expects never, but Closure[pure](mixed):mixed provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::groupBy expects never, but Closure[pure](mixed):mixed provided
+MixedArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](mixed, int):(UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided
+MixedArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::groupBy expects array<array-key, mixed>|callable[impure](mixed, int):(Stringable|UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided
 ArgumentTypeCoercion on line %d: Argument 1 of App\Sandbox\StarProjectionCollection\takes_array_key_collection expects Illuminate\Support\Collection<array-key, App\Models\Customer>, but parent type Illuminate\Support\Collection<*, App\Models\Customer> provided
 ArgumentTypeCoercion on line %d: Argument 1 of App\Sandbox\StarProjectionCollection\takes_array_key_collection expects Illuminate\Support\Collection<array-key, App\Models\Customer>, but parent type Illuminate\Support\Collection<*, App\Models\Customer> provided
 ArgumentTypeCoercion on line %d: Argument 1 of App\Sandbox\StarProjectionCollection\takes_partitioned expects Illuminate\Support\Collection<int, Illuminate\Support\Collection<array-key, App\Models\Customer>>, but parent type Illuminate\Support\Collection<int, Illuminate\Support\Collection<*, App\Models\Customer>> provided
