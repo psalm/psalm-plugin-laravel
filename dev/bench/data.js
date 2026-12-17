@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797544960557,
+  "lastUpdate": 1797546591362,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20855,6 +20855,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 994,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2d714588a1fd0ef873788f88c41da805e659a0e0",
+          "message": "Adapt to Psalm 7.44 (#2448)\n\n* chore: adapt to Psalm 7.44\n\nRequire 7.44.0: the type-test config now names LooseEqualityComparison,\nwhich older Psalm rejects as an unknown element.\n\n- Blade: drop the MissingStrictParameter Psalm reports on `@props`'s\n  compiled `in_array($__key, $__propNames)`, unless the template holds\n  that call itself.\n- tests/Type/psalm.xml: LooseEqualityComparison is info, the timing\n  fixtures compare with `==`/`!=` on purpose.\n- CollectionMaxMinTest: `@psalm-check-type-exact float` no longer accepts\n  `float|int` (vimeo/psalm#17331); the closure returns `(float) $i`.\n- TimingUnsafeUserSecretNestedComparison: since vimeo/psalm#17490 a\n  comparison nested in another comparison reaches the handler, so\n  `($secret === $a) === ($b === $a)` now reports; pin one report per site.\n\n* refactor(ai): source laravel/ai response reads through AddTaintsInterface\n\nPsalm 7.44 asks AddTaintsInterface handlers on every property read,\nincluding scoped and repeated ones (vimeo/psalm#17460), so the response\nproperty sources no longer need an AfterExpressionAnalysis handler that\nrewrites the read's type and mints its own taint id.\n\n- LlmOutputTaintHandler: addTaints() returns the input taints for a read\n  of a model-output property on a laravel/ai response, 0 otherwise.\n- LlmOutputRepeatedRead.phpt: a property read after a guard that already\n  read it is sourced; one of the two reports is lost on Psalm 7.43.",
+          "timestamp": "2026-12-17T23:26:42+01:00",
+          "tree_id": "bddbb9b63c414bced9df9209c0aa9c5ead9c0472",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/2d714588a1fd0ef873788f88c41da805e659a0e0"
+        },
+        "date": 1797546589726,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 26.01,
+            "range": "± 0.73",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 993,
             "unit": "MB"
           }
         ]
