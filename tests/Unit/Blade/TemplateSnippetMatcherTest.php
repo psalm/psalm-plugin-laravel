@@ -257,6 +257,36 @@ final class TemplateSnippetMatcherTest extends TestCase
         $this->assertTrue($this->occursInWithRawTextRewrites($snippet, $source));
     }
 
+    /**
+     * Inside a component tag, `@class(...)`/`@style(...)` have every `"` turned into `'`
+     * (`ComponentTagCompiler::parseComponentTagClassStatements()`), so an author's call written with
+     * double quotes there reaches the shadow with single quotes.
+     */
+    #[Test]
+    public function a_double_quoted_call_inside_a_tag_class_statement_matches_only_with_raw_text_rewrites(): void
+    {
+        $snippet = "in_array(\$q, ['h'])";
+        $source = "<x-alert @class([\"on\" => in_array(\$q, [\"h\"])]) />\n";
+
+        $this->assertFalse($this->occursIn($snippet, $source));
+        $this->assertTrue($this->occursInWithRawTextRewrites($snippet, $source));
+    }
+
+    /**
+     * `{{ f('@@class("v")') }}` reaches the shadow unescaped but with its double quotes, since only a
+     * component tag's `@class` has its quotes rewritten: the unescape must be tried without the
+     * quote rewrite, or the arity gate drops the author's call.
+     */
+    #[Test]
+    public function an_escaped_class_literal_in_an_echo_matches_without_the_quote_rewrite(): void
+    {
+        $snippet = "strtolower('@class(\"value\")', 123)";
+        $source = "{{ strtolower('@@class(\"value\")', 123) }}\n";
+
+        $this->assertFalse($this->occursIn($snippet, $source));
+        $this->assertTrue($this->occursInWithRawTextRewrites($snippet, $source));
+    }
+
     /** The `@aware` list-form gate: the compiled call text must end exactly where the selection does. */
     #[Test]
     public function ends_at_matches_text_ending_exactly_at_the_offset(): void

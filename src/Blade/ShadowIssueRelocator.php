@@ -899,9 +899,10 @@ final class ShadowIssueRelocator
      * from the bookkeeping ({@see PreludeBuilder}), the `instanceof` is redundant after the `isset()`
      * in a plain caller too, where the name-based gate above does not reach (#1873). Only in a shadow
      * whose prelude typed `$attributes` that way, and only when the expression is absent from the
-     * template as Blade rewrites it (comments and component-class markers removed), so an author
-     * who writes it, even split by text Blade removes, keeps the finding. Residual: an author's
-     * copy in text that never executes (`@verbatim`, plain markup) keeps every compiled copy too.
+     * template as Blade rewrites it (component-class markers removed), so an author who writes it,
+     * even split by text Blade removes, keeps the finding. Residual: an author's copy in text that
+     * never executes (`@verbatim`, plain markup, a `{{-- --}}` comment) keeps every compiled copy
+     * too.
      *
      * @psalm-mutation-free
      */
