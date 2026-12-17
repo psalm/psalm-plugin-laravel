@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Bencher Bare Metal job (see tests/Benchmark/Dockerfile): times Psalm on the baked-in Monica
-# and writes Bencher Metric Format JSON (latency in ns, peak memory in MB) to $1.
+# and writes Bencher Metric Format JSON (latency in ns, peak memory in MB) to $1: `monica` keeps the
+# whole history, `monica (Psalm X.Y)` repeats it under the series-* measures that bencher-track.yml
+# gates, so a result is only compared with results of the same installed Psalm major.minor.
 set -euo pipefail
 
 : > /tmp/mem.txt
@@ -18,9 +20,17 @@ foreach ($h["exit_codes"] as $code) {
         exit(1);
     }
 }
+$installed = json_decode(file_get_contents("/monica/vendor/composer/installed.json"), true, 512, JSON_THROW_ON_ERROR);
+$psalm = array_column($installed["packages"], "version_normalized", "name")["vimeo/psalm"] ?? "";
+if (!preg_match("/^(\d+)\.(\d+)\./", $psalm, $series)) {
+    fwrite(STDERR, "Cannot read the installed vimeo/psalm version (got \"$psalm\")\n");
+    exit(1);
+}
 $ns = fn(float $s): float => $s * 1e9;
-echo json_encode(["monica" => [
-    "latency" => ["value" => $ns($h["mean"]), "lower_value" => $ns($h["mean"] - $h["stddev"]), "upper_value" => $ns($h["mean"] + $h["stddev"])],
-    "peak-memory" => ["value" => max(array_map("floatval", file("/tmp/mem.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES)))],
-]], JSON_THROW_ON_ERROR);
+$latency = ["value" => $ns($h["mean"]), "lower_value" => $ns($h["mean"] - $h["stddev"]), "upper_value" => $ns($h["mean"] + $h["stddev"])];
+$memory = ["value" => max(array_map("floatval", file("/tmp/mem.txt", FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES)))];
+echo json_encode([
+    "monica" => ["latency" => $latency, "peak-memory" => $memory],
+    "monica (Psalm $series[1].$series[2])" => ["series-latency" => $latency, "series-peak-memory" => $memory],
+], JSON_THROW_ON_ERROR);
 ' > "$1"
