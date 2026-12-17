@@ -527,9 +527,13 @@ final class ShadowManifest
         // Composer lookup, so the suffix is built once rather than per template.
         // `short_open_tag` decides whether PHP's tokenizer, which every reader of the shadow parses
         // with, reads `<?` as code or text: the same bytes yield another prelude and read set. Taken
-        // raw: two spellings of one setting (`On`, `1`) only cost one extra recompile.
-        $this->fingerprintSuffix ??= '|' . self::MARKER_PASS_VERSION . '|' . Application::VERSION . '|'
-            . PluginBuildId::current() . '|' . $this->environment . '|' . \ini_get('short_open_tag');
+        // raw: two spellings of one setting (`On`, `1`) only cost one extra recompile. `ini_get()` is `false`
+        // only for an unknown option, which this one is not.
+        if ($this->fingerprintSuffix === null) {
+            $shortOpenTag = \ini_get('short_open_tag');
+            $this->fingerprintSuffix = '|' . self::MARKER_PASS_VERSION . '|' . Application::VERSION . '|'
+                . PluginBuildId::current() . '|' . $this->environment . '|' . ($shortOpenTag === false ? '' : $shortOpenTag);
+        }
 
         return \hash('xxh128', $source . $this->fingerprintSuffix);
     }
