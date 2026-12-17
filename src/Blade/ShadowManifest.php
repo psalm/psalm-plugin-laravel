@@ -14,6 +14,10 @@ use Psalm\LaravelPlugin\Internal\PluginBuildId;
  * Never fingerprints compiled output: directives such as `@once` mint a
  * fresh UUID on every compile, so two compiles of the SAME source are never
  * byte-identical — only the source and the compiler inputs are stable.
+ *
+ * Each entry still records a hash of Blade's output, for an environment whose compiler inputs cannot
+ * be fingerprinted: there it is the only freshness proof ({@see self::isFresh()}), and an output
+ * that is not byte-stable just misses and recompiles.
  */
 final class ShadowManifest
 {
@@ -33,9 +37,10 @@ final class ShadowManifest
     public const SLOT_DATA_INCLUDES = 1;
 
     /**
-     * @var array<string, array{0: string, 1: array<int, int>, 2: string, 3: array<int, list<string>>, 4: array{0: array<string, array{0: string, 1: int, 2: bool}>, 1: bool, 2: list<string>, 3: bool, 4: list<string>, 5: list<string>}, 5: array{0: list<string>, 1: bool}|null}>
+     * @var array<string, array{0: string, 1: array<int, int>, 2: string, 3: array<int, list<string>>, 4: array{0: array<string, array{0: string, 1: int, 2: bool}>, 1: bool, 2: list<string>, 3: bool, 4: list<string>, 5: list<string>}, 5: array{0: list<string>, 1: bool}|null, 6: string}>
      *      shadow path => [template path, lineMap, fingerprint, suppressions, contract,
-     *      dataIncludes]. The final slot is null when its collection pass was disabled.
+     *      dataIncludes, compiled hash]. The dataIncludes slot is null when its collection pass
+     *      was disabled.
      */
     private array $entries = [];
 
@@ -80,7 +85,7 @@ final class ShadowManifest
      * file was corrupted mid-write. Individually malformed entries are
      * dropped rather than failing the whole load.
      *
-     * @return array<string, array{0: string, 1: array<int, int>, 2: string, 3: array<int, list<string>>, 4: array{0: array<string, array{0: string, 1: int, 2: bool}>, 1: bool, 2: list<string>, 3: bool, 4: list<string>, 5: list<string>}, 5: array{0: list<string>, 1: bool}|null}>
+     * @return array<string, array{0: string, 1: array<int, int>, 2: string, 3: array<int, list<string>>, 4: array{0: array<string, array{0: string, 1: int, 2: bool}>, 1: bool, 2: list<string>, 3: bool, 4: list<string>, 5: list<string>}, 5: array{0: list<string>, 1: bool}|null, 6: string}>
      *
      * @psalm-mutation-free
      */
@@ -95,14 +100,15 @@ final class ShadowManifest
         foreach ($data as $shadowPath => $entry) {
             // The exact arity gates entries written with a different slot layout. Recompiling is
             // safer than misreading a derived cache entry of a different shape.
-            if (!\is_string($shadowPath) || !\is_array($entry) || \count($entry) !== 6) {
+            if (!\is_string($shadowPath) || !\is_array($entry) || \count($entry) !== 7) {
                 continue;
             }
 
             $slots = \array_values($entry);
             [$templatePath, $lineMap, $hash] = $slots;
+            $compiledHash = $slots[6];
 
-            if (!\is_string($templatePath) || !\is_array($lineMap) || !\is_string($hash)) {
+            if (!\is_string($templatePath) || !\is_array($lineMap) || !\is_string($hash) || !\is_string($compiledHash)) {
                 continue;
             }
 
@@ -136,7 +142,7 @@ final class ShadowManifest
                 $validLineMap[$shadowLine] = $bladeLine;
             }
 
-            $entries[$shadowPath] = [$templatePath, $validLineMap, $hash, $validSuppressions, $validContract, $validDataIncludes];
+            $entries[$shadowPath] = [$templatePath, $validLineMap, $hash, $validSuppressions, $validContract, $validDataIncludes, $compiledHash];
         }
 
         return $entries;
@@ -308,13 +314,20 @@ final class ShadowManifest
      * @param int-mask-of<self::SLOT_*> $requiredSlots slots whose collection pass must have run for
      *        the entry to count as fresh; an entry written with that pass disabled forces a recompile
      *        so the collector actually runs for it.
+     * @param string|null $compiledHash the hash of Blade's output this run, for an environment whose
+     *        compiler inputs the fingerprint cannot cover: the entry is fresh only when it was built
+     *        from the same output. Null when the fingerprint covers every compiler input.
      */
-    public function isFresh(string $templatePath, string $source, int $requiredSlots = 0): bool
+    public function isFresh(string $templatePath, string $source, int $requiredSlots = 0, ?string $compiledHash = null): bool
     {
         $shadowPath = $this->shadowPath($templatePath, $source);
         $entry = $this->entries[$shadowPath] ?? null;
 
-        if ($entry === null || $entry[2] !== $this->fingerprint($source) || !\is_file($shadowPath)) {
+        if ($entry === null
+            || $entry[2] !== $this->fingerprint($source)
+            || ($compiledHash !== null && $entry[6] !== $compiledHash)
+            || !\is_file($shadowPath)
+        ) {
             return false;
         }
 
@@ -364,11 +377,12 @@ final class ShadowManifest
     /**
      * Writes the shadow file to disk and records it. Call flush() to persist the manifest itself.
      *
+     * @param string                               $compiledHash {@see self::compiledHash()} of the Blade output the shadow was built from
      * @param array{0: list<string>, 1: bool}|null $dataIncludes the subset of references the shadow
      *        hands its whole scope to (`@include`, `@extends`, ...); null when that pass is disabled,
      *        distinct from "collected, found none" and making the read set decline
      */
-    public function store(string $templatePath, string $source, ShadowResult $shadow, ViewDataContract $contract, ?array $dataIncludes = null): string
+    public function store(string $templatePath, string $source, string $compiledHash, ShadowResult $shadow, ViewDataContract $contract, ?array $dataIncludes = null): string
     {
         $shadowPath = $this->shadowPath($templatePath, $source);
         $pid = \getmypid();
@@ -405,9 +419,16 @@ final class ShadowManifest
             $shadow->suppressions,
             [$vars, $contract->propsUnknown, $contract->readVariables, $contract->readsUnknown, $contract->localVariables, $contract->rawDeclaredVariables],
             $dataIncludes,
+            $compiledHash,
         ];
 
         return $shadowPath;
+    }
+
+    /** @psalm-pure */
+    public static function compiledHash(string $compiled): string
+    {
+        return \hash('xxh128', $compiled);
     }
 
 
