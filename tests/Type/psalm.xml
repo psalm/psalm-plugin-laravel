@@ -45,6 +45,9 @@
     </taintAnalysis>
     <issueHandlers>
         <MissingPureAnnotation errorLevel="info" />
+        <!-- Psalm 7.44 reports `==`/`!=`. The timing-comparison fixtures use them on purpose: the handler
+             must treat every equality operator as a timing-unsafe sink. -->
+        <LooseEqualityComparison errorLevel="info" />
         <!-- On PHP 8.5 Psalm asks for `#[\Override]` on an overriding property (`$signature`, `$model`), but the
              same fixtures run on PHP 8.2, where Psalm reports that attribute as InvalidAttribute. -->
         <MissingOverrideAttribute errorLevel="suppress" />

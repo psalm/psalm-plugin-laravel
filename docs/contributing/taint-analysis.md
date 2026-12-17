@@ -817,7 +817,7 @@ Same shape is used on `Promptable::stream()`, `queue()`, `broadcast*()`, the `\L
 
 Psalm honors `@psalm-taint-source` on **method return types** but not on **properties**: `PropertyStorage` carries no taint fields at all, so the annotation is dropped at scan time rather than misapplied. The model's `$text` output is downstream of every untrusted input that reached the prompt (indirect prompt injection via web pages, RAG corpora, tool output, attacker emails, see EchoLeak CVE-2025-32711), so we need to taint property reads programmatically.
 
-`src/Handlers/Ai/LlmOutputTaintHandler.php` subscribes to `AfterExpressionAnalysisEvent`, matches the read, and calls `Codebase::addTaintSource()` to add the input taints (`Codebase::getInputTaints()`) to the expression's type. `TAINTED_PROPERTIES` maps each property name to the classes that declare it, rather than crossing one class list with one property list, because the two properties sit on different parts of the hierarchy:
+`src/Handlers/Ai/LlmOutputTaintHandler.php` implements `AddTaintsInterface`: `addTaints()` matches the read and returns the input taints (`Codebase::getInputTaints()`) for it, 0 for any other expression. `TAINTED_PROPERTIES` maps each property name to the classes that declare it, rather than crossing one class list with one property list, because the two properties sit on different parts of the hierarchy:
 
 - `$text` on `Laravel\Ai\Responses\{TextResponse, AgentResponse, StreamedAgentResponse, StreamableAgentResponse, TranscriptionResponse}`.
 - `$structured` on `Laravel\Ai\Responses\{StructuredAgentResponse, StructuredTextResponse}`, the decoded payload the `ProvidesStructuredResponse` trait declares as a public array. laravel/ai's own `ChatCommand` reads it, so it is a first-class access path rather than an internal.
@@ -841,7 +841,7 @@ Reading one element back out of an array-typed source (`$payload['body']` after 
 
 The handler self-disables when `Codebase::$taint_flow_graph === null`, so it costs nothing on non-taint runs.
 
-Note the mechanism split: this handler re-sources from `AfterExpressionAnalysisEvent`, while the plugin's other property-read taint path (`ValidationTaintHandler`) implements `AddTaintsInterface`, which Psalm dispatches from `AtomicPropertyFetchAnalyzer` for every property fetch. Prefer `AddTaintsInterface` for new property-taint work: it hooks the taint bitmask Psalm already threads through the data-flow edge, instead of rewriting the expression type afterwards. `AddTaintsInterface` also fires twice per node (property-read pass and argument-binding pass), so it needs per-node dedupe that the `AfterExpressionAnalysis` route avoids.
+This handler and `ValidationTaintHandler` both implement `AddTaintsInterface`, which Psalm dispatches from `AtomicPropertyFetchAnalyzer` for every property fetch, including a repeated or scoped read of the same property (vimeo/psalm#17460, Psalm 7.44), and only when taint analysis runs. Prefer it for new property-taint work: it hooks the taint bitmask Psalm already threads through the data-flow edge instead of rewriting the expression type afterwards. `AddTaintsInterface` fires twice per node (property-read pass and argument-binding pass), so `ValidationTaintHandler` dedupes per node; this handler needs no dedupe because the returned bitmask is a plain union and a second dispatch adds nothing.
 
 ### Return-value sinks are not yet expressible
 
