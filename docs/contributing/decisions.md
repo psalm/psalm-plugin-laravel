@@ -780,7 +780,7 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 
 **Exception:** Sinks for high-severity, targeted operations remain valid, e.g., `Redis::eval($script)` (Lua injection) or `DB::unprepared($sql)` (SQL injection), because user input reaching this is almost always a real vulnerability.
 
-**Exception:** Psalm's `log` sink on the `Log` facade level methods, `logger()` and `info()`. It accepts only `pii`, which only an explicit `@psalm-taint-source pii` produces, so logging request input still reports nothing.
+**Exception:** Psalm's `log` sink on the `Log` facade level methods, `logger()` and `info()`. It accepts only the personal data taint bit (`TaintKind::PII`, which the `pii` and `log` names both produce). Request input never carries that bit, only an explicit source does, so logging request input still reports nothing.
 
 ### Mail: only sender and recipient addresses are header sinks (#1958)
 

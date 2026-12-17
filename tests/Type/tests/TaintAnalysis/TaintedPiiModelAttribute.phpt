@@ -38,6 +38,30 @@ interface HasDisplayName {}
  */
 final class ApiClient extends Model {}
 
+/**
+ * A kind next to `none` wins, whichever comes first.
+ *
+ * @property string $email
+ * @property string $phone
+ *
+ * @psalm-taint-source pii $email
+ * @psalm-taint-source none $email
+ * @psalm-taint-source none $phone
+ * @psalm-taint-source pii $phone
+ */
+final class MixedMarks extends Model {}
+
+/**
+ * A declared property keeps Psalm's own source next to the class-level mark.
+ *
+ * @psalm-taint-source pii $email
+ */
+final class DeclaredEmail extends Model
+{
+    /** @psalm-taint-source html */
+    public string $email = '';
+}
+
 /** @psalm-taint-sink user-data $value */
 function storeUserData(string $value): void {
     echo \strlen($value);
@@ -96,6 +120,25 @@ function hyphenatedKind(ApiClient $client): void {
     storeUserData($client->token);
 }
 
+function kindBeforeNone(MixedMarks $user): void {
+    error_log($user->email);
+}
+
+function noneBeforeKind(MixedMarks $user): void {
+    error_log($user->phone);
+}
+
+function declaredPropertyKeepsBothSources(DeclaredEmail $user): void {
+    error_log($user->email);
+    echo $user->email;
+}
+
+function literalPropertyNames(PiiUser $user): void {
+    error_log($user->{'email'});
+    $key = 'phone';
+    error_log($user->$key);
+}
+
 function nullsafe(?PiiUser $user): void {
     error_log((string) $user?->email);
 }
@@ -120,6 +163,12 @@ TaintedPii on line %d: Detected personal data written to a log, a debug output o
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
+TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
+TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
+TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
+TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
+TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
+TaintedHtml on line %d: Detected tainted HTML
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data

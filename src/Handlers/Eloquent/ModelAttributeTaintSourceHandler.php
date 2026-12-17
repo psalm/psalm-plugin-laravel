@@ -6,6 +6,8 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use PhpParser\Node\Stmt\Class_;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
@@ -26,7 +28,7 @@ use Psalm\Type\Union;
  * - Scan: the class docblock is parsed once into the class storage (`custom_metadata`), which Psalm
  *   caches, restores and ships from scan workers with every other docblock fact.
  * - Analysis: after a property read on a model, the nearest class in the receiver's hierarchy that
- *   names the attribute decides, so a child inherits its parent's marks and `none` opts it out.
+ *   names the attribute decides, so a child inherits its parent's marks and a sole `none` opts it out.
  *
  * Holds no static state, so it needs no `reset()`.
  *
@@ -51,7 +53,13 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
     #[\Override]
     public static function afterClassLikeVisit(AfterClassLikeVisitEvent $event): void
     {
-        $docblock = $event->getStmt()->getDocComment()?->getText();
+        // Only a class with a parent can be a model; nothing else may register custom taints.
+        $stmt = $event->getStmt();
+        if (!$stmt instanceof Class_ || !$stmt->extends instanceof Name) {
+            return;
+        }
+
+        $docblock = $stmt->getDocComment()?->getText();
         if ($docblock === null || !\str_contains($docblock, '@psalm-taint-source')) {
             return;
         }
@@ -61,12 +69,12 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
         }
 
         $codebase = $event->getCodebase();
-        $location = new CodeLocation($event->getStatementsSource(), $event->getStmt());
+        $location = new CodeLocation($event->getStatementsSource(), $stmt);
         $sources = [];
         foreach ($matches as [, $kind, $attribute]) {
-            $sources[$attribute] = $kind === 'none'
-                ? 0
-                : ($sources[$attribute] ?? 0) | ($codebase->getOrRegisterTaint($kind, $location) ?? 0);
+            // `none` adds nothing, so it opts out (0) only when no kind marks the attribute too.
+            $sources[$attribute] = ($sources[$attribute] ?? 0)
+                | ($kind === 'none' ? 0 : $codebase->getOrRegisterTaint($kind, $location) ?? 0);
         }
 
         $event->getStorage()->custom_metadata[self::METADATA_KEY] = $sources;
@@ -77,7 +85,7 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
     public static function afterExpressionAnalysis(AfterExpressionAnalysisEvent $event): ?bool
     {
         $expr = $event->getExpr();
-        if (!$expr instanceof PropertyFetch || !$expr->name instanceof Identifier) {
+        if (!$expr instanceof PropertyFetch) {
             return null;
         }
 
@@ -88,6 +96,18 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
         }
 
         $types = $source->getNodeTypeProvider();
+        if ($expr->name instanceof Identifier) {
+            $attribute = $expr->name->name;
+        } else {
+            // `$user->{'email'}`, `$user->$key` with a literal `$key`
+            $name = $types->getType($expr->name);
+            if (!$name instanceof Union || !$name->isSingleStringLiteral()) {
+                return null;
+            }
+
+            $attribute = $name->getSingleStringLiteral()->value;
+        }
+
         $type = $types->getType($expr);
         $receiver = $types->getType($expr->var);
         if (!$type instanceof Union || !$receiver instanceof Union) {
@@ -101,14 +121,15 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
             }
         }
 
-        $attribute = $expr->name->name;
         $sourced = $type;
         foreach ($classes as $class => $_) {
             $taints = self::sourcesOf($codebase, $class, $attribute);
             if ($taints !== 0) {
+                // Not `Class::$attribute`: Psalm's own source of a declared property has that id at the same
+                // location, and the graph keeps one source per id.
                 $sourced = $codebase->addTaintSource(
                     $sourced,
-                    $class . '::$' . $attribute,
+                    'eloquent-attribute ' . $class . '::$' . $attribute,
                     new CodeLocation($source, $expr),
                     $taints,
                 );

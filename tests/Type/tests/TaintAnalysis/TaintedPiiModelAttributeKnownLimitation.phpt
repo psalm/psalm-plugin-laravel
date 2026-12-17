@@ -6,6 +6,7 @@
 namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Reads that do not go through `$model->attribute` are not sources (see the "Not sources" caveats on
@@ -32,7 +33,7 @@ function wholeModel(LimitedUser $user): void {
 }
 
 function pluck(): void {
-    error_log(\implode(',', LimitedUser::query()->pluck('email')->all()));
+    Log::info('Emails', ['emails' => LimitedUser::query()->pluck('email')]);
 }
 ?>
 --EXPECTF--

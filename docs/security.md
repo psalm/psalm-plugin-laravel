@@ -194,12 +194,14 @@ Mark the model attributes that hold personal data with a class-level tag on the 
 final class User extends Model {}
 ```
 
-Every read of a marked attribute (`$user->email`, `$this->email` inside the model, `$user?->email`) is then a `pii` source, and Psalm reports `TaintedPii` where it reaches a log: the `Log` facade level methods (message and context), `logger()`, `info()`, any `Psr\Log\LoggerInterface` method, `error_log()`, and Psalm's other personal-data sinks. Output to a page or response is not reported, since personal data may be shown to its owner.
+Every read of a marked attribute (`$user->email`, `$this->email` inside the model, `$user?->email`, and reads naming it with a literal string: `$user->{'email'}`, or `$user->$key` where `$key` is `'email'`) is then a `pii` source, and Psalm reports `TaintedPii` where it reaches a log: the `Log` facade level methods (message and context), `logger()`, `info()`, any `Psr\Log\LoggerInterface` method, `error_log()`, and Psalm's other personal-data sinks. Output to a page or response is not reported, since personal data may be shown to its owner.
 
 Marking attributes is opt-in: without a tag no attribute is a source. The `Log` facade, `logger()` and `info()` sinks apply to every project, so a value already carrying Psalm's `pii` taint (a function or property marked `@psalm-taint-source pii` in your own code) is now reported when it reaches them too.
 
+The `Log` facade and PSR-3 logger sinks come from Psalm's library stubs, so they need `loadLibraryStubs` left enabled in `psalm.xml` (the default). The plugin stubs `logger()` and `info()` itself.
+
 * **Any attribute.** Schema columns, accessors, casts and `@property` attributes all count: the mark names the attribute, whatever its type.
-* **Inheritance.** A subclass inherits its parents' marks. `@psalm-taint-source none $phone` on a subclass opts it and its own subclasses out of an inherited mark; the nearest declaration wins.
+* **Inheritance.** A subclass inherits its parents' marks. `@psalm-taint-source none $phone` on a subclass opts it and its own subclasses out of an inherited mark; the nearest declaration wins. A kind tagged for the same attribute in the same docblock wins over `none`, in either order.
 * **Models only.** The tag is read on classes extending `Illuminate\Database\Eloquent\Model`. On any other class or on a trait it has no effect.
 * **Tag syntax.** One tag per line, `@psalm-taint-source <kind> $attribute`, where the kind is a single taint name (`pii`, `user_secret`, or a custom name such as `user-data`). Complements (`~html`) and conditional taints are not read. A tag quoted in prose is ignored.
 * **Function arguments.** Psalm also reports a marked value passed to a parameter of your own functions and methods, because PHP 8.2+ stack traces print arguments. Mark such a parameter `#[\SensitiveParameter]` to keep it out of traces and the report.
@@ -207,6 +209,8 @@ Marking attributes is opt-in: without a tag no attribute is a source. The `Log` 
 Not sources, so a log reached through them is not reported:
 
 * `$user->getAttribute('email')` and `$user['email']`.
+* Attributes whose name in the tag has non-ASCII characters: the tag is not read.
+* Reads on an intersection whose first member is not a class, such as `object{id: int}&User`.
 * The whole model: `toArray()`, `toJson()`, `(string) $user`, or the model returned as JSON.
 * Values read without the model: `pluck('email')`, `value('email')` and query builder rows.
 

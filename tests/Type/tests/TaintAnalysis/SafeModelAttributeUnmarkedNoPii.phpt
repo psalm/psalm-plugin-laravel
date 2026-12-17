@@ -86,6 +86,24 @@ function loggerWithoutMessage(MarkedUser $user): void {
     if ($user->nickname === null) {
         logger($user->nickname);
     }
+
+    logger(null, ['email' => $user->email]);
+}
+
+/**
+ * `none` opts out only as the attribute's sole mark: a kind next to it wins, in either order.
+ *
+ * @property string $email
+ * @property string $phone
+ *
+ * @psalm-taint-source none $email
+ * @psalm-taint-source none $phone
+ */
+final class OptedOut extends Model {}
+
+function soleNoneOptsOut(OptedOut $user): void {
+    error_log($user->email);
+    error_log($user->phone);
 }
 
 function prose(Newsletter $newsletter): void {

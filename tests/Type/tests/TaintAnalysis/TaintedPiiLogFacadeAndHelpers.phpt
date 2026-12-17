@@ -43,11 +43,6 @@ function loggerHelperContext(): void {
     logger('Login', ['email' => personalData()]);
 }
 
-/** Without a message `logger()` only returns the logger: nothing is written. */
-function loggerHelperWithoutMessage(): void {
-    logger(null, ['email' => personalData()]);
-}
-
 function infoHelperMessage(): void {
     info(personalData());
 }
