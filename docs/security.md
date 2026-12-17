@@ -45,6 +45,7 @@ Recommendations:
 | Insecure Cookie | A05:2021 | `cookie()`, `Cookie::make()`, `forever()` and `$response->cookie()` with `secure: false`, reported as `InsecureCookie` |
 | Crypto misuse   | A02:2021 | Tracks encryption/hashing taint escape and unescape           |
 | Timing attack   | A02:2021 | Secret compared with `===`, `<=>`, `strcmp()` (CWE-208)       |
+| Personal data in logs | A09:2021 | Opt-in: Eloquent attributes marked with `@psalm-taint-source pii $attribute` reaching `Log::info()` and the other `Log` level methods, `logger()`, `info()`, a PSR-3 logger or `error_log()`, reported as `TaintedPii` (CWE-532). See [Personal data in logs](#personal-data-in-logs-cwe-532) |
 | Prompt injection | LLM01:2025 | `laravel/ai` prompt sinks: agent prompts, messages, media, documents, reranking, classification, and tool descriptions. See [LLM integration](#llm-integration) |
 | LLM output reuse | LLM01:2025 | `laravel/ai` model-output and tool-result sources: response text, reasoning, structured output, streamed deltas, transcripts, and classification answers |
 
@@ -180,6 +181,34 @@ flagged location is the comparison itself. The message text is the generic
 Psalm hardcodes taint messages per kind ([vimeo/psalm#11762](https://github.com/vimeo/psalm/issues/11762)).
 Treat any such finding from this plugin as a timing issue and fix it with
 `hash_equals()`. <!-- @todo-by https://github.com/vimeo/psalm/issues/11762 drop the generic-message caveat once plugins can set taint issue messages -->
+
+## Personal data in logs (CWE-532)
+
+Mark the model attributes that hold personal data with a class-level tag on the model, one tag per attribute:
+
+```php
+/**
+ * @psalm-taint-source pii $email
+ * @psalm-taint-source pii $phone
+ */
+final class User extends Model {}
+```
+
+Every read of a marked attribute (`$user->email`, `$this->email` inside the model, `$user?->email`) is then a `pii` source, and Psalm reports `TaintedPii` where it reaches a log: the `Log` facade level methods (message and context), `logger()`, `info()`, any `Psr\Log\LoggerInterface` method, `error_log()`, and Psalm's other personal-data sinks. Output to a page or response is not reported, since personal data may be shown to its owner.
+
+Marking attributes is opt-in: without a tag no attribute is a source. The `Log` facade, `logger()` and `info()` sinks apply to every project, so a value already carrying Psalm's `pii` taint (a function or property marked `@psalm-taint-source pii` in your own code) is now reported when it reaches them too.
+
+* **Any attribute.** Schema columns, accessors, casts and `@property` attributes all count: the mark names the attribute, whatever its type.
+* **Inheritance.** A subclass inherits its parents' marks. `@psalm-taint-source none $phone` on a subclass opts it and its own subclasses out of an inherited mark; the nearest declaration wins.
+* **Models only.** The tag is read on classes extending `Illuminate\Database\Eloquent\Model`. On any other class or on a trait it has no effect.
+* **Tag syntax.** One tag per line, `@psalm-taint-source <kind> $attribute`, where the kind is a single taint name (`pii`, `user_secret`, or a custom name such as `user-data`). Complements (`~html`) and conditional taints are not read. A tag quoted in prose is ignored.
+* **Function arguments.** Psalm also reports a marked value passed to a parameter of your own functions and methods, because PHP 8.2+ stack traces print arguments. Mark such a parameter `#[\SensitiveParameter]` to keep it out of traces and the report.
+
+Not sources, so a log reached through them is not reported:
+
+* `$user->getAttribute('email')` and `$user['email']`.
+* The whole model: `toArray()`, `toJson()`, `(string) $user`, or the model returned as JSON.
+* Values read without the model: `pluck('email')`, `value('email')` and query builder rows.
 
 ## LLM integration
 

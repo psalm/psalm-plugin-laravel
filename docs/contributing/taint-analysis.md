@@ -841,7 +841,7 @@ Reading one element back out of an array-typed source (`$payload['body']` after 
 
 The handler self-disables when `Codebase::$taint_flow_graph === null`, so it costs nothing on non-taint runs.
 
-Note the mechanism split: this handler re-sources from `AfterExpressionAnalysisEvent`, while the plugin's other property-read taint path (`ValidationTaintHandler`) implements `AddTaintsInterface`, which Psalm dispatches from `AtomicPropertyFetchAnalyzer` for every property fetch. Prefer `AddTaintsInterface` for new property-taint work: it hooks the taint bitmask Psalm already threads through the data-flow edge, instead of rewriting the expression type afterwards. `AddTaintsInterface` also fires twice per node (property-read pass and argument-binding pass), so it needs per-node dedupe that the `AfterExpressionAnalysis` route avoids.
+Note the mechanism split: this handler and `ModelAttributeTaintSourceHandler` re-source from `AfterExpressionAnalysisEvent`, while `ValidationTaintHandler` implements `AddTaintsInterface`. Use `AfterExpressionAnalysisEvent` plus `Codebase::addTaintSource()` for new property-read sources: Psalm does not dispatch `AddTaintsInterface` for a property read it answers from the scope (`InstancePropertyFetchAnalyzer::handleScopedProperty()` calls `processTaints()` without a `Context`), so a second `$model->email` in one scope, or one after `if ($model->email !== '')`, gets no source. `ValidationTaintHandler` has the same gap. `AddTaintsInterface` also fires twice per node (property-read pass and argument-binding pass), so it needs per-node dedupe that the `AfterExpressionAnalysis` route avoids.
 
 ### Return-value sinks are not yet expressible
 
