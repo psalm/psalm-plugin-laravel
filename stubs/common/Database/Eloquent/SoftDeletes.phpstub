@@ -1,0 +1,39 @@
+<?php
+
+namespace Illuminate\Database\Eloquent;
+
+/**
+ * @method static \Illuminate\Database\Eloquent\Builder<static> withTrashed(bool $withTrashed = true)
+ * @method static \Illuminate\Database\Eloquent\Builder<static> onlyTrashed()
+ * @method static \Illuminate\Database\Eloquent\Builder<static> withoutTrashed()
+ * @method static static restoreOrCreate(array<string, mixed> $attributes = [], array<string, mixed> $values = [])
+ * @method static static createOrRestore(array<string, mixed> $attributes = [], array<string, mixed> $values = [])
+ *
+ * The trait's readers are unannotated upstream and Psalm cannot prove them pure (a dynamic property
+ * read through `__get`, a `defined()` check), so a `@psalm-mutation-free` caller (a model predicate,
+ * a value-object method) reports ImpureMethodCall for `$model->trashed()`. Each method only reads
+ * the model's own attribute or a class constant, never writes.
+ *
+ * The `@method static` tags above are copied from the real trait: they feed the Builder scope
+ * pseudo-methods (`withTrashed()` and friends).
+ */
+trait SoftDeletes
+{
+    /**
+     * Determine if the model instance has been soft-deleted.
+     *
+     * @return bool
+     *
+     * @psalm-mutation-free
+     */
+    public function trashed() {}
+
+    /**
+     * Get the name of the "deleted at" column.
+     *
+     * @return string
+     *
+     * @psalm-mutation-free
+     */
+    public function getDeletedAtColumn() {}
+}

@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Blade;
 
-use PhpParser\ErrorHandler\Collecting;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitorAbstract;
-use PhpParser\Parser;
-use PhpParser\ParserFactory;
 use Psalm\Exception\TypeParseTreeException;
 use Psalm\Internal\Type\ParseTree;
 use Psalm\Internal\Type\ParseTreeCreator;
@@ -55,13 +52,11 @@ final class PreludeBuilder
 
     private const COMPONENT_SLOT_TYPE = '\Illuminate\View\ComponentSlot';
 
-    private ?Parser $parser = null;
-
     /**
      * @param array<string, string> $propTypes variable name (without $) => the type a `@props` literal
      *                                         default gives the body: no docblock in the body states it
      */
-    public function build(string $compiled, string $source, array $propTypes = []): string
+    public function build(ParsedTemplate $compiled, string $source, array $propTypes = []): string
     {
         $componentTypes = \array_filter(
             self::componentTypesFor($source),
@@ -85,7 +80,7 @@ final class PreludeBuilder
         }
 
         $undeclared = $this->undeclaredVariables($compiled, $declared);
-        $tagTypes = $this->tagBookkeepingTypes($compiled, $source, $undeclared);
+        $tagTypes = $this->tagBookkeepingTypes($compiled->php, $source, $undeclared);
 
         foreach ($tagTypes as $name => $type) {
             $lines[] = "/** @var {$type} \${$name} */";
@@ -98,12 +93,13 @@ final class PreludeBuilder
         }
 
         // `@session`/`@context` push an outer `$value` onto these stacks and pop it back in `@end…`
-        // (CompilesSessions, CompilesContexts). Undeclared they report PossiblyUndefinedGlobalVariable;
-        // `mixed`, the `array_pop()` and `!empty()` report Mixed*/RiskyTruthyFalsyComparison (#1722).
+        // (CompilesSessions, CompilesContexts). Undeclared, Psalm types them from the pushes alone
+        // (`list{mixed}`), and the restore's guards contradict that on every block; `mixed`, the
+        // `array_pop()` and `!empty()` report Mixed*/RiskyTruthyFalsyComparison (#1722).
         // Keyed on the compiled push, not the name. Accepted residual: an author's own same-named
         // variable in a template that also uses `@session` is typed `list<mixed>` too.
         foreach (['__sessionPrevious', '__contextPrevious'] as $stack) {
-            if (\str_contains($compiled, "\${$stack}[] = \$value;")) {
+            if (\str_contains($compiled->php, "\${$stack}[] = \$value;")) {
                 $lines[] = "/** @var list<mixed> \${$stack} */";
             }
         }
@@ -331,32 +327,19 @@ final class PreludeBuilder
         return $names;
     }
 
-    /** One parser for every template in the pass: constructing one re-reads PHP's own token tables. */
-    private function parser(): Parser
-    {
-        return $this->parser ??= (new ParserFactory())->createForNewestSupportedVersion();
-    }
-
     /**
      * @param array<string, string> $declared
      * @return list<string> variable names (without $), sorted, deduplicated
      */
-    private function undeclaredVariables(string $compiled, array $declared): array
+    private function undeclaredVariables(ParsedTemplate $compiled, array $declared): array
     {
-        $parser = $this->parser();
-
-        // A collecting handler mirrors Psalm's own error-tolerant parse (StatementsProvider uses
-        // the same class): a syntax error anywhere in the compiled shadow must drop only the
-        // erroring statement, not the whole net — Psalm still analyzes every statement it recovers
-        // and would otherwise report UndefinedGlobalVariable for names this pass never sees.
-        // A null result (unrecoverable, e.g. brace imbalance) or a throw still drops the net,
-        // which is safe: Psalm's parse of that shadow yields no statements either, so nothing
-        // is analyzed and only ParseError is reported.
-        try {
-            $ast = $parser->parse($compiled, new Collecting()) ?? [];
-        } catch (\Throwable) {
-            return [];
-        }
+        // The error-tolerant statements, as Psalm parses the shadow: a syntax error anywhere in the
+        // compiled shadow must drop only the erroring statement, not the whole net — Psalm still
+        // analyzes every statement it recovers and would otherwise report UndefinedGlobalVariable
+        // for names this pass never sees. An unrecoverable source (e.g. brace imbalance) still
+        // drops the net, which is safe: Psalm's parse of that shadow yields no statements either,
+        // so nothing is analyzed and only ParseError is reported.
+        $ast = $compiled->statements;
 
         $finder = new NodeFinder();
         /** @var array<int, string> $rootAssigns Assign node id => target name */

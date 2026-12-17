@@ -105,9 +105,9 @@ use Psalm\Type\Union;
  * class whose own code the constraint passes through not being Laravel's ({@see modelRunsLaravelsEagerLoad()}): the
  * builder (an unknown one, see {@see hasUnknownBuilder()}, or one overriding any method of BUILDER_EAGER_PATH), the model
  * (MODEL_QUERY_PATH, or an unknown collection for `loadMissing()`, see {@see hasUnknownCollection()}) and the collection
- * (COLLECTION_EAGER_PATH), for the receiver, a forwarded receiver and every intermediate model of a dot path. Every pass restores a closure param to its declaration
- * before restating it ({@see beforeExpressionAnalysis()} covers receivers no provider dispatches on), so a declined
- * pass revokes earlier inference.
+ * (COLLECTION_EAGER_PATH), for the receiver, a forwarded receiver and every intermediate model of a dot path. The params
+ * answer mirrors the literal and Psalm infers the closure params from it (vimeo/psalm#17293); every pass first restores
+ * a closure param to its declaration ({@see beforeExpressionAnalysis()}), so a declined pass revokes earlier inference.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1676
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1945
@@ -284,9 +284,9 @@ final class RelationCallbackParamsHandler implements
     private static array $registered = [];
 
     /**
-     * The declared `[type, type_inferred]` of every closure param the eager-load handling has seen, taken before its
-     * first write (Psalm itself narrows a typed param to the type a params answer supplies). The param object itself
-     * is the key, so storage Psalm replaced on a file reload is a new param with its own declaration.
+     * The declared `[type, type_inferred]` of every eager-load closure param seen, taken before Psalm first writes the
+     * type it infers from the params answer into the closure's storage. The param object itself is the key, so storage
+     * Psalm replaced on a file reload is a new param with its own declaration.
      *
      * @psalm-var \WeakMap<FunctionLikeParameter, array{?Union, bool}>|null
      */
@@ -350,11 +350,11 @@ final class RelationCallbackParamsHandler implements
             self::$calls->offsetSet($args[0], \WeakReference::create($expr));
         }
 
-        // The params provider only runs for the receivers it is registered on, so a closure analyzed earlier through a
-        // consumer it typed (a trait body, a loop pass) is restored here, before any provider can dispatch.
+        // Psalm keeps a closure param type it inferred on an earlier pass (a loop pass, another consumer of a trait
+        // body) when this pass supplies none, so every pass starts from the declaration. This runs before any params
+        // provider can dispatch, also for receivers the provider is not registered on.
         $source = $event->getStatementsSource();
-        if (self::$declared instanceof \WeakMap
-            && $source instanceof StatementsAnalyzer
+        if ($source instanceof StatementsAnalyzer
             && $args !== []
             && $expr->name instanceof Identifier
             && isset(self::EAGER_LOAD[$expr->name->toLowerString()])
@@ -509,10 +509,10 @@ final class RelationCallbackParamsHandler implements
      * (`prepareNestedWithRelationships()`). A `:columns` suffix only selects columns on an array-valued key or a
      * plain name; on a closure-valued key it stays in the relation name, so those closures decline.
      *
-     * An untyped param is written into the closure's storage (see {@see inferClosureParam()}); the params answer
-     * mirrors the literal so a declared type that is not that Relation is reported like a direct closure argument.
-     * `with('relation', fn)` types the second argument as a plain slot. Declines (null) as the class docblock lists,
-     * and every pass over a closure that declines or resolves differently revokes the earlier inference.
+     * The params answer mirrors the literal (`array{posts?: Closure(HasMany<..>): mixed, ...}`): Psalm infers an
+     * untyped closure param from it and reports a declared type that is not that Relation like a direct closure
+     * argument. `with('relation', fn)` types the second argument as a plain slot. Declines (null) as the class
+     * docblock lists; {@see beforeExpressionAnalysis()} revokes what an earlier pass inferred.
      *
      * @return list<FunctionLikeParameter>|null
      */
@@ -529,14 +529,7 @@ final class RelationCallbackParamsHandler implements
             return null;
         }
 
-        $resolved = [];
-        $result = self::eagerLoadParams($event, $args, $source, $resolved);
-
-        foreach (self::eagerLoadClosures($args, $event->getMethodNameLowercase()) as $closure) {
-            self::inferClosureParam($source, $closure, $resolved[\spl_object_id($closure)] ?? null);
-        }
-
-        return $result;
+        return self::eagerLoadParams($event, $args, $source);
     }
 
     /**
@@ -562,10 +555,9 @@ final class RelationCallbackParamsHandler implements
 
     /**
      * @param non-empty-list<Arg> $args
-     * @param array<int, Union> $resolved closure node id => the Relation its param takes
      * @return list<FunctionLikeParameter>|null
      */
-    private static function eagerLoadParams(MethodParamsProviderEvent $event, array $args, StatementsAnalyzer $source, array &$resolved): ?array
+    private static function eagerLoadParams(MethodParamsProviderEvent $event, array $args, StatementsAnalyzer $source): ?array
     {
         $method = $event->getMethodNameLowercase();
         $hosts = self::EAGER_LOAD[$method];
@@ -617,8 +609,6 @@ final class RelationCallbackParamsHandler implements
                 return null;
             }
 
-            $resolved[\spl_object_id($callback)] = new Union([$relation]);
-
             return self::withParamType($codebase, $declaring, 'callback', new Union([new TClosure(self::queryParams([new Union([$relation])]), Type::getMixed())]));
         }
 
@@ -628,13 +618,14 @@ final class RelationCallbackParamsHandler implements
 
         $counts = [];
         $plain = self::countPaths($relations, '', $counts);
-        $properties = self::walkEagerLoad($source, $model, $relations, '', $method !== 'loadmissing', $counts, $resolved);
-        // A spread or computed key at any depth may hide a repeated path: no closure of the call is typed.
+        $properties = self::walkEagerLoad($source, $model, $relations, '', $method !== 'loadmissing', $counts);
+        // A spread or computed key at any depth may hide a repeated path: no shape, so no closure of the call is typed.
+        // `loadMissing()` does not walk nested arrays, so only `countPaths()` sees a computed key there.
         if ($properties === null || !$plain) {
-            $resolved = [];
+            return null;
         }
 
-        $shape = $properties === null ? null : self::eagerShape($properties, self::declaredElement($codebase, $declaring));
+        $shape = self::eagerShape($properties, self::declaredElement($codebase, $declaring));
 
         return $shape instanceof Union ? self::withParamType($codebase, $declaring, 'relations', $shape) : null;
     }
@@ -917,19 +908,18 @@ final class RelationCallbackParamsHandler implements
     }
 
     /**
-     * Resolves the closures of an eager-load array literal as Laravel flattens it into `$resolved`, and collects the
-     * param shape that mirrors them: closure-valued literal keys that resolved to a Relation.
+     * Resolves the closures of an eager-load array literal as Laravel flattens it, and collects the param shape that
+     * mirrors them: closure-valued literal keys that resolved to a Relation.
      *
-     * Declines a closure (it stays out of `$resolved` and the shape) on a `:columns` key, a repeated path, a nested
-     * array where `$allowNested` is false, a path through an overriding builder, or a path that does not resolve to a Relation.
+     * Declines a closure (it stays out of the shape) on a `:columns` key, a repeated path, a nested array where
+     * `$allowNested` is false, a path through an overriding builder, or a path that does not resolve to a Relation.
      *
      * @param class-string<Model> $model
      * @param array<string, int> $counts
-     * @param array<int, Union> $resolved
      * @return array<string, Union>|null null when an entry is not a plain literal (a spread, a computed key): the
      *         shape would reject what the literal really holds, or hide a repeated path: the call types no closure.
      */
-    private static function walkEagerLoad(StatementsAnalyzer $source, string $model, Array_ $array, string $prefix, bool $allowNested, array $counts, array &$resolved): ?array
+    private static function walkEagerLoad(StatementsAnalyzer $source, string $model, Array_ $array, string $prefix, bool $allowNested, array $counts): ?array
     {
         $properties = [];
         $clean = true;
@@ -943,7 +933,7 @@ final class RelationCallbackParamsHandler implements
                 $value = $item->value;
 
                 if ($value instanceof Array_) {
-                    $nested = $allowNested || $prefix === '' ? self::walkEagerLoad($source, $model, $value, $path . '.', $allowNested, $counts, $resolved) : [];
+                    $nested = $allowNested || $prefix === '' ? self::walkEagerLoad($source, $model, $value, $path . '.', $allowNested, $counts) : [];
                     $shape = $nested === null ? null : self::eagerShape($nested, Type::getMixed());
                     $clean = $clean && $nested !== null;
                     if ($shape instanceof Union) {
@@ -955,9 +945,7 @@ final class RelationCallbackParamsHandler implements
                         : null;
 
                     if ($relation instanceof TGenericObject) {
-                        $relationType = new Union([$relation]);
-                        $resolved[\spl_object_id($value)] = $relationType;
-                        $properties[$key] = new Union([new TClosure(self::queryParams([$relationType]), Type::getMixed())]);
+                        $properties[$key] = new Union([new TClosure(self::queryParams([new Union([$relation])]), Type::getMixed())]);
                     }
                 }
             } elseif ($item->key instanceof Expr && !$item->key instanceof Int_) {
@@ -1035,17 +1023,14 @@ final class RelationCallbackParamsHandler implements
     }
 
     /**
-     * Psalm infers an untyped closure param from the expected type only for a closure that is itself the argument
-     * (`ArgumentsAnalyzer::handleClosureArg()`); inside an array literal it stays mixed whatever shape the params
-     * answer expects (probed, decisions.md). So the same write happens here: type and `type_inferred` on the
-     * closure's storage, before the closure is analyzed.
+     * Records a closure param's declaration on first sight and puts it back on every later pass. Psalm writes the type
+     * it infers from the params answer (and narrows a declared type to it) into the closure's storage, which outlives
+     * the pass, and keeps it when a later pass supplies no closure type: a loop that widens the receiver to a union,
+     * a trait body analyzed again for a consumer the handler declines.
      *
-     * The storage outlives a pass (Psalm re-analyzes loops and branches, and a trait body once per consuming class),
-     * so every pass starts from the param's declaration ({@see restoreClosureParam()}) and then restates the
-     * closure's Relation. Only a param declared without a type is written; a typed one is left to the params answer,
-     * which Psalm may narrow, hence the restore.
+     * @todo-by https://github.com/vimeo/psalm/issues/17413 remove this restore and its beforeExpressionAnalysis() call
      */
-    private static function inferClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure, ?Union $type): void
+    private static function restoreClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): void
     {
         $param = self::closureParam($source, $closure);
 
@@ -1060,35 +1045,15 @@ final class RelationCallbackParamsHandler implements
         }
 
         $declared = self::$declared;
-
         $original = $declared[$param] ?? null;
 
         if ($original === null) {
-            $original = [$param->type, $param->type_inferred];
-            $declared[$param] = $original;
+            $declared[$param] = [$param->type, $param->type_inferred];
+
+            return;
         }
 
         [$param->type, $param->type_inferred] = $original;
-
-        if ($type instanceof Union && !$param->type instanceof Union) {
-            $param->type = $type;
-            $param->type_inferred = true;
-        }
-    }
-
-    /** Puts a closure param this handler has seen back to its declared type: Psalm's or this handler's own earlier write goes. */
-    private static function restoreClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): void
-    {
-        $declared = self::$declared;
-        $param = $declared instanceof \WeakMap ? self::closureParam($source, $closure) : null;
-
-        if ($declared instanceof \WeakMap && $param instanceof FunctionLikeParameter) {
-            $original = $declared[$param] ?? null;
-
-            if ($original !== null) {
-                [$param->type, $param->type_inferred] = $original;
-            }
-        }
     }
 
     /** The first param of a closure literal's storage, unless it is variadic. */

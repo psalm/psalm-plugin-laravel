@@ -32,6 +32,7 @@ Without any `@var`:
 
 * Broken references after a refactor: classes, constants, enum cases, static calls.
 * Calls to typed helpers and facades (`route()`, `auth()`, `Str::`, ...).
+* `auth('guard')->user()` is non-null inside `@auth('guard')`, `@elseauth('guard')` and the `@else` of `@guest('guard')`, and the same holds for a PHP `if` on `check()` or `guest()` of that guard. Argument-less `@auth` narrows argument-less `auth()->user()` only. It stays nullable in a ternary or `&&`, after an early `return` on `guest()`, inside a loop or closure, under another guard's check, and after a login, logout or guard switch.
 * Class components and `@props` defaults.
 * Livewire component views: `$this` is the component and each public property has its declared type, when one component's `render()` returns the view by a literal name (`{{ $post->typo() }}` and `$this->publish()` report).
 * Plugin rules inside templates, when enabled: [`UnregisteredRouteName`](issues/UnregisteredRouteName.md) ([`findUnregisteredRouteNames`](config.md#findunregisteredroutenames)), [`MissingView`](issues/MissingView.md) on `@include` ([`findMissingViews`](config.md#findmissingviews)), [`MissingTranslation`](issues/MissingTranslation.md) ([`findMissingTranslations`](config.md#findmissingtranslations)).

@@ -48,8 +48,11 @@ function db_select_family_accepts_fetch_using(): void
     $_connectionCursorRows = $connection->cursor('select * from users', [], true, [\PDO::FETCH_ASSOC]);
     /** @psalm-check-type-exact $_connectionCursorRows = Generator<int, mixed> */
 
+    $_defaultConnectionSelectRows = $connection->select('select 1');
+    /** @psalm-check-type-exact $_defaultConnectionSelectRows = list<stdClass> */
+
     $_connectionSelectRows = $connection->select('select * from users', [], true, [\PDO::FETCH_ASSOC]);
-    /** @psalm-check-type-exact $_connectionSelectRows = array */
+    /** @psalm-check-type-exact $_connectionSelectRows = list<mixed> */
 
     $_defaultConnectionResultSets = $connection->selectResultSets('select 1');
     /** @psalm-check-type-exact $_defaultConnectionResultSets = list<list<stdClass>> */

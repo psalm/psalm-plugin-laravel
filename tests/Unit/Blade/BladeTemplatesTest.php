@@ -308,23 +308,20 @@ final class BladeTemplatesTest extends TestCase
     }
 
     /**
-     * The `__set` counterpart is NOT dropped: its mapped twin needs a resolved `$var_id`, so for a
-     * non-variable receiver (`\Fx\Magic::make()->nope = 1`) the unmapped `UndefinedThisPropertyAssignment`
-     * is the ONLY diagnostic. The plain-variable receiver on line 8 keeps both, a real duplicate.
+     * The `__set` counterpart: the positionless `UndefinedThisPropertyAssignment` twin is dropped, and
+     * `UndefinedMagicPropertyAssignment` reports at the real node for a variable receiver (line 8), a
+     * static-call result (line 13) and an array offset (line 14) alike.
      */
     #[Test]
-    public function the_assignment_duplicate_is_kept_because_its_twin_is_not_unconditional(): void
+    public function the_assignment_duplicate_is_dropped_across_every_receiver_shape(): void
     {
         $this->assertCompiled('missing-prop.blade.php');
         $reported = $this->in('missing-prop.blade.php');
 
-        $unmapped = \array_values(\array_filter($reported, static fn(array $issue): bool => $issue['type'] === 'UndefinedThisPropertyAssignment'));
-        $this->assertCount(1, $unmapped, \var_export($reported, true));
-        $this->assertSame(1, $unmapped[0]['line']);
-        $this->assertStringContainsString('(unmapped)', $unmapped[0]['message']);
+        $this->assertNotContains('UndefinedThisPropertyAssignment', \array_column($reported, 'type'), \var_export($reported, true));
 
         $mapped = \array_values(\array_filter($reported, static fn(array $issue): bool => $issue['type'] === 'UndefinedMagicPropertyAssignment'));
-        $this->assertSame([8], \array_column($mapped, 'line'), \var_export($reported, true));
+        $this->assertSame([8, 13, 14], \array_column($mapped, 'line'), \var_export($reported, true));
     }
 
     // A template the real Blade compiler throws on is reported as an issue on the `.blade.php` file.
@@ -462,6 +459,39 @@ final class BladeTemplatesTest extends TestCase
         foreach (["'a'", "'b'", "'c'"] as $literal) {
             $this->assertStringContainsString($literal, $invalid[0]['message']);
         }
+    }
+
+    // `@auth('g')`, `@elseauth('g')` and `@guest('g') ... @else` compile to an `if` on `auth()->guard('g')->check()` /
+    // `guest()`. Psalm cannot link that answer to a later `user()` call, so the plugin narrows `user()` of the SAME
+    // guard inside the guarded branch only.
+
+    /** The block, the `@else` of a `@guest`, the argument-less block and an `@elseauth` each read a non-null `user()`. */
+    #[Test]
+    public function user_is_non_null_inside_the_block_that_checked_the_same_guard(): void
+    {
+        $this->assertSilent('auth-narrowed.blade.php');
+    }
+
+    /** Another guard's block, after the block, `@guest`, a named read under the argument-less block, and a ternary. */
+    #[Test]
+    public function user_stays_nullable_outside_the_block_that_checked_its_guard(): void
+    {
+        $this->assertCompiled('auth-not-narrowed.blade.php');
+
+        $issues = $this->in('auth-not-narrowed.blade.php');
+        $found = \array_map(static fn(array $issue): string => $issue['type'] . ':' . $issue['line'], $issues);
+        \sort($found);
+
+        $this->assertSame(
+            [
+                'PossiblyNullPropertyFetch:12',
+                'PossiblyNullPropertyFetch:14',
+                'PossiblyNullPropertyFetch:2',
+                'PossiblyNullPropertyFetch:7',
+                'PossiblyNullPropertyFetch:9',
+            ],
+            $found,
+        );
     }
 
     /** Psalm silently clamps `--threads` to 1 on Windows or without pcntl, so the proof would fail there instead of proving anything. */

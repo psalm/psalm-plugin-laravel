@@ -8,32 +8,16 @@ namespace Illuminate\Redis\Connections;
  * Only the most commonly used commands are listed here to suppress
  * UndefinedMagicMethod false positives. Return types are intentionally
  * mixed since the actual types depend on the underlying Redis driver.
+ *
+ * pipeline() and transaction() are `@psalm-method` tags, not methods: Laravel 13.47+ tags them
+ * `@method mixed` (laravel/framework#62875), and a `@method` of the same class outranks a method
+ * declared next to it. `@psalm-method` replaces Laravel's tag; a method here would be ignored.
+ *
+ * @psalm-method ($callback is null ? (object|false) : (list<mixed>|false)) pipeline((callable(mixed): mixed)|null $callback = null)
+ * @psalm-method ($callback is null ? (object|false) : (list<mixed>|false|null)) transaction((callable(mixed): mixed)|null $callback = null)
  */
 abstract class Connection
 {
-    /**
-     * Execute commands in a pipeline.
-     *
-     * Both supported Redis drivers return their driver-specific pipeline object
-     * when no callback is given. With a callback, they return command results in
-     * execution order; PhpRedis can return false when execution fails.
-     *
-     * @param  (callable(mixed): mixed)|null  $callback
-     * @return ($callback is null ? (object|false) : (list<mixed>|false))
-     */
-    public function pipeline(?callable $callback = null) {}
-
-    /**
-     * Execute commands in a transaction.
-     *
-     * Predis returns null when the callback queues no commands. PhpRedis can
-     * return false when the transaction is aborted.
-     *
-     * @param  (callable(mixed): mixed)|null  $callback
-     * @return ($callback is null ? (object|false) : (list<mixed>|false|null))
-     */
-    public function transaction(?callable $callback = null) {}
-
     /**
      * @return mixed
      */

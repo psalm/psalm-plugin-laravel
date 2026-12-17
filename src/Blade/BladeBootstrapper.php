@@ -368,23 +368,28 @@ final class BladeBootstrapper
                 continue;
             }
 
-            $shadow = $compiler->compile($template, $source, $propTypes);
+            $compiled = $compiler->compileBlade($template, $source);
 
-            if ($shadow instanceof CompileFailureReason) {
-                $this->skipUncompiled($shadow, $source, $roots, $failures);
+            if ($compiled instanceof CompileFailureReason) {
+                $this->skipUncompiled($compiled, $source, $roots, $failures);
 
                 continue;
             }
 
+            // Parsed once for the prelude, the contract and the includes: parsing is most of what a
+            // template costs. The shadow adds only docblocks and comments, no statement they read.
+            $parsed = ParsedTemplate::parse($compiled);
+            $shadow = $compiler->shadow($source, $parsed, $propTypes);
+
             try {
                 // Built AFTER compile so the read set comes off compiled output.
                 $contract = $this->collectDataIncludes
-                    ? $parser->parseDataContract($source, $shadow->contents)
-                    : $parser->parseDeclarations($source, $shadow->contents);
+                    ? $parser->parseDataContract($source, $parsed)
+                    : $parser->parseDeclarations($source, $parsed);
 
                 // Null (not empty) when the pass is off, so isFresh() can tell "never collected"
                 // from "collected nothing".
-                $dataIncludes = $this->collectDataIncludes ? $collector?->collectDataIncludes($shadow->contents) : null;
+                $dataIncludes = $this->collectDataIncludes ? $collector?->collectDataIncludes($parsed) : null;
             } catch (\Throwable $throwable) {
                 $this->skipUncompiled(CompileFailureReason::fromThrowable($template, $throwable), $source, $roots, $failures);
 

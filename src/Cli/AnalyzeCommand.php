@@ -135,9 +135,7 @@ final class AnalyzeCommand extends Command
             \array_unshift($forwarded, '--no-reference-cache');
         }
 
-        // proc_open with an array argv runs the binary directly (no shell), so
-        // forwarded tokens are passed literally and never re-interpreted.
-        $command = [\PHP_BINARY, $psalmBin, ...$forwarded];
+        $command = PsalmProcess::command($psalmBin, $forwarded);
 
         $descriptors = [0 => \STDIN, 1 => \STDOUT, 2 => \STDERR];
         // An explicit env array REPLACES the environment in proc_open, hence the whole getenv() is copied above.

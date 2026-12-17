@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psalm\LaravelPlugin\Blade\ParsedTemplate;
 use Psalm\LaravelPlugin\Blade\PreludeBuilder;
 
 #[CoversClass(PreludeBuilder::class)]
@@ -20,7 +21,7 @@ final class PreludeBuilderTest extends TestCase
     {
         // Laravel never passes `$component` as view data (only ManagesComponents::componentData()'s
         // slot/data merge reaches a view); only a tag's compiled save types it (#1873).
-        $prelude = (new PreludeBuilder())->build('<?php if (isset($component)) {} ?>', '');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php if (isset($component)) {} ?>'), '');
 
         $this->assertStringNotContainsString('Illuminate\View\Component ', $prelude);
         $this->assertStringContainsString('@var mixed $component */', $prelude);
@@ -30,7 +31,7 @@ final class PreludeBuilderTest extends TestCase
     public function attributes_and_slot_are_not_declared_outside_a_component_view(): void
     {
         $prelude = (new PreludeBuilder())->build(
-            '<?php if (isset($attributes)) {} ?>',
+            ParsedTemplate::parse('<?php if (isset($attributes)) {} ?>'),
             '<div>plain caller template, no component markers</div>',
         );
 
@@ -42,7 +43,7 @@ final class PreludeBuilderTest extends TestCase
     public function props_declares_attributes_nullable_and_slot_when_mentioned(): void
     {
         $prelude = (new PreludeBuilder())->build(
-            '<?php echo 1; ?>',
+            ParsedTemplate::parse('<?php echo 1; ?>'),
             "@props(['type' => 'info'])\n{{ \$attributes }} {{ \$slot }}",
         );
 
@@ -55,7 +56,7 @@ final class PreludeBuilderTest extends TestCase
     {
         // compileAware() emits no `$attributes` assignment of its own (Component::data() /
         // AnonymousComponent::data() already guarantee the key), so it is never nullable.
-        $prelude = (new PreludeBuilder())->build('<?php echo 1; ?>', "@aware(['type'])\n{{ \$attributes }}");
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo 1; ?>'), "@aware(['type'])\n{{ \$attributes }}");
 
         $this->assertStringContainsString('@var \Illuminate\View\ComponentAttributeBag $attributes */', $prelude);
         $this->assertStringNotContainsString('?\Illuminate\View\ComponentAttributeBag', $prelude);
@@ -64,7 +65,7 @@ final class PreludeBuilderTest extends TestCase
     #[Test]
     public function a_bare_attributes_mention_without_props_declares_attributes_non_null(): void
     {
-        $prelude = (new PreludeBuilder())->build('<?php echo 1; ?>', '{{ $attributes->class(["x"]) }}');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo 1; ?>'), '{{ $attributes->class(["x"]) }}');
 
         $this->assertStringContainsString('@var \Illuminate\View\ComponentAttributeBag $attributes */', $prelude);
         $this->assertStringNotContainsString('?\Illuminate\View\ComponentAttributeBag', $prelude);
@@ -75,7 +76,7 @@ final class PreludeBuilderTest extends TestCase
     {
         // The @component-directive render path agrees with <x-*>: both hand a ComponentSlot
         // (ManagesComponents::componentData()), so a lone `$slot` mention is enough either way.
-        $prelude = (new PreludeBuilder())->build('<?php echo 1; ?>', '<div>{{ $slot }}</div>');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo 1; ?>'), '<div>{{ $slot }}</div>');
 
         $this->assertStringContainsString('@var \Illuminate\View\ComponentSlot $slot */', $prelude);
         $this->assertStringNotContainsString('ComponentAttributeBag', $prelude);
@@ -88,7 +89,7 @@ final class PreludeBuilderTest extends TestCase
         // `$slots_count` too — a longer identifier, not a mention of the ambient name itself — which
         // would flip isComponentView() to true on a plain page that merely happens to declare one.
         $prelude = (new PreludeBuilder())->build(
-            '<?php echo 1; ?>',
+            ParsedTemplate::parse('<?php echo 1; ?>'),
             '<?php $attributesFoo = []; $slots_count = 0; ?>',
         );
 
@@ -104,7 +105,7 @@ final class PreludeBuilderTest extends TestCase
         // bag is never absent; reading the commented directive as live typed it nullable and made
         // every `$attributes->` read in the view a false PossiblyNullReference.
         $source = "{{-- @props(['type' => 'info']) --}}\n{{ \$attributes->merge([]) }}";
-        $prelude = (new PreludeBuilder())->build('<?php echo 1; ?>', $source);
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo 1; ?>'), $source);
 
         $this->assertStringContainsString('@var \Illuminate\View\ComponentAttributeBag $attributes */', $prelude);
         $this->assertStringNotContainsString('?\Illuminate\View\ComponentAttributeBag', $prelude);
@@ -126,7 +127,7 @@ final class PreludeBuilderTest extends TestCase
         // Both render paths build a ComponentSlot for `$slot` whether or not the template names it
         // (ManagesComponents::componentData()), so recognition via a live directive is enough:
         // an indirect read must not fall through to UndefinedGlobalVariable.
-        $prelude = (new PreludeBuilder())->build('<?php echo 1; ?>', "@props(['type' => 'info'])\n<div>no mention</div>");
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo 1; ?>'), "@props(['type' => 'info'])\n<div>no mention</div>");
 
         $this->assertStringContainsString('@var \Illuminate\View\ComponentSlot $slot */', $prelude);
     }
@@ -136,7 +137,7 @@ final class PreludeBuilderTest extends TestCase
     {
         // Mention-based recognition is a heuristic over a name the template merely happens to use;
         // only a live `@props`/`@aware` directive is proof enough to declare a name never written.
-        $prelude = (new PreludeBuilder())->build('<?php echo 1; ?>', '{{ $attributes->class(["x"]) }}');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo 1; ?>'), '{{ $attributes->class(["x"]) }}');
 
         $this->assertStringNotContainsString('ComponentSlot', $prelude);
     }
@@ -170,7 +171,7 @@ final class PreludeBuilderTest extends TestCase
     #[Test]
     public function a_local_first_seen_as_a_root_level_assignment_is_not_declared(): void
     {
-        $prelude = (new PreludeBuilder())->build('<?php $flag = $item !== null; if ($flag) { echo $item; } ?>', '');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php $flag = $item !== null; if ($flag) { echo $item; } ?>'), '');
 
         $this->assertStringNotContainsString('$flag */', $prelude);
         $this->assertStringContainsString('@var mixed $item */', $prelude);
@@ -192,7 +193,7 @@ final class PreludeBuilderTest extends TestCase
     #[DataProvider('stillDeclaredAssignments')]
     public function a_name_whose_first_mention_is_not_a_root_level_assignment_stays_declared(string $compiled): void
     {
-        $prelude = (new PreludeBuilder())->build($compiled, '');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse($compiled), '');
 
         $this->assertStringContainsString('@var mixed $title */', $prelude);
     }
@@ -205,7 +206,7 @@ final class PreludeBuilderTest extends TestCase
     #[Test]
     public function a_read_before_a_syntax_error_still_gets_var_mixed(): void
     {
-        $prelude = (new PreludeBuilder())->build('<?php echo $foo; $bad = [\'value\' => ,]; ?>', '');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo $foo; $bad = [\'value\' => ,]; ?>'), '');
 
         $this->assertStringContainsString('@var mixed $foo */', $prelude);
     }
@@ -220,7 +221,7 @@ final class PreludeBuilderTest extends TestCase
     #[Test]
     public function a_read_underscore_prefixed_global_gets_var_mixed(): void
     {
-        $prelude = (new PreludeBuilder())->build('<?php echo $__customShared; ?>', '');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo $__customShared; ?>'), '');
 
         $this->assertStringContainsString('@var mixed $__customShared */', $prelude);
     }
@@ -240,7 +241,7 @@ final class PreludeBuilderTest extends TestCase
         $compiled = '<?php $__sessionPrevious[] = 1;'
             . ' if (!empty($__sessionPrevious)) { echo 1; } echo $__readOnlyShared; ?>';
 
-        $prelude = (new PreludeBuilder())->build($compiled, '');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse($compiled), '');
 
         $this->assertStringNotContainsString('$__sessionPrevious', $prelude);
         $this->assertStringContainsString('@var mixed $__readOnlyShared */', $prelude);
@@ -254,7 +255,7 @@ final class PreludeBuilderTest extends TestCase
     #[Test]
     public function declared_underscore_prefixed_variable_is_not_duplicated_as_mixed(): void
     {
-        $prelude = (new PreludeBuilder())->build('<?php echo $__env; ?>', '');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo $__env; ?>'), '');
 
         $this->assertSame(1, \substr_count($prelude, '$__env'));
         $this->assertStringContainsString('@var \Illuminate\View\Factory $__env */', $prelude);
@@ -270,7 +271,7 @@ final class PreludeBuilderTest extends TestCase
     #[Test]
     public function a_tag_callers_bookkeeping_names_get_their_runtime_types(): void
     {
-        $prelude = (new PreludeBuilder())->build($this->compiledTag('5194778a'), '<x-alert>Hi</x-alert>');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse($this->compiledTag('5194778a')), '<x-alert>Hi</x-alert>');
 
         $this->assertStringContainsString('@var \Illuminate\View\Component|null $component */', $prelude);
         $this->assertStringContainsString('@var \Illuminate\View\Component|null $__componentOriginal5194778a */', $prelude);
@@ -284,7 +285,7 @@ final class PreludeBuilderTest extends TestCase
     public function a_template_that_names_component_keeps_it_mixed(): void
     {
         $source = "@php /** @var \\App\\Foo \$component */ @endphp\n<x-alert>Hi</x-alert>\n{{ \$component->id() }}";
-        $prelude = (new PreludeBuilder())->build($this->compiledTag('5194778a'), $source);
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse($this->compiledTag('5194778a')), $source);
 
         $this->assertStringContainsString('@var mixed $component */', $prelude);
         $this->assertStringNotContainsString('$__componentOriginal', $prelude);
@@ -296,7 +297,7 @@ final class PreludeBuilderTest extends TestCase
     #[DataProvider('splitComponentReads')]
     public function a_component_read_split_by_text_blade_removes_keeps_it_mixed(string $source): void
     {
-        $prelude = (new PreludeBuilder())->build(self::compiledTag('5194778a'), $source . "\n<x-alert/>");
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse(self::compiledTag('5194778a')), $source . "\n<x-alert/>");
 
         $this->assertStringContainsString('@var mixed $component */', $prelude);
         $this->assertStringNotContainsString('$__componentOriginal', $prelude);
@@ -312,7 +313,7 @@ final class PreludeBuilderTest extends TestCase
     #[Test]
     public function a_component_view_keeps_its_attributes_typing(): void
     {
-        $prelude = (new PreludeBuilder())->build($this->compiledTag('5194778a'), "@props(['type'])\n<x-alert>Hi</x-alert>");
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse($this->compiledTag('5194778a')), "@props(['type'])\n<x-alert>Hi</x-alert>");
 
         $this->assertStringContainsString('@var ?\Illuminate\View\ComponentAttributeBag $attributes */', $prelude);
         $this->assertSame(1, \substr_count($prelude, ' $attributes */'));
@@ -324,7 +325,7 @@ final class PreludeBuilderTest extends TestCase
     public function every_tags_saved_original_is_declared_once(): void
     {
         $compiled = $this->compiledTag('aaaa') . $this->compiledTag('bbbb') . $this->compiledTag('aaaa');
-        $prelude = (new PreludeBuilder())->build($compiled, '<x-a/><x-b/><x-a/>');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse($compiled), '<x-a/><x-b/><x-a/>');
 
         $this->assertSame(1, \substr_count($prelude, '$__componentOriginalaaaa */'));
         $this->assertSame(1, \substr_count($prelude, '$__componentOriginalbbbb */'));
@@ -337,13 +338,13 @@ final class PreludeBuilderTest extends TestCase
         $builder = new PreludeBuilder();
         $compiled = self::compiledTag('5194778a');
 
-        $this->assertTrue(PreludeBuilder::declaresTagAttributes($builder->build($compiled, '<x-alert/>') . $compiled));
-        $this->assertFalse(PreludeBuilder::declaresTagAttributes($builder->build($compiled, "@props(['type'])\n<x-alert/>") . $compiled));
-        $this->assertFalse(PreludeBuilder::declaresTagAttributes($builder->build($compiled, "@aware(['type'])\n<x-alert/>") . $compiled));
+        $this->assertTrue(PreludeBuilder::declaresTagAttributes($builder->build(ParsedTemplate::parse($compiled), '<x-alert/>') . $compiled));
+        $this->assertFalse(PreludeBuilder::declaresTagAttributes($builder->build(ParsedTemplate::parse($compiled), "@props(['type'])\n<x-alert/>") . $compiled));
+        $this->assertFalse(PreludeBuilder::declaresTagAttributes($builder->build(ParsedTemplate::parse($compiled), "@aware(['type'])\n<x-alert/>") . $compiled));
 
         // The same text after the prelude is template code, not a declaration.
         $body = "<?php\n/** @var \\Illuminate\\View\\ComponentAttributeBag|null \$attributes */\n?>\n";
-        $this->assertFalse(PreludeBuilder::declaresTagAttributes($builder->build('<?php echo 1; ?>', '') . $body));
+        $this->assertFalse(PreludeBuilder::declaresTagAttributes($builder->build(ParsedTemplate::parse('<?php echo 1; ?>'), '') . $body));
     }
 
     /** What `CompilesComponents::compileClassComponentOpening()` and `compileEndComponentClass()` emit for `<x-alert>Hi</x-alert>`. */
@@ -381,7 +382,7 @@ final class PreludeBuilderTest extends TestCase
     #[Test]
     public function its_closing_tag_is_one_nop_carrying_the_docblocks(): void
     {
-        $prelude = (new PreludeBuilder())->build('<?php echo $title, $body; ?>', '');
+        $prelude = (new PreludeBuilder())->build(ParsedTemplate::parse('<?php echo $title, $body; ?>'), '');
         $docblocks = \substr_count($prelude, '/** @var ');
         $parser = (new ParserFactory())->createForNewestSupportedVersion();
 

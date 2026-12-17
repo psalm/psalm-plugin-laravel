@@ -170,6 +170,7 @@ function test_directly_declared_parent_self_accepts_sibling(Receipt $receipt): v
 InvalidArgument on line %d: Argument 1 of App\Builders\WorkOrderBuilder::rankedabove expects App\Models\WorkOrder, but 'not a model' provided
 InvalidArgument on line %d: Argument 1 of App\Builders\WorkOrderBuilder::rankedbelow expects App\Models\WorkOrder, but 'not a model' provided
 InvalidArgument on line %d: Argument 1 of App\Builders\WorkOrderBuilder::rankedamong expects list<App\Models\WorkOrder>, but list{'not a model'} provided
+  offset 0 expects App\Models\WorkOrder, 'not a model' provided
 InvalidArgument on line %d: Argument 1 of App\Models\WorkOrder::rankedabove expects App\Models\WorkOrder, but 'not a model' provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Relations\HasMany::rankedabove expects App\Models\WorkOrder, but 'not a model' provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Builder::rankedabove expects App\Models\AbstractDocument, but 'not a model' provided

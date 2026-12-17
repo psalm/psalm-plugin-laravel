@@ -424,6 +424,23 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     public function keyBy($keyBy) {}
 
     /**
+     * Chunk the collection into chunks of the given size.
+     *
+     * Laravel's `static<int, static<...>>` puts the inner collection into the outer class's
+     * template: for an Eloquent collection (and any `@extends Eloquent\Collection<TKey, TModel of X>`
+     * subclass) that is `TModel of Model` receiving a collection, reported as InvalidTemplateParam
+     * (#1699). A `Support\Collection` outer avoids the bound. The Eloquent stub cannot carry this:
+     * a method it adds, rather than re-declares, does not reach user subclasses.
+     *
+     * @param  int  $size
+     * @param  bool  $preserveKeys
+     * @return (TValue is \Illuminate\Database\Eloquent\Model
+     *     ? \Illuminate\Support\Collection<int, static<($preserveKeys is true ? TKey : int), TValue>>
+     *     : ($preserveKeys is true ? static<int, static<TKey, TValue>> : static<int, static<int, TValue>>))
+     */
+    public function chunk($size, $preserveKeys = true) {}
+
+    /**
      * Chunk the collection into chunks with a callback.
      *
      * The chunk is a plain `Collection` (built by `LazyCollection::chunkWhile()`); it becomes `static`
@@ -431,7 +448,9 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * as an unresolved `static`, which the check then rejects.
      *
      * @param  callable(TValue, TKey, \Illuminate\Support\Collection<TKey, TValue>): bool  $callback
-     * @return static<int, static<TKey, TValue>>
+     * @return (TValue is \Illuminate\Database\Eloquent\Model
+     *     ? \Illuminate\Support\Collection<int, static<TKey, TValue>>
+     *     : static<int, static<TKey, TValue>>)
      */
     public function chunkWhile(callable $callback) {}
 

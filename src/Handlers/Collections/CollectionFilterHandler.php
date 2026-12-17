@@ -29,6 +29,7 @@ use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\Type\Comparator\TypeComparisonResult;
 use Psalm\Internal\Type\Comparator\UnionTypeComparator;
+use Psalm\Internal\TypeVisitor\TypeVariableResolver;
 use Psalm\LaravelPlugin\Internal\GenericReceiver;
 use Psalm\LaravelPlugin\Internal\LateStatic;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -174,7 +175,7 @@ final class CollectionFilterHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        $narrowed = self::removeFalsyTypes($templateTypeParameters[1]);
+        $narrowed = self::removeFalsyTypes(self::resolveValueType($templateTypeParameters[1], $event));
         if (!$narrowed instanceof Union) {
             return null; // nothing to narrow, or would become empty
         }
@@ -210,11 +211,12 @@ final class CollectionFilterHandler implements MethodReturnTypeProviderInterface
         }
 
         $source = $event->getSource();
+        $tValue = self::resolveValueType($templateTypeParameters[1], $event);
         $paramNarrowed = self::isExactBaseReceiver($event, $source)
-            ? self::narrowByParamType($closure, $templateTypeParameters[1], $source)
+            ? self::narrowByParamType($closure, $tValue, $source)
             : null;
         $narrowed = $matchPredicate
-            ? self::narrowByPredicate($closure, $paramNarrowed ?? $templateTypeParameters[1], $source)
+            ? self::narrowByPredicate($closure, $paramNarrowed ?? $tValue, $source)
             : null;
         $narrowed ??= $paramNarrowed;
 
@@ -449,12 +451,22 @@ final class CollectionFilterHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        $narrowed = self::removeNullType($templateTypeParameters[1]);
+        $narrowed = self::removeNullType(self::resolveValueType($templateTypeParameters[1], $event));
         if (!$narrowed instanceof Union) {
             return null; // nothing to narrow, or would become empty
         }
 
         return self::buildNarrowedReturn($event, $templateTypeParameters[0], $narrowed);
+    }
+
+    /**
+     * TValue as the types that reached it: collect() and `new Collection()` leave it open as a Psalm type
+     * variable (`` `_0 ``), whose atomics none of the narrowing rules match. Only the inspected value is
+     * resolved; TKey is forwarded as is (see buildNarrowedReturn()).
+     */
+    private static function resolveValueType(Union $tValue, MethodReturnTypeProviderEvent $event): Union
+    {
+        return TypeVariableResolver::resolveTopLevel($tValue, $event->getSource()->getCodebase());
     }
 
     /**

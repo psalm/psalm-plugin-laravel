@@ -416,6 +416,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $registration->registerHooksFromClass(Handlers\Auth\AuthFunctionHandler::class);
         require_once __DIR__ . '/Handlers/Auth/GuardHandler.php';
         $registration->registerHooksFromClass(Handlers\Auth\GuardHandler::class);
+        require_once __DIR__ . '/Handlers/Auth/AuthenticatedUserScopeHandler.php';
+        $registration->registerHooksFromClass(Handlers\Auth\AuthenticatedUserScopeHandler::class);
         require_once __DIR__ . '/Handlers/Auth/RequestHandler.php';
         $registration->registerHooksFromClass(Handlers\Auth\RequestHandler::class);
         require_once __DIR__ . '/Handlers/Auth/SanctumTokenTemplateHandler.php';

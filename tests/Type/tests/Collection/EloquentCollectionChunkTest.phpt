@@ -1,0 +1,71 @@
+--FILE--
+<?php declare(strict_types=1);
+
+use App\Models\Customer;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
+
+/**
+ * @template TKey of array-key
+ * @template TModel of Customer
+ * @extends EloquentCollection<TKey, TModel>
+ */
+final class ChunkCustomerCollection extends EloquentCollection {}
+
+/**
+ * @template TKey of array-key
+ * @template TValue
+ * @extends Collection<TKey, TValue>
+ */
+final class ChunkBag extends Collection
+{
+    public function total(): int
+    {
+        return $this->count();
+    }
+}
+
+/** @param EloquentCollection<int, Customer> $customers */
+function eloquent_collection_chunk(EloquentCollection $customers): void
+{
+    $_chunks = $customers->chunk(3);
+    /** @psalm-check-type-exact $_chunks = Collection<int, EloquentCollection<int, Customer>> */
+
+    $_while = $customers->chunkWhile(static fn (Customer $c): bool => $c->exists);
+    /** @psalm-check-type-exact $_while = Collection<int, EloquentCollection<int, Customer>> */
+}
+
+/** @param ChunkCustomerCollection<string, Customer> $customers */
+function user_subclass_chunk(ChunkCustomerCollection $customers): void
+{
+    $_keep = $customers->chunk(3);
+    /** @psalm-check-type-exact $_keep = Collection<int, ChunkCustomerCollection<string, Customer>> */
+
+    $_reindex = $customers->chunk(3, false);
+    /** @psalm-check-type-exact $_reindex = Collection<int, ChunkCustomerCollection<int, Customer>> */
+
+    foreach ($customers->chunk(3) as $chunk) {
+        foreach ($chunk as $customer) {
+            /** @psalm-check-type-exact $customer = Customer */
+            $_id = $customer->getKey();
+        }
+    }
+}
+
+/**
+ * Non-model values keep Laravel's own return type, including a custom collection class.
+ *
+ * @param ChunkBag<int, string> $bag
+ * @param Collection<int, string> $strings
+ */
+function non_model_chunk_keeps_static(ChunkBag $bag, Collection $strings): void
+{
+    $_bagChunks = $bag->chunk(2);
+    /** @psalm-check-type-exact $_bagChunks = ChunkBag<int, ChunkBag<int, string>> */
+    $_total = $_bagChunks->total();
+
+    $_chunks = $strings->chunk(2, false);
+    /** @psalm-check-type-exact $_chunks = Collection<int, Collection<int, string>> */
+}
+?>
+--EXPECTF--

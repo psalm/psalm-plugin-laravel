@@ -125,7 +125,7 @@ final class AnnotateCommand extends Command
 
     private function runPsalm(string $psalmBin, string $cwd, string $controlFile, string $psalmOutput): int
     {
-        $command = [\PHP_BINARY, $psalmBin, ...$this->forwardedArguments()];
+        $command = PsalmProcess::command($psalmBin, $this->forwardedArguments());
 
         // getenv() with no argument so the child keeps the caller's whole environment: proc_open
         // REPLACES it rather than extending it, and Psalm reads PATH and XDG_CACHE_HOME from there.

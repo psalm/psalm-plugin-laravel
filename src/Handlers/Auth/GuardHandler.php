@@ -74,10 +74,16 @@ final class GuardHandler implements MethodReturnTypeProviderInterface
             $app_possible_authenticatable_types[] = new Type\Atomic\TNamedObject($authenticatable_fqcn);
         }
 
-        $empty_return_type = $method_name_lowercase === 'user' ? new Type\Atomic\TNull() : new Type\Atomic\TFalse();
-        $default_return_type = new Type\Union([...$app_possible_authenticatable_types, $empty_return_type]);
-
         $statement = $event->getStmt();
+
+        // A `user()` inside an `@auth` / `check()` branch of its own guard is non-null.
+        $empty_return_types = match (true) {
+            $method_name_lowercase !== 'user' => [new Type\Atomic\TFalse()],
+            $statement instanceof MethodCall && AuthenticatedUserScopeHandler::isAuthenticated($statement, $event->getSource()) => [],
+            default => [new Type\Atomic\TNull()],
+        };
+        $default_return_type = new Type\Union([...$app_possible_authenticatable_types, ...$empty_return_types]);
+
         if (!$statement instanceof MethodCall) { // in theory, it can also be a StaticCall
             return $default_return_type;
         }
@@ -94,16 +100,7 @@ final class GuardHandler implements MethodReturnTypeProviderInterface
             return $default_return_type;
         }
 
-        return match ($method_name_lowercase) {
-            'user' => new Type\Union([
-                new Type\Atomic\TNamedObject($authenticatable_fqcn),
-                new Type\Atomic\TNull(),
-            ]),
-            default => new Type\Union([ // 'loginusingid', 'onceusingid'
-                new Type\Atomic\TNamedObject($authenticatable_fqcn),
-                new Type\Atomic\TFalse(),
-            ]),
-        };
+        return new Type\Union([new Type\Atomic\TNamedObject($authenticatable_fqcn), ...$empty_return_types]);
     }
 
     /**
