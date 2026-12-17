@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797436978791,
+  "lastUpdate": 1797465706001,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20675,6 +20675,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 42.1,
             "range": "± 0.17",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 995,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c7b819edf052d46b69e560271df07a1fd2e202a1",
+          "message": "perf(blade): parse each compiled template once (#2434)\n\n- ShadowCompiler::compile() splits into compileBlade() and shadow(); BladeBootstrapper parses Blade's output once into a ParsedTemplate between them\n- PreludeBuilder, ContractParser and ViewReferenceCollector take that ParsedTemplate instead of parsing a string each\n- The read set and the data includes come from Blade's output, not the shadow: the prelude and suppression comments add no statement\n- ContractParser marks assignment targets in a visitor-local set, not a node attribute, so the shared statements stay unmodified",
+          "timestamp": "2026-12-17T00:58:13+01:00",
+          "tree_id": "8f603b41b393bd3300bfd19f3c08b233cbc6ee76",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/c7b819edf052d46b69e560271df07a1fd2e202a1"
+        },
+        "date": 1797465704487,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 35.81,
+            "range": "± 0.11",
             "unit": "s"
           },
           {
