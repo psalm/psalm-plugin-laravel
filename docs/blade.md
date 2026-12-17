@@ -40,6 +40,8 @@ Without any `@var`:
 
 With a `@var` declaration: type checks on the view data itself, as in PHP (with `@var \App\Models\User $user`, `{{ $user->missing() }}` reports `UndefinedMagicMethod`).
 
+A loose search Blade or a directive writes is not reported (`MissingStrictParameter` on the `in_array()` without `$strict` that `@props` compiles to); one you write is.
+
 A variable you have not declared is `mixed`, so a typo'd variable name is not caught. Psalm's `Mixed*` issues are never reported in templates, declared values included (`@var array $data`, then `{{ $data['x']->foo() }}`). Other findings behave as in PHP, so a few derived from undeclared variables can appear: at `errorLevel` 1 to 3, for example `RiskyTruthyFalsyComparison` on `$x ?? false`; at level 4, rarely, an `UndefinedMagicMethod` after a `mixed` argument was coerced. Declare the variable (see below), or scope an `<issueHandlers>` entry to `resources/views`.
 
 ## Declaring view variables
@@ -250,6 +252,7 @@ A value given to a class component reaches the unescaped echoes of the component
 * **Component tags can fail to compile** when the standalone compile pass cannot resolve them. The template is skipped with a `BladeCompileError`.
 * **Multi-line constructs report on their opening line**: a multi-line `{{ }}`, directive argument list, `<x-...>` tag or heredoc.
 * **Dynamic view names** (`view($name)`) are not connected to a template.
+* **A loose `==`/`!=` in a template is not reported** (`LooseEqualityComparison`): Psalm checks that issue's reportability on the compiled file before any plugin sees it ([vimeo/psalm#17525](https://github.com/vimeo/psalm/issues/17525)).
 * **Concurrent runs sharing one `cacheDir`** are not isolated from each other. A run that prunes a deleted template's shadow can remove a file another run is about to scan, and when the plugin cannot fingerprint the compiler (it reports that once per run) a template whose compiled output changed is rebuilt onto the same shadow path, so overlapping runs can scan each other's bytes. Give each concurrent run its own `cacheDir`, or run them one after another.
 * **Templates inside `<projectFiles>`** are scanned a second time as raw PHP. Keep `resources/views` out of `<projectFiles>` (see [Enabling it](#enabling-it)); the plugin cannot take them out of Psalm's own file list, so a raw `<?php class X {} ?>` in a template reports `DuplicateClass` otherwise.
 * **Helper and constant visibility is captured once per boot.** A second application boot in the same process (a long-lived language server) sees no helper function or constant an earlier boot already declared. A file that only `define()`s constants, with no function in it, is never made visible to templates.

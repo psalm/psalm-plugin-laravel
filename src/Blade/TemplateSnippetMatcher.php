@@ -72,8 +72,8 @@ final class TemplateSnippetMatcher
      * and `@json`'s re-spacing. A `{{-- --}}` comment holding generated text therefore keeps the
      * compiled copies, as inert markup does.
      *
-     * Used only by gates where a match keeps the issue (the arity gate, the compiled
-     * `$attributes` check, {@see ShadowIssueRelocator::isGeneratedLiteralReceiverCall()}):
+     * Used only by gates where a match keeps the issue (the arity and spelling-issue gates, the
+     * compiled `$attributes` check, {@see ShadowIssueRelocator::isGeneratedLiteralReceiverCall()}):
      * {@see self::occursIn()} itself backs the echo-argument gate too, in the OPPOSITE polarity (a
      * non-match keeps the issue there), and mirroring there would newly match `{{ old('@@foo') }}`
      * and drop a genuine finding instead of keeping one.

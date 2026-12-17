@@ -13,6 +13,7 @@ use Psalm\Issue\ImplicitToStringCast;
 use Psalm\Issue\InvalidArrayOffset;
 use Psalm\Issue\InvalidMethodCall;
 use Psalm\Issue\InvalidScope;
+use Psalm\Issue\LooseEqualityComparison;
 use Psalm\Issue\MissingClosureParamType;
 use Psalm\Issue\MissingClosureReturnType;
 use Psalm\Issue\MissingPureAnnotation;
@@ -76,6 +77,22 @@ final class ShadowIssueRelocator
     ];
 
     /**
+     * Issue classes Psalm locates on the whole expression it faults, and whose fix is an edit inside
+     * that text (pass `$strict`, write `===`) or project config (`<classesComparedByValue>`). When the
+     * text is absent from the template, the compiler or a directive wrote it and the template has
+     * nothing to edit ({@see self::isGeneratedExpression()}). Keyed by exact (final) class.
+     *
+     * A class whose fix can live elsewhere in the template does not qualify: `ContinueTargetingSwitch`
+     * selects the `continue;` that `@continue` compiles to, and its fix is the author's `@continue(2)`.
+     */
+    private const SPELLING_ISSUES = [
+        // FunctionCallAnalyzer::checkStrictParameter(), on the whole FuncCall
+        MissingStrictParameter::class => true,
+        // LooseEqualityAnalyzer::analyze(), on the whole BinaryOp
+        LooseEqualityComparison::class => true,
+    ];
+
+    /**
      * @param ShadowTarget                    $target  the shadow the issue was found in
      * @param \Closure(string): ?ShadowTarget $resolve any OTHER shadow a taint journey passes
      *                                                 through; a journey crosses files, so one
@@ -125,14 +142,6 @@ final class ShadowIssueRelocator
         // Trade-off: an author's own dead store inside `@php` and an unused foreach KEY report as
         // `UnusedVariable` too and are silenced along with the compiler noise.
         if ($issue instanceof UnusedVariable) {
-            return false;
-        }
-
-        // `@props` compiles to a `foreach` that keeps every attribute the declared props do not own
-        // (`CompilesComponents::compilePropsAndAttributes()`), with `in_array($__key, $__propNames)`
-        // as its test. Psalm 7.44 reports the missing `$strict` on it. Dropped only when the call text
-        // is absent from the template, so an author's own `in_array()` keeps the finding.
-        if ($issue instanceof MissingStrictParameter && self::isGeneratedPropNamesLookup($issue, $target)) {
             return false;
         }
 
@@ -419,6 +428,10 @@ final class ShadowIssueRelocator
             return false;
         }
 
+        if (isset(self::SPELLING_ISSUES[$issue::class]) && self::isGeneratedExpression($issue, $target)) {
+            return false;
+        }
+
         // `{{ $x }}` compiles to `echo e($x)` and `{!! $x !!}` to a bare `echo $x`, so a value whose
         // type is only PARTLY echoable (`string|array|null` from `old()`, `string|false` from
         // `parse_url()`) reports against a callee the author never wrote. Their only fix is a cast
@@ -652,6 +665,27 @@ final class ShadowIssueRelocator
     }
 
     /**
+     * Whether the expression a {@see self::SPELLING_ISSUES} issue selects is absent from the
+     * template: the arity gate's discriminator with nothing to cut, because the selection already is
+     * the whole expression. Unreadable means keep.
+     *
+     * A PHP tag inside the selection keeps the issue too: Blade compiles directives inside string
+     * literals of an inline HTML token, so `{{ in_array($q, ['@csrf']) }}` reaches the shadow with a
+     * compiled `<?php echo csrf_field(); ?>` inside the author's own call.
+     *
+     * @psalm-mutation-free
+     */
+    private static function isGeneratedExpression(CodeIssue $issue, ShadowTarget $target): bool
+    {
+        $expression = self::selectedText($issue->code_location);
+
+        return $expression !== null
+            && !\str_contains($expression, '<?')
+            && !\str_contains($expression, '?>')
+            && !TemplateSnippetMatcher::occursInWithRawTextRewrites($expression, $target->templateSource, $target->markerPrefix());
+    }
+
+    /**
      * Whether the argument an issue points at is enclosed by an echo construct the Blade compiler
      * synthesized, rather than one the author wrote.
      *
@@ -879,20 +913,6 @@ final class ShadowIssueRelocator
     }
 
     /**
-     * Whether an issue sits on `@props`'s compiled `in_array($__key, $__propNames)` and that call is
-     * absent from the template as Blade rewrites it, so an author's own `in_array()` keeps the finding.
-     *
-     * @psalm-mutation-free
-     */
-    private static function isGeneratedPropNamesLookup(CodeIssue $issue, ShadowTarget $target): bool
-    {
-        $call = 'in_array($__key, $__propNames)';
-
-        return self::selectedText($issue->code_location) === $call
-            && !TemplateSnippetMatcher::occursInWithRawTextRewrites($call, $target->templateSource, $target->markerPrefix());
-    }
-
-    /**
      * Whether an issue sits on a tag's compiled `isset($attributes) && $attributes instanceof
      * Illuminate\View\ComponentAttributeBag` (`compileClassComponentOpening()`'s data merge and
      * `ComponentTagCompiler::componentString()`'s ignored-parameter strip). With `$attributes` typed
@@ -980,7 +1000,9 @@ final class ShadowIssueRelocator
     }
 
     /**
-     * The source text an issue's location selects in the shadow, or null when unreadable.
+     * The source text an issue's location selects in the shadow, or null when it is unreadable or
+     * not inside its own snippet: `substr()` reads a negative start from the END of the snippet,
+     * which a gate that drops on a non-match would take for text the template lacks.
      *
      * @psalm-pure
      */
@@ -988,9 +1010,16 @@ final class ShadowIssueRelocator
     {
         $selection = ShadowSelection::of($location);
 
-        return $selection instanceof ShadowSelection
-            ? \substr($selection->snippet, $selection->start, $selection->end - $selection->start)
-            : null;
+        if (
+            !$selection instanceof ShadowSelection
+            || $selection->start < 0
+            || $selection->end <= $selection->start
+            || $selection->end > \strlen($selection->snippet)
+        ) {
+            return null;
+        }
+
+        return \substr($selection->snippet, $selection->start, $selection->end - $selection->start);
     }
 
     /**

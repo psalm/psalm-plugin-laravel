@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use BladeIssueRemapFixture\Providers\BlazeStubProvider;
 use BladeIssueRemapFixture\Providers\LivewireStubProvider;
+use BladeIssueRemapFixture\Providers\LooseSearchStubProvider;
 use BladeIssueRemapFixture\Providers\PrefixedTagStubProvider;
 use BladeIssueRemapFixture\Providers\RouteHelperStubProvider;
 use Illuminate\Foundation\Application;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Application;
 // runs as real PHP during the app boot below, so PHP's autoloader must be able to find the class.
 require_once __DIR__ . '/../app/Providers/BlazeStubProvider.php';
 require_once __DIR__ . '/../app/Providers/LivewireStubProvider.php';
+require_once __DIR__ . '/../app/Providers/LooseSearchStubProvider.php';
 require_once __DIR__ . '/../app/Providers/PrefixedTagStubProvider.php';
 require_once __DIR__ . '/../app/Providers/RouteHelperStubProvider.php';
 // `<x-chip>` resolves to this class by Laravel's naming convention (`App\View\Components\Chip`), and
@@ -31,5 +33,5 @@ require_once __DIR__ . '/../packages/blaze/src/BlazeManager.php';
 // Filament, ...): their boot() registers Blade directives/precompilers, exactly like the packages
 // ApplicationProvider::doGetApp() already runs boot() for.
 return Application::configure(basePath: \dirname(__DIR__))
-    ->withProviders([BlazeStubProvider::class, LivewireStubProvider::class, PrefixedTagStubProvider::class, RouteHelperStubProvider::class])
+    ->withProviders([BlazeStubProvider::class, LivewireStubProvider::class, LooseSearchStubProvider::class, PrefixedTagStubProvider::class, RouteHelperStubProvider::class])
     ->create();

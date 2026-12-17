@@ -418,6 +418,66 @@ final class BladeIssueRemapTest extends TestCase
     }
 
     /**
+     * #2447: every `@props` compiles to `in_array($__key, $__propNames)` without `$strict`
+     * (`CompilesComponents::compileProps()`), so each of the fixture's `@props` templates reported
+     * `MissingStrictParameter` on its `@props` line. Only author-written loose searches report now,
+     * including a `@props` default, and the compiler's exact call text written by the author
+     * (`loose-search-lookalike` line 2), which keeps the compiled copy on line 1 too.
+     *
+     * `loose-search`: each of these lines reaches the shadow with call text the template does not
+     * hold verbatim, and keeps reporting. 27: a live `@csrf` that Blade compiles inside the author's
+     * literal. 30 and 42: double quotes a tag's `@class`/`@style` rewrites to single ones, 42 with an
+     * `@@` that survives there. 37: `@json` splits its argument on the comma and rejoins it with a
+     * space. 41: a `{{-- --}}` inside a stored `@php` block, which Blade never strips. 43: Blade
+     * unescapes only the outer `@@` of `@@outer(@@inner)`. Line 38 is a directive that writes the
+     * callee itself, so its call is dropped even though its arguments are the author's.
+     * `loose-search-nested-escape` holds only `@@@outer(@@inner)`, of which Blade unescapes one
+     * outer `@`; alone in its file, so no other line's text can make it match.
+     */
+    #[Test]
+    public function a_loose_search_reports_only_where_the_author_wrote_it(): void
+    {
+        $issues = $this->analyze('psalm.xml');
+        $lines = [];
+
+        foreach ($issues as $issue) {
+            if ($issue['type'] === 'MissingStrictParameter') {
+                $lines[(string) \strstr($issue['file_path'], 'resources/views/')][] = $issue['line_from'];
+            }
+        }
+
+        \ksort($lines);
+
+        $this->assertSame(
+            [
+                'resources/views/components/loose-search-default.blade.php' => [1],
+                'resources/views/components/loose-search-lookalike.blade.php' => [1, 2],
+                'resources/views/loose-search-nested-escape.blade.php' => [2],
+                'resources/views/loose-search.blade.php' => [8, 9, 10, 11, 12, 16, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43],
+            ],
+            $lines,
+            \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /**
+     * Known limitation: an author's `==` in a template is never reported. `LooseEqualityAnalyzer`
+     * checks `reportIssueInFile()` on the shadow path before it builds the issue, so the issue never
+     * reaches `BeforeAddIssue`. The project-file control proves the fixture config reports the class.
+     *
+     * @todo-by https://github.com/vimeo/psalm/issues/17525 expect LooseEqualityComparison on lines 2 and 3 of loose-equality.blade.php
+     */
+    #[Test]
+    public function a_loose_equality_in_a_template_is_not_reported(): void
+    {
+        $issues = $this->analyze('psalm.xml');
+        $json = \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR);
+
+        $this->assertSame([12], $this->linesFor($issues, 'LooseEqualityComparison', 'app/LooseEquality.php'), $json);
+        $this->assertSame([], $this->linesFor($issues, 'LooseEqualityComparison', 'resources/views/loose-equality.blade.php'), $json);
+    }
+
+    /**
      * A generated call and an author-written call to the same method, with different arguments, on
      * ONE compiled shadow line. Each issue must be judged by the call at its own position: a gate
      * that searched the line for the callee name instead would read the same (first) call for both
