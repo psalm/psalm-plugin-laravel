@@ -12,7 +12,10 @@ namespace Illuminate\Redis\Connections;
  * pipeline() and transaction() are `@psalm-method` tags, not methods: Laravel 13.47+ tags them
  * `@method mixed` (laravel/framework#62875), and a `@method` of the same class outranks a method
  * declared next to it. `@psalm-method` replaces Laravel's tag; a method here would be ignored.
+ * Any `@method` tag seals the class's methods, so `@psalm-no-seal-methods` keeps every other
+ * command (ping, module and Predis-only commands) reaching `__call`.
  *
+ * @psalm-no-seal-methods
  * @psalm-method ($callback is null ? (object|false) : (list<mixed>|false)) pipeline((callable(mixed): mixed)|null $callback = null)
  * @psalm-method ($callback is null ? (object|false) : (list<mixed>|false|null)) transaction((callable(mixed): mixed)|null $callback = null)
  */

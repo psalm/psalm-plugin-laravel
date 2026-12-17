@@ -75,23 +75,18 @@ final class TimingUnsafeComparisonHandler implements AfterExpressionAnalysisInte
     #[\Override]
     public static function afterExpressionAnalysis(AfterExpressionAnalysisEvent $event): ?bool
     {
-        $codebase = $event->getCodebase();
-
-        $source = $event->getStatementsSource();
-
-        // False without taint analysis and where TaintedInput is suppressed, matching core sinks.
-        if (!$codebase->tracksTaintFlow($source)) {
-            return null;
-        }
-
         $expr = $event->getExpr();
+        $codebase = $event->getCodebase();
+        $source = $event->getStatementsSource();
 
         // BinaryOp gate first: this method runs for every expression, so the cheap check
         // skips the FuncCall branch for the BinaryOp majority and the narrower instanceofs
         // for everything else. `<=>` and the relational operators (<, <=, >, >=) count too —
         // each leaks the secret's lexicographic ordering byte-by-byte just like strcmp().
+        // tracksTaintFlow() is false without taint analysis and where TaintedInput is suppressed, matching core
+        // sinks. It reads the suppressed issues, so it comes after the node checks.
         if ($expr instanceof BinaryOp) {
-            if ($expr instanceof BinaryOp\Identical
+            if (($expr instanceof BinaryOp\Identical
                 || $expr instanceof BinaryOp\Equal
                 || $expr instanceof BinaryOp\NotIdentical
                 || $expr instanceof BinaryOp\NotEqual
@@ -99,7 +94,8 @@ final class TimingUnsafeComparisonHandler implements AfterExpressionAnalysisInte
                 || $expr instanceof BinaryOp\Smaller
                 || $expr instanceof BinaryOp\SmallerOrEqual
                 || $expr instanceof BinaryOp\Greater
-                || $expr instanceof BinaryOp\GreaterOrEqual
+                || $expr instanceof BinaryOp\GreaterOrEqual)
+                && $codebase->tracksTaintFlow($source)
             ) {
                 self::addSinksForOperands(
                     $codebase,
@@ -123,7 +119,7 @@ final class TimingUnsafeComparisonHandler implements AfterExpressionAnalysisInte
         ) {
             $operandSpecs = self::TIMING_UNSAFE_FUNCTIONS[$expr->name->toLowerString()] ?? null;
 
-            if ($operandSpecs !== null) {
+            if ($operandSpecs !== null && $codebase->tracksTaintFlow($source)) {
                 [$leftSpec, $rightSpec] = $operandSpecs;
                 $leftExpr = self::resolveArgument($expr->args, $leftSpec[0], $leftSpec[1]);
                 $rightExpr = self::resolveArgument($expr->args, $rightSpec[0], $rightSpec[1]);

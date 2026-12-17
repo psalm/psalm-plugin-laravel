@@ -23,6 +23,7 @@ use Psalm\Issue\InvalidMethodCall;
 use Psalm\Issue\InvalidNullableReturnType;
 use Psalm\Issue\InvalidScope;
 use Psalm\Issue\MissingPureAnnotation;
+use Psalm\Issue\MissingStrictParameter;
 use Psalm\Issue\MixedAssignment;
 use Psalm\Issue\NonStaticSelfCall;
 use Psalm\Issue\NoValue;
@@ -711,6 +712,33 @@ final class ShadowIssueRelocatorTest extends TestCase
 
         $this->assertInstanceOf(RedundantConditionGivenDocblockType::class, $relocated);
         $this->assertSame(3, $relocated->code_location->getLineNumber());
+    }
+
+    private const PROP_NAMES_LOOKUP = 'in_array($__key, $__propNames)';
+
+    private const PROP_NAMES_LINE = '    if (in_array($__key, $__propNames)) {';
+
+    private const MISSING_STRICT = 'in_array() is called without $strict, so it compares with ==';
+
+    /** `@props` compiles to an `in_array($__key, $__propNames)` test the template never holds. */
+    #[Test]
+    public function a_compiled_props_lookup_is_dropped(): void
+    {
+        $issue = new MissingStrictParameter(self::MISSING_STRICT, self::selectionLocation(self::PROP_NAMES_LOOKUP, \strlen(self::PROP_NAMES_LOOKUP), self::PROP_NAMES_LINE));
+
+        $this->assertFalse($this->relocate($issue, $this->entry([9 => 3])));
+    }
+
+    /** An author's own `in_array()` keeps the finding, even when it reads like the compiled one. */
+    #[Test]
+    public function an_authors_props_lookalike_keeps_reporting(): void
+    {
+        $issue = new MissingStrictParameter(self::MISSING_STRICT, self::selectionLocation(self::PROP_NAMES_LOOKUP, \strlen(self::PROP_NAMES_LOOKUP), self::PROP_NAMES_LINE));
+
+        $this->assertInstanceOf(
+            MissingStrictParameter::class,
+            $this->relocate($issue, $this->entry([9 => 3]), templateSource: "<div>\n  <p>first</p>\n  @php \$ok = in_array(\$__key, \$__propNames); @endphp\n</div>\n"),
+        );
     }
 
     /** A tag's compiled `isset($attributes) && $attributes instanceof ...` check, both places Blade emits it. */

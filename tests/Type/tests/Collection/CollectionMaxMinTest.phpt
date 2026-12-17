@@ -26,7 +26,7 @@ final class CollectionMaxMinTest
         $_min = $items->min();
         /** @psalm-check-type-exact $_min = int|null */
 
-        $_maxFn = $items->max(static fn (int $i): float => $i / 2);
+        $_maxFn = $items->max(static fn (int $i): float => (float) $i);
         /** @psalm-check-type-exact $_maxFn = float|null */
 
         $_minFn = $items->min(static fn (int $i): string => (string) $i);
