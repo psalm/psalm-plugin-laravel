@@ -76,9 +76,11 @@ jobs:
               --start-point-clone-thresholds --start-point-reset)
           else
             # Thresholds live on the base branches; PR branches clone them from their start point.
+            # Each run is compared only with the previous run (a PR with its base commit's run), so results
+            # from older Psalm floors never form the baseline.
             args=(--branch "$BRANCH" --thresholds-reset
-              --threshold-measure latency --threshold-test t_test --threshold-max-sample-size 64 --threshold-upper-boundary 0.99
-              --threshold-measure peak-memory --threshold-test percentage --threshold-max-sample-size 8 --threshold-upper-boundary 0.05)
+              --threshold-measure latency --threshold-test percentage --threshold-max-sample-size 1 --threshold-upper-boundary 0.03
+              --threshold-measure peak-memory --threshold-test percentage --threshold-max-sample-size 1 --threshold-upper-boundary 0.05)
           fi
           bencher run --project psalm-plugin-laravel --key "$BENCHER_API_KEY" --hash "$HEAD_SHA" \
             --testbed intel-v1 --spec intel-v1 --image "$IMAGE" --adapter json --file /tmp/bmf.json \
