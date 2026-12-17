@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797465706001,
+  "lastUpdate": 1797467959692,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20715,6 +20715,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 995,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8f376d2a5400a50736f6bcf792dd6187949da71a",
+          "message": "Reuse cached Blade shadows on Livewire apps when compiled output is unchanged (#2435)\n\n* perf(blade): reuse shadows by compiled output when the compiler cannot be fingerprinted\n\n- An untrusted compiler environment (Livewire's precompilers) used to rebuild every shadow on every run\n- The manifest now records a hash of Blade's output per entry; with an untrusted environment, a template whose output is unchanged reuses its shadow, contract and data includes instead of being parsed, rebuilt and rewritten\n- Output that changes on every compile (`@once` UUIDs) still misses and rebuilds\n- Entries without the new slot are evicted once by the manifest arity check\n\n* fix(blade): verify reused shadow bytes and fingerprint short_open_tag\n\n- Every compiled output of one source shares the shadow path, so a run that wrote another output's shadow and died before flush() (or an overlapping run) could pair one generation's file with another's line map and contract; the entry now records the shadow's hash and an untrusted-environment reuse requires the file to match it\n- short_open_tag decides whether PHP's tokenizer reads `<?` as code, so the same bytes give another prelude and read set: it joins the source fingerprint\n- Correct the manifest slot numbering in the contributor docs\n\n* style: auto-fix (rector + php-cs-fixer)\n\n---------\n\nCo-authored-by: GitHub Actions <actions@github.com>",
+          "timestamp": "2026-12-17T01:35:07+01:00",
+          "tree_id": "0401d1302c23480faadccaec00be196c75109939",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8f376d2a5400a50736f6bcf792dd6187949da71a"
+        },
+        "date": 1797467958485,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 35.47,
+            "range": "± 1.05",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 994,
             "unit": "MB"
           }
         ]
