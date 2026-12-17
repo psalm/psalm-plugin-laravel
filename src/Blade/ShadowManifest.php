@@ -529,7 +529,7 @@ final class ShadowManifest
         // with, reads `<?` as code or text: the same bytes yield another prelude and read set. Taken
         // raw: two spellings of one setting (`On`, `1`) only cost one extra recompile.
         $this->fingerprintSuffix ??= '|' . self::MARKER_PASS_VERSION . '|' . Application::VERSION . '|'
-            . PluginBuildId::current() . '|' . $this->environment . '|' . (string) \ini_get('short_open_tag');
+            . PluginBuildId::current() . '|' . $this->environment . '|' . \ini_get('short_open_tag');
 
         return \hash('xxh128', $source . $this->fingerprintSuffix);
     }
