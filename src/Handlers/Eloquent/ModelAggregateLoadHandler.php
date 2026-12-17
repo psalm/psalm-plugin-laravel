@@ -213,7 +213,8 @@ final class ModelAggregateLoadHandler implements AfterExpressionAnalysisInterfac
 
         $source = $event->getStatementsSource();
         $codebase = $event->getCodebase();
-        $receiverType = $source->getNodeTypeProvider()->getType($receiver);
+        $types = $source->getNodeTypeProvider();
+        $receiverType = $types->getType($receiver);
         $model = self::singleModel($codebase, $receiverType);
         if ($model === null) {
             return;
@@ -223,10 +224,9 @@ final class ModelAggregateLoadHandler implements AfterExpressionAnalysisInterfac
         $type = $entry instanceof AggregateEntry ? self::provenType($codebase, $model, $entry) : null;
         if ($type instanceof Union) {
             // A nullable receiver (`?->`, first()) short-circuits the read to null.
-            $source->getNodeTypeProvider()->setType(
-                $fetch,
-                $receiverType?->isNullable() === true ? Type::combineUnionTypes($type, Type::getNull()) : $type,
-            );
+            $type = $receiverType?->isNullable() === true ? Type::combineUnionTypes($type, Type::getNull()) : $type;
+            // Only the type is proven: the read keeps its data flow, so its taint sources survive.
+            $types->setType($fetch, $type->setParentNodes($types->getType($fetch)->parent_nodes ?? []));
         }
     }
 

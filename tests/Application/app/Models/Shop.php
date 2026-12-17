@@ -27,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  *
  * All relationship methods deliberately omit generic type parameters to test
  * that the plugin resolves property types from the method body AST.
+ *
+ * @psalm-taint-source pii $work_orders_count Keeps the source of a read whose type the aggregate handler proves
  */
 final class Shop extends Model
 {

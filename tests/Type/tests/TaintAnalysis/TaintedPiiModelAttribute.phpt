@@ -7,6 +7,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use App\Models\BaseCollectionCustomer;
 use App\Models\Customer;
+use App\Models\Shop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Psr\Log\LoggerInterface;
@@ -133,6 +134,16 @@ function declaredPropertyKeepsBothSources(DeclaredEmail $user): void {
     echo $user->email;
 }
 
+/** The aggregate handler proves the type of this read: the source must survive it. */
+function provenAggregateRead(): void {
+    error_log((string) Shop::withCount('workOrders')->firstOrFail()->work_orders_count);
+}
+
+/** An assignment gives what the marked attribute now holds. */
+function assignmentValue(PiiUser $user): void {
+    error_log($user->email = 'jane@example.com');
+}
+
 function literalPropertyNames(PiiUser $user): void {
     error_log($user->{'email'});
     $key = 'phone';
@@ -169,6 +180,8 @@ TaintedPii on line %d: Detected personal data written to a log, a debug output o
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedHtml on line %d: Detected tainted HTML
+TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
+TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
