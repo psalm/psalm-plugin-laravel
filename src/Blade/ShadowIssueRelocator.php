@@ -16,6 +16,7 @@ use Psalm\Issue\InvalidScope;
 use Psalm\Issue\MissingClosureParamType;
 use Psalm\Issue\MissingClosureReturnType;
 use Psalm\Issue\MissingPureAnnotation;
+use Psalm\Issue\MissingStrictParameter;
 use Psalm\Issue\MixedIssue;
 use Psalm\Issue\NonStaticSelfCall;
 use Psalm\Issue\NoValue;
@@ -124,6 +125,14 @@ final class ShadowIssueRelocator
         // Trade-off: an author's own dead store inside `@php` and an unused foreach KEY report as
         // `UnusedVariable` too and are silenced along with the compiler noise.
         if ($issue instanceof UnusedVariable) {
+            return false;
+        }
+
+        // `@props` compiles to a `foreach` that keeps every attribute the declared props do not own
+        // (`CompilesComponents::compilePropsAndAttributes()`), with `in_array($__key, $__propNames)`
+        // as its test. Psalm 7.44 reports the missing `$strict` on it. Dropped only when the call text
+        // is absent from the template, so an author's own `in_array()` keeps the finding.
+        if ($issue instanceof MissingStrictParameter && self::isGeneratedPropNamesLookup($issue, $target)) {
             return false;
         }
 
@@ -867,6 +876,20 @@ final class ShadowIssueRelocator
         }
 
         return false;
+    }
+
+    /**
+     * Whether an issue sits on `@props`'s compiled `in_array($__key, $__propNames)` and that call is
+     * absent from the template as Blade rewrites it, so an author's own `in_array()` keeps the finding.
+     *
+     * @psalm-mutation-free
+     */
+    private static function isGeneratedPropNamesLookup(CodeIssue $issue, ShadowTarget $target): bool
+    {
+        $call = 'in_array($__key, $__propNames)';
+
+        return self::selectedText($issue->code_location) === $call
+            && !TemplateSnippetMatcher::occursInWithRawTextRewrites($call, $target->templateSource, $target->markerPrefix());
     }
 
     /**
