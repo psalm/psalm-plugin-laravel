@@ -94,8 +94,9 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
 
     /**
      * Properties that Laravel populates through a framework-driven mechanism — a testing
-     * lifecycle hook (setUp(), createApplication()), a trait lifecycle hook (setUpFaker()), or
-     * a parent constructor chain (ServiceProvider::__construct() assigning $this->app) — rather
+     * lifecycle hook (setUp(), createApplication()), a trait lifecycle hook (setUpFaker()),
+     * a parent constructor chain (ServiceProvider::__construct() assigning $this->app), or a
+     * runtime entry point (Console\Command::run() assigning $this->input) — rather
      * than from the user subclass's own constructor. Listing them by the class the user
      * typically extends or composes; the entry is resolved to the actual declaring class
      * storage (trait or parent) at codebase-populated time.
@@ -157,6 +158,23 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
         // setters assign them, so the vendor declaration reports them too.
         'Illuminate\Events\Dispatcher' => [
             'container',
+        ],
+        // Set outside the subclass constructor: `laravel` by setLaravel(), `name` by the constructor or the
+        // subclass default, `signature` by the subclass default or #[Signature], `aliases` is optional, and
+        // `components`/`input`/`output` (declared on InteractsWithIO) by run(). With none of them left
+        // uninitialised, Psalm's PropertyNotSetInConstructor check returns before it re-analyses the whole
+        // Command/Symfony constructor chain for every command class (#2389). Symfony's private properties do
+        // not appear on subclasses; `signals` is nullable docblock-only, which Psalm already skips.
+        // Caveat: the three InteractsWithIO entries mark the trait, so a non-Command class composing it no
+        // longer gets PropertyNotSetInConstructor for them (InteractsWithIOOutsideCommandKnownLimitation.phpt).
+        'Illuminate\Console\Command' => [
+            'laravel',
+            'name',
+            'signature',
+            'aliases',
+            'components',
+            'input',
+            'output',
         ],
     ];
 
