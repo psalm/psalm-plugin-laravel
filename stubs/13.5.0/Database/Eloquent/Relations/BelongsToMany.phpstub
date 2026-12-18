@@ -5,7 +5,7 @@ namespace Illuminate\Database\Eloquent\Relations;
 /**
  * From Laravel 13.5.0+, firstOrNew() and updateOrCreate() accept a deferred-value
  * closure for $values (12.62 still ships plain array). This override widens just
- * those two methods; everything else merges from stubs/common/.
+ * those two methods (updateOrCreate() keeps the optional pivot of stubs/common/); everything else merges from stubs/common/.
  *
  * The full class header (templates, @template-extends, @mixin, use-trait) is copied
  * verbatim from common because re-declaring the class resets Psalm's
@@ -36,7 +36,7 @@ class BelongsToMany extends Relation
      * @param  (\Closure(): array<string, mixed>)|array<string, mixed>  $values
      * @param  array<string, mixed>  $joining
      * @param  bool   $touch
-     * @return TRelatedModel
+     * @return TRelatedModel&object{pivot?: TPivotModel}
      */
     public function updateOrCreate(array $attributes, \Closure|array $values = [], array $joining = [], $touch = true) {}
 }

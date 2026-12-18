@@ -7,8 +7,9 @@ namespace Illuminate\Database\Eloquent\Relations;
  * `object{pivot: TPivotModel}` to `object{TAccessor: TPivotModel}`. Psalm reads the key of an
  * object shape literally, so `TAccessor` becomes a property name and `->pivot` is lost on every
  * method that stubs/common/ does not re-declare. This override re-declares those methods with the
- * `pivot` key. Everything else merges from stubs/common/. Methods that only attach a model (create,
- * forceCreate, the or-create family) return the plain related model: no pivot relation is loaded on it (#2364).
+ * `pivot` key. Everything else merges from stubs/common/. Methods that only attach a model (create*,
+ * forceCreate*) return the plain related model, and the or-create family returns it with an OPTIONAL
+ * `pivot` (hydrated only for a row that was already attached): see "Pivot shape rule" in stubs/common/ (#2364).
  *
  * The full class header (templates, @template-extends, @mixin, use-trait) is copied
  * verbatim from common because re-declaring the class resets Psalm's
@@ -57,7 +58,7 @@ class BelongsToMany extends Relation
      * @param  (\Closure(): array)|array  $values
      * @param  array  $joining
      * @param  bool  $touch
-     * @return TRelatedModel
+     * @return TRelatedModel&object{pivot?: TPivotModel}
      */
     public function restoreOrCreate(array $attributes = [], \Closure|array $values = [], array $joining = [], $touch = true) {}
 
@@ -66,7 +67,7 @@ class BelongsToMany extends Relation
      * @param  (\Closure(): array)|array  $values
      * @param  array  $joining
      * @param  bool  $touch
-     * @return TRelatedModel
+     * @return TRelatedModel&object{pivot?: TPivotModel}
      *
      * @throws \Illuminate\Database\UniqueConstraintViolationException
      */
@@ -78,7 +79,7 @@ class BelongsToMany extends Relation
      * @param  int|float  $default
      * @param  int|float  $step
      * @param  array  $extra
-     * @return TRelatedModel
+     * @return TRelatedModel&object{pivot?: TPivotModel}
      */
     public function incrementOrCreate(array $attributes, string $column = 'count', $default = 1, $step = 1, array $extra = []) {}
 

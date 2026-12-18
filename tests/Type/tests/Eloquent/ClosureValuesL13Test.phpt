@@ -42,8 +42,9 @@ function test_belongs_to_many(Shop $shop): void {
     $_new = $shop->parts()->firstOrNew(['name' => 'bolt'], fn(): array => ['price' => 1]);
     /** @psalm-check-type-exact $_new = Part */
 
+    // updateOrCreate() returns a pivot-carrying model only for an already attached row, so `pivot` is optional.
     $_upd = $shop->parts()->updateOrCreate(['name' => 'bolt'], fn(): array => ['price' => 1]);
-    /** @psalm-check-type-exact $_upd = Part */
+    /** @psalm-check-type-exact $_upd = Part&object{pivot?: \Illuminate\Database\Eloquent\Relations\Pivot} */
 }
 ?>
 --EXPECTF--

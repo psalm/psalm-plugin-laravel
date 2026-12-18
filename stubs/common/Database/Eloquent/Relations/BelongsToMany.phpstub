@@ -43,10 +43,19 @@ class BelongsToMany extends Relation
 
     /*
      * Pivot shape rule: Laravel hydrates the pivot relation only in get(), so a model carries `pivot` when it
-     * came out of the relation's own query (find*, first*, sole, get, the paginators). A model that was created
-     * or saved through the relation is only attach()ed and has no pivot relation loaded, and firstOrNew(),
-     * firstOrCreate(), updateOrCreate(), createOrFirst() and the scalar findOrNew() can each return such a model
-     * (or one read through the related model's own query), so they return the plain related model (#2364).
+     * came out of the relation's own query (find*, first*, sole, get, the paginators).
+     *
+     * - create*, forceCreate*, firstOrNew() (and every method that only attaches a model) never
+     *   carry one: they return the plain related model.
+     * - firstOrCreate(), createOrFirst(), updateOrCreate() and the single-id findOrNew() return a pivot-carrying
+     *   model only when the row was already attached (or found through the relation), so the pivot is OPTIONAL:
+     *   `object{pivot?: TPivotModel}`. An unguarded `->pivot->x` is reported; `?->`, `isset()` and `!== null` are clean.
+     * - save() / saveQuietly() return the very instance passed in, so they keep the caller's shape (they add no
+     *   pivot, and keep one the instance already had).
+     *
+     * Caveat: after `->as('membership')` the runtime sets only `membership`, never `pivot`, but Psalm cannot
+     * substitute TAccessor as a property name (vimeo/psalm#14196), so every shape here keeps the literal `pivot`
+     * key and `->pivot` is accepted on an aliased relation. Pinned by BelongsToManyAliasedAccessorKnownLimitation.phpt (#2364).
      */
 
     /**
@@ -54,7 +63,7 @@ class BelongsToMany extends Relation
      * @psalm-param T $id
      * @param  int|non-empty-string|array<int|non-empty-string>|\Illuminate\Contracts\Support\Arrayable<int|non-empty-string>  $id
      * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
-     * @psalm-return (T is (array|\Illuminate\Contracts\Support\Arrayable) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel&object{pivot: TPivotModel}> : TRelatedModel)
+     * @psalm-return (T is (array|\Illuminate\Contracts\Support\Arrayable) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel&object{pivot: TPivotModel}> : TRelatedModel&object{pivot?: TPivotModel})
      */
     public function findOrNew($id, $columns = ['*']) {}
 
@@ -70,7 +79,7 @@ class BelongsToMany extends Relation
      * @param  (\Closure(): array<string, mixed>)|array<string, mixed>  $values
      * @param  array<string, mixed>  $joining
      * @param  bool   $touch
-     * @return TRelatedModel
+     * @return TRelatedModel&object{pivot?: TPivotModel}
      */
     public function firstOrCreate(array $attributes = [], \Closure|array $values = [], array $joining = [], $touch = true) {}
 
@@ -79,7 +88,7 @@ class BelongsToMany extends Relation
      * @param  array<string, mixed>  $values
      * @param  array<string, mixed>  $joining
      * @param  bool   $touch
-     * @return TRelatedModel
+     * @return TRelatedModel&object{pivot?: TPivotModel}
      */
     public function updateOrCreate(array $attributes, array $values = [], array $joining = [], $touch = true) {}
 
@@ -250,27 +259,29 @@ class BelongsToMany extends Relation
      * @param  (\Closure(): array<string, mixed>)|array<string, mixed>  $values
      * @param  array<string, mixed>  $joining
      * @param  bool  $touch
-     * @return TRelatedModel
+     * @return TRelatedModel&object{pivot?: TPivotModel}
      */
     public function createOrFirst(array $attributes = [], \Closure|array $values = [], array $joining = [], $touch = true) {}
 
     /**
      * Attach a model instance to the parent model.
      *
-     * @param  TRelatedModel  $model
+     * @template TModel of TRelatedModel
+     * @param  TModel  $model
      * @param  array<string, mixed>  $pivotAttributes
      * @param  bool  $touch
-     * @return TRelatedModel
+     * @return TModel
      */
     public function save(\Illuminate\Database\Eloquent\Model $model, array $pivotAttributes = [], $touch = true) {}
 
     /**
      * Attach a model instance to the parent model without raising any events.
      *
-     * @param  TRelatedModel  $model
+     * @template TModel of TRelatedModel
+     * @param  TModel  $model
      * @param  array<string, mixed>  $pivotAttributes
      * @param  bool  $touch
-     * @return TRelatedModel
+     * @return TModel
      */
     public function saveQuietly(\Illuminate\Database\Eloquent\Model $model, array $pivotAttributes = [], $touch = true) {}
 
