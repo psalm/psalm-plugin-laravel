@@ -4,8 +4,9 @@
 use Illuminate\Support\Arr;
 
 /**
- * Arr::pull($array, $key, $default) is `static::get()` followed by `static::forget()`, so the return type
- * goes through the same resolver as Arr::get() (ArrGetTest).
+ * Arr::pull($array, $key, $default) is `static::get()` followed by `static::forget()`:
+ *  - the return type goes through the same resolver as Arr::get() (ArrGetTest);
+ *  - the by-reference $array loses the pulled top-level key.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/2345
  */
@@ -54,21 +55,6 @@ function test_pull_literal_dot_key_wins_over_walk(array $data): void
     /** @psalm-check-type-exact $_value = int */
 }
 
-/** Psalm merges a union of shapes into one shape whose differing keys are optional. */
-/** @param array{a: int, b: string}|array{c: int} $data */
-function test_pull_union_of_shapes_is_one_merged_shape(array $data): void
-{
-    $_value = Arr::pull($data, 'a');
-    /** @psalm-check-type-exact $_value = int|null */
-}
-
-/** @param array{a: int, b: string} $data */
-function test_pull_named_arguments_out_of_order(array $data): void
-{
-    $_value = Arr::pull(key: 'a', array: $data);
-    /** @psalm-check-type-exact $_value = int */
-}
-
 /** A required key never reaches the default, so a Closure default does not matter. */
 /** @param array{a: int} $data */
 function test_pull_required_key_ignores_closure_default(array $data, Closure $fallback): void
@@ -107,6 +93,259 @@ function test_pull_unsealed_shape(array $data): void
     /** @psalm-check-type-exact $_value = mixed */
 }
 
+// --- by-ref shape: the pulled top-level key is removed ---
+
+/** @param array{name: string, age: int} $data */
+function test_pull_removes_key_from_shape(array $data): void
+{
+    $_name = Arr::pull($data, 'name');
+    /** @psalm-check-type-exact $data = array{age: int} */
+}
+
+/** @param array{a?: int, b: string} $data */
+function test_pull_removes_optional_key(array $data): void
+{
+    $_value = Arr::pull($data, 'a');
+    /** @psalm-check-type-exact $data = array{b: string} */
+}
+
+/** @param array{only: int} $data */
+function test_pull_last_key_leaves_empty_array(array $data): void
+{
+    $_value = Arr::pull($data, 'only');
+    /** @psalm-check-type-exact $data = array<never, never> */
+}
+
+/** @param array{name: string, age: int} $data */
+function test_pull_two_keys_in_a_row(array $data): void
+{
+    $_name = Arr::pull($data, 'name');
+    $_age = Arr::pull($data, 'age', 0);
+    /** @psalm-check-type-exact $_age = int */
+    /** @psalm-check-type-exact $data = array<never, never> */
+}
+
+/** @param array{a: int} $data */
+function test_pull_absent_key_keeps_shape(array $data): void
+{
+    $_value = Arr::pull($data, 'z', 'fallback');
+    /** @psalm-check-type-exact $data = array{a: int} */
+}
+
+/** @param array{'a.b': int, c: string} $data */
+function test_pull_literal_dot_key_removed_whole(array $data): void
+{
+    $_value = Arr::pull($data, 'a.b');
+    /** @psalm-check-type-exact $data = array{c: string} */
+}
+
+function test_pull_from_array_literal(): void
+{
+    $data = ['name' => 'x', 'age' => 1];
+    $_name = Arr::pull($data, 'name');
+    /** @psalm-check-type-exact $data = array{age: 1} */
+}
+
+/** Psalm merges a union of shapes into one shape whose differing keys are optional. */
+/** @param array{a: int, b: string}|array{c: int} $data */
+function test_pull_union_of_shapes_is_one_merged_shape(array $data): void
+{
+    $_value = Arr::pull($data, 'a');
+    /** @psalm-check-type-exact $_value = int|null */
+    /** @psalm-check-type-exact $data = array{b?: string, c?: int} */
+}
+
+// --- by-ref shape: handler declines, Psalm's own by-ref result (`array`) survives ---
+
+/** @param array{user: array{name: string, id: int}} $data */
+function test_pull_dot_key_leaves_psalms_array(array $data): void
+{
+    $_name = Arr::pull($data, 'user.name');
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/** @param array{'a.b'?: int, a: array{b: string}} $data */
+function test_pull_optional_literal_dot_key_declines(array $data): void
+{
+    $_value = Arr::pull($data, 'a.b');
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/** @param array{a: int, ...<string, bool>} $data */
+function test_pull_unsealed_shape_keeps_psalms_array(array $data): void
+{
+    $_value = Arr::pull($data, 'a');
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/** @param array{a: int, b: string} $data */
+function test_pull_dynamic_key_keeps_psalms_array(array $data, string $key): void
+{
+    $_value = Arr::pull($data, $key);
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/** @param array{a: int, b: string} $data */
+function test_pull_named_arguments_out_of_order(array $data): void
+{
+    $_value = Arr::pull(key: 'a', array: $data);
+    /** @psalm-check-type-exact $_value = int */
+    /** @psalm-check-type-exact $data = array{b: string} */
+}
+
+/** `unset()` keeps the next append index past a removed integer key, which a rebuilt shape cannot say. */
+function test_pull_integer_like_key_declines(): void
+{
+    $data = ['x', 'y'];
+    $_value = Arr::pull($data, '1');
+    $data[] = 'z';
+    /** @psalm-check-type-exact $data = non-empty-array<array-key, mixed> */
+    $_appended = Arr::get($data, '2');
+    /** @psalm-check-type-exact $_appended = mixed */
+}
+
+/** @param callable-list{object, string} $callback */
+function test_pull_from_callable_list_declines(array $callback): void
+{
+    $_method = Arr::pull($callback, '1');
+    /** @psalm-check-type-exact $callback = array<array-key, mixed> */
+}
+
+/** The remainder of a non-empty shape may be empty, so `b` stays optional. */
+/** @param non-empty-array{a?: int, b?: string} $data */
+function test_pull_from_non_empty_shape_drops_the_guarantee(array $data): void
+{
+    $_value = Arr::pull($data, 'a');
+    /** @psalm-check-type-exact $data = array{b?: string} */
+    $_b = Arr::get($data, 'b');
+    /** @psalm-check-type-exact $_b = null|string */
+}
+
+/** On a miss Laravel invokes a Closure default before `forget()`, and it may write the array by reference. */
+/** @param array{b: int} $data */
+function test_pull_closure_default_on_a_possible_miss_declines(array $data, Closure $fallback): void
+{
+    $_value = Arr::pull($data, 'a', $fallback);
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/** A present key never reaches the default. */
+/** @param array{a: int, b: int} $data */
+function test_pull_closure_default_on_a_present_key_still_rewrites(array $data, Closure $fallback): void
+{
+    $_value = Arr::pull($data, 'a', $fallback);
+    /** @psalm-check-type-exact $data = array{b: int} */
+}
+
+/** `pull()` calls `static::forget()`, which a subclass may override. */
+final class ForgetArr extends Arr
+{
+    #[\Override]
+    public static function forget(&$array, $keys): void
+    {
+        $array = [];
+    }
+
+    /** `parent::pull()` resolves to `Arr::pull()`, yet its `static::forget()` still binds to this class. */
+    /** @param array{a: int, b: int} $data */
+    public static function pullViaParent(array $data): void
+    {
+        $_value = parent::pull($data, 'a');
+        /** @psalm-check-type-exact $data = array<array-key, mixed> */
+    }
+}
+
+/** @param array{a: int, b: int} $data */
+function test_pull_inherited_with_overridden_forget_declines(array $data): void
+{
+    $_value = ForgetArr::pull($data, 'a');
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+// --- by-ref shape: later arguments that write the same variable invalidate the pre-call shape ---
+
+/** @param array{a: int, b: string} $data */
+function test_pull_nested_pull_in_default_declines(array $data): void
+{
+    $_value = Arr::pull($data, 'a', Arr::pull($data, 'b'));
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/** @param array{a: int, b: string} $data */
+function test_pull_assignment_in_default_declines(array $data): void
+{
+    $_value = Arr::pull($data, 'a', $data = ['a' => 1]);
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/** @param array{a: int, b: string} $data */
+function test_pull_with_side_effect_free_arguments_still_rewrites(array $data, int $fallback): void
+{
+    $_value = Arr::pull($data, 'a', $fallback);
+    /** @psalm-check-type-exact $data = array{b: string} */
+}
+
+// --- by-ref shape: control-flow merges ---
+
+/** @param array{a: int, b: string} $data */
+function test_pull_in_one_branch_merges_to_optional_key(array $data, bool $cond): void
+{
+    if ($cond) {
+        $_value = Arr::pull($data, 'a');
+        /** @psalm-check-type-exact $data = array{b: string} */
+    }
+
+    /** @psalm-check-type-exact $data = array{a?: int, b: string} */
+}
+
+/** @param array{a: int, b: string} $data */
+function test_pull_in_a_loop_merges_to_optional_key(array $data, int $times): void
+{
+    for ($i = 0; $i < $times; $i++) {
+        $_value = Arr::pull($data, 'a');
+    }
+
+    /** @psalm-check-type-exact $data = array{a?: int, b: string} */
+}
+
+// --- by-ref shape: variables sharing storage keep Psalm's `array` ---
+
+/** Psalm marks a static local on the analyzer, not the context; a recursive call may reset it. */
+function test_pull_on_static_local_declines(): void
+{
+    static $data;
+    $data = ['a' => 1, 'b' => 2];
+    $_value = Arr::pull($data, 'a');
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/** @param array{a: int, b: string} $data */
+function test_pull_on_reference_source_declines(array $data): void
+{
+    $alias = &$data;
+    $_value = Arr::pull($data, 'a');
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+    /** @psalm-check-type-exact $alias = array<array-key, mixed> */
+}
+
+/** @param array{a: int, b: string} $data */
+function test_pull_on_reference_alias_declines(array $data): void
+{
+    $alias = &$data;
+    $_value = Arr::pull($alias, 'a');
+    /** @psalm-check-type-exact $alias = array<array-key, mixed> */
+}
+
+function test_pull_on_variable_captured_by_reference(): void
+{
+    $data = ['a' => 1, 'b' => 'x'];
+    $pull = static function () use (&$data): void {
+        Arr::pull($data, 'a');
+    };
+    $pull();
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
 /**
  * @param array{a: int, b: string} $data
  * @param array{string} $rest
@@ -115,6 +354,20 @@ function test_pull_unpacked_arguments_decline(array $data, array $rest): void
 {
     $_value = Arr::pull($data, ...$rest);
     /** @psalm-check-type-exact $_value = mixed */
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
+}
+
+/**
+ * A by-reference parameter of the enclosing function shares storage with the caller's variable, so
+ * the rewrite declines and Psalm's `array` stays. The @param-out spells out that out type.
+ *
+ * @param array{a: int, b: string} $data
+ * @param-out array<array-key, mixed> $data
+ */
+function test_pull_on_by_reference_parameter_declines(array &$data): void
+{
+    $_value = Arr::pull($data, 'a');
+    /** @psalm-check-type-exact $data = array<array-key, mixed> */
 }
 
 /** `is_object()` narrows `callable` to a callable object, which may be a Closure that `value()` invokes. */
