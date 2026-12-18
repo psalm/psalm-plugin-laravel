@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797607202168,
+  "lastUpdate": 1797607677892,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20960,6 +20960,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 992,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "966c5a1d8a152b5dca831b2a56a72367c9103c7d",
+          "message": "Split partial view data mismatches into `PossiblyInvalidViewData` (#2224)\n\n* feat(blade): add PossiblyInvalidViewData for partial type matches #2210\n\nInvalidViewData now follows Psalm's argument classification. A value\nthat only partly fits (possibly null or false, a parent type, a union\nwith a member that does not fit) is the level 3 PossiblyInvalidViewData;\nonly a value no part of which fits stays InvalidViewData. A passed\ntemplate parameter bounded by mixed declines like mixed.\n\n* fix(blade): keep full containment a pass before the null analysis #2210\n\nA `T&Member` intersection with `T of Member|null` reads as nullable, so\nthe split reported a value the old check accepted.\n\n* docs(blade): qualify the PossiblyInvalidViewData core-parity claim #2210\n\n* fix(views): keep judging a mixed-bounded template that carries an intersection\n\n* fix(blade): classify null-or-false and coerced-union view data like Psalm\n\n- A value of only `null` and `false` is InvalidViewData unless the\n  declaration accepts one of them (`false|null` for `Member` had become\n  partial because ignoring both left nothing to compare)\n- A union member that only coerces counts as fitting\n  (`coerced_parts_match`, as TypeMismatchReporter::canFit() does), so\n  `Cart|int` for `InMemoryCart` is PossiblyInvalidViewData\n- On Psalm 7.40+ core accepts `collect([...list...])` as an argument;\n  the view data case stays hard, the docs no longer claim core rejects it\n- Document that promoting PossiblyInvalidViewData needs InvalidViewData\n  at error too (Psalm's parent issue type)\n- Drop unused fixture templates\n\n* docs(blade): state when a null-or-false view value stays InvalidViewData",
+          "timestamp": "2026-12-18T16:23:52+01:00",
+          "tree_id": "a11c92ea45ad871d08adbc6907bfff54bc74d18f",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/966c5a1d8a152b5dca831b2a56a72367c9103c7d"
+        },
+        "date": 1797607675858,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.09,
+            "range": "± 0.04",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 993,
             "unit": "MB"
           }
         ]
