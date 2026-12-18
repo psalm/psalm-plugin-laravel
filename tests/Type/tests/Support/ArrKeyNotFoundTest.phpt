@@ -184,6 +184,14 @@ final class CustomArr extends Arr
     {
         return 42;
     }
+
+    /** `parent::pull()` resolves to `Arr::pull()`, yet its `static::get()` still binds to this class. */
+    /** @param array{a: int} $shape */
+    public static function pullViaParent(array $shape): void
+    {
+        $_result = parent::pull($shape, 'z');
+        /** @psalm-check-type-exact $_result = mixed */
+    }
 }
 
 /** @param array{a: int} $shape */

@@ -70,6 +70,11 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
+        // A key that is always present is returned before Laravel ever looks at the default.
+        if (!$lookup->maybeAbsent) {
+            return $lookup->value;
+        }
+
         $defaultType = null;
         $defaultArg = ArgUtil::boundTo($args, 'default', 2);
         if ($defaultArg instanceof \PhpParser\Node\Arg) {
@@ -86,10 +91,6 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface
             return $default;
         }
 
-        if ($lookup->maybeAbsent) {
-            return Type::combineUnionTypes($lookup->value, $default, $source->getCodebase());
-        }
-
-        return $lookup->value;
+        return Type::combineUnionTypes($lookup->value, $default, $source->getCodebase());
     }
 }

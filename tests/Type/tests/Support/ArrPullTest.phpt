@@ -69,6 +69,14 @@ function test_pull_named_arguments_out_of_order(array $data): void
     /** @psalm-check-type-exact $_value = int */
 }
 
+/** A required key never reaches the default, so a Closure default does not matter. */
+/** @param array{a: int} $data */
+function test_pull_required_key_ignores_closure_default(array $data, Closure $fallback): void
+{
+    $_value = Arr::pull($data, 'a', $fallback);
+    /** @psalm-check-type-exact $_value = int */
+}
+
 // --- return type: handler declines, Psalm's `mixed` survives ---
 
 /** @param array{a: int} $data */
@@ -135,6 +143,14 @@ final class PullArr extends Arr
     public static function get($array, $key, $default = null): int
     {
         return 42;
+    }
+
+    /** `parent::pull()` resolves to `Arr::pull()`, yet its `static::get()` still binds to this class. */
+    /** @param array{a: int} $data */
+    public static function pullViaParent(array $data): void
+    {
+        $_value = parent::pull($data, 'z');
+        /** @psalm-check-type-exact $_value = mixed */
     }
 }
 
