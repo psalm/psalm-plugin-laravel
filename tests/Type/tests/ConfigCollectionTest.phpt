@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Config;
  * The facade assertions also guard the @method param synthesis: without it,
  * registering a return-type provider for the facade pseudo-method crashes Psalm
  * (same crash class as #454/#854). The scalar-default case additionally pins the
- * tightened `\Closure|array|null` default that synthesizeCollectionParams() sets.
+ * tightened `\Closure|array|null` default that synthesizeArrayOrCollectionParams() sets.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1150
  */

@@ -13,12 +13,13 @@ use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Type;
 
 /**
- * Narrows `Repository::get()`/`collection()` (concrete + contract) and the
+ * Narrows `Repository::get()`/`collection()`/`array()` (concrete + contract) and the
  * matching `Config` facade calls to the runtime type reflected from the booted
  * Laravel app. `collection($key)` wraps the same reflected array as `get($key)`
- * in `Collection<keyType, valueType>` (see {@see ConfigKeyResolver}).
+ * in `Collection<keyType, valueType>`; `array($key)` returns it as is when it is
+ * an array and declines otherwise (see {@see ConfigKeyResolver}).
  *
- * The other typed accessors (`string`, `integer`, `float`, `boolean`, `array`)
+ * The other typed accessors (`string`, `integer`, `float`, `boolean`)
  * are not handled here — their stub return types in
  * `stubs/common/Config/Repository.phpstub` are already precise.
  *
@@ -55,12 +56,13 @@ final class ConfigRepositoryMethodHandler implements MethodReturnTypeProviderInt
         return match ($event->getMethodNameLowercase()) {
             'get' => ConfigKeyResolver::resolveFromCallArgs($event->getCallArgs(), $nodeTypeProvider),
             'collection' => ConfigKeyResolver::resolveCollectionFromCallArgs($event->getCallArgs(), $nodeTypeProvider),
+            'array' => ConfigKeyResolver::resolveArrayFromCallArgs($event->getCallArgs(), $nodeTypeProvider),
             default => null,
         };
     }
 
     /**
-     * Synthesise `get()`/`collection()` params for the Facade FQCN
+     * Synthesise `get()`/`collection()`/`array()` params for the Facade FQCN
      * (`@method`-declared only). Without this, registering a return-type
      * provider for these pseudo-methods makes Psalm 7 crash with
      * `Cannot get method params for ...` — same crash class as #454/#854.
@@ -76,7 +78,7 @@ final class ConfigRepositoryMethodHandler implements MethodReturnTypeProviderInt
     {
         $method = $event->getMethodNameLowercase();
 
-        if ($method !== 'get' && $method !== 'collection') {
+        if (!in_array($method, ['get', 'collection', 'array'], true)) {
             return null;
         }
 
@@ -89,7 +91,7 @@ final class ConfigRepositoryMethodHandler implements MethodReturnTypeProviderInt
             return null;
         }
 
-        return $method === 'get' ? self::synthesizeGetParams() : self::synthesizeCollectionParams();
+        return $method === 'get' ? self::synthesizeGetParams() : self::synthesizeArrayOrCollectionParams();
     }
 
     /**
@@ -119,7 +121,8 @@ final class ConfigRepositoryMethodHandler implements MethodReturnTypeProviderInt
     }
 
     /**
-     * `@method static Collection collection(string $key, \Closure|array|null $default = null)`
+     * `@method static Collection collection(string $key, \Closure|array|null $default = null)`, and
+     * `array()` takes the same parameters.
      *
      * The tightened `\Closure|array|null` default mirrors the concrete stub
      * (`stubs/common/Config/Repository.phpstub`), so a scalar default is
@@ -128,7 +131,7 @@ final class ConfigRepositoryMethodHandler implements MethodReturnTypeProviderInt
      * @return list<FunctionLikeParameter>
      * @psalm-pure
      */
-    private static function synthesizeCollectionParams(): array
+    private static function synthesizeArrayOrCollectionParams(): array
     {
         $key = new Type\Union([new Type\Atomic\TString()]);
 
