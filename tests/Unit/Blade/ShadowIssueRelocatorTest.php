@@ -22,6 +22,7 @@ use Psalm\Issue\InvalidDocblock;
 use Psalm\Issue\InvalidMethodCall;
 use Psalm\Issue\InvalidNullableReturnType;
 use Psalm\Issue\InvalidScope;
+use Psalm\Issue\LooseEqualityComparison;
 use Psalm\Issue\MissingPureAnnotation;
 use Psalm\Issue\MissingStrictParameter;
 use Psalm\Issue\MixedAssignment;
@@ -42,6 +43,7 @@ use Psalm\Issue\UndefinedThisPropertyAssignment;
 use Psalm\Issue\UndefinedThisPropertyFetch;
 use Psalm\Issue\UndefinedVariable;
 use Psalm\Issue\UnevaluatedCode;
+use Psalm\Issue\UnusedFunctionCall;
 use Psalm\Issue\UnusedVariable;
 use Psalm\LaravelPlugin\Blade\MarkerComment;
 use Psalm\LaravelPlugin\Blade\ShadowEntry;
@@ -620,6 +622,55 @@ final class ShadowIssueRelocatorTest extends TestCase
         $this->assertFalse($this->relocate($issue, $this->entry([9 => 3]), isComponentView: true));
     }
 
+    private const PROPS_SOURCE = "@props(['size' => 'lg'])\n<div>\n  {{ \$size }}\n</div>\n";
+
+    private const PROPS_LOOP_LINE = '    if (in_array($__key, $__propNames)) {';
+
+    private const PROPS_CALL = 'in_array($__key, $__propNames)';
+
+    private const STRICT_MESSAGE = 'in_array() is called without $strict, so it compares with ==';
+
+    /**
+     * #2447: a comparison a vendor directive wrote, absent from the template. Psalm does not yet hand
+     * a template's `LooseEqualityComparison` to the relocator, so only a unit test reaches it.
+     */
+    #[Test]
+    public function a_loose_comparison_a_directive_wrote_is_dropped(): void
+    {
+        $issue = new LooseEqualityComparison('== uses loose comparison; use === for strict comparison', self::selectionLocation("\$q == 'x'", 9, "<?php if (\$q == 'x'): ?>"));
+
+        $this->assertFalse($this->relocate($issue, $this->entry([9 => 3]), templateSource: "<div>\n  <p>x</p>\n  @looseq(\$q)\n</div>\n"));
+    }
+
+    /** Negatives the end-to-end test cannot reach: fail-open cases and the class allowlist. */
+    #[Test]
+    #[DataProvider('authorSpelledExpressions')]
+    public function an_issue_on_an_author_spelled_or_unreadable_expression_keeps_reporting(CodeIssue $issue, string $templateSource): void
+    {
+        $relocated = $this->relocate($issue, $this->entry([9 => 3]), templateSource: $templateSource);
+
+        $this->assertInstanceOf($issue::class, $relocated);
+        $this->assertSame(3, $relocated->code_location->getLineNumber());
+    }
+
+    /** @return iterable<string, array{CodeIssue, string}> */
+    public static function authorSpelledExpressions(): iterable
+    {
+        $loop = self::selectionLocation(self::PROPS_CALL, \strlen(self::PROPS_CALL), self::PROPS_LOOP_LINE);
+
+        yield 'LooseEqualityComparison the author wrote' => [
+            new LooseEqualityComparison('!= uses loose comparison; use !== for strict comparison', self::selectionLocation("\$q != 'z'", 9, "<?php if(\$q != 'z'): ?> no <?php endif; ?>")),
+            "<div>\n  <p>x</p>\n  @if(\$q != 'z') no @endif\n</div>\n",
+        ];
+        yield 'issue class outside the allowlist' => [new UnusedFunctionCall('The call to in_array is not used', $loop, 'in_array'), self::PROPS_SOURCE];
+        // `substr()` reads a negative start from the END of the snippet, text no template holds.
+        yield 'selection starting before its snippet' => [
+            new MissingStrictParameter(self::STRICT_MESSAGE, self::selectionLocation('    if', 12, self::PROPS_LOOP_LINE)),
+            self::PROPS_SOURCE,
+        ];
+        yield 'unreadable selection' => [new MissingStrictParameter(self::STRICT_MESSAGE, self::staticShadowLocation(9)), self::PROPS_SOURCE];
+    }
+
     /** Declares `$footer` and `$füß` as required named slots; line 3 is the mapped one. */
     private const NAMED_SLOT_SOURCE = "<?php /** @var \\Illuminate\\View\\ComponentSlot \$footer */ ?>\n<?php /** @var \\Illuminate\\View\\ComponentSlot \$füß Optional. */ ?>\n<p>x</p>\n";
 
@@ -712,33 +763,6 @@ final class ShadowIssueRelocatorTest extends TestCase
 
         $this->assertInstanceOf(RedundantConditionGivenDocblockType::class, $relocated);
         $this->assertSame(3, $relocated->code_location->getLineNumber());
-    }
-
-    private const PROP_NAMES_LOOKUP = 'in_array($__key, $__propNames)';
-
-    private const PROP_NAMES_LINE = '    if (in_array($__key, $__propNames)) {';
-
-    private const MISSING_STRICT = 'in_array() is called without $strict, so it compares with ==';
-
-    /** `@props` compiles to an `in_array($__key, $__propNames)` test the template never holds. */
-    #[Test]
-    public function a_compiled_props_lookup_is_dropped(): void
-    {
-        $issue = new MissingStrictParameter(self::MISSING_STRICT, self::selectionLocation(self::PROP_NAMES_LOOKUP, \strlen(self::PROP_NAMES_LOOKUP), self::PROP_NAMES_LINE));
-
-        $this->assertFalse($this->relocate($issue, $this->entry([9 => 3])));
-    }
-
-    /** An author's own `in_array()` keeps the finding, even when it reads like the compiled one. */
-    #[Test]
-    public function an_authors_props_lookalike_keeps_reporting(): void
-    {
-        $issue = new MissingStrictParameter(self::MISSING_STRICT, self::selectionLocation(self::PROP_NAMES_LOOKUP, \strlen(self::PROP_NAMES_LOOKUP), self::PROP_NAMES_LINE));
-
-        $this->assertInstanceOf(
-            MissingStrictParameter::class,
-            $this->relocate($issue, $this->entry([9 => 3]), templateSource: "<div>\n  <p>first</p>\n  @php \$ok = in_array(\$__key, \$__propNames); @endphp\n</div>\n"),
-        );
     }
 
     /** A tag's compiled `isset($attributes) && $attributes instanceof ...` check, both places Blade emits it. */
