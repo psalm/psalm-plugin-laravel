@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797609251962,
+  "lastUpdate": 1797613039557,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21060,6 +21060,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 31.89,
             "range": "± 0.2",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 991,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b3eb4e5de391031e452e373615b3d86a263b27e0",
+          "message": "Type `BelongsToMany` results with the pivot shape only where Laravel hydrates it (#2458)\n\n* fix(stubs): type BelongsToMany::sole() with the pivot shape\n\nFixes #2362\n\n* fix(stubs): drop the pivot shape from BelongsToMany methods that do not hydrate it\n\nFixes #2364\n\n* fix(stubs): make the BelongsToMany pivot optional where it is hydrated only sometimes\n\n- firstOrCreate, createOrFirst, updateOrCreate, restoreOrCreate, createOrRestore, incrementOrCreate and the single-id findOrNew return `TRelatedModel&object{pivot?: TPivotModel}`: the pivot is loaded only for a row that was already attached.\n- save and saveQuietly return the instance passed in, so a method template preserves its shape instead of adding a pivot.\n- Pin that `->as('membership')->sole()->pivot` is still accepted (vimeo/psalm#14196) in BelongsToManyAliasedAccessorKnownLimitation.phpt and note the caveat in the stub.\n\nRefs #2364",
+          "timestamp": "2026-12-18T17:53:53+01:00",
+          "tree_id": "75d7db853a7f0dcdd69e539d2665b13660c645e6",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/b3eb4e5de391031e452e373615b3d86a263b27e0"
+        },
+        "date": 1797613038171,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.48,
+            "range": "± 0.24",
             "unit": "s"
           },
           {
