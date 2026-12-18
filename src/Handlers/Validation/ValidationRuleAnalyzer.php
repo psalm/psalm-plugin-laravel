@@ -8,6 +8,7 @@ use PhpParser\Node;
 use Psalm\DocComment;
 use Psalm\Exception\DocblockParseException;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Type;
 use Psalm\Type\Atomic\TArray;
 use Psalm\Type\Atomic\TFalse;
@@ -124,6 +125,13 @@ final class ValidationRuleAnalyzer
     private static array $cache = [];
 
     /**
+     * Lowercase FQNs of the {@see $cache} entries whose rule map is open (see {@see extractRulePairsFromArrayNode()}).
+     *
+     * @var array<string, true>
+     */
+    private static array $openRuleMaps = [];
+
+    /**
      * Per-class cache of the OR-ed `@psalm-taint-escape` bitmask read from a
      * Rule class's own docblock. Keyed by lowercase FQN.
      *
@@ -134,6 +142,7 @@ final class ValidationRuleAnalyzer
     public static function reset(): void
     {
         self::$cache = [];
+        self::$openRuleMaps = [];
         self::$classTaintCache = [];
     }
 
@@ -141,52 +150,62 @@ final class ValidationRuleAnalyzer
      * Get resolved rules for a FormRequest subclass by reading its rules() method from AST.
      *
      * @param class-string $formRequestClass
+     * @param-out bool $open whether fields beyond the returned ones may be validated (see
+     *     {@see extractRulePairsFromArrayNode()})
      * @return array<string, ResolvedRule>|null  field => ResolvedRule, null if unresolvable
      */
-    public static function getRulesForFormRequest(string $formRequestClass): ?array
+    public static function getRulesForFormRequest(string $formRequestClass, ?bool &$open = null): ?array
     {
         $cacheKey = \strtolower($formRequestClass);
 
         if (\array_key_exists($cacheKey, self::$cache)) {
+            $open = isset(self::$openRuleMaps[$cacheKey]);
+
             return self::$cache[$cacheKey];
         }
 
-        $rawRules = self::extractRulesFromClass($formRequestClass);
+        $rawRules = self::extractRulesFromClass($formRequestClass, $open);
 
-        if ($rawRules === null) {
-            return self::$cache[$cacheKey] = null;
+        if ($open) {
+            self::$openRuleMaps[$cacheKey] = true;
         }
 
-        return self::$cache[$cacheKey] = self::resolveRules($rawRules);
+        return self::$cache[$cacheKey] = $rawRules === null ? null : self::resolveRules($rawRules, $open);
     }
 
     /**
-     * Parse rules from an inline validate() call's first argument.
+     * Parse rules from an inline validate() call's `$rules` argument: the one at `$rulesPosition` (0 for
+     * `validate()`, 1 for `validateWithBag()`) or the one named `rules`, wherever a named call put it.
      *
-     * Expects the first argument to be an array literal with string keys.
+     * Expects the argument to be an array literal with string keys.
+     *
+     * `self::` rule keys resolve against `$contextClass`, the class calling validate().
      *
      * @param list<Node\Arg> $args
+     * @param-out bool $open whether fields beyond the returned ones may be validated (see
+     *     {@see extractRulePairsFromArrayNode()})
      * @return array<string, ResolvedRule>|null
      */
-    public static function getRulesFromValidateArgs(array $args): ?array
-    {
-        if ($args === []) {
-            return null;
-        }
-
-        $rulesExpr = $args[0]->value;
+    public static function getRulesFromValidateArgs(
+        array $args,
+        int $rulesPosition = 0,
+        ?string $contextClass = null,
+        ?bool &$open = null,
+    ): ?array {
+        $open = false;
+        $rulesExpr = ArgUtil::byNameOrPosition($args, $rulesPosition, 'rules')?->value;
 
         if (!$rulesExpr instanceof Node\Expr\Array_) {
             return null;
         }
 
-        $rawRules = self::extractRulePairsFromArrayNode($rulesExpr);
+        $rawRules = self::extractRulePairsFromArrayNode($rulesExpr, $contextClass, $open);
 
         if ($rawRules === null) {
             return null;
         }
 
-        return self::resolveRules($rawRules);
+        return self::resolveRules($rawRules, $open);
     }
 
     /**
@@ -938,10 +957,14 @@ final class ValidationRuleAnalyzer
      *   'items.*' → wraps in list<T>
      *   'items.*.name' → builds list<array{name: T}>
      *
+     * An open rule map (see {@see extractRulePairsFromArrayNode()}) may validate
+     * child fields of a wildcard it doesn't list: the element shape stays open
+     * and the children's escapes are not the whole element's.
+     *
      * @param array<string, list<string>> $rawRules field => rule segments
      * @return array<string, ResolvedRule>
      */
-    private static function resolveRules(array $rawRules): array
+    private static function resolveRules(array $rawRules, bool $open): array
     {
         // Separate top-level fields from wildcard paths
         $topLevel = [];
@@ -1015,7 +1038,12 @@ final class ValidationRuleAnalyzer
             /** @var non-empty-array<string, Union> $properties */
             $properties = [];
 
+            // Aggregate child taint removal — if ALL children remove all taint,
+            // the list container is also safe. Otherwise keep tainted.
+            $aggregatedTaint = $open ? 0 : TaintKind::ALL_INPUT;
+
             foreach ($children as $childField => $childRule) {
+                $aggregatedTaint &= $childRule->removedTaints;
                 $childType = $childRule->type;
 
                 if (!$childRule->guaranteesPresence()) {
@@ -1025,21 +1053,13 @@ final class ValidationRuleAnalyzer
                 $properties[$childField] = $childType;
             }
 
-            $shape = TKeyedArray::make($properties);
+            $shape = TKeyedArray::make($properties, fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null);
             $listType = new Union([
                 Type::getListAtomic(new Union([$shape])),
             ]);
 
             if ($parentRule?->nullable) {
                 $listType = Type::combineUnionTypes($listType, Type::getNull());
-            }
-
-            // Aggregate child taint removal — if ALL children remove all taint,
-            // the list container is also safe. Otherwise keep tainted.
-            $aggregatedTaint = TaintKind::ALL_INPUT;
-
-            foreach ($children as $childRule) {
-                $aggregatedTaint &= $childRule->removedTaints;
             }
 
             $topLevel[$parent] = new ResolvedRule(
@@ -1061,10 +1081,13 @@ final class ValidationRuleAnalyzer
      * Walks the class hierarchy (child → parent) to find the first declaration.
      *
      * @param class-string $formRequestClass
+     * @param-out bool $open
      * @return array<string, list<string>>|null  field => rule segments
      */
-    private static function extractRulesFromClass(string $formRequestClass): ?array
+    private static function extractRulesFromClass(string $formRequestClass, ?bool &$open): ?array
     {
+        $open = false;
+
         try {
             $codebase = ProjectAnalyzer::getInstance()->getCodebase();
         } catch (\RuntimeException|\Error) {
@@ -1088,7 +1111,8 @@ final class ValidationRuleAnalyzer
                     $arrayNode = self::findRulesMethodReturn($statements, $storage->name);
 
                     if ($arrayNode instanceof \PhpParser\Node\Expr\Array_) {
-                        return self::extractRulePairsFromArrayNode($arrayNode);
+                        // `self::` is the class declaring rules()
+                        return self::extractRulePairsFromArrayNode($arrayNode, $storage->name, $open);
                     }
                 } catch (\InvalidArgumentException|\UnexpectedValueException) {
                     // File unreadable — fall through to parent
@@ -1204,22 +1228,39 @@ final class ValidationRuleAnalyzer
      *   'field' => 'required|string'       → ['field' => ['required', 'string']]
      *   'field' => ['required', 'string']  → ['field' => ['required', 'string']]
      *
+     * A field keeps the rules of the last item given its key, as PHP does. A spread
+     * (`...$overrides`) or a key that can't be told (see {@see literalRuleKey()})
+     * may replace any rule written before it, so it drops them all; rules written
+     * after it still hold. The map is then open: Laravel validates fields it
+     * doesn't list.
+     *
      * Not `@psalm-mutation-free` because resolving a Rule object's class name
      * reads `resolvedName` attributes via PhpParser's impure `getAttribute()`.
      *
+     * @param-out bool $open
      * @return array<string, list<string>>|null
      */
-    private static function extractRulePairsFromArrayNode(Node\Expr\Array_ $array): ?array
+    private static function extractRulePairsFromArrayNode(Node\Expr\Array_ $array, ?string $selfClass, ?bool &$open): ?array
     {
         $rules = [];
+        $open = false;
 
         foreach ($array->items as $item) {
-            // Key must be a string literal (field name)
-            if (!$item->key instanceof Node\Scalar\String_) {
+            // An implicit key (`[..., 'x']`) is above every integer key, so it replaces no field
+            if ($item->key === null && !$item->unpack) {
                 continue;
             }
 
-            $fieldName = $item->key->value;
+            $fieldName = $item->key === null ? null : self::literalRuleKey($item->key, $selfClass);
+
+            if ($fieldName === null) {
+                $rules = [];
+                $open = true;
+
+                continue;
+            }
+
+            unset($rules[$fieldName]);
 
             // Value: string literal → pipe-delimited rules
             if ($item->value instanceof Node\Scalar\String_) {
@@ -1312,6 +1353,53 @@ final class ValidationRuleAnalyzer
         }
 
         return $rules !== [] ? $rules : null;
+    }
+
+    /**
+     * The field a rules-array key names: a string literal, or a `self::`/`Foo::` class constant whose inferred type
+     * is one. Null when it can't be told: `static::` (a subclass can redefine the constant) and `parent::`, and an
+     * integer-like string (`'0'`), which PHP stores as an int key.
+     */
+    private static function literalRuleKey(Node\Expr $key, ?string $selfClass): ?string
+    {
+        if ($key instanceof Node\Scalar\String_) {
+            $field = $key->value;
+        } elseif (
+            $key instanceof Node\Expr\ClassConstFetch
+            && $key->class instanceof Node\Name
+            && $key->name instanceof Node\Identifier
+        ) {
+            $field = self::classConstantString($key->class, $key->name->name, $selfClass);
+        } else {
+            return null;
+        }
+
+        return $field === null || (string) (int) $field === $field ? null : $field;
+    }
+
+    /** The literal string value of the constant `$class::$name`, or null. */
+    private static function classConstantString(Node\Name $class, string $name, ?string $selfClass): ?string
+    {
+        $className = match ($class->toLowerString()) {
+            'self' => $selfClass,
+            'static', 'parent' => null,
+            default => $class->getAttribute('resolvedName'),
+        };
+
+        if (!\is_string($className)) {
+            return null;
+        }
+
+        try {
+            $type = ProjectAnalyzer::getInstance()->getCodebase()->classlike_storage_provider
+                ->get(\strtolower($className))
+                ->constants[$name]
+                ->inferred_type ?? null;
+        } catch (\RuntimeException|\InvalidArgumentException) {
+            return null;
+        }
+
+        return $type?->isSingleStringLiteral() ? $type->getSingleStringLiteral()->value : null;
     }
 
     /**

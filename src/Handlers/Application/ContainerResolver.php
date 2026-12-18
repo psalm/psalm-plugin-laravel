@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Application;
 use PhpParser\Node\Arg;
 use Psalm\Codebase;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\NodeTypeProvider;
 use Psalm\Storage\ClassLikeStorage;
@@ -129,18 +130,55 @@ final class ContainerResolver
     }
 
     /**
+     * The name of the service parameter of the container method `$method` (lowercase): the first parameter of every
+     * resolving method, named per method (`make($abstract)`, `makeWith($abstract)`, `resolve($abstract)`, `get($id)`;
+     * `offsetGet()` has {@see self::offsetGetParameterName()}). The `app($abstract)` and `resolve($name)` helpers are
+     * not methods: their callers name the parameter themselves. A named call is bound by this name only, so another
+     * method's name (`get(abstract: X::class)`, an invalid call) declines.
+     *
+     * @return lowercase-string|null null for a method that resolves no service
+     * @psalm-pure
+     */
+    public static function serviceParameterName(string $method): ?string
+    {
+        return match ($method) {
+            'make', 'makewith', 'resolve' => 'abstract',
+            'get' => 'id',
+            default => null,
+        };
+    }
+
+    /**
+     * The service parameter of `offsetGet()`, read from the booted container: `$key` before Laravel 13, `$offset`
+     * since.
+     *
+     * @return lowercase-string
+     */
+    public static function offsetGetParameterName(): string
+    {
+        return \strtolower(
+            (new \ReflectionParameter([ApplicationProvider::getAppFullyQualifiedClassName(), 'offsetGet'], 0))->getName(),
+        );
+    }
+
+    /**
      * @param list<Arg> $call_args
+     * @param lowercase-string $serviceParameter the name of the service parameter of the callee, see
+     *     {@see self::serviceParameterName()}
      */
     public static function resolvePsalmTypeFromApplicationContainerViaArgs(
         NodeTypeProvider $nodeTypeProvider,
         array $call_args,
+        string $serviceParameter,
         Codebase $codebase,
     ): ?Union {
-        if ($call_args === []) {
+        $serviceArg = ArgUtil::byNameOrPosition($call_args, 0, $serviceParameter);
+
+        if (!$serviceArg instanceof Arg) {
             return null;
         }
 
-        $firstArgType = $nodeTypeProvider->getType($call_args[0]->value);
+        $firstArgType = $nodeTypeProvider->getType($serviceArg->value);
         if (!$firstArgType instanceof \Psalm\Type\Union) {
             return null;
         }

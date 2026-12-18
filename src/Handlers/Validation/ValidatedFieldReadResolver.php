@@ -14,6 +14,7 @@ use PhpParser\Node\Scalar\Float_;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TNamedObject;
@@ -126,7 +127,7 @@ final class ValidatedFieldReadResolver
             return 0;
         }
 
-        $key = self::literalKey($event, $expr);
+        $key = self::literalKey($event, $expr, $method);
 
         if ($key === null) {
             return 0;
@@ -167,11 +168,17 @@ final class ValidatedFieldReadResolver
      * Single literal-string key of a keyed accessor call, or null. See
      * {@see readsOneKey} for the default argument.
      */
-    private static function literalKey(AddRemoveTaintsEvent $event, MethodCall $expr): ?string
+    private static function literalKey(AddRemoveTaintsEvent $event, MethodCall $expr, string $method): ?string
     {
-        $args = $expr->getArgs();
+        $args = \array_values($expr->getArgs());
 
-        if (!self::readsOneKey($args)) {
+        if (!self::readsOneKey($args, $method)) {
+            return null;
+        }
+
+        $keyArg = ArgUtil::byNameOrPosition($args, 0, 'key');
+
+        if (!$keyArg instanceof Arg) {
             return null;
         }
 
@@ -181,7 +188,7 @@ final class ValidatedFieldReadResolver
             return null;
         }
 
-        $type = $analyzer->node_data->getType($args[0]->value);
+        $type = $analyzer->node_data->getType($keyArg->value);
 
         if (!$type instanceof Union || !$type->isSingleStringLiteral()) {
             return null;
@@ -195,21 +202,37 @@ final class ValidatedFieldReadResolver
      * default written as a literal (`input('sort', 'id')`). Any other default
      * can carry its own taint, which the rule's escape must not strip.
      *
+     * Arguments bind by parameter name: `input(default: 'x')` has no key, and
+     * `input(default: 'x', key: 'k')` reads `k`. `string()`/`str()` also take
+     * Laravel 13.40's `$strict`, which only swaps a non-scalar value for the
+     * default, so it never affects the escape (`string('age', strict: true)`).
+     * A spread or an unknown name may supply any parameter, so it declines.
+     *
      * @internal shared only with {@see InlineValidateRulesCollector}.
      *
-     * @param array<array-key, Arg> $args
+     * @param list<Arg> $args
+     * @param string $method lowercase accessor name
      */
-    public static function readsOneKey(array $args): bool
+    public static function readsOneKey(array $args, string $method): bool
     {
-        if ($args === [] || isset($args[2])) {
+        $params = $method === 'string' || $method === 'str' ? ['key', 'default', 'strict'] : ['key', 'default'];
+
+        if (isset($args[\count($params)]) || !ArgUtil::byNameOrPosition($args, 0, 'key') instanceof Arg) {
             return false;
         }
 
-        if (!isset($args[1])) {
-            return true;
+        foreach ($args as $arg) {
+            if ($arg->unpack || ($arg->name !== null && !\in_array($arg->name->toLowerString(), $params, true))) {
+                return false;
+            }
         }
 
-        $default = $args[1]->value;
+        $default = ArgUtil::byNameOrPosition($args, 1, 'default')?->value;
+
+        // No spread and only known names: a missing `$default` was omitted
+        if (!$default instanceof \PhpParser\Node\Expr) {
+            return true;
+        }
 
         return $default instanceof String_
             || $default instanceof Int_

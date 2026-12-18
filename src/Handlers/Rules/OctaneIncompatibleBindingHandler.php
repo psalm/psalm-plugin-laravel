@@ -7,7 +7,6 @@ namespace Psalm\LaravelPlugin\Handlers\Rules;
 use PhpParser\Node;
 use PhpParser\Node\Expr\ArrayDimFetch;
 use PhpParser\Node\Expr\ArrowFunction;
-use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\Closure;
 use PhpParser\Node\Expr\FuncCall;
@@ -28,6 +27,8 @@ use Psalm\FileManipulation;
 use Psalm\IssueBuffer;
 use Psalm\LaravelPlugin\Blade\ShadowEntry;
 use Psalm\LaravelPlugin\Blade\ShadowRegistry;
+use Psalm\LaravelPlugin\Handlers\Application\ContainerResolver;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\LaravelPlugin\Issues\OctaneIncompatibleBinding;
 use Psalm\Plugin\EventHandler\AfterMethodCallAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterMethodCallAnalysisEvent;
@@ -191,13 +192,8 @@ final class OctaneIncompatibleBindingHandler implements AfterMethodCallAnalysisI
             return;
         }
 
-        $args = $expr->getArgs();
-
-        if (\count($args) < 2) {
-            return;
-        }
-
-        $closure = $args[1]->value;
+        // `$concrete` is the second parameter, but a named call can reorder it (`singleton(concrete: fn..., abstract: X)`).
+        $closure = ArgUtil::byNameOrPosition(\array_values($expr->getArgs()), 1, 'concrete')?->value;
 
         if (!$closure instanceof Closure && !$closure instanceof ArrowFunction) {
             return;
@@ -410,23 +406,36 @@ final class OctaneIncompatibleBindingHandler implements AfterMethodCallAnalysisI
 
     /**
      * From a make() / get() / app() / resolve() call, extract the first
-     * positional argument only, which is the "abstract" in Laravel's container API.
+     * positional argument, or the one named for it (the callee's own name for it:
+     * `make($abstract)`, `get($id)`, `app($abstract)`, `resolve($name)`),
+     * which is the "abstract" in Laravel's container API.
      * Extra arguments (parameters for makeWith) are not relevant to this rule.
      *
      * @psalm-return class-string|string|null
      */
-    private static function extractAbstract(CallLike $call): ?string
+    private static function extractAbstract(MethodCall|StaticCall|FuncCall $call): ?string
     {
         // getArgs() throws on a first-class callable (`$app->make(...)`), which resolves nothing yet.
         if ($call->isFirstClassCallable()) {
             return null;
         }
 
-        foreach ($call->getArgs() as $arg) {
-            return self::literalAbstractFrom($arg->value);
+        if ($call instanceof FuncCall) {
+            // classifyResolution() only passes the `app()` and `resolve()` helpers
+            $serviceParameter = $call->name instanceof Name && $call->name->toLowerString() === 'resolve' ? 'name' : 'abstract';
+        } else {
+            $serviceParameter = $call->name instanceof Identifier
+                ? ContainerResolver::serviceParameterName($call->name->toLowerString())
+                : null;
         }
 
-        return null;
+        if ($serviceParameter === null) {
+            return null;
+        }
+
+        $serviceArg = ArgUtil::byNameOrPosition(\array_values($call->getArgs()), 0, $serviceParameter);
+
+        return $serviceArg instanceof \PhpParser\Node\Arg ? self::literalAbstractFrom($serviceArg->value) : null;
     }
 
     /**

@@ -8,6 +8,7 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\StatementsSource;
@@ -32,9 +33,10 @@ final class ValidatorMakeTaintHandler implements AfterExpressionAnalysisInterfac
             return null;
         }
 
-        $args = $expr->getArgs();
-        $data = $args[0]->value ?? null;
-        $rules = $args[1]->value ?? null;
+        // `Factory::make(array $data, array $rules, ...)` and `validator(?array $data, array $rules, ...)`
+        $args = \array_values($expr->getArgs());
+        $data = ArgUtil::byNameOrPosition($args, 0, 'data')?->value;
+        $rules = ArgUtil::byNameOrPosition($args, 1, 'rules')?->value;
 
         if (!$data instanceof Array_ || !$rules instanceof Array_) {
             return null;
@@ -105,7 +107,8 @@ final class ValidatorMakeTaintHandler implements AfterExpressionAnalysisInterfac
     }
 
     /**
-     * The patterns of the `regex:` rules of each key
+     * The patterns of the `regex:` rules of each key: the rules of the last item given the key, as PHP keeps only
+     * that one. A spread or a key that can't be told may replace any rule written before it, so it drops them all.
      *
      * @return array<string, list<string>>
      */
@@ -114,11 +117,20 @@ final class ValidatorMakeTaintHandler implements AfterExpressionAnalysisInterfac
         $patterns = [];
 
         foreach ($rules->items as $item) {
+            // an implicit key (`[..., 'x']`) is above every integer key, so it replaces no rule
+            if ($item->key === null && !$item->unpack) {
+                continue;
+            }
+
             $key = $item->key === null ? null : self::getLiteral($source, $item->key);
 
             if ($key === null) {
+                $patterns = [];
+
                 continue;
             }
+
+            unset($patterns[$key]);
 
             $field_rules = [];
             if ($item->value instanceof Array_) {

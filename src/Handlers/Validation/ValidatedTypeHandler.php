@@ -9,10 +9,13 @@ use Psalm\LaravelPlugin\Internal\Arg;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
+use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TInt;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TObject;
+use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -214,8 +217,8 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
 
         // Cheap literal-key check first — avoids the rules() AST walk for
         // the common dynamic-key case.
-        $nodeTypeProvider = $event->getSource()->getNodeTypeProvider();
-        $firstArgType = $nodeTypeProvider->getType($callArgs[0]->value);
+        // `input($key = null, $default = null)`: a named call can put the default first.
+        $firstArgType = Arg::typeOf($callArgs, $event->getSource(), 0, 'key');
 
         if (!$firstArgType instanceof Union || !$firstArgType->isSingleStringLiteral()) {
             return null;
@@ -307,7 +310,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
      */
     private static function resolveValidated(MethodReturnTypeProviderEvent $event): ?Union
     {
-        $rules = self::getRulesForCalledClass($event);
+        $rules = self::getRulesForCalledClass($event, $open);
 
         if ($rules === null) {
             return null;
@@ -317,7 +320,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
 
         // validated() with no args → full array shape
         if ($callArgs === []) {
-            return self::buildArrayShape($rules);
+            return self::buildArrayShape($rules, $open);
         }
 
         // validated('field') with literal string key → single field type
@@ -337,7 +340,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null; // Fall through to stub — returns ValidatedInput<static>
         }
 
-        $rules = self::getRulesForCalledClass($event);
+        $rules = self::getRulesForCalledClass($event, $open);
 
         if ($rules === null) {
             return null;
@@ -377,7 +380,8 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             }
         }
 
-        return self::buildArrayShape($filtered);
+        // An open rule map may validate a requested key it doesn't list
+        return self::buildArrayShape($filtered, $open && \count($filtered) < \count($keys));
     }
 
     /**
@@ -391,13 +395,13 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs($callArgs);
+        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs($callArgs, 0, $event->getSource()->getFQCLN(), $open);
 
         if ($rules === null) {
             return null;
         }
 
-        return self::buildArrayShape($rules);
+        return self::buildArrayShape($rules, $open);
     }
 
     /**
@@ -476,8 +480,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         array $callArgs,
         MethodReturnTypeProviderEvent $event,
     ): ?Union {
-        $nodeTypeProvider = $event->getSource()->getNodeTypeProvider();
-        $firstArgType = $nodeTypeProvider->getType($callArgs[0]->value);
+        $firstArgType = Arg::typeOf($callArgs, $event->getSource(), 0, 'key');
 
         if (!$firstArgType instanceof Union || !$firstArgType->isSingleStringLiteral()) {
             return null;
@@ -515,10 +518,13 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
     /**
      * Resolve rules for the concrete FormRequest subclass being analyzed.
      *
+     * @param-out bool $open see {@see ValidationRuleAnalyzer::getRulesForFormRequest()}
      * @return array<string, ResolvedRule>|null
      */
-    private static function getRulesForCalledClass(MethodReturnTypeProviderEvent $event): ?array
+    private static function getRulesForCalledClass(MethodReturnTypeProviderEvent $event, ?bool &$open = null): ?array
     {
+        $open = false;
+
         /** @var class-string|null $calledClass */
         $calledClass = $event->getCalledFqClasslikeName();
 
@@ -526,7 +532,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        return ValidationRuleAnalyzer::getRulesForFormRequest($calledClass);
+        return ValidationRuleAnalyzer::getRulesForFormRequest($calledClass, $open);
     }
 
     /**
@@ -540,8 +546,13 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         array $callArgs,
         MethodReturnTypeProviderEvent $event,
     ): ?Union {
-        $nodeTypeProvider = $event->getSource()->getNodeTypeProvider();
-        $firstArgType = $nodeTypeProvider->getType($callArgs[0]->value);
+        // A spread may supply `$default`, whose absence leaves the bare rule type.
+        if (Arg::hasUnpack($callArgs)) {
+            return null;
+        }
+
+        // `validated($key = null, $default = null)`: a named call can put the default first.
+        $firstArgType = Arg::typeOf($callArgs, $event->getSource(), 0, 'key');
 
         if ($firstArgType instanceof Union && $firstArgType->isSingleStringLiteral()) {
             $key = $firstArgType->getSingleStringLiteral()->value;
@@ -552,12 +563,17 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
                 // If a default value is provided — validated($key, $default) —
                 // the return type can be either the validated rule type or
                 // the type of the default expression.
-                if (isset($callArgs[1])) {
-                    $defaultType = $nodeTypeProvider->getType($callArgs[1]->value);
+                $defaultArg = Arg::byNameOrPosition($callArgs, 1, 'default');
 
-                    if ($defaultType instanceof Union) {
-                        $fieldType = Type::combineUnionTypes($fieldType, $defaultType);
+                if ($defaultArg instanceof \PhpParser\Node\Arg) {
+                    $defaultType = $event->getSource()->getNodeTypeProvider()->getType($defaultArg->value);
+
+                    // `data_get()` returns `value($default)`, which calls a Closure: its result isn't the closure
+                    if (!$defaultType instanceof Union || self::mayBeClosure($defaultType)) {
+                        return null;
                     }
+
+                    $fieldType = Type::combineUnionTypes($fieldType, $defaultType);
                 }
 
                 return $fieldType;
@@ -568,11 +584,34 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
-     * Build a TKeyedArray shape from resolved rules.
+     * Whether a value of this type may be a `Closure`: the type names it, or a wider one (`callable`, `object`, a
+     * template) that it may hide behind.
+     *
+     * @psalm-pure
+     */
+    private static function mayBeClosure(Union $type): bool
+    {
+        foreach ($type->getAtomicTypes() as $atomic) {
+            if (
+                ($atomic instanceof TNamedObject && $atomic->value === \Closure::class)
+                || $atomic instanceof TCallable
+                || $atomic instanceof TObject
+                || $atomic instanceof TTemplateParam
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Build a TKeyedArray shape from resolved rules; an open one (`$open`, the rules may not list every validated
+     * field) also allows unlisted keys at every level.
      *
      * @param array<string, ResolvedRule> $rules
      */
-    private static function buildArrayShape(array $rules): ?Union
+    private static function buildArrayShape(array $rules, bool $open = false): ?Union
     {
         if ($rules === []) {
             return null;
@@ -585,7 +624,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             self::insertIntoTree($root, $segments, $resolvedRule);
         }
 
-        return self::buildUnionFromTree($root);
+        return self::buildUnionFromTree($root, $open);
     }
 
     /**
@@ -624,7 +663,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
      *
      * @psalm-mutation-free
      */
-    private static function buildUnionFromTree(ValidationRuleNode $node): ?Union
+    private static function buildUnionFromTree(ValidationRuleNode $node, bool $open): ?Union
     {
         if ($node->children === []) {
             return null;
@@ -654,7 +693,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             }
 
             // Branch node — recurse into nested children.
-            $nested = self::buildUnionFromTree($child);
+            $nested = self::buildUnionFromTree($child, $open);
 
             if ($nested instanceof Union) {
                 if ($child->rule !== null && !$child->rule->guaranteesPresence()) {
@@ -670,6 +709,9 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         }
 
         /** @var non-empty-array<string, Union> $properties */
-        return new Union([TKeyedArray::make($properties)]);
+        return new Union([TKeyedArray::make(
+            $properties,
+            fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null,
+        )]);
     }
 }
