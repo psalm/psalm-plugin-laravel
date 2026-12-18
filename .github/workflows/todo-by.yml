@@ -39,8 +39,8 @@ jobs:
       - name: Check todo-by tags
         env:
           GH_TOKEN: ${{ github.token }}
-          TODOBY_VERSION: v0.5.0
-          TODOBY_SHA256: 2b417338c03d15ee44e69d91dbb3e8c35dbaef915539291f31561760d85c4fc3
+          TODOBY_VERSION: v0.6.0
+          TODOBY_SHA256: bd9cd3e526cca970361e52ad4919ce6a585d4bc5c1adc373e09166b0133bd2ba
         run: |
           ASSET="todo-by-cli-x86_64-unknown-linux-musl.tar.xz"
           curl --proto '=https' --tlsv1.2 -sSfL \
