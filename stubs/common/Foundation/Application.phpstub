@@ -22,6 +22,17 @@ class Application extends Container implements ApplicationContract, CachesConfig
     public function environment(...$environments) {}
 
     /**
+     * Determine if the application is running in the console.
+     *
+     * `APP_RUNNING_IN_CONSOLE` can override the SAPI check at runtime, so the assertion is not strictly sound:
+     * the same accepted gap as `Artisan::call()` from an HTTP request (see CliOnlyConsoleCodeHandler).
+     *
+     * @return bool
+     * @psalm-assert-if-true 'cli'|'phpdbg' PHP_SAPI
+     */
+    public function runningInConsole() {}
+
+    /**
      * Get the registered service provider instances if any exist.
      * @param \Illuminate\Support\ServiceProvider|string $provider
      * @psalm-return array<class-string<\Illuminate\Support\ServiceProvider>, \Illuminate\Support\ServiceProvider>

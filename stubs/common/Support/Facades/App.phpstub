@@ -24,4 +24,12 @@ class App extends Facade
      * @psalm-return ($environments is null ? string : bool)
      */
     public static function environment(...$environments) {}
+
+    /**
+     * Determine if the application is running in the console.
+     *
+     * @return bool
+     * @psalm-assert-if-true 'cli'|'phpdbg' PHP_SAPI
+     */
+    public static function runningInConsole() {}
 }
