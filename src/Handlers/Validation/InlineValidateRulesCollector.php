@@ -525,7 +525,11 @@ final class InlineValidateRulesCollector implements
 
         // array_values normalises Psalm's inferred `array<array-key, Arg>` to `list<Arg>`
         // (getArgs()'s docblock doesn't promise list-indexing).
-        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs(\array_values($expr->getArgs()), $rulesArgIndex);
+        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs(
+            \array_values($expr->getArgs()),
+            $rulesArgIndex,
+            $event->getStatementsSource()->getFQCLN(),
+        );
 
         if ($rules === null) {
             return null;
