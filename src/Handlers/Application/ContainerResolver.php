@@ -19,6 +19,17 @@ use Psalm\Type\Union;
 final class ContainerResolver
 {
     /**
+     * Abstracts the bound-classes pass leaves alone: dev tooling whose constructors do real work that
+     * analysis never needs (laravel/boost's GuidelineAssist reads and tokenises every file under app/,
+     * about 0.5 s per run, #2240). Matched by namespace, not by require-dev: a package under analysis
+     * has laravel/framework itself in require-dev. A later app()/make() of such an abstract still
+     * resolves from the live container.
+     */
+    private const DEV_TOOLING_ABSTRACT_PREFIXES = [
+        'Laravel\\Boost\\',
+    ];
+
+    /**
      * Abstract => [concrete class fqn or string, whether the container resolved an object].
      * The flag keeps an object's class from being read back as a literal string.
      *
@@ -32,9 +43,10 @@ final class ContainerResolver
     }
 
     /**
-     * Instantiates every container binding once and queues each resolved class for scanning, so Psalm
-     * has storage for every class `app()` can return (a class nothing else references crashed analysis
-     * with "Could not get class storage", vimeo/psalm#3196). Runs once at plugin init, outside stub
+     * Instantiates every container binding once (dev tooling aside, see DEV_TOOLING_ABSTRACT_PREFIXES)
+     * and queues each resolved class for scanning, so Psalm has storage for every class `app()` can
+     * return (a class nothing else references crashed analysis with "Could not get class storage",
+     * vimeo/psalm#3196). Runs once at plugin init, outside stub
      * registration. The previous scan hook on the Application/Container interfaces re-ran every make() on
      * each visit (2-5 times per run) and queued classes while stubs were registering, so Psalm scanned
      * them as stubs.
@@ -63,6 +75,11 @@ final class ContainerResolver
                     }
 
                     $visited[$abstract] = true;
+
+                    if (self::isDevToolingAbstract($abstract)) {
+                        continue;
+                    }
+
                     $foundNew = true;
                     $resolved = self::resolveFromApplicationContainer($abstract);
 
@@ -76,6 +93,18 @@ final class ContainerResolver
         } finally {
             self::reset();
         }
+    }
+
+    /** @psalm-pure */
+    private static function isDevToolingAbstract(string $abstract): bool
+    {
+        foreach (self::DEV_TOOLING_ABSTRACT_PREFIXES as $prefix) {
+            if (\str_starts_with($abstract, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
