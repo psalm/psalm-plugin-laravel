@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797608900341,
+  "lastUpdate": 1797609251962,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21030,6 +21030,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 993,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "36bf3b5419acf7f67bbd53c43fae4711b4c86d25",
+          "message": "Skip instantiating `laravel/boost` bindings at plugin startup (#2454)\n\n* perf(container): skip `make()` of laravel/boost bindings in the bound-classes pass\n\nThe pass instantiated every container binding at plugin init. laravel/boost's\nGuidelineAssist singleton reads and tokenises every file under app/ in its\nconstructor, about 0.5 s on every run. Abstracts under a dev-tooling namespace\nare now left to a later app()/make() at analysis time.\n\nMatched by namespace rather than by require-dev, because a package under\nanalysis has laravel/framework itself in require-dev.\n\nRefs #2240\n\n* docs: note the dev-tooling skip in the bound-classes pass\n\nRefs #2240",
+          "timestamp": "2026-12-18T16:49:56+01:00",
+          "tree_id": "12d7b646490b9928e68aafb9974587778fd21d9c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/36bf3b5419acf7f67bbd53c43fae4711b4c86d25"
+        },
+        "date": 1797609250326,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.89,
+            "range": "± 0.2",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 991,
             "unit": "MB"
           }
         ]
