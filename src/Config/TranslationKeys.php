@@ -30,6 +30,6 @@ enum TranslationKeys: string
     public function shouldReport(string $translationKey): bool
     {
         return $this === self::All
-            || \preg_match('/^[^\s.]+(\.[^\s.]+)+$/u', $translationKey) === 1;
+            || \preg_match('/\A[^\s.]+(\.[^\s.]+)+\z/u', $translationKey) === 1;
     }
 }

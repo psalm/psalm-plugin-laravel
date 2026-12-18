@@ -30,6 +30,7 @@ final class TranslationKeysTest extends TestCase
         yield 'no dot' => ['Dashboard', false];
         yield 'whole group' => ['auth', false];
         yield 'empty' => ['', false];
+        yield 'domain-like with trailing newline' => ["example.com\n", false];
     }
 
     #[Test]
