@@ -22,19 +22,19 @@ use Illuminate\Support\LazyCollection;
 function diff_intersect(Collection $c, LazyCollection $l, Enumerable $e, Collection $other): void
 {
     $_cd = $c->diff($other);
-    /** @psalm-check-type-exact $_cd = Collection<int, string>&static */
+    /** @psalm-check-type-exact $_cd = Collection<int, string> */
     $_cd2 = $c->diff([1, 2]);
-    /** @psalm-check-type-exact $_cd2 = Collection<int, string>&static */
+    /** @psalm-check-type-exact $_cd2 = Collection<int, string> */
     $_ci = $c->intersect($other);
-    /** @psalm-check-type-exact $_ci = Collection<int, string>&static */
+    /** @psalm-check-type-exact $_ci = Collection<int, string> */
     $_ld = $l->diff($other);
-    /** @psalm-check-type-exact $_ld = LazyCollection<int, string>&static */
+    /** @psalm-check-type-exact $_ld = LazyCollection<int, string> */
     $_li = $l->intersect([1]);
-    /** @psalm-check-type-exact $_li = LazyCollection<int, string>&static */
+    /** @psalm-check-type-exact $_li = LazyCollection<int, string> */
     $_ed = $e->diff($other);
-    /** @psalm-check-type-exact $_ed = Enumerable<int, string>&static */
+    /** @psalm-check-type-exact $_ed = Enumerable<int, string> */
     $_ei = $e->intersect([1]);
-    /** @psalm-check-type-exact $_ei = Enumerable<int, string>&static */
+    /** @psalm-check-type-exact $_ei = Enumerable<int, string> */
 }
 
 /**
@@ -46,16 +46,16 @@ function diff_intersect(Collection $c, LazyCollection $l, Enumerable $e, Collect
 function union_replace(Collection $c, LazyCollection $l, Enumerable $e, Collection $other): void
 {
     $_cu = $c->union($other);
-    /** @psalm-check-type-exact $_cu = Collection<int|string, int|string>&static */
+    /** @psalm-check-type-exact $_cu = Collection<int|string, int|string> */
     $_cr = $c->replace(['a' => 1]);
-    /** @psalm-check-type-exact $_cr = Collection<'a'|int, 1|string>&static */
+    /** @psalm-check-type-exact $_cr = Collection<'a'|int, 1|string> */
     $_lu = $l->union($other);
-    /** @psalm-check-type-exact $_lu = LazyCollection<int|string, int|string>&static */
+    /** @psalm-check-type-exact $_lu = LazyCollection<int|string, int|string> */
     $_lr = $l->replace(['a' => 1]);
-    /** @psalm-check-type-exact $_lr = LazyCollection<'a'|int, 1|string>&static */
+    /** @psalm-check-type-exact $_lr = LazyCollection<'a'|int, 1|string> */
     $_eu = $e->union($other);
-    /** @psalm-check-type-exact $_eu = Enumerable<int|string, int|string>&static */
+    /** @psalm-check-type-exact $_eu = Enumerable<int|string, int|string> */
     $_er = $e->replace(['a' => 1]);
-    /** @psalm-check-type-exact $_er = Enumerable<'a'|int, 1|string>&static */
+    /** @psalm-check-type-exact $_er = Enumerable<'a'|int, 1|string> */
 }
 --EXPECTF--
