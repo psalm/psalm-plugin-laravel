@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Support;
 
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\ClassConstFetch;
+use PhpParser\Node\Expr\ConstFetch;
+use PhpParser\Node\Expr\Variable;
+use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
+use PhpParser\Node\Scalar;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Union;
@@ -41,10 +48,14 @@ final readonly class ArrKeyLookup
      * or null when either is missing or an argument is unpacked: a spread may supply any parameter, `$default`
      * included, so the call's shape is unprovable.
      *
+     * `pull()` takes `$array` by reference, so another argument that writes the variable
+     * (`Arr::pull($d, 'z', $d = [...])`) runs before Laravel reads it, while Psalm keeps the earlier type on the
+     * `$array` node. For `pull()` every other argument must therefore be side-effect free.
+     *
      * @param list<Arg> $args
      * @return ?array{Arg, Arg}
      */
-    public static function bindArgs(array $args): ?array
+    public static function bindArgs(array $args, bool $pull): ?array
     {
         if (ArgUtil::hasUnpack($args)) {
             return null;
@@ -52,8 +63,19 @@ final readonly class ArrKeyLookup
 
         $arrayArg = ArgUtil::boundTo($args, 'array', 0);
         $keyArg = ArgUtil::boundTo($args, 'key', 1);
+        if (!$arrayArg instanceof Arg || !$keyArg instanceof Arg) {
+            return null;
+        }
 
-        return $arrayArg instanceof Arg && $keyArg instanceof Arg ? [$arrayArg, $keyArg] : null;
+        if ($pull) {
+            foreach ($args as $arg) {
+                if ($arg !== $arrayArg && !self::isSideEffectFree($arg->value)) {
+                    return null;
+                }
+            }
+        }
+
+        return [$arrayArg, $keyArg];
     }
 
     /**
@@ -116,20 +138,32 @@ final readonly class ArrKeyLookup
             return null;
         }
 
-        $atomics = $type->getAtomicTypes();
-        if (\count($atomics) !== 1) {
+        if (!$type->isSingleAtomic()) {
             // Defensive by design, not merely untested: reachable via a mixed-type union
             // (e.g. array{a: int}|string), where Psalm's combiner leaves the atomics
             // separate. Declines rather than guessing which atomic is the real shape.
             return null;
         }
 
-        $atomic = \reset($atomics);
+        $atomic = $type->getSingleAtomic();
         if (!$atomic instanceof TKeyedArray || $atomic->fallback_params !== null) {
             return null;
         }
 
         return $atomic;
+    }
+
+    /**
+     * @psalm-capabilities read-props
+     */
+    private static function isSideEffectFree(Expr $expr): bool
+    {
+        return $expr instanceof Scalar\String_
+            || $expr instanceof Scalar\Int_
+            || $expr instanceof Scalar\Float_
+            || $expr instanceof ConstFetch
+            || $expr instanceof Variable && \is_string($expr->name)
+            || $expr instanceof ClassConstFetch && $expr->class instanceof Name && $expr->name instanceof Identifier;
     }
 
     /**

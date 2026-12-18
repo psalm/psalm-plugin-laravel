@@ -17,7 +17,10 @@ use Psalm\Plugin\EventHandler\Event\AfterMethodCallAnalysisEvent;
  * in the sealed shape they are given, so the call always returns its default. Shares the lookup with
  * {@see \Psalm\LaravelPlugin\Handlers\Support\ArrGetHandler} through {@see ArrKeyLookup}.
  *
- * Diagnostic only, registered only when `findArrKeyNotFound` is on.
+ * Diagnostic only, registered only when `findArrKeyNotFound` is on. Gated on the called method, not the
+ * declaring one, so a subclass inheriting `pull()` (which resolves through an overridable `static::get()`) is
+ * skipped. The message names neither method: `Arr::$method(...)` dispatches each literal name it may hold, and
+ * one key deserves one report.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/2345
  * @internal
@@ -32,8 +35,9 @@ final class ArrKeyNotFoundHandler implements AfterMethodCallAnalysisInterface
     public static function afterMethodCallAnalysis(AfterMethodCallAnalysisEvent $event): void
     {
         // Fires for every analysed method call: bail on the cheapest check first.
-        $methodId = $event->getDeclaringMethodId();
-        if (\strcasecmp($methodId, self::GET_METHOD_ID) !== 0 && \strcasecmp($methodId, self::PULL_METHOD_ID) !== 0) {
+        $methodId = $event->getMethodId();
+        $pull = \strcasecmp($methodId, self::PULL_METHOD_ID) === 0;
+        if (!$pull && \strcasecmp($methodId, self::GET_METHOD_ID) !== 0) {
             return;
         }
 
@@ -42,7 +46,7 @@ final class ArrKeyNotFoundHandler implements AfterMethodCallAnalysisInterface
             return;
         }
 
-        $bound = ArrKeyLookup::bindArgs(\array_values($expr->getArgs()));
+        $bound = ArrKeyLookup::bindArgs(\array_values($expr->getArgs()), $pull);
         if ($bound === null) {
             return;
         }
@@ -60,11 +64,9 @@ final class ArrKeyNotFoundHandler implements AfterMethodCallAnalysisInterface
             return;
         }
 
-        $method = \strcasecmp($methodId, self::GET_METHOD_ID) === 0 ? 'get' : 'pull';
-
         IssueBuffer::accepts(
             new ArrKeyNotFound(
-                "Key '{$lookup->key}' does not exist in {$lookup->shape->getId()}, so Arr::{$method}() always returns its default",
+                "Key '{$lookup->key}' does not exist in {$lookup->shape->getId()}, so the lookup always returns its default",
                 new CodeLocation($source, $keyArg->value),
             ),
             $source->getSuppressedIssues(),

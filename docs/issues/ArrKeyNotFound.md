@@ -66,4 +66,6 @@ Once enabled it reports at Psalm's normal `error` level; override per issue with
 - A dot walk that crosses a value that is not a sealed shape (a scalar, a plain `array`) is skipped
 - A literal key that contains a dot and is itself optional is skipped, because `Arr::get()` can fall through to the dot walk
 - A call with argument unpacking (`...$args`) is skipped; named arguments are bound by name in any order
+- Only calls on `Arr` itself are checked; a subclass may override `get()`, which its inherited `pull()` calls
+- An `Arr::pull()` whose other arguments can have side effects (`Arr::pull($data, 'k', $data = [])`) is skipped, since they may rewrite the array before it is read
 - Shapes declared in docblocks are trusted: a wrong `@param` shape produces a wrong report

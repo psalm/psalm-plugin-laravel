@@ -6,16 +6,14 @@ namespace Psalm\LaravelPlugin\Handlers\Validation;
 
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\LaravelPlugin\Internal\Arg;
+use Psalm\LaravelPlugin\Internal\PossibleClosure;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
-use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TInt;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
-use Psalm\Type\Atomic\TObject;
-use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -569,7 +567,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
                     $defaultType = $event->getSource()->getNodeTypeProvider()->getType($defaultArg->value);
 
                     // `data_get()` returns `value($default)`, which calls a Closure: its result isn't the closure
-                    if (!$defaultType instanceof Union || self::mayBeClosure($defaultType)) {
+                    if (!$defaultType instanceof Union || PossibleClosure::union($defaultType)) {
                         return null;
                     }
 
@@ -581,28 +579,6 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         }
 
         return null;
-    }
-
-    /**
-     * Whether a value of this type may be a `Closure`: the type names it, or a wider one (`callable`, `object`, a
-     * template) that it may hide behind.
-     *
-     * @psalm-pure
-     */
-    private static function mayBeClosure(Union $type): bool
-    {
-        foreach ($type->getAtomicTypes() as $atomic) {
-            if (
-                ($atomic instanceof TNamedObject && $atomic->value === \Closure::class)
-                || $atomic instanceof TCallable
-                || $atomic instanceof TObject
-                || $atomic instanceof TTemplateParam
-            ) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /**

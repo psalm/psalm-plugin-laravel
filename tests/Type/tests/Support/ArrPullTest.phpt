@@ -108,5 +108,49 @@ function test_pull_unpacked_arguments_decline(array $data, array $rest): void
     $_value = Arr::pull($data, ...$rest);
     /** @psalm-check-type-exact $_value = mixed */
 }
+
+/** `is_object()` narrows `callable` to a callable object, which may be a Closure that `value()` invokes. */
+/** @param array{a: int} $data */
+function test_pull_callable_object_default_deferred(array $data, callable $fallback): void
+{
+    if (is_object($fallback)) {
+        $_value = Arr::pull($data, 'z', $fallback);
+        /** @psalm-check-type-exact $_value = mixed */
+    }
+}
+
+/** @param array{a: int} $data */
+function test_get_callable_object_default_deferred(array $data, callable $fallback): void
+{
+    if (is_object($fallback)) {
+        $_value = Arr::get($data, 'z', $fallback);
+        /** @psalm-check-type-exact $_value = mixed */
+    }
+}
+
+/** `pull()` calls `static::get()`, so a subclass overriding `get()` changes the result. */
+final class PullArr extends Arr
+{
+    #[\Override]
+    public static function get($array, $key, $default = null): int
+    {
+        return 42;
+    }
+}
+
+/** @param array{a: int} $data */
+function test_pull_inherited_with_overridden_get(array $data): void
+{
+    $_value = PullArr::pull($data, 'z');
+    /** @psalm-check-type-exact $_value = mixed */
+}
+
+/** The by-reference array is written by a later argument before Laravel reads it. */
+/** @param array{a: int} $data */
+function test_pull_later_argument_writes_the_array(array $data): void
+{
+    $_value = Arr::pull($data, 'z', $data = ['z' => 42]);
+    /** @psalm-check-type-exact $_value = mixed */
+}
 ?>
 --EXPECTF--

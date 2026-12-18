@@ -6,11 +6,10 @@ namespace Psalm\LaravelPlugin\Handlers\Support;
 
 use Illuminate\Support\Arr;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
+use Psalm\LaravelPlugin\Internal\PossibleClosure;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
-use Psalm\Type\Atomic\TCallable;
-use Psalm\Type\Atomic\TClosure;
 use Psalm\Type\Union;
 
 /**
@@ -20,6 +19,10 @@ use Psalm\Type\Union;
  *
  * `Arr::get()` and `Arr::pull()` are not stubbed (no `Arr.phpstub` under `stubs/` declares them),
  * so without this handler Psalm falls back to reflection's plain `@return mixed`.
+ *
+ * Only a call on `Arr` itself is narrowed: Psalm also asks this provider for a subclass that inherits the
+ * method (passing the subclass as the called class), and `pull()` resolves through `static::get()`, which
+ * that subclass may override.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1387
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/2345
@@ -45,8 +48,13 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
+        $calledClass = $event->getCalledFqClasslikeName();
+        if ($calledClass !== null && \strcasecmp($calledClass, Arr::class) !== 0) {
+            return null;
+        }
+
         $args = $event->getCallArgs();
-        $bound = ArrKeyLookup::bindArgs($args);
+        $bound = ArrKeyLookup::bindArgs($args, $methodName === 'pull');
         if ($bound === null) {
             return null;
         }
@@ -66,17 +74,9 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface
         $defaultArg = ArgUtil::boundTo($args, 'default', 2);
         if ($defaultArg instanceof \PhpParser\Node\Arg) {
             $defaultType = $nodeTypeProvider->getType($defaultArg->value);
-            if (!$defaultType instanceof Union) {
+            // Laravel's value() helper invokes a Closure default, whose result isn't reliably known here.
+            if (!$defaultType instanceof Union || PossibleClosure::union($defaultType)) {
                 return null;
-            }
-
-            foreach ($defaultType->getAtomicTypes() as $defaultAtomic) {
-                if ($defaultAtomic instanceof TClosure || $defaultAtomic instanceof TCallable) {
-                    // Laravel's value() helper invokes a Closure default (and a plain
-                    // `callable` type may resolve to one at runtime) — its return type
-                    // isn't reliably known here, so defer to the stub's default.
-                    return null;
-                }
             }
         }
 
