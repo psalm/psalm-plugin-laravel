@@ -210,7 +210,7 @@ Not sources, so a log reached through them is not reported:
 
 * `$user->getAttribute('email')` and `$user['email']`.
 * Attributes whose name in the tag has non-ASCII characters: the tag is not read.
-* Reads on an intersection whose first member is not a class, such as `object{id: int}&User`.
+* Reads on a receiver typed as a template param (`@template T of User`, then `T $user`) or as an intersection (`HasName&User`). A plain class, a union of classes and a nullable class (`?User`) are resolved.
 * The whole model: `toArray()`, `toJson()`, `(string) $user`, or the model returned as JSON.
 * Values read without the model: `pluck('email')`, `value('email')` and query builder rows.
 

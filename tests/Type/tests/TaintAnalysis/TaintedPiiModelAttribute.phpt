@@ -30,8 +30,6 @@ class PiiUser extends Model
 
 final class PiiAdmin extends PiiUser {}
 
-interface HasDisplayName {}
-
 /**
  * @property string $token
  *
@@ -104,18 +102,6 @@ function scopedSecondRead(PiiUser $user): void {
     }
 }
 
-/**
- * @template T of PiiUser
- * @param T $user
- */
-function templateReceiver(PiiUser $user): void {
-    error_log($user->email);
-}
-
-function intersectionReceiver(HasDisplayName&PiiUser $user): void {
-    error_log($user->email);
-}
-
 /** A hyphenated custom kind, as Psalm's own tag accepts. */
 function hyphenatedKind(ApiClient $client): void {
     storeUserData($client->token);
@@ -172,8 +158,6 @@ function pluginProvidedAttributeOnChild(BaseCollectionCustomer $customer): void 
 --EXPECTF--
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedCustom on line %d: Detected tainted user-data
-TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
-TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data

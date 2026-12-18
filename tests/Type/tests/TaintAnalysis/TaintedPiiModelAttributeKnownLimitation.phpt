@@ -18,6 +18,23 @@ use Illuminate\Support\Facades\Log;
  */
 final class LimitedUser extends Model {}
 
+interface Named {}
+
+/**
+ * Only plain class receivers are resolved: a template param or an intersection is not.
+ *
+ * @template T of LimitedUser
+ * @param T $user
+ */
+function templateReceiver(LimitedUser $user): void {
+    error_log($user->email);
+}
+
+function intersectionReceiver(Named&LimitedUser $user, LimitedUser&Named $modelFirst): void {
+    error_log($user->email);
+    error_log($modelFirst->email);
+}
+
 function getAttribute(LimitedUser $user): void {
     error_log((string) $user->getAttribute('email'));
 }

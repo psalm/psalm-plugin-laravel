@@ -67,20 +67,6 @@ function childOptsOut(SupportAgent $agent, SeniorSupportAgent $senior): void {
     error_log($senior->phone);
 }
 
-/**
- * An intersection is as specific as its most specific member: the parent does not re-add the mark.
- *
- * @template T of MarkedUser
- * @param MarkedUser&SupportAgent $parentFirst
- * @param SupportAgent&MarkedUser $childFirst
- * @param T&SupportAgent $templated
- */
-function intersectedChildOptsOut(MarkedUser $parentFirst, MarkedUser $childFirst, MarkedUser $templated): void {
-    error_log($parentFirst->phone);
-    error_log($childFirst->phone);
-    error_log($templated->phone);
-}
-
 /** Without a message `logger()` only returns the logger. */
 function loggerWithoutMessage(MarkedUser $user): void {
     if ($user->nickname === null) {

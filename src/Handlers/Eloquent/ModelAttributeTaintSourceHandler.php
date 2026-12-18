@@ -14,9 +14,7 @@ use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
-use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TNamedObject;
-use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -114,15 +112,14 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
             return null;
         }
 
-        $classes = [];
-        foreach ($receiver->getAtomicTypes() as $atomic) {
-            foreach (self::alternativesOf($atomic) as $members) {
-                $classes += self::mostSpecific($codebase, $members);
-            }
-        }
-
         $sourced = $type;
-        foreach ($classes as $class => $_) {
+        foreach ($receiver->getAtomicTypes() as $atomic) {
+            // Plain class receivers only: a template param or an intersection is not resolved.
+            if (!$atomic instanceof TNamedObject || $atomic->getIntersectionTypes() !== []) {
+                continue;
+            }
+
+            $class = $atomic->value;
             $taints = self::sourcesOf($codebase, $class, $attribute);
             if ($taints !== 0) {
                 // Labelled apart from Psalm's own `Class::$property` source, so a trace names the mark.
@@ -140,74 +137,6 @@ final class ModelAttributeTaintSourceHandler implements AfterClassLikeVisitInter
         }
 
         return null;
-    }
-
-    /**
-     * What a receiver atomic can be, one list of intersected classes per alternative: a template param
-     * by each atomic of its bound, plus every intersection member (an intersected template param by all
-     * classes of its bound, which over-approximates a union bound).
-     *
-     * @return list<list<string>>
-     * @psalm-pure
-     */
-    private static function alternativesOf(Atomic $atomic): array
-    {
-        if (!$atomic instanceof TTemplateParam && !$atomic instanceof TNamedObject) {
-            return [];
-        }
-
-        $intersected = [];
-        foreach ($atomic->getIntersectionTypes() as $member) {
-            foreach ($member instanceof TTemplateParam ? $member->as->getAtomicTypes() : [$member] as $type) {
-                if ($type instanceof TNamedObject) {
-                    $intersected[] = $type->value;
-                }
-            }
-        }
-
-        if ($atomic instanceof TNamedObject) {
-            return [[$atomic->value, ...$intersected]];
-        }
-
-        $alternatives = \array_merge(...\array_map(self::alternativesOf(...), \array_values($atomic->as->getAtomicTypes())));
-
-        return \array_map(static fn(array $members): array => [...$members, ...$intersected], $alternatives);
-    }
-
-    /**
-     * The members of one intersection without those another member extends: `Parent&Child` is a
-     * `Child`, so a `none` on `Child` is not undone by the mark on `Parent`.
-     *
-     * @param list<string> $members
-     * @return array<string, true>
-     * @psalm-capabilities read-props
-     */
-    private static function mostSpecific(Codebase $codebase, array $members): array
-    {
-        $kept = [];
-        foreach ($members as $member) {
-            $kept[$member] = true;
-        }
-
-        if (\count($kept) < 2) {
-            return $kept;
-        }
-
-        foreach (\array_keys($kept) as $member) {
-            try {
-                $parents = $codebase->classlike_storage_provider->get($member)->parent_classes;
-            } catch (\InvalidArgumentException) {
-                continue;
-            }
-
-            foreach ($kept as $other => $_) {
-                if (isset($parents[\strtolower($other)])) {
-                    unset($kept[$other]);
-                }
-            }
-        }
-
-        return $kept;
     }
 
     /** @psalm-capabilities read-props */
