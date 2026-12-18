@@ -269,7 +269,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Handlers\Producers\ProducerReturnTypeHandler::reset();
         Handlers\Rules\UnregisteredRouteNameHandler::reset();
         Handlers\Rules\NoEnvOutsideConfigHandler::reset();
-        Handlers\Support\ArrGetHandler::reset();
         Handlers\Support\ConditionableCallbackParamsHandler::reset();
         Handlers\Translations\TranslationKeyHandler::reset();
         Handlers\Filesystem\StorageHandler::reset();
@@ -606,7 +605,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Support/ArrPluckHandler.php';
         $registration->registerHooksFromClass(Handlers\Support\ArrPluckHandler::class);
         require_once __DIR__ . '/Handlers/Support/ArrGetHandler.php';
-        Handlers\Support\ArrGetHandler::init($pluginConfig->findArrKeyNotFound);
         $registration->registerHooksFromClass(Handlers\Support\ArrGetHandler::class);
 
         require_once __DIR__ . '/Handlers/Console/CommandArgumentHandler.php';
@@ -781,6 +779,12 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         if ($pluginConfig->findSerializedQueuedModels) {
             require_once __DIR__ . '/Handlers/Rules/SerializedQueuedModelHandler.php';
             $registration->registerHooksFromClass(Handlers\Rules\SerializedQueuedModelHandler::class);
+        }
+
+        // Flag Arr::get() / Arr::pull() with a literal key that a sealed array shape cannot hold.
+        if ($pluginConfig->findArrKeyNotFound) {
+            require_once __DIR__ . '/Handlers/Rules/ArrKeyNotFoundHandler.php';
+            $registration->registerHooksFromClass(Handlers\Rules\ArrKeyNotFoundHandler::class);
         }
 
         // Flag route() / to_route() / URL::route() / Redirect::route() calls naming an unregistered route.

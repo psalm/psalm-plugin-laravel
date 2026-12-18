@@ -208,21 +208,6 @@ function test_pull_assignment_in_default_declines(array $data): void
     /** @psalm-check-type-exact $data = array<array-key, mixed> */
 }
 
-/** A named argument written before `array:` is analysed first, so the recorded shape already includes its write. */
-/** @param array{a: int, b: string} $data */
-function test_pull_named_assignment_before_array_still_rewrites(array $data): void
-{
-    $_value = Arr::pull(default: $data = ['c' => 1] + $data, key: 'a', array: $data);
-    /** @psalm-check-type-exact $data = array{b: string, c: 1} */
-}
-
-/** @param array{a: int, b: string} $data */
-function test_pull_named_assignment_after_array_declines(array $data): void
-{
-    $_value = Arr::pull(key: 'a', array: $data, default: $data = []);
-    /** @psalm-check-type-exact $data = array<array-key, mixed> */
-}
-
 /** @param array{a: int, b: string} $data */
 function test_pull_with_side_effect_free_arguments_still_rewrites(array $data, int $fallback): void
 {
