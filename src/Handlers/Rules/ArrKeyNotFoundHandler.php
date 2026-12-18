@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Rules;
 
 use Illuminate\Support\Arr;
-use PhpParser\Node\Expr\StaticCall;
-use PhpParser\Node\Name;
 use Psalm\CodeLocation;
 use Psalm\IssueBuffer;
 use Psalm\LaravelPlugin\Handlers\Support\ArrKeyLookup;
@@ -48,9 +46,7 @@ final class ArrKeyNotFoundHandler implements AfterMethodCallAnalysisInterface
             return;
         }
 
-        // `parent::pull()` in an `Arr` subclass resolves to `Arr::pull`, but its `static::get()` still binds to
-        // the subclass. (`self::` and `static::` there already carry the subclass in the method id.)
-        if ($expr instanceof StaticCall && $expr->class instanceof Name && $expr->class->toLowerString() === 'parent') {
+        if (ArrKeyLookup::isParentCall($expr)) {
             return;
         }
 

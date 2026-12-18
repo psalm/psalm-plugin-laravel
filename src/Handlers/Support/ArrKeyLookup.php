@@ -8,6 +8,7 @@ use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\ConstFetch;
+use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
@@ -76,6 +77,18 @@ final readonly class ArrKeyLookup
         }
 
         return [$arrayArg, $keyArg];
+    }
+
+    /**
+     * Whether the call is `parent::get()` / `parent::pull()`. In an `Arr` subclass it resolves to `Arr`'s method,
+     * yet the `static::` calls inside (`pull()`'s `get()` and `forget()`) still bind to the subclass. `self::` and
+     * `static::` there need no check: the called method id already names the subclass.
+     *
+     * @psalm-capabilities read-props
+     */
+    public static function isParentCall(Expr $call): bool
+    {
+        return $call instanceof StaticCall && $call->class instanceof Name && \strcasecmp($call->class->name, 'parent') === 0;
     }
 
     /**
