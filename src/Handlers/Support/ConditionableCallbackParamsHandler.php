@@ -20,6 +20,7 @@ use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\AssertionReconciler;
 use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
+use Psalm\LaravelPlugin\Internal\PossibleClosure;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\BeforeExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
@@ -36,8 +37,6 @@ use Psalm\Type\Atomic\TClosure;
 use Psalm\Type\Atomic\TMixed;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
-use Psalm\Type\Atomic\TObject;
-use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Atomic\TVoid;
 use Psalm\Type\Reconciler;
 use Psalm\Type\TypeNode;
@@ -353,7 +352,7 @@ final class ConditionableCallbackParamsHandler implements
 
         $resolved = [];
         foreach ($type->getAtomicTypes() as $atomic) {
-            if (!$atomic instanceof TClosure && self::mayBeClosure($atomic)) {
+            if (!$atomic instanceof TClosure && PossibleClosure::atomic($atomic)) {
                 return null;
             }
 
@@ -372,21 +371,6 @@ final class ConditionableCallbackParamsHandler implements
         }
 
         return new Union($resolved);
-    }
-
-    /**
-     * Whether a Closure instance could hide behind this atomic. Closure is final and implements
-     * no interface, so among named objects only `Closure` itself can (Psalm normally types it as a
-     * TClosure, handled by the caller; this catches a bare named-object form).
-     *
-     * @psalm-pure
-     */
-    private static function mayBeClosure(Atomic $atomic): bool
-    {
-        return $atomic instanceof TCallable
-            || $atomic instanceof TObject
-            || $atomic instanceof TTemplateParam
-            || ($atomic instanceof TNamedObject && \strtolower($atomic->value) === 'closure');
     }
 
     /** The branch's value type, or null when the branch is dead (no value reaches it). */

@@ -781,6 +781,12 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
             $registration->registerHooksFromClass(Handlers\Rules\SerializedQueuedModelHandler::class);
         }
 
+        // Flag Arr::get() / Arr::pull() with a literal key that a sealed array shape cannot hold.
+        if ($pluginConfig->findArrKeyNotFound) {
+            require_once __DIR__ . '/Handlers/Rules/ArrKeyNotFoundHandler.php';
+            $registration->registerHooksFromClass(Handlers\Rules\ArrKeyNotFoundHandler::class);
+        }
+
         // Flag route() / to_route() / URL::route() / Redirect::route() calls naming an unregistered route.
         if ($pluginConfig->findUnregisteredRouteNames) {
             require_once __DIR__ . '/Handlers/Rules/UnregisteredRouteNameHandler.php';
