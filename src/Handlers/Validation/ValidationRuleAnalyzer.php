@@ -1038,7 +1038,12 @@ final class ValidationRuleAnalyzer
             /** @var non-empty-array<string, Union> $properties */
             $properties = [];
 
+            // Aggregate child taint removal — if ALL children remove all taint,
+            // the list container is also safe. Otherwise keep tainted.
+            $aggregatedTaint = $open ? 0 : TaintKind::ALL_INPUT;
+
             foreach ($children as $childField => $childRule) {
+                $aggregatedTaint &= $childRule->removedTaints;
                 $childType = $childRule->type;
 
                 if (!$childRule->guaranteesPresence()) {
@@ -1055,14 +1060,6 @@ final class ValidationRuleAnalyzer
 
             if ($parentRule?->nullable) {
                 $listType = Type::combineUnionTypes($listType, Type::getNull());
-            }
-
-            // Aggregate child taint removal — if ALL children remove all taint,
-            // the list container is also safe. Otherwise keep tainted.
-            $aggregatedTaint = $open ? 0 : TaintKind::ALL_INPUT;
-
-            foreach ($children as $childRule) {
-                $aggregatedTaint &= $childRule->removedTaints;
             }
 
             $topLevel[$parent] = new ResolvedRule(
