@@ -459,8 +459,9 @@ final class BladeIssueRemapTest extends TestCase
      * Known limitation: an author's `==` in a template is never reported. `LooseEqualityAnalyzer`
      * checks `reportIssueInFile()` on the shadow path before it builds the issue, so the issue never
      * reaches `BeforeAddIssue`. The project-file control proves the fixture config reports the class.
+     * Fixed upstream by https://github.com/vimeo/psalm/pull/17536, merged after Psalm 7.44.0.
      *
-     * @todo-by https://github.com/vimeo/psalm/issues/17525 expect LooseEqualityComparison on lines 2 and 3 of loose-equality.blade.php
+     * @todo-by >v7.44.0 raise the vimeo/psalm floor to that release and expect LooseEqualityComparison on lines 2 and 3 of loose-equality.blade.php
      */
     #[Test]
     public function a_loose_equality_in_a_template_is_not_reported(): void
