@@ -25,6 +25,12 @@ function key_named(NamedArgumentAgeRequest $request): void
     echo $request->input(key: 'age');
 }
 
+function literal_default_written_before_key(NamedArgumentAgeRequest $request): void
+{
+    // A literal default is harmless wherever it is written, and `age` is still the key
+    echo $request->input(default: 0, key: 'age');
+}
+
 function default_is_not_a_key(NamedArgumentAgeRequest $request): void
 {
     // No key: the whole (unvalidated) input is read, so the 'age' escape must not apply
