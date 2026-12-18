@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797607677892,
+  "lastUpdate": 1797608900341,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20990,6 +20990,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 39.09,
             "range": "± 0.04",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 993,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7111715d51e0988c7192f8f48dada3d39eeeda04",
+          "message": "fix(collections): widen diff/intersect inputs and union/replace results (#1893)\n\n* fix(collections): widen diff/intersect inputs and union/replace results\n\n* test(collections): drop &static from Psalm 7.44 type expectations\n\n* fix(collections): bind diff/intersect inputs to method templates, keep static on fitting union/replace\n\n- diff()/intersect() take Arrayable<K, V>|iterable<K, V> with method templates, so an invariant\n  non-iterable Arrayable such as Arrayable<int, string> is accepted again\n- bound foreign comparison values to TValue|scalar|null|Stringable|resource: array_diff() and\n  array_intersect() compare string representations and fail on other values\n- union()/replace() return static while the input fits TKey/TValue, otherwise the declaring class\n  with widened arguments, so a subclass with its own template list keeps its types\n- intersect()/replace() docblocks point to diff()/union() instead of repeating the explanation\n\n* fix(collections): compare the whole widened collection in union/replace\n\n- condition on Collection<TKey|K, TValue|V> is Collection<TKey, TValue>, one type, so an input\n  only partly of TValue widens as a whole instead of static|Collection<...>, which an invariant\n  declared return rejected\n- cover Eloquent union/replace keeping Eloquent\\Collection, and pin the literal-receiver\n  (collect([...])) case Psalm takes as fitting as a known limitation, same as Laravel's signature\n- use an Arrayable<int, string> param instead of a fixture class for the non-iterable input\n\n* test: correct the replace() runtime result in the open-receiver limitation",
+          "timestamp": "2026-12-18T16:44:38+01:00",
+          "tree_id": "376b67f6c087aa7f4d2608d4009df85a2dcc41bf",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/7111715d51e0988c7192f8f48dada3d39eeeda04"
+        },
+        "date": 1797608898574,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 33.89,
+            "range": "± 1.44",
             "unit": "s"
           },
           {
