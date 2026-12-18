@@ -15,7 +15,7 @@ final class LiteralList
         return $rows->count();
     }
 
-    /** Psalm's own argument check rejects a collect() of a list: the key template infers as int<0, N>. */
+    /** collect() leaves its invariant templates open, so the parameter type binds them. */
     public function core(): int
     {
         return $this->takesRows(collect([['a' => 1], ['a' => 2]]));

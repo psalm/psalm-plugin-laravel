@@ -99,13 +99,25 @@ final class ViewDataClassificationTest extends TestCase
         $this->assertStringContainsString('which may be a different type.', $issues[0]['message']);
     }
 
+    /** With a union member that cannot fit, the coerced interface still makes the value partly fit. */
     #[Test]
     public function an_interface_passed_for_its_implementation_is_a_partial_mismatch(): void
     {
         $issues = $this->viewIssuesIn('InterfaceToConcrete.php');
 
-        $this->assertSame([self::PARTIAL], \array_column($issues, 'type'), \var_export($issues, true));
+        $this->assertSame([self::PARTIAL, self::PARTIAL], \array_column($issues, 'type'), \var_export($issues, true));
         $this->assertStringContainsString('which is wider than the declared type.', $issues[0]['message']);
+        $this->assertStringContainsString('ViewClassifyFixture\Cart|int, which may be a different type.', $issues[1]['message']);
+    }
+
+    /** Nothing is left once `null` and `false` are set aside: hard unless the declaration accepts one of them. */
+    #[Test]
+    public function a_value_of_only_null_and_false_is_hard_unless_the_declaration_accepts_one(): void
+    {
+        $issues = $this->viewIssuesIn('NullOrFalse.php');
+
+        $this->assertSame([self::HARD, self::PARTIAL], \array_column($issues, 'type'), \var_export($issues, true));
+        $this->assertStringContainsString('which may be false.', $issues[1]['message']);
     }
 
     #[Test]
@@ -122,16 +134,16 @@ final class ViewDataClassificationTest extends TestCase
     }
 
     /**
-     * Psalm's own argument check rejects `collect([...list...])` for `Collection<int, array<string,
-     * mixed>>`: the stub infers the key as `int<0, N>` and the key template is invariant. The view
-     * comparison therefore agrees with core instead of being stricter, and stays a hard mismatch.
-     * If core ever accepts it, this case goes silent and the view comparison has to follow.
+     * `collect()` leaves its invariant templates open (Psalm 7.40, #1766), so as an argument
+     * `collect([...list...])` binds them to `Collection<int, array<string, mixed>>` and core accepts it.
+     * A view data array has no expected type: the templates close on what the list implies
+     * (`int<0, 1>`), which the invariant key template rejects, as core rejects the same inferred type.
      */
     #[Test]
-    public function a_collect_of_a_literal_list_is_judged_like_psalms_own_argument_check(): void
+    public function a_collect_of_a_literal_list_passes_as_an_argument_but_not_as_view_data(): void
     {
         $core = $this->issuesIn('LiteralList.php', 'InvalidArgument');
-        $this->assertCount(1, $core, \var_export($core, true));
+        $this->assertSame([], $core, \var_export($core, true));
 
         $view = $this->viewIssuesIn('LiteralList.php');
         $this->assertSame([self::HARD], \array_column($view, 'type'), \var_export($view, true));

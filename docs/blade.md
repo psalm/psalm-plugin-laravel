@@ -140,7 +140,7 @@ Or set them one by one, or suppress one application wide:
 </issueHandlers>
 ```
 
-An explicit `<PluginIssue>` entry owns that issue's complete reporting policy, regardless of `<experimental>`. To suppress one call site, put `/** @psalm-suppress MissingViewData */` (or the other name) on the statement.
+An explicit `<PluginIssue>` entry owns that issue's complete reporting policy, regardless of `<experimental>`. Psalm reports `PossiblyInvalidViewData` at the level of its parent `InvalidViewData` whenever it would be an error, so promote both to make it fail a run. To suppress one call site, put `/** @psalm-suppress MissingViewData */` (or the other name) on the statement.
 
 ### Supported call sites
 

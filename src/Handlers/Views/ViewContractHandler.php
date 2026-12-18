@@ -359,6 +359,14 @@ final class ViewContractHandler implements AfterCodebasePopulatedInterface, Afte
             return null;
         }
 
+        // Only the `null` and `false` set aside below: nothing would be left to compare, so whether
+        // any of them fits decides alone, as for `NullArgument`.
+        if (\array_diff_key($supplied->getAtomicTypes(), ['null' => true, 'false' => true]) === []
+            && !UnionTypeComparator::canBeContainedBy($codebase, $supplied, $declared)
+        ) {
+            return ViewDataMismatch::Incompatible;
+        }
+
         $comparison = new TypeComparisonResult();
 
         // `true` declared: a `false` can never be set aside, as in Psalm.
@@ -369,29 +377,20 @@ final class ViewContractHandler implements AfterCodebasePopulatedInterface, Afte
                 return ViewDataMismatch::Wider;
             }
 
-            return UnionTypeComparator::canBeContainedBy($codebase, $supplied, $declared, true, true)
+            // A coerced member counts as fitting, as in Psalm's `TypeMismatchReporter::canFit()`.
+            return UnionTypeComparator::canBeContainedBy($codebase, $supplied, $declared, true, true, coerced_parts_match: true)
                 ? ViewDataMismatch::PartlyDifferent
                 : ViewDataMismatch::Incompatible;
         }
 
-        if (!$declared->isNullable()) {
-            if ($supplied->isNull()) {
-                return ViewDataMismatch::Incompatible;
-            }
-
-            if ($supplied->isNullable() && !$supplied->ignore_nullable_issues) {
-                return ViewDataMismatch::PossiblyNull;
-            }
+        if (!$declared->isNullable() && $supplied->isNullable() && !$supplied->ignore_nullable_issues) {
+            return ViewDataMismatch::PossiblyNull;
         }
 
-        if (!$declared->isFalsable() && !$declared->hasBool() && !$declared->hasScalar()) {
-            if ($supplied->isFalse()) {
-                return ViewDataMismatch::Incompatible;
-            }
-
-            if ($supplied->isFalsable() && !$supplied->ignore_falsable_issues) {
-                return ViewDataMismatch::PossiblyFalse;
-            }
+        if (!$declared->isFalsable() && !$declared->hasBool() && !$declared->hasScalar()
+            && $supplied->isFalsable() && !$supplied->ignore_falsable_issues
+        ) {
+            return ViewDataMismatch::PossiblyFalse;
         }
 
         return null;

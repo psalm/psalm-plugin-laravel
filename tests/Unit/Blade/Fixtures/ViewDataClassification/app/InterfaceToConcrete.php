@@ -12,4 +12,9 @@ final class InterfaceToConcrete
     {
         return view('cart', ['cart' => $cart]);
     }
+
+    public function interfaceOrInt(Cart|int $cart): View
+    {
+        return view('cart', ['cart' => $cart]);
+    }
 }

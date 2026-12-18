@@ -727,7 +727,7 @@ final class ViewContractValidationTest extends TestCase
     #[Test]
     public function every_decline_gate_stays_silent(): void
     {
-        $issues = [...$this->contractIssues(), ...$this->partialIssues()];
+        $issues = $this->issuesOfType(self::MISSING, self::WRONG_TYPE, self::PARTIAL_TYPE);
 
         // Complete and well-typed data.
         $this->assertSame([], $this->forFile($issues, 'Correct.php'));
