@@ -664,4 +664,56 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * @psalm-variadic
      */
     public function select($keys) {}
+
+    /**
+     * The input is compared against only, never stored, so it is not bound to TKey/TValue.
+     * array_diff()/array_intersect() compare string representations, so a value outside TValue
+     * must be string-convertible. Method templates keep the invariant Arrayable input open to any
+     * key and value type that fits.
+     *
+     * @template TDiffKey of array-key
+     * @template TDiffValue of TValue|scalar|null|\Stringable|resource
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TDiffKey, TDiffValue>|iterable<TDiffKey, TDiffValue>  $items
+     * @return static
+     */
+    public function diff($items) {}
+
+    /**
+     * @see self::diff()
+     *
+     * @template TIntersectKey of array-key
+     * @template TIntersectValue of TValue|scalar|null|\Stringable|resource
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TIntersectKey, TIntersectValue>|iterable<TIntersectKey, TIntersectValue>  $items
+     * @return static
+     */
+    public function intersect($items) {}
+
+    /**
+     * The result holds entries of both sides. While the input's keys and values fit TKey/TValue
+     * it stays `static`, keeping a subclass's own template list; otherwise it widens to a
+     * Collection of both key and value types, because positional arguments on `static` would be
+     * misapplied to a subclass with a different template list. The condition compares the whole
+     * widened Collection, one type, so a union input (`int|string` for `string`) is not split
+     * into a `static` part and a widened part.
+     *
+     * @template TUnionKey of array-key
+     * @template TUnionValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TUnionKey, TUnionValue>|iterable<TUnionKey, TUnionValue>  $items
+     * @return (Collection<TKey|TUnionKey, TValue|TUnionValue> is Collection<TKey, TValue> ? static : Collection<TKey|TUnionKey, TValue|TUnionValue>)
+     */
+    public function union($items) {}
+
+    /**
+     * @see self::union()
+     *
+     * @template TReplaceKey of array-key
+     * @template TReplaceValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TReplaceKey, TReplaceValue>|iterable<TReplaceKey, TReplaceValue>  $items
+     * @return (Collection<TKey|TReplaceKey, TValue|TReplaceValue> is Collection<TKey, TValue> ? static : Collection<TKey|TReplaceKey, TValue|TReplaceValue>)
+     */
+    public function replace($items) {}
 }
