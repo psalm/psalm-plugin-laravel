@@ -998,7 +998,11 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
             return;
         }
 
-        Handlers\Translations\TranslationKeyHandler::init($translator, $reportMissing, $translationKeys->shouldReport(...));
+        Handlers\Translations\TranslationKeyHandler::init(
+            $translator,
+            $reportMissing,
+            $reportMissing && $translationKeys !== Config\TranslationKeys::All ? $translationKeys->shouldReport(...) : null,
+        );
     }
 
     /**
