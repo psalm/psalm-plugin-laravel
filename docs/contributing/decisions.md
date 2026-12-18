@@ -469,13 +469,15 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 
 ### `diff()`/`intersect()` inputs are widened; `union()`/`replace()` widen the result (#1892)
 
-**Decision:** on `Collection`, `LazyCollection` and `Enumerable`, `diff`/`intersect` take `Arrayable<K, V>|iterable<K, V>` with method templates `K of array-key` and `V of TValue|scalar|null|\Stringable|resource`. `union`/`replace` return `static` while the input's key and value fit `TKey`/`TValue`, and otherwise the declaring class with the widened arguments (`Collection<TKey|K, TValue|V>`). Laravel binds the input to `TKey`/`TValue`, which rejects `$dogs->diff($cats)` although the input is only compared against.
+**Decision:** on `Collection`, `LazyCollection` and `Enumerable`, `diff`/`intersect` take `Arrayable<K, V>|iterable<K, V>` with method templates `K of array-key` and `V of TValue|scalar|null|\Stringable|resource`. `union`/`replace` return `(Collection<TKey|K, TValue|V> is Collection<TKey, TValue> ? static : Collection<TKey|K, TValue|V>)`, with the declaring class in each stub: `static` while the input's key and value fit `TKey`/`TValue`, otherwise the widened declaring class. Laravel binds the input to `TKey`/`TValue`, which rejects `$dogs->diff($cats)` although the input is only compared against.
 
 **Why method templates:** `Arrayable` is invariant, so a fixed `Arrayable<array-key, mixed>` rejects an `Arrayable<int, string>`. The value bound keeps what `array_diff()`/`array_intersect()` can compare: they compare string representations and fail on a value without one (an array or a plain object).
 
 **Why not `static<TKey|K, TValue|V>`:** the arguments are positional, so on `Bag<T> extends Collection<int, T>` they would land on `T` and turn `Bag<string>::union(['abc'])` into `Bag<int>`.
 
-**Accepted limitations:** a non-fitting input loses the subclass: `Eloquent\Collection<int, Customer>::union($vehicles)` is a Support `Collection<int, Customer|Vehicle>`, although Laravel returns an Eloquent one. `Eloquent\Collection`'s own `diff()`/`intersect()` keep Laravel's `iterable<array-key, TModel>` (they compare model keys). A user subclass of a collection keeps the inherited Support declaration (vimeo/psalm#12158).
+**Why the condition is on the whole collection:** Psalm decides a conditional per member of the type it is on. `(V is TValue ? …)` with `int|string` for a `string` receiver gives `static|Collection<string, int|string>`, which an invariant `Collection<string, int|string>` declared return rejects. One generic type is a single member.
+
+**Accepted limitations:** a receiver built from literals (`collect(['abc'])`) holds open type variables, which Psalm takes any input to fit, so `collect(['abc'])->replace([1])` stays `Collection<0, 'abc'>`. Laravel's own `iterable<TKey, TValue>` param infers the same, so this is no worse than without the override (`CollectionUnionReplaceOpenReceiverKnownLimitation.phpt`). A non-fitting input loses the subclass: `Eloquent\Collection<int, Customer>::union($vehicles)` is a Support `Collection<int, Customer|Vehicle>`, although Laravel returns an Eloquent one. `Eloquent\Collection`'s own `diff()`/`intersect()` keep Laravel's `iterable<array-key, TModel>` (they compare model keys). A user subclass of a collection keeps the inherited Support declaration (vimeo/psalm#12158).
 
 ## Factories
 

@@ -10,7 +10,9 @@
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1892
  */
 
+use App\Models\Customer;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
@@ -61,25 +63,16 @@ function union_replace(Collection $c, LazyCollection $l, Enumerable $e, Collecti
     /** @psalm-check-type-exact $_er = Enumerable<'a'|int, 1|string> */
 }
 
-/** @implements Arrayable<int, string> */
-final class StringList implements Arrayable
-{
-    #[\Override]
-    public function toArray(): array
-    {
-        return ['a'];
-    }
-}
-
 /**
  * An Arrayable that is not iterable binds the comparison input on its own.
  *
  * @param Collection<int, string> $c
  * @param LazyCollection<int, string> $l
  * @param Enumerable<int, string> $e
+ * @param Arrayable<int, string> $list
  * @param Arrayable<array-key, string> $wideKeys
  */
-function non_iterable_arrayable(Collection $c, LazyCollection $l, Enumerable $e, StringList $list, Arrayable $wideKeys): void
+function non_iterable_arrayable(Collection $c, LazyCollection $l, Enumerable $e, Arrayable $list, Arrayable $wideKeys): void
 {
     $_ci = $c->intersect($list);
     /** @psalm-check-type-exact $_ci = Collection<int, string> */
@@ -120,13 +113,45 @@ function subclass_keeps_its_templates(Bag $bag): void
 /**
  * @param Collection<int, string> $c
  * @param LazyCollection<int, string> $l
+ * @param EloquentCollection<int, Customer> $customers
+ * @param EloquentCollection<int, Customer> $more
  */
-function fitting_input_keeps_static(Collection $c, LazyCollection $l): void
+function fitting_input_keeps_static(Collection $c, LazyCollection $l, EloquentCollection $customers, EloquentCollection $more): void
 {
     $_cu = $c->union([5 => 'x']);
     /** @psalm-check-type-exact $_cu = Collection<int, string> */
     $_lr = $l->replace(['x']);
     /** @psalm-check-type-exact $_lr = LazyCollection<int, string> */
+    $_eu = $customers->union($more)->load('vehicles');
+    /** @psalm-check-type-exact $_eu = EloquentCollection<int, Customer> */
+    $_er = $customers->replace($more);
+    /** @psalm-check-type-exact $_er = EloquentCollection<int, Customer> */
+}
+
+/**
+ * An input only partly of TValue widens as a whole, not into `static|Collection<…>`, which an
+ * invariant declared return would reject.
+ *
+ * @param Collection<string, string> $c
+ * @param array<string, int|string> $items
+ * @return Collection<string, int|string>
+ */
+function partly_fitting_input_widens_whole(Collection $c, array $items): Collection
+{
+    $_r = $c->replace($items);
+    /** @psalm-check-type-exact $_r = Collection<string, int|string> */
+
+    return $c->union($items);
+}
+
+/**
+ * @param LazyCollection<string, string> $l
+ * @param array<string, int|string> $items
+ */
+function partly_fitting_lazy_input_widens_whole(LazyCollection $l, array $items): void
+{
+    $_u = $l->union($items);
+    /** @psalm-check-type-exact $_u = LazyCollection<string, int|string> */
 }
 
 /**
