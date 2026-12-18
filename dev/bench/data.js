@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797552868008,
+  "lastUpdate": 1797607202168,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -20925,6 +20925,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 990,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f58e1d74e6b9bddfff91e05e5ae952cc23162513",
+          "message": "Add `keys=\"short\"` mode to `findMissingTranslations` (#1706)\n\n* feat(translations): add keys=\"short\" mode to findMissingTranslations\n\n* refactor(translations): pass the key filter to TranslationKeyHandler as a predicate\n\n- StructArmed forbids the Handlers layer from depending on Config; Plugin now passes TranslationKeys::shouldReport(...) instead of the enum.\n\n* fix(translations): anchor the short-key regex with \\A and \\z\n\n- `$` matches before a final newline, so \"example.com\\n\" was treated as a short key\n\n* refactor(translations): skip the key predicate when it cannot filter anything\n\n- pass null when reporting is disabled or keys mode is all\n\n* test(config): exercise keys validation under a winning findMissingTranslations override\n\n* docs(config): state that fallback_locale does not supply JSON sentence keys",
+          "timestamp": "2026-12-18T16:15:26+01:00",
+          "tree_id": "fc1a23ed52dc0cac845362ad2400cc46cd7cda86",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/f58e1d74e6b9bddfff91e05e5ae952cc23162513"
+        },
+        "date": 1797607200417,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 43.64,
+            "range": "± 0.34",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 992,
             "unit": "MB"
           }
         ]
