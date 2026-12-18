@@ -15,7 +15,6 @@ use App\Models\Customer;
 use App\Models\Part;
 use App\Models\Shop;
 use App\Models\WorkOrder;
-use Illuminate\Database\Eloquent\Relations\Pivot;
 
 // Eloquent\Builder
 function test_builder(): void {
@@ -41,10 +40,10 @@ function test_has_many(Shop $shop): void {
 // BelongsToMany
 function test_belongs_to_many(Shop $shop): void {
     $_new = $shop->parts()->firstOrNew(['name' => 'bolt'], fn(): array => ['price' => 1]);
-    /** @psalm-check-type-exact $_new = Part&object{pivot: Pivot} */
+    /** @psalm-check-type-exact $_new = Part */
 
     $_upd = $shop->parts()->updateOrCreate(['name' => 'bolt'], fn(): array => ['price' => 1]);
-    /** @psalm-check-type-exact $_upd = Part&object{pivot: Pivot} */
+    /** @psalm-check-type-exact $_upd = Part */
 }
 ?>
 --EXPECTF--

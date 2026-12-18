@@ -27,7 +27,7 @@ class BelongsToMany extends Relation
     /**
      * @param  array<string, mixed>  $attributes
      * @param  (\Closure(): array<string, mixed>)|array<string, mixed>  $values
-     * @return TRelatedModel&object{pivot: TPivotModel}
+     * @return TRelatedModel
      */
     public function firstOrNew(array $attributes = [], \Closure|array $values = []) {}
 
@@ -36,7 +36,7 @@ class BelongsToMany extends Relation
      * @param  (\Closure(): array<string, mixed>)|array<string, mixed>  $values
      * @param  array<string, mixed>  $joining
      * @param  bool   $touch
-     * @return TRelatedModel&object{pivot: TPivotModel}
+     * @return TRelatedModel
      */
     public function updateOrCreate(array $attributes, \Closure|array $values = [], array $joining = [], $touch = true) {}
 }
