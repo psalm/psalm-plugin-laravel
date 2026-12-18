@@ -260,38 +260,52 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
     public function unlessNotEmpty(callable $callback, ?callable $default = null) {}
 
     /**
-     * Compared against only, never stored, so the input is not bound to TKey/TValue.
+     * The input is compared against only, never stored, so it is not bound to TKey/TValue.
+     * Collection::diff()/intersect() (passthru) compare string representations, so a value
+     * outside TValue must be string-convertible. Method templates keep the invariant Arrayable
+     * input open to any key and value type that fits.
      *
-     * @param  \Illuminate\Contracts\Support\Arrayable<array-key, mixed>|iterable<array-key, mixed>  $items
+     * @template TDiffKey of array-key
+     * @template TDiffValue of TValue|scalar|null|\Stringable|resource
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TDiffKey, TDiffValue>|iterable<TDiffKey, TDiffValue>  $items
      * @return static
      */
     public function diff($items) {}
 
     /**
-     * Compared against only, never stored, so the input is not bound to TKey/TValue.
+     * @see self::diff()
      *
-     * @param  \Illuminate\Contracts\Support\Arrayable<array-key, mixed>|iterable<array-key, mixed>  $items
+     * @template TIntersectKey of array-key
+     * @template TIntersectValue of TValue|scalar|null|\Stringable|resource
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TIntersectKey, TIntersectValue>|iterable<TIntersectKey, TIntersectValue>  $items
      * @return static
      */
     public function intersect($items) {}
 
     /**
-     * The result holds entries of both collections, so it widens to the union of the key and value types.
+     * The result holds entries of both sides. While the input's keys and values fit TKey/TValue
+     * it stays `static`, keeping a subclass's own template list; otherwise it widens to a
+     * LazyCollection of both key and value types, because positional arguments on `static` would
+     * be misapplied to a subclass with a different template list.
      *
      * @template TUnionKey of array-key
      * @template TUnionValue
      *
      * @param  \Illuminate\Contracts\Support\Arrayable<TUnionKey, TUnionValue>|iterable<TUnionKey, TUnionValue>  $items
-     * @return static<TKey|TUnionKey, TValue|TUnionValue>
+     * @return (TUnionKey is TKey ? (TUnionValue is TValue ? static : LazyCollection<TKey|TUnionKey, TValue|TUnionValue>) : LazyCollection<TKey|TUnionKey, TValue|TUnionValue>)
      */
     public function union($items) {}
 
     /**
+     * @see self::union()
+     *
      * @template TReplaceKey of array-key
      * @template TReplaceValue
      *
      * @param  \Illuminate\Contracts\Support\Arrayable<TReplaceKey, TReplaceValue>|iterable<TReplaceKey, TReplaceValue>  $items
-     * @return static<TKey|TReplaceKey, TValue|TReplaceValue>
+     * @return (TReplaceKey is TKey ? (TReplaceValue is TValue ? static : LazyCollection<TKey|TReplaceKey, TValue|TReplaceValue>) : LazyCollection<TKey|TReplaceKey, TValue|TReplaceValue>)
      */
     public function replace($items) {}
 }
