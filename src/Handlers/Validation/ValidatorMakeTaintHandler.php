@@ -8,6 +8,7 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\StatementsSource;
@@ -32,9 +33,10 @@ final class ValidatorMakeTaintHandler implements AfterExpressionAnalysisInterfac
             return null;
         }
 
-        $args = $expr->getArgs();
-        $data = $args[0]->value ?? null;
-        $rules = $args[1]->value ?? null;
+        // `Factory::make(array $data, array $rules, ...)` and `validator(?array $data, array $rules, ...)`
+        $args = \array_values($expr->getArgs());
+        $data = ArgUtil::byNameOrPosition($args, 0, 'data')?->value;
+        $rules = ArgUtil::byNameOrPosition($args, 1, 'rules')?->value;
 
         if (!$data instanceof Array_ || !$rules instanceof Array_) {
             return null;
