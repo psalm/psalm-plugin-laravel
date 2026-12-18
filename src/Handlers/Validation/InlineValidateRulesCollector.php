@@ -707,7 +707,9 @@ final class InlineValidateRulesCollector implements
             return null;
         }
 
-        if (!\in_array($rhs->name->toLowerString(), self::KEYED_ACCESSOR_METHODS, true)) {
+        $method = $rhs->name->toLowerString();
+
+        if (!\in_array($method, self::KEYED_ACCESSOR_METHODS, true)) {
             return null;
         }
 
@@ -718,7 +720,7 @@ final class InlineValidateRulesCollector implements
 
         $args = \array_values($rhs->getArgs());
 
-        if (!ValidatedFieldReadResolver::readsOneKey($args)) {
+        if (!ValidatedFieldReadResolver::readsOneKey($args, $method)) {
             return null;
         }
 

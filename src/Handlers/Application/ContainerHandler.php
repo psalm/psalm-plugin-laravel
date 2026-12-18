@@ -43,6 +43,8 @@ final class ContainerHandler implements FunctionReturnTypeProviderInterface, Met
             ContainerResolver::resolvePsalmTypeFromApplicationContainerViaArgs(
                 $statements_source->getNodeTypeProvider(),
                 $call_args,
+                // `app($abstract = null, $parameters)`, `resolve($name, $parameters)`
+                $event->getFunctionId() === 'resolve' ? 'name' : 'abstract',
                 $statements_source->getCodebase(),
             ) ?? Type::getMixed()
         );
@@ -92,12 +94,20 @@ final class ContainerHandler implements FunctionReturnTypeProviderInterface, Met
     #[\Override]
     public static function getMethodReturnType(MethodReturnTypeProviderEvent $event): ?Type\Union
     {
-        if (!isset(self::RESOLUTION_METHODS[$event->getMethodNameLowercase()])) {
+        $method = $event->getMethodNameLowercase();
+
+        if (!isset(self::RESOLUTION_METHODS[$method])) {
+            return null;
+        }
+
+        $serviceParameter = ContainerResolver::serviceParameterName($method);
+
+        if ($serviceParameter === null) {
             return null;
         }
 
         $source = $event->getSource();
 
-        return ContainerResolver::resolvePsalmTypeFromApplicationContainerViaArgs($source->getNodeTypeProvider(), $event->getCallArgs(), $source->getCodebase());
+        return ContainerResolver::resolvePsalmTypeFromApplicationContainerViaArgs($source->getNodeTypeProvider(), $event->getCallArgs(), $serviceParameter, $source->getCodebase());
     }
 }

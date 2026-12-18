@@ -46,7 +46,7 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
 
         $source = $event->getSource();
         // `groupBy($groupBy, $preserveKeys = false)` / `keyBy($keyBy)`: a named call can reorder them.
-        $groupArg = ArgUtil::byNameOrPosition($args, 0, $method === 'keyby' ? 'keyby' : 'groupby');
+        $groupArg = ArgUtil::byNameOrPosition($args, 0, $method);
         if (!$groupArg instanceof \PhpParser\Node\Arg) {
             return null;
         }

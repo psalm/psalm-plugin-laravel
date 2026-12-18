@@ -12,6 +12,7 @@ final class NamedArgumentUserRequest extends FormRequest
         return [
             'name' => 'required|string',
             'age' => 'required|integer',
+            'nickname' => 'string',
         ];
     }
 
@@ -40,6 +41,16 @@ function validated_with_reordered_named_arguments(NamedArgumentUserRequest $requ
 
     $_keyOnly = $request->validated(key: 'name');
     /** @psalm-check-type-exact $_keyOnly = string */
+}
+
+function validated_with_closure_default(NamedArgumentUserRequest $request): void
+{
+    // Laravel calls a Closure default (`data_get()` -> `value()`) on an absent field: the default's type is not the closure
+    $_named = $request->validated(default: fn (): int => 0, key: 'nickname');
+    /** @psalm-check-type-exact $_named = mixed */
+
+    $_positional = $request->validated('nickname', fn (): int => 0);
+    /** @psalm-check-type-exact $_positional = mixed */
 }
 
 /** @param non-empty-list<string> $args */

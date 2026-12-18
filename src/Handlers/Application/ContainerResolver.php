@@ -130,35 +130,49 @@ final class ContainerResolver
     }
 
     /**
-     * The service argument of a container call. It is the first parameter of every resolving entry point, under a
-     * different name per method (`make($abstract, $parameters)`, `resolve($name, $parameters)`, `get($id)`,
-     * `offsetGet($offset)`, which is `$key` before Laravel 13), so a named call
-     * (`make(parameters: [...], abstract: X::class)`) is bound by whichever of them it uses.
+     * The name of the service parameter of the container method `$method` (lowercase): the first parameter of every
+     * resolving method, named per method (`make($abstract)`, `makeWith($abstract)`, `resolve($abstract)`, `get($id)`;
+     * `offsetGet()` has {@see self::offsetGetParameterName()}). The `app($abstract)` and `resolve($name)` helpers are
+     * not methods: their callers name the parameter themselves. A named call is bound by this name only, so another
+     * method's name (`get(abstract: X::class)`, an invalid call) declines.
      *
-     * @param list<Arg> $args
+     * @return lowercase-string|null null for a method that resolves no service
+     * @psalm-pure
      */
-    public static function serviceArgument(array $args): ?Arg
+    public static function serviceParameterName(string $method): ?string
     {
-        foreach (['abstract', 'name', 'id', 'offset', 'key'] as $paramName) {
-            $serviceArg = ArgUtil::byNameOrPosition($args, 0, $paramName);
+        return match ($method) {
+            'make', 'makewith', 'resolve' => 'abstract',
+            'get' => 'id',
+            default => null,
+        };
+    }
 
-            if ($serviceArg instanceof Arg) {
-                return $serviceArg;
-            }
-        }
-
-        return null;
+    /**
+     * The service parameter of `offsetGet()`, read from the booted container: `$key` before Laravel 13, `$offset`
+     * since.
+     *
+     * @return lowercase-string
+     */
+    public static function offsetGetParameterName(): string
+    {
+        return \strtolower(
+            (new \ReflectionParameter([ApplicationProvider::getAppFullyQualifiedClassName(), 'offsetGet'], 0))->getName(),
+        );
     }
 
     /**
      * @param list<Arg> $call_args
+     * @param lowercase-string $serviceParameter the name of the service parameter of the callee, see
+     *     {@see self::serviceParameterName()}
      */
     public static function resolvePsalmTypeFromApplicationContainerViaArgs(
         NodeTypeProvider $nodeTypeProvider,
         array $call_args,
+        string $serviceParameter,
         Codebase $codebase,
     ): ?Union {
-        $serviceArg = self::serviceArgument($call_args);
+        $serviceArg = ArgUtil::byNameOrPosition($call_args, 0, $serviceParameter);
 
         if (!$serviceArg instanceof Arg) {
             return null;

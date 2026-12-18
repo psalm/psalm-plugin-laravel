@@ -43,7 +43,47 @@ function messagesAreNotRules(\Illuminate\Http\Request $request): void {
     }
     echo $agent;
 }
+
+/**
+ * A spread written after the `regex:` rule can replace it (`['agent' => 'string']`), so the regex is not the
+ * rule Laravel applies: the value stays tainted, whichever argument order the call uses.
+ *
+ * @param array<string, string> $overrides
+ */
+function spreadAfterTheRegexCanReplaceIt(\Illuminate\Http\Request $request, array $overrides): void {
+    $agent = trim($request->header('User-Agent', ''));
+    $validator = validator(rules: ['agent' => 'regex:#^[a-z]+$#', ...$overrides], data: ['agent' => $agent]);
+    if (!$validator->fails()) {
+        echo $agent;
+    }
+}
+
+/** @param array<string, string> $overrides */
+function positionalSpreadAfterTheRegexCanReplaceIt(\Illuminate\Http\Request $request, array $overrides): void {
+    $agent = trim($request->header('User-Agent', ''));
+    $validator = validator(['agent' => $agent], ['agent' => 'regex:#^[a-z]+$#', ...$overrides]);
+    if (!$validator->fails()) {
+        echo $agent;
+    }
+}
+
+/**
+ * A rule written after the spread replaces whatever the spread gave its key, so it still applies.
+ *
+ * @param array<string, string> $base
+ */
+function regexAfterTheSpreadStillApplies(\Illuminate\Http\Request $request, array $base): void {
+    $agent = trim($request->header('User-Agent', ''));
+    $validator = validator(rules: [...$base, 'agent' => 'regex:#^[a-z]+$#'], data: ['agent' => $agent]);
+    if (!$validator->fails()) {
+        echo $agent;
+    }
+}
 ?>
 --EXPECTF--
+TaintedHtml on line %d: Detected tainted HTML
+TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
+TaintedHtml on line %d: Detected tainted HTML
+TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes

@@ -32,5 +32,34 @@ function storeWithBagAndNamedRulesFirst(Request $request): RedirectResponse {
 
     return redirect()->to('/');
 }
+
+/**
+ * A spread written after the `email` rule can replace it, so the rule's escape must not apply.
+ *
+ * @param array<string, string> $overrides
+ * @psalm-suppress MixedOperand
+ */
+function storeWithRuleReplaceableBySpread(Request $request, array $overrides): RedirectResponse {
+    $request->validate(messages: [], rules: ['email' => 'email', ...$overrides]);
+
+    header('X-User: ' . $request->input('email'));
+
+    return redirect()->to('/');
+}
+
+/**
+ * A rule written after the spread replaces whatever the spread gave its key, so its escape still applies.
+ *
+ * @param array<string, string> $base
+ * @psalm-suppress MixedOperand
+ */
+function storeWithRuleAfterSpread(Request $request, array $base): RedirectResponse {
+    $request->validate(messages: [], rules: [...$base, 'email' => 'email']);
+
+    header('X-User: ' . $request->input('email'));
+
+    return redirect()->to('/');
+}
 ?>
 --EXPECTF--
+TaintedHeader on line %d: Detected tainted header

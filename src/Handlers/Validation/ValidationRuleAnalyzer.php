@@ -1202,6 +1202,10 @@ final class ValidationRuleAnalyzer
      *   'field' => 'required|string'       → ['field' => ['required', 'string']]
      *   'field' => ['required', 'string']  → ['field' => ['required', 'string']]
      *
+     * A field keeps the rules of the last item given its key, as PHP does. A spread
+     * (`...$overrides`) or a key that isn't a string literal may replace any rule
+     * written before it, so it drops them all; rules written after it still hold.
+     *
      * Not `@psalm-mutation-free` because resolving a Rule object's class name
      * reads `resolvedName` attributes via PhpParser's impure `getAttribute()`.
      *
@@ -1212,12 +1216,19 @@ final class ValidationRuleAnalyzer
         $rules = [];
 
         foreach ($array->items as $item) {
-            // Key must be a string literal (field name)
+            // An implicit key (`[..., 'x']`) is above every integer key, so it replaces no field
+            if ($item->key === null && !$item->unpack) {
+                continue;
+            }
+
             if (!$item->key instanceof Node\Scalar\String_) {
+                $rules = [];
+
                 continue;
             }
 
             $fieldName = $item->key->value;
+            unset($rules[$fieldName]);
 
             // Value: string literal → pipe-delimited rules
             if ($item->value instanceof Node\Scalar\String_) {
