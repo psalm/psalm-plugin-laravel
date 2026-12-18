@@ -34,6 +34,17 @@ class Builder implements BuilderContract
     public function __construct(QueryBuilder $query) {}
 
     /**
+     * Returns the builder for calls forwarded to Query\Builder, and a macro's, scope's or passthru
+     * method's own value otherwise. Psalm (vimeo/psalm#16718) reads `$this` in the declared return
+     * of `__call()` to keep a fluent `@mixin Query\Builder` method typed as this builder, not as the mixin.
+     *
+     * @param  string  $method
+     * @param  array  $parameters
+     * @return $this|mixed
+     */
+    public function __call($method, $parameters) {}
+
+    /**
      * @param  array<string, mixed>  $attributes
      * @return TModel
      */
