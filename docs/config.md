@@ -168,7 +168,7 @@ It only affects which missing keys are reported; type narrowing of `__()` / `tra
 Known limits:
 
 - A call that passes a whole group, e.g. `__('auth')`, has no dot and is skipped in `short` mode.
-- `short` is correct only when the analyzed `app.locale` (together with `fallback_locale`) is the language of the source text used in code. If `app.locale` is `be` while sentence keys are written in English, a sentence missing from `lang/be.json` is a real missing translation, and `short` hides it. Use `all` in that case.
+- `short` is correct only when the analyzed `app.locale` is the language of the source text used in code. Laravel loads the JSON catalogue only for the current locale, so a `fallback_locale` does not supply missing JSON sentences. If `app.locale` is `be` while sentence keys are written in English, a sentence missing from `lang/be.json` is a real missing translation, and `short` hides it. Use `all` in that case.
 
 ### Example
 
