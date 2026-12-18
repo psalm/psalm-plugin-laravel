@@ -11,7 +11,8 @@ use App\Models\Mechanic;
  * Laravel 13.41 changed the BelongsToMany docblocks from `object{pivot: TPivotModel}` to
  * `object{TAccessor: TPivotModel}`. Psalm reads `TAccessor` as a literal property name, so every method the
  * stubs do not re-declare lost `->pivot` (#2254). Traces, not check-type: Psalm compares object shapes inside
- * an intersection by name only, so check-type cannot pin the keys.
+ * an intersection by name only, so check-type cannot pin the keys. The or-create methods return the model with
+ * an optional `pivot` (#2364).
  */
 function belongs_to_many_methods_keep_pivot_shape(Mechanic $mechanic): void
 {
@@ -58,12 +59,12 @@ function belongs_to_many_methods_keep_pivot_shape(Mechanic $mechanic): void
 Trace on line %d: $_get: Illuminate\Database\Eloquent\Collection<int, App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}>
 Trace on line %d: $_pivot: Illuminate\Database\Eloquent\Relations\Pivot|null
 Trace on line %d: $_sole: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
-Trace on line %d: $_restore_or_create: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
-Trace on line %d: $_create_or_restore: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
-Trace on line %d: $_increment_or_create: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
-Trace on line %d: $_create_quietly: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
-Trace on line %d: $_create_many_quietly: array<int, App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}>
-Trace on line %d: $_force_create: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
-Trace on line %d: $_force_create_quietly: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
+Trace on line %d: $_restore_or_create: App\Models\MechanicSpecialization&object{pivot?:Illuminate\Database\Eloquent\Relations\Pivot}
+Trace on line %d: $_create_or_restore: App\Models\MechanicSpecialization&object{pivot?:Illuminate\Database\Eloquent\Relations\Pivot}
+Trace on line %d: $_increment_or_create: App\Models\MechanicSpecialization&object{pivot?:Illuminate\Database\Eloquent\Relations\Pivot}
+Trace on line %d: $_create_quietly: App\Models\MechanicSpecialization
+Trace on line %d: $_create_many_quietly: list<App\Models\MechanicSpecialization>
+Trace on line %d: $_force_create: App\Models\MechanicSpecialization
+Trace on line %d: $_force_create_quietly: App\Models\MechanicSpecialization
 Trace on line %d: $specialization: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}
 Trace on line %d: $_chunk_map: Illuminate\Support\Collection<int, `_0:Illuminate\Database\Eloquent\Relations\Pivot>

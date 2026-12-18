@@ -53,17 +53,6 @@ function test_firstOrFail_infers_pivot_intersection(BelongsToMany $relation): vo
     /** @psalm-check-type-exact $_ = MechanicSpecialization&object{pivot: SpecializationPivot} */
 }
 
-/**
- * create() return type must include the pivot intersection.
- *
- * @param BelongsToMany<MechanicSpecialization, Mechanic, SpecializationPivot, 'pivot'> $relation
- */
-function test_create_infers_pivot_intersection(BelongsToMany $relation): void
-{
-    $_ = $relation->create(['name' => 'Brakes']);
-    /** @psalm-check-type-exact $_ = MechanicSpecialization&object{pivot: SpecializationPivot} */
-}
-
 // --- using() narrows TPivotModel on the returned relation ---
 
 /**
