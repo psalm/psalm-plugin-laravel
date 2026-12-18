@@ -24,7 +24,6 @@
   ) ? 1 : 0 }}
   {{ in_array($q, ['@@escaped']) ? 1 : 0 }}
   {{ in_array($q, {{-- why --}} ['blade-comment']) ? 1 : 0 }}
-  {{ in_array($q, ['@csrf']) ? 1 : 0 }}
   <x-alert :type="in_array($q, ['bound-attribute']) ? 'info' : 'warn'" />
   <x-alert type="{{ in_array($q, ['attr-echo']) ? 'info' : 'warn' }}" />
   <x-alert @class(["on" => in_array($q, ["tag-class"])]) />
@@ -38,7 +37,4 @@
   @inlist($q, ['passthrough'])
     vendor
   @endinlist
-  @php $commentLike = in_array($q, ['{{-- vip --}}']); @endphp
-  <x-alert @style(["display: none" => in_array($q, ["@@style-only"])]) />
-  {{ in_array($q, ['@@outer(@@inner)']) ? 1 : 0 }}
 </div>

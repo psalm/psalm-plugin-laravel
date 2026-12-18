@@ -50,94 +50,41 @@ final class TemplateSnippetMatcher
     }
 
     /**
-     * {@see self::occursIn()}, retried against the template as each of Blade's raw-text rewrites
-     * leaves it. These reach inside an author's argument text, so a call they touched is absent from
-     * the raw source and would otherwise be misread as compiler-generated (#1540):
+     * {@see self::occursIn()}, or a match once both sides are canonicalized
+     * ({@see self::canonical()}), so that Blade's raw-text rewrites inside an author's argument text
+     * do not make the call look compiler-generated (#1540):
      *
-     * - `##BEGIN/END-COMPONENT-CLASS##` marker removal, last of all
-     *   ({@see BladeCompiler::compileString()}).
-     * - Comment removal, which skips stored `@php ... @endphp` blocks: Blade stores them first
-     *   ({@see BladeCompiler::storeUncompiledBlocks()}), so a `{{-- --}}` in their string literals
-     *   survives.
+     * - `##BEGIN/END-COMPONENT-CLASS##` marker removal ({@see BladeCompiler::compileString()}),
+     * - comment removal ({@see BladeCompiler::compileComments()}),
      * - `"` to `'` inside a component tag's `@class(...)`/`@style(...)`
-     *   ({@see ComponentTagCompiler::parseComponentTagClassStatements()}); mirrored on every
-     *   `@class`/`@style`, tag or not, and the tag keeps any `@@` in it.
-     * - `@@foo` unescaping ({@see BladeCompiler::compileStatements()}) on inline HTML only, and for
-     *   `@@outer(@@inner)` only the outer one.
-     * - `@json`'s split of its argument on commas, rejoined with `, `.
+     *   ({@see ComponentTagCompiler::parseComponentTagClassStatements()}),
+     * - `@@foo` unescaping ({@see BladeCompiler::compileStatements()}),
+     * - `@json`'s re-spacing of its comma-split argument.
      *
-     * A call undergoes any subset of these, so the template is tried with markers only, with the
-     * unescape alone, with comments kept, and with every rewrite; the last comparison also collapses
-     * `@` runs on both sides and ignores whitespace, which covers a tag's kept `@@`, a nested `@@`
-     * and `@json`'s re-spacing. A `{{-- --}}` comment holding generated text therefore keeps the
-     * compiled copies, as inert markup does.
-     *
-     * Used only by gates where a match keeps the issue (the arity and spelling-issue gates, the
-     * compiled `$attributes` check, {@see ShadowIssueRelocator::isGeneratedLiteralReceiverCall()}):
-     * {@see self::occursIn()} itself backs the echo-argument gate too, in the OPPOSITE polarity (a
-     * non-match keeps the issue there), and mirroring there would newly match `{{ old('@@foo') }}`
-     * and drop a genuine finding instead of keeping one.
-     *
-     * Every comparison is additive, so it can only shrink what those gates drop, never grow it. Not
-     * exhaustive: a registered precompiler, `prepareStringsForCompilationUsing()` or
-     * `Blade::extend()` callback, or a custom directive expanded inside a string literal, can rewrite
-     * template text arbitrarily and is not mirrored here, so a call whose text one of THOSE rewrote
-     * can still be misjudged as generated.
+     * Each step only merges texts, so the result matches everything the plain comparison does. Used
+     * only by gates where a match keeps the issue: the echo-argument gate, where a non-match keeps
+     * it, uses {@see self::occursIn()}. Not mirrored: Blade syntax inside a string literal, and
+     * precompiler, `Blade::extend()` and `prepareStringsForCompilationUsing()` rewrites.
      *
      * @psalm-pure
      */
     public static function occursInWithRawTextRewrites(string $snippet, string $source, string $markerPrefix): bool
     {
-        if (self::occursIn($snippet, $source, $markerPrefix)) {
-            return true;
-        }
-
-        $markers = ['##BEGIN-COMPONENT-CLASS##', '##END-COMPONENT-CLASS##'];
-        $unmarked = \str_replace($markers, '', $source);
-
-        if (self::occursIn($snippet, $unmarked, $markerPrefix)) {
-            return true;
-        }
-
-        $uncommented = (string) \preg_replace(self::BLADE_COMMENT_PATTERN, '', $source);
-
-        if (self::occursIn($snippet, \str_replace($markers, '', self::unescape($uncommented)), $markerPrefix)) {
-            return true;
-        }
-
-        $normalized = self::normalize(MarkerComment::strip($snippet, $markerPrefix));
-
-        // Comments kept: Blade never strips them inside a stored `@php` block.
-        if (\str_contains(self::normalize($unmarked), $normalized)) {
-            return true;
-        }
-
-        // A regex failure skips this rewrite rather than emptying the source.
-        $quoted = \preg_replace_callback(
-            '/@(?:class|style)(\( ( (?>[^()]+) | (?1) )* \))/x',
-            static fn(array $match): string => \str_replace('"', "'", $match[0]),
-            $uncommented,
-        ) ?? $uncommented;
-
-        return self::occursIn($snippet, \str_replace($markers, '', self::unescape($quoted)), $markerPrefix)
-            || \str_contains(self::loose(\str_replace($markers, '', $quoted)), self::loose($normalized));
-    }
-
-    /** @psalm-pure */
-    private static function unescape(string $text): string
-    {
-        return (string) \preg_replace('/\B@(@\w+(?:::\w+)?)/', '$1', $text);
+        return self::occursIn($snippet, $source, $markerPrefix)
+            || \str_contains(self::canonical($source), self::canonical(MarkerComment::strip($snippet, $markerPrefix)));
     }
 
     /**
-     * Whitespace removed and every run of `@` before a word collapsed to one, on both sides: Blade
-     * unescapes one `@` of an outer `@@@outer(@@inner)` only, and none of the inner run.
+     * Component-class markers and Blade comments out, double quotes as single, every `@` run as one
+     * `@`, no whitespace.
      *
      * @psalm-pure
      */
-    private static function loose(string $text): string
+    private static function canonical(string $text): string
     {
-        return (string) \preg_replace(['/\s+/', '/@{2,}(?=\w)/'], ['', '@'], $text);
+        $text = \str_replace(['##BEGIN-COMPONENT-CLASS##', '##END-COMPONENT-CLASS##', '"'], ['', '', "'"], $text);
+
+        return (string) \preg_replace([self::BLADE_COMMENT_PATTERN, '/\s+/', '/@+/'], ['', '', '@'], $text);
     }
 
     /**

@@ -77,13 +77,10 @@ final class ShadowIssueRelocator
     ];
 
     /**
-     * Issue classes Psalm locates on the whole expression it faults, and whose fix is an edit inside
-     * that text (pass `$strict`, write `===`) or project config (`<classesComparedByValue>`). When the
-     * text is absent from the template, the compiler or a directive wrote it and the template has
-     * nothing to edit ({@see self::isGeneratedExpression()}). Keyed by exact (final) class.
-     *
-     * A class whose fix can live elsewhere in the template does not qualify: `ContinueTargetingSwitch`
-     * selects the `continue;` that `@continue` compiles to, and its fix is the author's `@continue(2)`.
+     * Exact classes Psalm locates on the whole expression it faults, whose fix is an edit inside that
+     * text or project config, so text the template lacks is text the author cannot edit
+     * ({@see self::isGeneratedExpression()}). Rationale and rejected designs:
+     * docs/contributing/decisions.md.
      */
     private const SPELLING_ISSUES = [
         // FunctionCallAnalyzer::checkStrictParameter(), on the whole FuncCall
@@ -669,10 +666,6 @@ final class ShadowIssueRelocator
      * template: the arity gate's discriminator with nothing to cut, because the selection already is
      * the whole expression. Unreadable means keep.
      *
-     * A PHP tag inside the selection keeps the issue too: Blade compiles directives inside string
-     * literals of an inline HTML token, so `{{ in_array($q, ['@csrf']) }}` reaches the shadow with a
-     * compiled `<?php echo csrf_field(); ?>` inside the author's own call.
-     *
      * @psalm-mutation-free
      */
     private static function isGeneratedExpression(CodeIssue $issue, ShadowTarget $target): bool
@@ -680,8 +673,6 @@ final class ShadowIssueRelocator
         $expression = self::selectedText($issue->code_location);
 
         return $expression !== null
-            && !\str_contains($expression, '<?')
-            && !\str_contains($expression, '?>')
             && !TemplateSnippetMatcher::occursInWithRawTextRewrites($expression, $target->templateSource, $target->markerPrefix());
     }
 
@@ -919,10 +910,9 @@ final class ShadowIssueRelocator
      * from the bookkeeping ({@see PreludeBuilder}), the `instanceof` is redundant after the `isset()`
      * in a plain caller too, where the name-based gate above does not reach (#1873). Only in a shadow
      * whose prelude typed `$attributes` that way, and only when the expression is absent from the
-     * template as Blade rewrites it (component-class markers removed), so an author who writes it,
-     * even split by text Blade removes, keeps the finding. Residual: an author's copy in text that
-     * never executes (`@verbatim`, plain markup, a `{{-- --}}` comment) keeps every compiled copy
-     * too.
+     * template as Blade rewrites it (comments and component-class markers removed), so an author
+     * who writes it, even split by text Blade removes, keeps the finding. Residual: an author's
+     * copy in text that never executes (`@verbatim`, plain markup) keeps every compiled copy too.
      *
      * @psalm-mutation-free
      */

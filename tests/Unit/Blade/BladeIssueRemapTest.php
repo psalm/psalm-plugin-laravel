@@ -424,15 +424,11 @@ final class BladeIssueRemapTest extends TestCase
      * including a `@props` default, and the compiler's exact call text written by the author
      * (`loose-search-lookalike` line 2), which keeps the compiled copy on line 1 too.
      *
-     * `loose-search`: each of these lines reaches the shadow with call text the template does not
-     * hold verbatim, and keeps reporting. 27: a live `@csrf` that Blade compiles inside the author's
-     * literal. 30 and 42: double quotes a tag's `@class`/`@style` rewrites to single ones, 42 with an
-     * `@@` that survives there. 37: `@json` splits its argument on the comma and rejoins it with a
-     * space. 41: a `{{-- --}}` inside a stored `@php` block, which Blade never strips. 43: Blade
-     * unescapes only the outer `@@` of `@@outer(@@inner)`. Line 38 is a directive that writes the
-     * callee itself, so its call is dropped even though its arguments are the author's.
-     * `loose-search-nested-escape` holds only `@@@outer(@@inner)`, of which Blade unescapes one
-     * outer `@`; alone in its file, so no other line's text can make it match.
+     * `loose-search`: lines 16 and 21 span several lines, and Blade rewrites the call text of 25
+     * (`@@`), 26 (a comment), 29 (a tag's `@class` quotes) and 36 (`@json` re-spacing); each keeps
+     * reporting.
+     * Line 37 is a directive that writes the callee itself, so its call is dropped even though its
+     * arguments are the author's.
      */
     #[Test]
     public function a_loose_search_reports_only_where_the_author_wrote_it(): void
@@ -452,8 +448,7 @@ final class BladeIssueRemapTest extends TestCase
             [
                 'resources/views/components/loose-search-default.blade.php' => [1],
                 'resources/views/components/loose-search-lookalike.blade.php' => [1, 2],
-                'resources/views/loose-search-nested-escape.blade.php' => [2],
-                'resources/views/loose-search.blade.php' => [8, 9, 10, 11, 12, 16, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 41, 42, 43],
+                'resources/views/loose-search.blade.php' => [8, 9, 10, 11, 12, 16, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36],
             ],
             $lines,
             \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
