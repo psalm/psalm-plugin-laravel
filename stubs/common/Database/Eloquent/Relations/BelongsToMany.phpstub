@@ -118,6 +118,19 @@ class BelongsToMany extends Relation
     public function firstOrFail($columns = ['*']) {}
 
     /**
+     * Execute the query and get the first result if it's the sole matching record.
+     *
+     * Runs `limit(2)->get()`, so the pivot is hydrated like first().
+     *
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
+     * @return TRelatedModel&object{pivot: TPivotModel}
+     *
+     * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
+     * @throws \Illuminate\Database\MultipleRecordsFoundException
+     */
+    public function sole($columns = ['*']) {}
+
+    /**
      * @param  array<string, mixed>  $attributes
      * @param  array<string, mixed>  $joining
      * @param  bool   $touch
