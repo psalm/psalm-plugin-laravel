@@ -1,0 +1,3 @@
+# Version triggers (`>v7.44.0`) compare against the latest vimeo/psalm release, not this plugin's version:
+# an upstream fix closes its issue when it merges, but the plugin can only adopt it once a release ships it.
+version-cmd = "gh release view --repo vimeo/psalm --json tagName --jq .tagName"
