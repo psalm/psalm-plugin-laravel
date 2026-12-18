@@ -27,6 +27,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
  * @property int<0, max> $vehicles_count Declared to verify @property takes precedence over aggregate type inference
  * @property int<0, 10> $work_orders_count Declared to verify @property also wins over a proven loadCount()
  * @property int|null $vehicles_max_year Declared to verify @property wins over the column-aware withMax() type
+ *
+ * @psalm-taint-source pii $first_name Personal data: reads of the accessor are `pii` taint sources
  */
 class Customer extends Authenticatable
 {

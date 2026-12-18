@@ -65,7 +65,9 @@ final class FacadeTaintForwardingHandler implements AfterCodebasePopulatedInterf
      *
      * `Process` points at the pending-process builder rather than the facade root,
      * because the root's `__call` is what forwards there (see the class docblock).
-     * Every other entry is the facade's own root class.
+     * `Log` points at `Psr\Log\LoggerInterface`, not at its root `LogManager`: the
+     * manager's own parameters carry no sinks, the `log` sinks sit on the PSR-3
+     * methods it implements. Every other entry is the facade's own root class.
      *
      * @var array<class-string, non-empty-list<class-string>>
      */
@@ -77,6 +79,7 @@ final class FacadeTaintForwardingHandler implements AfterCodebasePopulatedInterf
         \Illuminate\Support\Facades\Response::class => [\Illuminate\Routing\ResponseFactory::class],
         \Illuminate\Support\Facades\Process::class => [\Illuminate\Process\PendingProcess::class],
         \Illuminate\Support\Facades\View::class => [\Illuminate\View\Factory::class],
+        \Illuminate\Support\Facades\Log::class => [\Psr\Log\LoggerInterface::class],
     ];
 
     #[\Override]

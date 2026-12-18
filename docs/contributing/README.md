@@ -299,6 +299,8 @@ Every class registration keeps the matching `require_once` beside
 
 `ModelAggregateLoadHandler` (`AfterExpressionAnalysisInterface`) is the reference for flow facts: after a literal `$m->loadCount('x')` or `$m = M::withCount('x')->firstOrFail()` it writes `$context->vars_in_scope['$m->x_count']`, which Psalm's property fetch reads before any property provider, and it overrides the node type of a directly fetched chain (`M::withCount('x')->firstOrFail()->x_count`). Its only state is the set of aliases it recorded per variable id, so `$m->refresh()` can drop those facts without touching user narrowings; `reset()` clears it from `Plugin::resetInvocationState()`. It gates on the node class and method name before touching the codebase and declines (`null`) on anything not proven. See [Architecture Decisions](decisions.md), "Aggregate accessor proof".
 
+`ModelAttributeTaintSourceHandler` (`AfterClassLikeVisitInterface` + `AfterExpressionAnalysisInterface`) turns a class-level `@psalm-taint-source <kind> $attribute` on a model into a source on every read of that attribute. At scan it stores the marks in `ClassLikeStorage::$custom_metadata`, which Psalm caches with the storage, so it holds no static state and needs no `reset()`. After a property read of a model it adds the nearest mark in the receiver's hierarchy to that read with `Codebase::addTaintSource()` ([why not `AddTaintsInterface`](taint-analysis.md#property-source-pattern-response-text-handler-required)).
+
 #### Exempting one call site from a stub's taint sink
 
 Narrow the finding at emission time, not in the taint graph.

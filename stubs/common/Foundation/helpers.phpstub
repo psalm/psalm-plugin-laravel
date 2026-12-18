@@ -213,7 +213,16 @@ function encrypt($value, $serialize = true): string {}
 function event(...$args) {}
 
 // fake: nothing to stub
-// info: nothing to stub
+
+/**
+ * Write some information to the log.
+ *
+ * @param  string  $message
+ * @param  array  $context
+ * @psalm-taint-sink log $message
+ * @psalm-taint-sink log $context
+ */
+function info($message, $context = []): void {}
 
 /**
  * Log a debug message to the logs.
@@ -222,6 +231,8 @@ function event(...$args) {}
  * @param  array  $context
  * @return \Illuminate\Log\LogManager|null
  * @psalm-return ($message is null ? \Illuminate\Log\LogManager : null)
+ * @psalm-taint-sink ($message is null ? null : 'log') $message
+ * @psalm-taint-sink ($message is null ? null : 'log') $context
  */
 function logger($message = null, array $context = []) {}
 

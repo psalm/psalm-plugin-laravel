@@ -780,6 +780,8 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 
 **Exception:** Sinks for high-severity, targeted operations remain valid, e.g., `Redis::eval($script)` (Lua injection) or `DB::unprepared($sql)` (SQL injection), because user input reaching this is almost always a real vulnerability.
 
+**Exception:** Psalm's `log` sink on the `Log` facade level methods, `logger()` and `info()`. It accepts only the personal data taint bit (`TaintKind::PII`, which the `pii` and `log` names both produce). Request input never carries that bit, only an explicit source does, so logging request input still reports nothing.
+
 ### Mail: only sender and recipient addresses are header sinks (#1958)
 
 **Decision:** `Mailable` `from()`, `to()`, `cc()`, `bcc()`, `replyTo()` and `MailMessage` `from()`, `cc()`, `bcc()`, `replyTo()` mark `$address` as a `header` sink. The display name (`$name`) and `subject()` are not sinks.
@@ -830,6 +832,14 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 **Why this is not the graph mutation rejected above:** the hazard there is a removal landing on a callee's single project-wide argument-to-return edge. `json_encode()` is a Psalm-shipped stub, so Psalm specializes both of its nodes per call location, and the removal affects only that call's own edge. The handler checks that instead of assuming it: it declines unless the resolved storage is specialized (the test of `TaintFlowGraph::isCallSpecialized()`), so a project stub that re-declares `json_encode()` without per-call specialization (neither `@psalm-taint-specialize` nor `@psalm-pure`) keeps its findings. The handler is stateless and keys on the call expression, not on a recorded node. Emission-time suppression does not fit: the escape belongs to the transform, not to any one sink, so there is no sink call site to key on.
 
 **Constraint:** `ReturnAnalyzer` accumulates the removal returned for a returned expression into the enclosing function's removed taints, which then apply to every return path of that function. A handler that answered on that dispatch would silence `return $tainted;` in the same function. The handler answers only while the call's type is still unset, which is true for the dispatch that writes the edge and false for the return and argument dispatches. This is an internal-ordering heuristic, not counting, and it fails toward a retained finding if Psalm reorders it. The same leak exists in core for `htmlspecialchars()`.
+
+### Model attribute taint marks live in class storage and are sourced on the read (#2436)
+
+**Decision:** `ModelAttributeTaintSourceHandler` parses the class-level `@psalm-taint-source <kind> $attribute` at scan into `ClassLikeStorage::$custom_metadata` and adds the source to each read from `AfterExpressionAnalysisInterface` with `Codebase::addTaintSource()`, labelled apart from Psalm's own `Class::$property` source.
+
+**Why class storage, not `ModelMetadataRegistry`:** the registry reflects only models it can autoload at boot, so models declared in a `.phpt`, skipped models (import clash) and models that fail to load get no marks, and it would read the docblock from the runtime class, a second source of truth. Storage holds what Psalm scanned, and Psalm caches, restores and invalidates it with the file, so a warm run keeps the marks with no plugin state.
+
+**Why not `AddTaintsInterface`:** Psalm 7.44 dispatches it for every property read, scoped ones included (vimeo/psalm#17460), but also for assignment targets, argument binding and returns. For a declared property the mask of an assignment target lands on the shared `Class::$property` node, so a clean write through a marked parent taints the later read of a child that opts out with `none` (`SafeModelAttributeWriteKeepsChildOptOut.phpt`). For a read passed directly to a sink its trace also starts at the sink and loses the attribute label (a read assigned to a variable first can still show a read node). A source on the read touches nothing else; it only needs a node type override after the read to keep the read's parent nodes, which `ModelAggregateLoadHandler` does, so the registration order does not matter.
 
 ### Collection default lookups carry `@psalm-taint-specialize` (#2071)
 

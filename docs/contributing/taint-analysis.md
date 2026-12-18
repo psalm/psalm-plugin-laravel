@@ -783,7 +783,7 @@ A facade declares its forwarded surface as class-level `@method` tags resolved t
 
 Three mechanisms close this:
 
-- `FacadeTaintForwardingHandler` copies the target class's parameter sinks onto the facade's pseudo-methods once the codebase is populated. It covers `Storage`, `File`, `Artisan`, `Redirect`, `Response`, `Process`, and `View`, and the generated root aliases (`\Storage::get(...)`) inherit the same pseudo-method storage, so they are covered too.
+- `FacadeTaintForwardingHandler` copies the target class's parameter sinks onto the facade's pseudo-methods once the codebase is populated. It covers `Storage`, `File`, `Artisan`, `Redirect`, `Response`, `Process`, `View`, and `Log` (from `Psr\Log\LoggerInterface`, which carries the `log` sinks `LogManager` implements), and the generated root aliases (`\Storage::get(...)`) inherit the same pseudo-method storage, so they are covered too.
 - A facade stub with `@mixin <Target>`, as in `stubs/common/Support/Facades/Http.phpstub` (`PendingRequest`). Psalm analyses the static call as the target's instance call before it consults the pseudo-methods, so the target's own sinks apply with no copy. Use it when the facade forwards the whole target surface; restate on the facade any root method whose namesake on the target has a different signature. A re-declaring facade stub with a class docblock must restate `@psalm-seal-methods`, since its docblock replaces the seal the vendor `@method` tags set.
 - A hand-written facade stub declaring the forwarded methods as real statics, as in `stubs/common/Support/Facades/DB.phpstub`. Heavier to maintain (every signature is restated and can drift from Laravel), so prefer the handler unless the facade also needs type overrides.
 
@@ -815,7 +815,7 @@ Same shape is used on `Promptable::stream()`, `queue()`, `broadcast*()`, the `\L
 
 ### Property-source pattern: `$response->text` (handler required)
 
-Psalm honors `@psalm-taint-source` on **method return types** but not on **properties**: `PropertyStorage` carries no taint fields at all, so the annotation is dropped at scan time rather than misapplied. The model's `$text` output is downstream of every untrusted input that reached the prompt (indirect prompt injection via web pages, RAG corpora, tool output, attacker emails, see EchoLeak CVE-2025-32711), so we need to taint property reads programmatically.
+Psalm honors `@psalm-taint-source` on a declared property too (it records it in `ClassLikeStorage::$property_taint_sources`), but the plugin sources these reads from a handler, so one map covers each property and the subclasses that inherit it. The model's `$text` output is downstream of every untrusted input that reached the prompt (indirect prompt injection via web pages, RAG corpora, tool output, attacker emails, see EchoLeak CVE-2025-32711).
 
 `src/Handlers/Ai/LlmOutputTaintHandler.php` implements `AddTaintsInterface`: `addTaints()` matches the read and returns the input taints (`Codebase::getInputTaints()`) for it, 0 for any other expression. `TAINTED_PROPERTIES` maps each property name to the classes that declare it, rather than crossing one class list with one property list, because the two properties sit on different parts of the hierarchy:
 
@@ -839,9 +839,9 @@ Pinned by:
 
 Reading one element back out of an array-typed source (`$payload['body']` after `toArray()` or `$structured`) keeps the edge too: `StructuredArrayElementRead.phpt`.
 
-The handler self-disables when `Codebase::$taint_flow_graph === null`, so it costs nothing on non-taint runs.
+This handler and `ValidationTaintHandler` implement `AddTaintsInterface`, which Psalm dispatches only when taint analysis runs: for every property fetch, a repeated or scoped read of the same property included (vimeo/psalm#17460, Psalm 7.44), and also for the same expression as an assignment target, as a call argument and as a returned expression. Those other dispatches write the mask elsewhere in the graph: an argument becomes a source of its own (`ArgumentAnalyzer`), a return adds to the function's returned taints (`ReturnAnalyzer`), and for a declared property an assignment target puts it on the shared `Class::$property` node (`InstancePropertyAssignmentAnalyzer`). `ValidationTaintHandler` dedupes per node for the argument pass.
 
-This handler and `ValidationTaintHandler` both implement `AddTaintsInterface`, which Psalm dispatches from `AtomicPropertyFetchAnalyzer` for every property fetch, including a repeated or scoped read of the same property (vimeo/psalm#17460, Psalm 7.44), and only when taint analysis runs. Prefer it for new property-taint work: it hooks the taint bitmask Psalm already threads through the data-flow edge instead of rewriting the expression type afterwards. `AddTaintsInterface` fires twice per node (property-read pass and argument-binding pass), so `ValidationTaintHandler` dedupes per node; this handler needs no dedupe because the returned bitmask is a plain union and a second dispatch adds nothing.
+`ModelAttributeTaintSourceHandler` deliberately does not use it. It adds the source to the read itself from `AfterExpressionAnalysisEvent` with `Codebase::addTaintSource()`: through `AddTaintsInterface`, a clean write through a marked parent would taint the shared property node and so the later read of a child that opts out with `none`, and for a read passed directly to a sink the trace would start at the sink instead of naming the marked attribute (a read assigned to a variable first can still show a read node). A handler that overrides a property read's node type after the read must keep the read's `parent_nodes`, as `ModelAggregateLoadHandler` and `HigherOrderCollectionProxyHandler` do, or it drops such a source.
 
 ### Return-value sinks are not yet expressible
 
