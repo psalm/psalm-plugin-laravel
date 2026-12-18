@@ -7,8 +7,8 @@
  * the result"). This pins today's Psalm behaviour; update it when it changes.
  *
  * A collection built from literals (`collect(['abc'])`) holds open type variables, and Psalm accepts any input
- * as fitting one, so the condition picks `static` and the foreign value is lost: Laravel returns ['abc', 1] and
- * [0 => 'abc', 2 => 1] here. Laravel's own `iterable<TKey, TValue>` param loses it the same way, so this is not
+ * as fitting one, so the condition picks `static` and the foreign value is lost: Laravel returns [1] (replace()
+ * overwrites key 0, so first() is 1, not 'abc') and [0 => 'abc', 2 => 1] here. Laravel's own `iterable<TKey, TValue>` param loses it the same way, so this is not
  * worse than without the override. A receiver with declared templates widens (`CollectionDiffIntersectUnionReplaceTest`).
  */
 function open_receiver_keeps_its_literal_types(): void
