@@ -49,6 +49,43 @@ final class ConstantKeyMidRulesRequest extends FormRequest
     }
 }
 
+/** A spread can add `items.*` child rules too, so each item may hold fields beyond `id`. */
+final class SpreadMidWildcardRulesRequest extends FormRequest
+{
+    /** @return array<string, string> */
+    private function extra(): array
+    {
+        return [];
+    }
+
+    public function rules(): array
+    {
+        return ['items.*.bio' => 'string', ...$this->extra(), 'items.*.id' => 'required|integer'];
+    }
+}
+
+/**
+ * PHP stores an integer-like string key (`'0'`) as an int, which is no field name: such a key is not told, whether
+ * written as a literal or through a constant.
+ */
+final class IntegerLikeConstantKeyRequest extends FormRequest
+{
+    public const ZERO = '0';
+
+    public function rules(): array
+    {
+        return [self::ZERO => 'string', 'name' => 'required|string'];
+    }
+}
+
+final class IntegerLikeLiteralKeyRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return ['0' => 'string', 'name' => 'required|string'];
+    }
+}
+
 function spread_mid_rules(SpreadMidRulesRequest $request): void
 {
     $_validated = $request->validated();
@@ -72,6 +109,21 @@ function constant_key_mid_rules(ConstantKeyMidRulesRequest $request): void
 {
     $_validated = $request->validated();
     /** @psalm-check-type-exact $_validated = array{age: int|numeric-string, name: string, nickname: string} */
+}
+
+function spread_mid_wildcard_rules(SpreadMidWildcardRulesRequest $request): void
+{
+    $_validated = $request->validated();
+    /** @psalm-check-type-exact $_validated = array{items?: list<array{id: int|numeric-string, ...<array-key, mixed>}>, ...<array-key, mixed>} */
+}
+
+function integer_like_keys(IntegerLikeConstantKeyRequest $constant, IntegerLikeLiteralKeyRequest $literal): void
+{
+    $_constant = $constant->validated();
+    /** @psalm-check-type-exact $_constant = array{name: string, ...<array-key, mixed>} */
+
+    $_literal = $literal->validated();
+    /** @psalm-check-type-exact $_literal = array{name: string, ...<array-key, mixed>} */
 }
 
 /** @param array<string, string> $extra */
