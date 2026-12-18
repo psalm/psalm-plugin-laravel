@@ -631,31 +631,18 @@ final class ShadowIssueRelocatorTest extends TestCase
     private const STRICT_MESSAGE = 'in_array() is called without $strict, so it compares with ==';
 
     /**
-     * #2447: an issue about how one expression is spelled, on an expression the template does not
-     * hold. `compileProps()` writes the loop line; the comparison stands for a vendor directive's,
-     * since Psalm does not yet hand a template's `LooseEqualityComparison` to the relocator.
+     * #2447: a comparison a vendor directive wrote, absent from the template. Psalm does not yet hand
+     * a template's `LooseEqualityComparison` to the relocator, so only a unit test reaches it.
      */
     #[Test]
-    #[DataProvider('compilerSpelledExpressions')]
-    public function an_issue_on_a_compiler_spelled_expression_is_dropped(CodeIssue $issue, string $templateSource): void
+    public function a_loose_comparison_a_directive_wrote_is_dropped(): void
     {
-        $this->assertFalse($this->relocate($issue, $this->entry([9 => 3]), templateSource: $templateSource));
+        $issue = new LooseEqualityComparison('== uses loose comparison; use === for strict comparison', self::selectionLocation("\$q == 'x'", 9, "<?php if (\$q == 'x'): ?>"));
+
+        $this->assertFalse($this->relocate($issue, $this->entry([9 => 3]), templateSource: "<div>\n  <p>x</p>\n  @looseq(\$q)\n</div>\n"));
     }
 
-    /** @return iterable<string, array{CodeIssue, string}> */
-    public static function compilerSpelledExpressions(): iterable
-    {
-        yield 'MissingStrictParameter on the @props loop' => [
-            new MissingStrictParameter(self::STRICT_MESSAGE, self::selectionLocation(self::PROPS_CALL, \strlen(self::PROPS_CALL), self::PROPS_LOOP_LINE)),
-            self::PROPS_SOURCE,
-        ];
-        yield 'LooseEqualityComparison a directive wrote' => [
-            new LooseEqualityComparison('== uses loose comparison; use === for strict comparison', self::selectionLocation("\$q == 'x'", 9, "<?php if (\$q == 'x'): ?>")),
-            "<div>\n  <p>x</p>\n  @looseq(\$q)\n</div>\n",
-        ];
-    }
-
-    /** Negatives: each differs from a dropped case in one gate condition. */
+    /** Negatives the end-to-end test cannot reach: fail-open cases and the class allowlist. */
     #[Test]
     #[DataProvider('authorSpelledExpressions')]
     public function an_issue_on_an_author_spelled_or_unreadable_expression_keeps_reporting(CodeIssue $issue, string $templateSource): void
