@@ -364,7 +364,7 @@ final class PluginConfigTest extends TestCase
 
         PluginConfig::fromXml(
             new \SimpleXMLElement("<pluginClass>{$inner}</pluginClass>"),
-            PluginOverrides::parse('resolveDynamicWhereClauses=true blade=true modelProperties.columnFallback=none findPromptInjection=true'),
+            PluginOverrides::parse('resolveDynamicWhereClauses=true blade=true modelProperties.columnFallback=none findPromptInjection=true findMissingTranslations.keys=short'),
         );
     }
 }
