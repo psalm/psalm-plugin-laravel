@@ -7,6 +7,8 @@ namespace Psalm\LaravelPlugin\Handlers\Validation;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\LaravelPlugin\Internal\Arg;
 use Psalm\LaravelPlugin\Internal\PossibleClosure;
+use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
+use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
@@ -22,6 +24,7 @@ use Psalm\Type\Union;
  * - FormRequest::validated()         → array shape or single field type from rules()
  * - FormRequest::safe([...])         → partial array shape for specified keys
  * - Request::validate([...])         → array shape from inline rules argument
+ * - Request::validateWithBag($bag, [...]) → same, rules from the second argument
  * - ValidatedInput::input('field')   → single field type (via generic TRequest parameter)
  * - ValidatedInput::integer('field') → int component, same integer-cast gate stack
  * - $this->input()/$this->integer()/$this->boolean() (or $request->...) →
@@ -32,13 +35,32 @@ use Psalm\Type\Union;
  * enabling type narrowing on ValidatedInput accessor methods.
  *
  * Psalm keeps the stub's `@psalm-taint-source` on a call whose return type this handler
- * provides. `Request::validate()` is a `@method` pseudo-method without one, so
- * {@see ValidationTaintHandler} sources it.
+ * provides. `Request::validate()` and `validateWithBag()` are `@method` pseudo-methods
+ * without one, so {@see ValidationTaintHandler} sources them.
  *
  * Architecture follows {@see \Psalm\LaravelPlugin\Handlers\Console\CommandArgumentHandler}.
  */
-final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
+final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, AfterCodebasePopulatedInterface
 {
+    /**
+     * Position of the `$rules` argument of each inline-validate pseudo-method.
+     */
+    private const INLINE_VALIDATE_RULES_POSITION = ['validate' => 0, 'validatewithbag' => 1];
+
+    /**
+     * Request subclasses carrying the {@see getSubclassInlineValidateReturnType()} closure, so a repeated
+     * population does not stack closures. Psalm builds a fresh return-type provider per Codebase, hence
+     * {@see reset()}.
+     *
+     * @var array<lowercase-string, true>
+     */
+    private static array $registered = [];
+
+    public static function reset(): void
+    {
+        self::$registered = [];
+    }
+
     /**
      * @return list<string>
      * @psalm-pure
@@ -77,7 +99,8 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         return match ($event->getMethodNameLowercase()) {
             'validated' => self::resolveValidated($event),
             'safe' => self::resolveSafe($event),
-            'validate' => self::resolveInlineValidate($event),
+            'validate' => self::resolveInlineValidate($event, 'validate'),
+            'validatewithbag' => self::resolveInlineValidate($event, 'validatewithbag'),
             'input' => self::resolveSelfInput($event),
             'integer' => self::resolveSelfInteger($event),
             'boolean' => self::resolveSelfBoolean($event),
@@ -383,17 +406,99 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
-     * Request::validate(['field' => 'rules']) → array shape from inline rules.
+     * Psalm asks a pseudo-method's return type only of the provider of the called class, never of the class
+     * declaring the `@method` tag, so the `Request` and `FormRequest` registrations never see
+     * `$custom->validate([...])` or `$this->validate([...])` in a subclass. Register a closure on every Request
+     * subclass instead; {@see runsLaravelInlineValidate()} decides per call whether Laravel's macro runs.
+     *
+     * @todo-by https://github.com/vimeo/psalm/pull/17681 remove the per-subclass registration once Psalm asks the declaring class's provider for pseudo-methods
      */
-    private static function resolveInlineValidate(MethodReturnTypeProviderEvent $event): ?Union
+    #[\Override]
+    public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
+    {
+        $codebase = $event->getCodebase();
+        $request = \strtolower(\Illuminate\Http\Request::class);
+        $formRequest = \strtolower(\Illuminate\Foundation\Http\FormRequest::class);
+
+        foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
+            if (!isset($storage->parent_classes[$request])) {
+                continue;
+            }
+
+            $key = \strtolower($storage->name);
+
+            if (isset(self::$registered[$key]) || $key === $formRequest) {
+                continue;
+            }
+
+            self::$registered[$key] = true;
+            $codebase->methods->return_type_provider->registerClosure(
+                $storage->name,
+                self::getSubclassInlineValidateReturnType(...),
+            );
+        }
+    }
+
+    /**
+     * The closure {@see afterCodebasePopulated()} registers. It fires for every method call on the subclass,
+     * so it answers only the inline-validate methods and leaves the rest to their own providers.
+     */
+    private static function getSubclassInlineValidateReturnType(MethodReturnTypeProviderEvent $event): ?Union
+    {
+        $method = $event->getMethodNameLowercase();
+
+        return $method === 'validate' || $method === 'validatewithbag'
+            ? self::resolveInlineValidate($event, $method)
+            : null;
+    }
+
+    /**
+     * Whether calling `$method` on the called class runs Laravel's macro, so the inline rules describe the result.
+     * Not when `validate()` is a real method (own, inherited or from a trait): `validateWithBag()` returns
+     * `$this->validate($rules)`, so the override decides both. Not when a class below `Request` re-declares the
+     * `@method` tag either: its own docblock type stands.
+     *
+     * @param 'validate'|'validatewithbag' $method
+     */
+    private static function runsLaravelInlineValidate(MethodReturnTypeProviderEvent $event, string $method): bool
+    {
+        try {
+            $storage = $event->getSource()->getCodebase()->classlike_storage_provider->get(
+                $event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName(),
+            );
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+
+        if (isset($storage->declaring_method_ids['validate']) || isset($storage->declaring_method_ids[$method])) {
+            return false;
+        }
+
+        $declaring = $storage->declaring_pseudo_method_ids[$method] ?? null;
+
+        return $declaring !== null
+            && \strtolower($declaring->fq_class_name) === \strtolower(\Illuminate\Http\Request::class);
+    }
+
+    /**
+     * Request::validate(['field' => 'rules']) and validateWithBag($bag, [...]) → array shape from inline rules.
+     *
+     * @param 'validate'|'validatewithbag' $method
+     */
+    private static function resolveInlineValidate(MethodReturnTypeProviderEvent $event, string $method): ?Union
     {
         $callArgs = $event->getCallArgs();
 
-        if ($callArgs === []) {
+        if ($callArgs === [] || !self::runsLaravelInlineValidate($event, $method)) {
             return null;
         }
 
-        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs($callArgs, 0, $event->getSource()->getFQCLN(), $open);
+        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs(
+            $callArgs,
+            self::INLINE_VALIDATE_RULES_POSITION[$method],
+            $event->getSource()->getFQCLN(),
+            $open,
+        );
 
         if ($rules === null) {
             return null;
