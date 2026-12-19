@@ -473,6 +473,59 @@ final class SqlSchemaParserTest extends TestCase
         $this->assertArrayHasKey('title', $table->columns);
     }
 
+    #[Test]
+    public function it_reads_unquoted_key_index_and_exclude_columns_from_pg_dump(): void
+    {
+        $sql = <<<'SQL'
+            CREATE TABLE public.users (
+                id bigint NOT NULL,
+                key character varying(255) NOT NULL,
+                index integer,
+                exclude boolean DEFAULT false NOT NULL,
+                "check" text,
+                amount numeric(8,2)
+            );
+            SQL;
+
+        $columns = $this->parse($sql)->tables['users']->columns;
+
+        $this->assertSame(['id', 'key', 'index', 'exclude', 'check', 'amount'], \array_keys($columns));
+        $this->assertSame(SchemaColumn::TYPE_STRING, $columns['key']->type);
+        $this->assertFalse($columns['key']->nullable);
+        $this->assertSame(SchemaColumn::TYPE_INT, $columns['index']->type);
+        $this->assertTrue($columns['index']->nullable);
+        $this->assertSame(SchemaColumn::TYPE_BOOL, $columns['exclude']->type);
+        $this->assertFalse($columns['exclude']->nullable);
+    }
+
+    #[Test]
+    public function it_distinguishes_inline_index_lines_from_columns_named_like_index_keywords(): void
+    {
+        $sql = <<<'SQL'
+            CREATE TABLE `t` (
+              a int,
+              b int,
+              c int,
+              d int,
+              e varchar(10),
+              f int,
+              key varchar(255),
+              index numeric(8,2) NOT NULL,
+              KEY idx_a (a),
+              INDEX idx_b(b),
+              KEY (c),
+              INDEX idx_d USING BTREE (d),
+              KEY `idx_e` ((lower(e))),
+              EXCLUDE USING gist (f WITH =)
+            );
+            SQL;
+
+        $this->assertSame(
+            ['a', 'b', 'c', 'd', 'e', 'f', 'key', 'index'],
+            \array_keys($this->parse($sql)->tables['t']->columns),
+        );
+    }
+
     // ──────────────────────────────────────────────────
     // Edge cases from real-world dumps
     // ──────────────────────────────────────────────────

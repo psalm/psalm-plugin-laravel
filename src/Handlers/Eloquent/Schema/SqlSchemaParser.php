@@ -25,14 +25,23 @@ final readonly class SqlSchemaParser
      */
     private const NON_COLUMN_KEYWORDS = [
         'PRIMARY',
-        'KEY',
         'CONSTRAINT',
         'UNIQUE',
-        'INDEX',
         'CHECK',
-        'EXCLUDE',
         'FOREIGN',
     ];
+
+    /**
+     * Keywords that start an index/exclusion constraint but can also be an unquoted column name:
+     * PostgreSQL does not reserve KEY, INDEX and EXCLUDE, so pg_dump leaves such columns unquoted.
+     * The line is a constraint only if the rest is `[name] [USING method] (` followed by something
+     * other than a number (a number means a type modifier, as in `key varchar(255)`).
+     *
+     * @var list<string>
+     */
+    private const AMBIGUOUS_KEYWORDS = ['KEY', 'INDEX', 'EXCLUDE'];
+
+    private const INDEX_DEFINITION_TAIL = '/^(?:(?:`[^`]*`|"[^"]*"|\w+)\s*)?(?:USING\s+\w+\s*)?\((?!\s*\d+\s*[,)])/i';
 
     /**
      * Parse a SQL schema dump and add discovered tables to the aggregator.
@@ -219,7 +228,16 @@ final readonly class SqlSchemaParser
         // PostgreSQL unquoted: column_name type_info ...,
         if (\preg_match('/^(\w+)\s+(.+?),?\s*$/', $line, $match)) {
             // Skip constraint/index lines that start with SQL keywords
-            if (\in_array(\strtoupper($match[1]), self::NON_COLUMN_KEYWORDS, true)) {
+            $keyword = \strtoupper($match[1]);
+
+            if (\in_array($keyword, self::NON_COLUMN_KEYWORDS, true)) {
+                return null;
+            }
+
+            if (
+                \in_array($keyword, self::AMBIGUOUS_KEYWORDS, true)
+                && \preg_match(self::INDEX_DEFINITION_TAIL, $match[2]) === 1
+            ) {
                 return null;
             }
 
