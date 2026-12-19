@@ -363,7 +363,7 @@ final class ModelMetadataRegistryBuilder
         // UnknownModelAttributeHandler trusts SECTION_SCHEMA, so withhold it on a partial prepare.
         if ($instancePrepared) {
             try {
-                $resolvedSchema = self::computeSchema($instance);
+                $resolvedSchema = self::computeSchema($instance, $runtime['connection']);
                 if ($resolvedSchema instanceof TableSchema) {
                     $tableSchema = $resolvedSchema;
                     $completeSections |= ModelMetadata::SECTION_SCHEMA;
@@ -1368,20 +1368,21 @@ final class ModelMetadataRegistryBuilder
         return \is_string($value) && $value !== '' ? $value : null;
     }
 
-    private static function computeSchema(Model $instance): ?TableSchema
+    /** @param ?string $connection the model's connection; null for the default one or when unreadable */
+    private static function computeSchema(Model $instance, ?string $connection): ?TableSchema
     {
         $schema = SchemaStateProvider::getSchema();
         if (!$schema instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator) {
             return null;
         }
 
-        $tableName = $instance->getTable();
-        if (!isset($schema->tables[$tableName])) {
+        $table = $schema->findTable($connection, $instance->getTable());
+        if (!$table instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaTable) {
             return null;
         }
 
         $columns = [];
-        foreach ($schema->tables[$tableName]->columns as $columnName => $column) {
+        foreach ($table->columns as $columnName => $column) {
             if ($columnName === '') {
                 continue;
             }

@@ -261,7 +261,7 @@ final class PivotColumnResolver
     public static function columnTypes(Codebase $codebase, ?string $table, array $columns, ?string $parentClass, bool $visible, ?string $using = null): array
     {
         // On the `using()` path the relation table is read only on a visible chain: a hidden one may have swapped it.
-        $schemaTable = $table === null || $using !== null && !$visible ? null : SchemaStateProvider::getSchema()->tables[$table] ?? null;
+        $schemaTable = $table === null || $using !== null && !$visible ? null : SchemaStateProvider::getSchema()?->findTable(null, $table);
         $parent = $parentClass === null ? null : self::parentTimestamps($codebase, $parentClass);
         // A plain pivot's `fromAttributes()` switches its date casts on when its OWN `created_at` is selected. Any
         // `using()` pivot hydrates raw attributes and checks the parent's column instead, so only a visible chain

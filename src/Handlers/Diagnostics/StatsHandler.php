@@ -44,7 +44,7 @@ final class StatsHandler implements AfterAnalysisInterface
 
         $schema = SchemaStateProvider::getSchema();
         $tables = $schema instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator
-            ? (string) \count($schema->tables)
+            ? (string) $schema->tableCount()
             : 'N/A';
 
         $progress->write("Laravel plugin stats:\n");

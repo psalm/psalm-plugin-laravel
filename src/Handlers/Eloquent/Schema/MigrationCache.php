@@ -49,17 +49,16 @@ final class MigrationCache
      *
      * @param list<string> $migrationFiles PHP migration file paths
      * @param list<string> $sqlDumpFiles SQL schema dump file paths
-     * @param callable(): array<string, SchemaTable> $compute
-     * @return array<string, SchemaTable>
+     * @param callable(): SchemaAggregator $compute
      */
-    public function remember(array $migrationFiles, array $sqlDumpFiles, callable $compute): array
+    public function remember(array $migrationFiles, array $sqlDumpFiles, callable $compute): SchemaAggregator
     {
         $fingerprint = $this->generateFingerprint($migrationFiles, $sqlDumpFiles);
         $cachePath = $this->getCachePath($fingerprint);
 
         $cached = $this->readFromCache($cachePath);
 
-        if ($cached !== null) {
+        if ($cached instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator) {
             $this->cacheHit = true;
 
             return $cached;
@@ -67,12 +66,12 @@ final class MigrationCache
 
         $this->cacheHit = false;
 
-        $tables = $compute();
+        $schema = $compute();
 
-        $this->writeToCache($cachePath, $tables);
+        $this->writeToCache($cachePath, $schema);
         $this->cleanupOldCacheFiles($fingerprint);
 
-        return $tables;
+        return $schema;
     }
 
     public function wasCacheHit(): bool
@@ -147,10 +146,7 @@ final class MigrationCache
         return $this->cacheDirectory . \DIRECTORY_SEPARATOR . self::CACHE_PREFIX . $fingerprint . self::CACHE_EXTENSION;
     }
 
-    /**
-     * @return array<string, SchemaTable>|null
-     */
-    private function readFromCache(string $cachePath): ?array
+    private function readFromCache(string $cachePath): ?SchemaAggregator
     {
         if (!\is_file($cachePath)) {
             return null;
@@ -167,16 +163,16 @@ final class MigrationCache
         // Restrict allowed classes to prevent deserialization of unexpected types,
         // and suppress warnings on corrupted/incompatible data
         $data = @\unserialize($contents, [
-            'allowed_classes' => [SchemaTable::class, SchemaColumn::class, SchemaColumnDefault::class],
+            'allowed_classes' => [SchemaAggregator::class, SchemaTable::class, SchemaColumn::class, SchemaColumnDefault::class],
         ]);
 
-        if (!\is_array($data)) {
+        // A payload from an older plugin build (a bare table map) is rejected here and re-parsed.
+        if (!$data instanceof SchemaAggregator) {
             $this->readFailureReason = "corrupt or incompatible cache file '{$cachePath}' — delete it or run with --clear-cache";
 
             return null;
         }
 
-        /** @var array<string, SchemaTable> $data */
         return $data;
     }
 
@@ -204,12 +200,10 @@ final class MigrationCache
 
     /**
      * Write cache data atomically so concurrent Psalm runs cannot observe a partially written cache file.
-     *
-     * @param array<string, SchemaTable> $tables
      */
-    private function writeToCache(string $cachePath, array $tables): void
+    private function writeToCache(string $cachePath, SchemaAggregator $schema): void
     {
-        $failure = AtomicFileWriter::write($cachePath, \serialize($tables));
+        $failure = AtomicFileWriter::write($cachePath, \serialize($schema));
 
         if ($failure === null) {
             $this->cacheWritten = true;

@@ -205,6 +205,21 @@ final class EmissionAppTest extends TestCase
     }
 
     #[Test]
+    public function a_model_on_a_named_connection_reads_that_connections_table(): void
+    {
+        // larastan/larastan#2550: a plain dropIfExists() of the old default-connection copy must not take the
+        // table the model's connection holds; the returned columns type and the typo'd key is caught.
+        $findings = $this->psalmRun()['findings'];
+        $scenario = \array_values(\array_filter(
+            $findings,
+            static fn(array $finding): bool => \str_starts_with($finding['file_name'], 'app/SchemaPerConnection/'),
+        ));
+
+        $this->assertSame(['UnknownModelAttribute'], \array_column($scenario, 'type'), \implode("\n", $this->messages($scenario)));
+        $this->assertStringContainsString("'nmae'", $scenario[0]['message']);
+    }
+
+    #[Test]
     public function undefined_model_relation_reports_invalid_default_relations_and_accepts_inherited_and_trait_methods(): void
     {
         $messages = $this->messages($this->scenarioFindings('UndefinedModelRelationDefaults', 'UndefinedModelRelation'));

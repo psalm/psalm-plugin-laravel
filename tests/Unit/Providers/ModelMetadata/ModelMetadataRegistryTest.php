@@ -38,6 +38,7 @@ use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Codebase\ClassLikes;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
+use Psalm\Internal\Provider\StatementsProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AttributeAccessorInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AttributeMutatorInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AttributeScopeInfo;
@@ -80,6 +81,7 @@ use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\PlainEnumConnectionModel;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\RawCastInitializerModel;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\ScalarFieldsModel;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\SectionFailureModel;
+use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\SubcontractAgreement;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\TableKeyAttributeModel;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\TableTimestampsAttributeModel;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\TableTimestampsEnabledModel;
@@ -243,6 +245,78 @@ final class ModelMetadataRegistryTest extends TestCase
         // #[Guarded] replaces the default ['*'] denylist; #[Connection] fills the null connection.
         $this->assertSame(['attr_guarded'], $metadata->guarded);
         $this->assertSame('attr_connection', $metadata->connection);
+    }
+
+    #[Test]
+    public function a_model_reads_its_connections_table_after_the_default_copy_is_dropped(): void
+    {
+        // larastan/larastan#2550: the model inherits `$connection` from an abstract app base model.
+        $schema = new SchemaAggregator();
+        $schema->addStatements(StatementsProvider::parseStatements(<<<'PHP'
+            <?php
+            use Illuminate\Database\Migrations\Migration;
+            use Illuminate\Database\Schema\Blueprint;
+            use Illuminate\Support\Facades\Schema;
+
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::create('subcontract_agreements', function (Blueprint $table): void {
+                        $table->id();
+                        $table->uuid('uuid');
+                    });
+                    Schema::connection('subcontract_agreements')->create('subcontract_agreements', function (Blueprint $table): void {
+                        $table->id();
+                        $table->uuid('uuid');
+                        $table->unsignedTinyInteger('version');
+                        $table->string('status');
+                    });
+                    Schema::dropIfExists('subcontract_agreements');
+                }
+            };
+            PHP, \PHP_VERSION_ID));
+        SchemaStateProvider::setSchema($schema);
+
+        $codebase = $this->makeCodebase();
+        $this->registerStorage(SubcontractAgreement::class);
+
+        ModelMetadataRegistryBuilder::warmUp($codebase, SubcontractAgreement::class);
+
+        $metadata = $this->metadataFor(SubcontractAgreement::class);
+        $this->assertSame('subcontract_agreements', $metadata->connection);
+        $this->assertTrue($metadata->isComplete(ModelMetadata::SECTION_SCHEMA));
+        $this->assertTrue($metadata->schema()->has('version'));
+        $this->assertTrue($metadata->schema()->has('status'));
+    }
+
+    #[Test]
+    public function a_model_never_reads_another_named_connections_table(): void
+    {
+        $schema = new SchemaAggregator();
+        $schema->addStatements(StatementsProvider::parseStatements(<<<'PHP'
+            <?php
+            use Illuminate\Database\Migrations\Migration;
+            use Illuminate\Database\Schema\Blueprint;
+            use Illuminate\Support\Facades\Schema;
+
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::connection('analytics')->create('scalar_fields_models', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                }
+            };
+            PHP, \PHP_VERSION_ID));
+        SchemaStateProvider::setSchema($schema);
+
+        $codebase = $this->makeCodebase();
+        $this->registerStorage(ScalarFieldsModel::class);
+
+        ModelMetadataRegistryBuilder::warmUp($codebase, ScalarFieldsModel::class);
+
+        // ScalarFieldsModel is on `reporting`; `analytics` is a different known connection.
+        $this->assertFalse($this->metadataFor(ScalarFieldsModel::class)->isComplete(ModelMetadata::SECTION_SCHEMA));
     }
 
     #[Test]

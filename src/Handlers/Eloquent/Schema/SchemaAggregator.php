@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent\Schema;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\Builder;
 use Illuminate\Support\Facades\Schema;
@@ -68,13 +69,47 @@ final class SchemaAggregator
         'unsignedtinyinteger',
     ];
 
-    /** @var array<string, SchemaTable> */
+    /**
+     * Tables of the default connection: plain `Schema::` calls, SQL dumps, and every call whose connection
+     * is not a literal name. A project that never names a connection literally only ever fills this map.
+     *
+     * @var array<string, SchemaTable>
+     */
     public array $tables = [];
+
+    /**
+     * Tables of the connections a migration names literally, by connection name.
+     *
+     * @var array<non-empty-string, array<string, SchemaTable>>
+     */
+    private array $connectionTables = [];
 
     /** @psalm-external-mutation-free */
     public function setTable(string $name, SchemaTable $table): void
     {
         $this->tables[$name] = $table;
+    }
+
+    /**
+     * The table a model on $connection (null: the default connection) reads.
+     *
+     * The default connection's name stays unknown (it is environment config), so a named connection may BE
+     * the default: either side falls back to the other. A name never reads another name's table; a default
+     * reader without its own copy reads the first named connection holding one.
+     *
+     * @psalm-mutation-free
+     */
+    public function findTable(?string $connection, string $name): ?SchemaTable
+    {
+        $buckets = $this->locate($connection === '' ? null : $connection, $name);
+
+        return $buckets === [] ? null : $this->tableIn($buckets[0], $name);
+    }
+
+    /** @psalm-mutation-free */
+    public function tableCount(): int
+    {
+        return \array_sum(\array_map(\count(...), $this->connectionTables)) + \count($this->tables);
     }
 
     /**
@@ -87,8 +122,89 @@ final class SchemaAggregator
         $classes = $nodeFinder->findInstanceOf($stmts, PhpParser\Node\Stmt\Class_::class);
 
         foreach ($classes as $stmt) {
-            $this->addClassStatements($stmt->stmts);
+            $this->addClassStatements($stmt->stmts, $this->migrationConnection($stmt));
         }
+    }
+
+    /**
+     * The connection Laravel's migrator runs this class's plain `Schema::` calls on (it makes
+     * `getConnection()` the default while `up()` runs). Read only from a literal `$connection` on a direct
+     * `Migration` subclass; an overridden `getConnection()`, a constructor (it may assign `$connection`),
+     * or a custom base class may change it: unknown.
+     *
+     * @return non-empty-string|false|null false: unknown
+     */
+    private function migrationConnection(PhpParser\Node\Stmt\Class_ $class): string|false|null
+    {
+        if ($class->extends instanceof PhpParser\Node\Name && $class->extends->getAttribute('resolvedName') !== Migration::class) {
+            return false;
+        }
+
+        $connection = null;
+
+        foreach ($class->stmts as $stmt) {
+            if (
+                $stmt instanceof PhpParser\Node\Stmt\ClassMethod
+                && \in_array($stmt->name->toLowerString(), ['getconnection', '__construct'], true)
+            ) {
+                return false;
+            }
+
+            if ($stmt instanceof PhpParser\Node\Stmt\Property) {
+                foreach ($stmt->props as $prop) {
+                    if ($prop->name->toString() === 'connection' && $prop->default instanceof PhpParser\Node\Expr) {
+                        $connection = $this->connectionName($prop->default, null);
+                    }
+                }
+            }
+        }
+
+        return $connection;
+    }
+
+    /**
+     * A connection argument as a bucket key. Null and `''` mean the migrator's default, which is the
+     * migration's own connection while `up()` runs; `$this->getConnection()` and `$this->connection` hold
+     * that same value unless overridden or reassigned, which already made $default unknown.
+     *
+     * @param non-empty-string|false|null $default
+     * @return non-empty-string|false|null false: unknown
+     */
+    private function connectionName(PhpParser\Node\Expr $expr, string|false|null $default): string|false|null
+    {
+        if (
+            $expr instanceof PhpParser\Node\Expr\MethodCall
+            && $expr->var instanceof PhpParser\Node\Expr\Variable
+            && $expr->var->name === 'this'
+            && $expr->name instanceof PhpParser\Node\Identifier
+            && $expr->name->toLowerString() === 'getconnection'
+        ) {
+            return $default;
+        }
+
+        if (
+            $expr instanceof PhpParser\Node\Expr\PropertyFetch
+            && $expr->var instanceof PhpParser\Node\Expr\Variable
+            && $expr->var->name === 'this'
+            && $expr->name instanceof PhpParser\Node\Identifier
+            && $expr->name->toString() === 'connection'
+        ) {
+            return $default;
+        }
+
+        if ($expr instanceof PhpParser\Node\Expr\ConstFetch && $expr->name->toLowerString() === 'null') {
+            return $default;
+        }
+
+        $name = $this->resolveStringArgument($expr);
+        if ($name === null) {
+            return false;
+        }
+
+        // DatabaseManager::parseConnectionName(): `mysql::write` is the `mysql` connection.
+        $name = \preg_replace('/::(read|write|direct)$/', '', $name) ?? $name;
+
+        return $name === '' ? $default : $name;
     }
 
     /**
@@ -99,8 +215,9 @@ final class SchemaAggregator
      * This matches Larastan's behavior. See https://github.com/psalm/psalm-plugin-laravel/issues/507
      *
      * @param array<int, PhpParser\Node\Stmt> $stmts
+     * @param non-empty-string|false|null $connection
      */
-    private function addClassStatements(array $stmts): void
+    private function addClassStatements(array $stmts, string|false|null $connection): void
     {
         foreach ($stmts as $stmt) {
             if (
@@ -108,19 +225,20 @@ final class SchemaAggregator
                 && $stmt->name->toLowerString() !== 'down'
                 && \is_array($stmt->stmts)
             ) {
-                $this->addMethodStatements($stmt->stmts);
+                $this->addMethodStatements($stmt->stmts, $connection);
             }
         }
     }
 
     /**
      * @param array<array-key, \PhpParser\Node\Stmt> $stmts
+     * @param non-empty-string|false|null $class_connection
      */
-    private function addMethodStatements(array $stmts): void
+    private function addMethodStatements(array $stmts, string|false|null $class_connection): void
     {
-        // Names of local variables currently holding a Schema builder instance
-        // (e.g. `$schema = Schema::connection(...)`), scoped to this method only.
-        /** @var array<string, true> $schema_vars */
+        // Local variables currently holding a Schema builder instance (e.g. `$schema = Schema::connection(...)`),
+        // scoped to this method only, with the builder's connection.
+        /** @var array<string, non-empty-string|false|null> $schema_vars */
         $schema_vars = [];
 
         // Flatten nested block structures (if/else, try/catch, foreach, etc.)
@@ -141,33 +259,38 @@ final class SchemaAggregator
                 continue;
             }
 
-            $this->trackSchemaVariable($stmt->expr, $schema_vars);
+            $this->trackSchemaVariable($stmt->expr, $schema_vars, $class_connection);
 
-            $schema_call = $this->extractSchemaCall($stmt->expr, $schema_vars);
-            if ($schema_call === null || !$schema_call->name instanceof PhpParser\Node\Identifier) {
+            $extracted = $this->extractSchemaCall($stmt->expr, $schema_vars, $class_connection);
+            if ($extracted === null) {
+                continue;
+            }
+
+            [$schema_call, $connection] = $extracted;
+            if (!$schema_call->name instanceof PhpParser\Node\Identifier) {
                 continue;
             }
 
             switch ($schema_call->name->name) {
                 case 'create':
-                    $this->alterTable($schema_call, creating: true);
+                    $this->alterTable($schema_call, $connection, creating: true);
                     break;
 
                 case 'table':
-                    $this->alterTable($schema_call, creating: false);
+                    $this->alterTable($schema_call, $connection, creating: false);
                     break;
 
                 case 'drop':
                 case 'dropIfExists':
-                    $this->dropTable($schema_call);
+                    $this->dropTable($schema_call, $connection);
                     break;
 
                 case 'dropColumns':
-                    $this->dropColumnsFromTable($schema_call);
+                    $this->dropColumnsFromTable($schema_call, $connection);
                     break;
 
                 case 'rename':
-                    $this->renameTable($schema_call);
+                    $this->renameTable($schema_call, $connection);
             }
         }
     }
@@ -184,9 +307,10 @@ final class SchemaAggregator
      * bind, or a compound assignment) untracks it: the variable no longer reliably
      * holds a schema builder.
      *
-     * @param array<string, true> $schema_vars
+     * @param array<string, non-empty-string|false|null> $schema_vars
+     * @param non-empty-string|false|null $class_connection
      */
-    private function trackSchemaVariable(PhpParser\Node\Expr $expr, array &$schema_vars): void
+    private function trackSchemaVariable(PhpParser\Node\Expr $expr, array &$schema_vars, string|false|null $class_connection): void
     {
         if (
             ($expr instanceof PhpParser\Node\Expr\AssignRef || $expr instanceof PhpParser\Node\Expr\AssignOp)
@@ -209,14 +333,27 @@ final class SchemaAggregator
         $var_name = $expr->var->name;
 
         if ($this->isSchemaConnectionCall($expr->expr)) {
-            $schema_vars[$var_name] = true;
+            $schema_vars[$var_name] = $this->connectionArgument($expr->expr, $class_connection);
         } else {
             unset($schema_vars[$var_name]);
         }
     }
 
     /**
+     * @param non-empty-string|false|null $class_connection
+     * @return non-empty-string|false|null
+     */
+    private function connectionArgument(PhpParser\Node\Expr\StaticCall $call, string|false|null $class_connection): string|false|null
+    {
+        return isset($call->args[0]) && $call->args[0] instanceof PhpParser\Node\Arg
+            ? $this->connectionName($call->args[0]->value, $class_connection)
+            : false;
+    }
+
+    /**
      * Whether an expression is `<SchemaClass>::connection(...)`.
+     *
+     * @psalm-assert-if-true PhpParser\Node\Expr\StaticCall $expr
      */
     private function isSchemaConnectionCall(PhpParser\Node\Expr $expr): bool
     {
@@ -239,9 +376,11 @@ final class SchemaAggregator
      * Deeper chains like Schema::connection()->connection()->create() are not supported
      * because they are invalid at runtime.
      *
-     * @param array<string, true> $schema_vars variables tracked as holding a schema builder
+     * @param array<string, non-empty-string|false|null> $schema_vars variables tracked as holding a schema builder
+     * @param non-empty-string|false|null $class_connection
+     * @return array{PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall, non-empty-string|false|null}|null
      */
-    private function extractSchemaCall(PhpParser\Node\Expr $expr, array $schema_vars): PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall|null
+    private function extractSchemaCall(PhpParser\Node\Expr $expr, array $schema_vars, string|false|null $class_connection): ?array
     {
         // Direct Schema facade call: Schema::create(...), Schema::table(...), etc.
         if (
@@ -250,7 +389,7 @@ final class SchemaAggregator
             && $expr->name instanceof PhpParser\Node\Identifier
             && $this->isSchemaClass($expr->class->getAttribute('resolvedName'))
         ) {
-            return $expr;
+            return [$expr, $class_connection];
         }
 
         // Connection-chained call: Schema::connection('mysql')->create(...), etc.
@@ -264,7 +403,7 @@ final class SchemaAggregator
             && $expr->var->name->name === 'connection'
             && $this->isSchemaClass($expr->var->class->getAttribute('resolvedName'))
         ) {
-            return $expr;
+            return [$expr, $this->connectionArgument($expr->var, $class_connection)];
         }
 
         // Variable-held call: $schema->create(...), where $schema was tracked
@@ -274,16 +413,79 @@ final class SchemaAggregator
             && $expr->name instanceof PhpParser\Node\Identifier
             && $expr->var instanceof PhpParser\Node\Expr\Variable
             && \is_string($expr->var->name)
-            && isset($schema_vars[$expr->var->name])
+            && \array_key_exists($expr->var->name, $schema_vars)
         ) {
-            return $expr;
+            return [$expr, $schema_vars[$expr->var->name]];
         }
 
         return null;
     }
 
+    /**
+     * Buckets (null: the default connection) an operation on an existing table reaches: a named connection's
+     * own table, else the default's; the default's own, else every named connection holding it, since any of
+     * them may be the default. An unknown connection (false) may be any of them, so it reaches every holder,
+     * as today's single map did.
+     *
+     * @param non-empty-string|false|null $connection
+     * @return list<non-empty-string|null>
+     * @psalm-mutation-free
+     */
+    private function locate(string|false|null $connection, string $name): array
+    {
+        if (\is_string($connection) && isset($this->connectionTables[$connection][$name])) {
+            return [$connection];
+        }
+
+        $buckets = isset($this->tables[$name]) ? [null] : [];
+        if (\is_string($connection) || $connection === null && $buckets !== []) {
+            return $buckets;
+        }
+
+        foreach ($this->connectionTables as $key => $tables) {
+            if (isset($tables[$name])) {
+                $buckets[] = $key;
+            }
+        }
+
+        return $buckets;
+    }
+
+    /** @psalm-mutation-free */
+    private function tableIn(?string $bucket, string $name): ?SchemaTable
+    {
+        return $bucket === null ? $this->tables[$name] ?? null : $this->connectionTables[$bucket][$name] ?? null;
+    }
+
+    /**
+     * @param non-empty-string|null $bucket
+     * @psalm-external-mutation-free
+     */
+    private function putTable(?string $bucket, string $name, SchemaTable $table): void
+    {
+        if ($bucket === null) {
+            $this->tables[$name] = $table;
+        } else {
+            $this->connectionTables[$bucket][$name] = $table;
+        }
+    }
+
+    /** @psalm-external-mutation-free */
+    private function removeTable(?string $bucket, string $name): void
+    {
+        if ($bucket === null) {
+            unset($this->tables[$name]);
+        } else {
+            unset($this->connectionTables[$bucket][$name]);
+        }
+    }
+
+    /**
+     * @param non-empty-string|false|null $connection
+     */
     private function alterTable(
         PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall $call,
+        string|false|null $connection,
         bool $creating,
     ): void {
         if (!isset($call->args[0]) || !$call->args[0] instanceof PhpParser\Node\Arg) {
@@ -305,13 +507,23 @@ final class SchemaAggregator
             return;
         }
 
-        // Schema::create() always starts fresh — a second create replaces the table.
+        // Schema::create() always starts fresh — a second create replaces the table; on an unknown
+        // connection it replaces every copy, as today's single map did.
         // Schema::table() may reference a table created in a migration not seen by
         // the aggregator (e.g., squashed into an SQL dump or published from a package),
         // so auto-create if missing. Only done after validating the closure argument
         // to avoid registering empty tables from unparsable calls.
-        if ($creating || !isset($this->tables[$table_name])) {
-            $this->tables[$table_name] = new SchemaTable();
+        $buckets = $creating ? [] : $this->locate($connection, $table_name);
+
+        if ($buckets === []) {
+            if ($creating && $connection === false) {
+                foreach ($this->locate(false, $table_name) as $bucket) {
+                    $this->removeTable($bucket, $table_name);
+                }
+            }
+
+            $buckets = [$connection === false ? null : $connection];
+            $this->putTable($buckets[0], $table_name, new SchemaTable());
         }
 
         $callback = $call->args[1]->value;
@@ -322,7 +534,9 @@ final class SchemaAggregator
         ) {
             $call_arg_name = $call->args[1]->value->params[0]->var->name;
 
-            $this->processColumnUpdates($table_name, $call_arg_name, $this->callbackStatements($callback));
+            foreach ($buckets as $bucket) {
+                $this->processColumnUpdates($bucket, $table_name, $call_arg_name, $this->callbackStatements($callback));
+            }
         }
     }
 
@@ -358,7 +572,17 @@ final class SchemaAggregator
             : $callback->stmts;
     }
 
-    private function dropTable(PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall $call): void
+    /**
+     * A drop never falls back to another connection's table: when unsure, keep columns.
+     *
+     * Known limitation: the default connection's name is never resolved from config, so
+     * `Schema::connection('mysql')->dropIfExists('users')` after a plain `Schema::create('users')` keeps the
+     * default `users` even when `mysql` is the default. A later `Schema::connection('mysql')->create('users')`
+     * then leaves models without `$connection` reading that stale default copy.
+     *
+     * @param non-empty-string|false|null $connection
+     */
+    private function dropTable(PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall $call, string|false|null $connection): void
     {
         if (!isset($call->args[0]) || !$call->args[0] instanceof PhpParser\Node\Arg) {
             return;
@@ -369,13 +593,17 @@ final class SchemaAggregator
             return;
         }
 
-        unset($this->tables[$table_name]);
+        foreach ($connection === false ? $this->locate(false, $table_name) : [$connection] as $bucket) {
+            $this->removeTable($bucket, $table_name);
+        }
     }
 
     /**
      * Handle Schema::dropColumns($table, $columns) — drops columns without a closure.
+     *
+     * @param non-empty-string|false|null $connection
      */
-    private function dropColumnsFromTable(PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall $call): void
+    private function dropColumnsFromTable(PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall $call, string|false|null $connection): void
     {
         if (
             !isset($call->args[0], $call->args[1])
@@ -390,29 +618,32 @@ final class SchemaAggregator
             return;
         }
 
-        if (!isset($this->tables[$table_name])) {
-            return;
-        }
-
-        $table = $this->tables[$table_name];
         $columns_arg = $call->args[1]->value;
+        $column_names = [];
 
         if ($columns_arg instanceof PhpParser\Node\Expr\Array_) {
             foreach ($columns_arg->items as $item) {
-                $item_name = $this->resolveStringArgument($item->value);
-                if ($item_name !== null) {
-                    $table->dropColumn($item_name);
-                }
+                $column_names[] = $this->resolveStringArgument($item->value);
             }
         } else {
-            $column_name = $this->resolveStringArgument($columns_arg);
-            if ($column_name !== null) {
-                $table->dropColumn($column_name);
+            $column_names[] = $this->resolveStringArgument($columns_arg);
+        }
+
+        foreach ($this->locate($connection, $table_name) as $bucket) {
+            $table = $this->tableIn($bucket, $table_name);
+
+            foreach ($column_names as $column_name) {
+                if ($table instanceof SchemaTable && $column_name !== null) {
+                    $table->dropColumn($column_name);
+                }
             }
         }
     }
 
-    private function renameTable(PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall $call): void
+    /**
+     * @param non-empty-string|false|null $connection
+     */
+    private function renameTable(PhpParser\Node\Expr\StaticCall|PhpParser\Node\Expr\MethodCall $call, string|false|null $connection): void
     {
         if (
             !isset($call->args[0], $call->args[1])
@@ -428,32 +659,33 @@ final class SchemaAggregator
             return;
         }
 
-        if (!isset($this->tables[$old_table_name])) {
-            return;
-        }
+        foreach ($this->locate($connection, $old_table_name) as $bucket) {
+            $table = $this->tableIn($bucket, $old_table_name);
+            if (!$table instanceof SchemaTable) {
+                continue;
+            }
 
-        $table = $this->tables[$old_table_name];
+            $this->removeTable($bucket, $old_table_name);
 
-        unset($this->tables[$old_table_name]);
-
-        // Skip if the target already exists — the rename is inside a conditional
-        // (e.g., `if (Schema::hasTable('old'))`) that wouldn't have executed when
-        // the table was already created under the new name.
-        if (!isset($this->tables[$new_table_name])) {
-            $this->tables[$new_table_name] = $table;
+            // Skip if the target already exists — the rename is inside a conditional
+            // (e.g., `if (Schema::hasTable('old'))`) that wouldn't have executed when
+            // the table was already created under the new name.
+            if (!$this->tableIn($bucket, $new_table_name) instanceof SchemaTable) {
+                $this->putTable($bucket, $new_table_name, $table);
+            }
         }
     }
 
     /**
+     * @param non-empty-string|null $bucket
      * @param array<array-key, PhpParser\Node\Stmt> $stmts
      */
-    private function processColumnUpdates(string $table_name, string $call_arg_name, array $stmts): void
+    private function processColumnUpdates(?string $bucket, string $table_name, string $call_arg_name, array $stmts): void
     {
-        if (!isset($this->tables[$table_name])) {
+        $table = $this->tableIn($bucket, $table_name);
+        if (!$table instanceof SchemaTable) {
             return;
         }
-
-        $table = $this->tables[$table_name];
 
         // Flatten nested block structures so Blueprint calls inside
         // conditionals (e.g., if (!Schema::hasColumn(...))) are discovered.
@@ -576,6 +808,7 @@ final class SchemaAggregator
                 )
             ) {
                 $column = $this->resolveForeignKeyColumn(
+                    $bucket,
                     $first_arg,
                     $second_arg,
                     $nullable,
@@ -785,7 +1018,7 @@ final class SchemaAggregator
                         && $second_arg->params[0]->var instanceof PhpParser\Node\Expr\Variable
                         && \is_string($second_arg->params[0]->var->name)
                     ) {
-                        $this->processColumnUpdates($table_name, $second_arg->params[0]->var->name, $this->callbackStatements($second_arg));
+                        $this->processColumnUpdates($bucket, $table_name, $second_arg->params[0]->var->name, $this->callbackStatements($second_arg));
                     }
 
                     break;
@@ -863,13 +1096,14 @@ final class SchemaAggregator
                 case 'rename':
                     // $table->rename('new_name') - renames the table itself
                     $new_table_name = $column_name;
-                    unset($this->tables[$table_name]);
+                    $this->removeTable($bucket, $table_name);
 
                     // Skip if target already exists (same logic as renameTable)
-                    if (!isset($this->tables[$new_table_name])) {
-                        $this->tables[$new_table_name] = $table;
+                    $existing = $this->tableIn($bucket, $new_table_name);
+                    if (!$existing instanceof SchemaTable) {
+                        $this->putTable($bucket, $new_table_name, $table);
                     } else {
-                        $table = $this->tables[$new_table_name];
+                        $table = $existing;
                     }
 
                     $table_name = $new_table_name;
@@ -1096,6 +1330,7 @@ final class SchemaAggregator
      * $always_string and always produce a string column.
      */
     private function resolveForeignKeyColumn(
+        ?string $bucket,
         ?PhpParser\Node\Expr $first_arg,
         ?PhpParser\Node\Expr $second_arg,
         bool $nullable,
@@ -1157,7 +1392,7 @@ final class SchemaAggregator
 
         // Resolve type from the referenced model's primary key in the parsed schema.
         // If the PK column is a string (uuid, ulid, etc.), the FK should also be string.
-        $referenced_table = $this->tables[$instance->getTable()] ?? null;
+        $referenced_table = $this->findTable($bucket, $instance->getTable());
         $key_name = $this->asNonEmptyString($instance->getKeyName());
         $pk_column = $key_name !== null
             ? $referenced_table->columns[$key_name] ?? null

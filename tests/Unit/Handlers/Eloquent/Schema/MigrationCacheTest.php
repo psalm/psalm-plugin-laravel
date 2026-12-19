@@ -7,7 +7,9 @@ namespace Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent\Schema;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psalm\Internal\Provider\StatementsProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\MigrationCache;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumn;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumnDefault;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaTable;
@@ -21,6 +23,15 @@ final class MigrationCacheTest extends TestCase
     {
         $this->cacheDir = \sys_get_temp_dir() . '/psalm-migration-cache-test-' . \getmypid();
         \mkdir($this->cacheDir, 0777, true);
+    }
+
+    /** @param array<string, SchemaTable> $tables */
+    private static function schema(array $tables): SchemaAggregator
+    {
+        $schema = new SchemaAggregator();
+        $schema->tables = $tables;
+
+        return $schema;
     }
 
     protected function tearDown(): void
@@ -43,12 +54,12 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache($this->cacheDir);
         $callCount = 0;
 
-        $compute = static function () use (&$callCount): array {
+        $compute = static function () use (&$callCount): SchemaAggregator {
             $callCount++;
             $table = new SchemaTable();
             $table->setColumn(new SchemaColumn('email', 'string'));
 
-            return ['users' => $table];
+            return self::schema(['users' => $table]);
         };
 
         // First call — cache miss
@@ -60,8 +71,8 @@ final class MigrationCacheTest extends TestCase
         $tables = $cache->remember([], [], $compute);
         $this->assertSame(1, $callCount);
         $this->assertTrue($cache->wasCacheHit());
-        $this->assertArrayHasKey('users', $tables);
-        $this->assertSame('string', $tables['users']->columns['email']->type);
+        $this->assertArrayHasKey('users', $tables->tables);
+        $this->assertSame('string', $tables->tables['users']->columns['email']->type);
         $this->assertNull($cache->getReadFailureReason());
     }
 
@@ -74,10 +85,10 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache($this->cacheDir);
         $callCount = 0;
 
-        $compute = static function () use (&$callCount): array {
+        $compute = static function () use (&$callCount): SchemaAggregator {
             $callCount++;
 
-            return ['users' => new SchemaTable()];
+            return self::schema(['users' => new SchemaTable()]);
         };
 
         // First call — miss
@@ -105,10 +116,10 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache($this->cacheDir);
         $callCount = 0;
 
-        $compute = static function () use (&$callCount): array {
+        $compute = static function () use (&$callCount): SchemaAggregator {
             $callCount++;
 
-            return ['users' => new SchemaTable()];
+            return self::schema(['users' => new SchemaTable()]);
         };
 
         $cache->remember([$migrationFile], [], $compute);
@@ -130,10 +141,10 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache($this->cacheDir);
         $callCount = 0;
 
-        $compute = static function () use (&$callCount): array {
+        $compute = static function () use (&$callCount): SchemaAggregator {
             $callCount++;
 
-            return [];
+            return new SchemaAggregator();
         };
 
         // First call with one file
@@ -153,7 +164,7 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache($this->cacheDir);
 
         // First call to populate cache
-        $cache->remember([], [], static fn(): array => ['users' => new SchemaTable()]);
+        $cache->remember([], [], static fn(): SchemaAggregator => self::schema(['users' => new SchemaTable()]));
 
         // Corrupt all cache files
         $files = \glob($this->cacheDir . '/psalm_laravel_migrations_*.cache');
@@ -166,10 +177,10 @@ final class MigrationCacheTest extends TestCase
 
         // Should fall back to compute
         $callCount = 0;
-        $cache->remember([], [], static function () use (&$callCount): array {
+        $cache->remember([], [], static function () use (&$callCount): SchemaAggregator {
             $callCount++;
 
-            return [];
+            return new SchemaAggregator();
         });
         $this->assertSame(1, $callCount);
         $this->assertFalse($cache->wasCacheHit());
@@ -184,7 +195,7 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache($this->cacheDir);
 
         // First call creates a cache file
-        $cache->remember([], [], static fn(): array => []);
+        $cache->remember([], [], static fn(): SchemaAggregator => new SchemaAggregator());
 
         $firstCacheFiles = \glob($this->cacheDir . '/psalm_laravel_migrations_*.cache');
         $this->assertNotFalse($firstCacheFiles);
@@ -193,7 +204,7 @@ final class MigrationCacheTest extends TestCase
         // Second call with different files — creates new cache, cleans old
         $file = $this->cacheDir . '/new_migration.php';
         \file_put_contents($file, '<?php');
-        $cache->remember([$file], [], static fn(): array => []);
+        $cache->remember([$file], [], static fn(): SchemaAggregator => new SchemaAggregator());
 
         $secondCacheFiles = \glob($this->cacheDir . '/psalm_laravel_migrations_*.cache');
         $this->assertNotFalse($secondCacheFiles);
@@ -208,33 +219,93 @@ final class MigrationCacheTest extends TestCase
     {
         $cache = new MigrationCache($this->cacheDir);
 
-        $cache->remember([], [], static function (): array {
+        $cache->remember([], [], static function (): SchemaAggregator {
             $table = new SchemaTable();
             $table->setColumn(new SchemaColumn('status', 'enum', false, ['draft', 'published'], default: SchemaColumnDefault::resolved('draft')));
             $table->setColumn(new SchemaColumn('score', 'float', false, default: SchemaColumnDefault::unresolvable()));
             $table->setColumn(new SchemaColumn('name', 'string'));
             $table->setColumn(new SchemaColumn('id', 'int', unsigned: true));
 
-            return ['posts' => $table];
+            return self::schema(['posts' => $table]);
         });
 
         // Read from cache
-        $cached = $cache->remember([], [], fn(): array => $this->fail('Should not compute'));
+        $cached = $cache->remember([], [], fn(): SchemaAggregator => $this->fail('Should not compute'));
         $this->assertTrue($cache->wasCacheHit());
 
-        $status = $cached['posts']->columns['status'];
+        $status = $cached->tables['posts']->columns['status'];
         $this->assertSame(['draft', 'published'], $status->options);
         $this->assertInstanceOf(\Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumnDefault::class, $status->default);
         $this->assertTrue($status->default->resolvable);
         $this->assertSame('draft', $status->default->value);
 
-        $score = $cached['posts']->columns['score'];
+        $score = $cached->tables['posts']->columns['score'];
         $this->assertInstanceOf(\Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumnDefault::class, $score->default);
         $this->assertFalse($score->default->resolvable);
 
-        $name = $cached['posts']->columns['name'];
+        $name = $cached->tables['posts']->columns['name'];
         $this->assertNotInstanceOf(\Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumnDefault::class, $name->default);
-        $this->assertTrue($cached['posts']->columns['id']->unsigned);
+        $this->assertTrue($cached->tables['posts']->columns['id']->unsigned);
+    }
+
+    #[Test]
+    public function round_trips_per_connection_tables(): void
+    {
+        $cache = new MigrationCache($this->cacheDir);
+        $compute = static function (): SchemaAggregator {
+            $schema = new SchemaAggregator();
+            $schema->addStatements(StatementsProvider::parseStatements(<<<'PHP'
+                <?php
+                use Illuminate\Database\Migrations\Migration;
+                use Illuminate\Database\Schema\Blueprint;
+                use Illuminate\Support\Facades\Schema;
+
+                return new class extends Migration {
+                    public function up(): void
+                    {
+                        Schema::create('events', function (Blueprint $table): void {
+                            $table->id();
+                        });
+                        Schema::connection('logs')->create('events', function (Blueprint $table): void {
+                            $table->string('message');
+                        });
+                    }
+                };
+                PHP, \PHP_VERSION_ID));
+
+            return $schema;
+        };
+
+        $fresh = $cache->remember([], [], $compute);
+        $cached = $cache->remember([], [], $compute);
+
+        $this->assertTrue($cache->wasCacheHit());
+        $this->assertEquals($fresh, $cached);
+        $this->assertArrayHasKey('message', $cached->findTable('logs', 'events')->columns ?? []);
+        $this->assertArrayHasKey('id', $cached->findTable(null, 'events')->columns ?? []);
+    }
+
+    #[Test]
+    public function a_table_map_from_an_older_build_is_reparsed(): void
+    {
+        $cache = new MigrationCache($this->cacheDir);
+        $cache->remember([], [], static fn(): SchemaAggregator => new SchemaAggregator());
+
+        $files = \glob($this->cacheDir . '/psalm_laravel_migrations_*.cache');
+        $this->assertNotFalse($files);
+        foreach ($files as $file) {
+            \file_put_contents($file, \serialize(['users' => new SchemaTable()]));
+        }
+
+        $callCount = 0;
+        $cache->remember([], [], static function () use (&$callCount): SchemaAggregator {
+            $callCount++;
+
+            return new SchemaAggregator();
+        });
+
+        $this->assertSame(1, $callCount);
+        $this->assertStringContainsString('incompatible', $cache->getReadFailureReason() ?? '');
     }
 
     #[Test]
@@ -243,16 +314,16 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache('/nonexistent/path/that/cannot/exist');
         $callCount = 0;
 
-        $tables = $cache->remember([], [], static function () use (&$callCount): array {
+        $tables = $cache->remember([], [], static function () use (&$callCount): SchemaAggregator {
             $callCount++;
 
-            return ['users' => new SchemaTable()];
+            return self::schema(['users' => new SchemaTable()]);
         });
 
         $this->assertSame(1, $callCount);
         $this->assertFalse($cache->wasCacheHit());
         $this->assertFalse($cache->wasCacheWritten());
-        $this->assertArrayHasKey('users', $tables);
+        $this->assertArrayHasKey('users', $tables->tables);
     }
 
     #[Test]
@@ -266,10 +337,10 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache($this->cacheDir);
         $callCount = 0;
 
-        $compute = static function () use (&$callCount): array {
+        $compute = static function () use (&$callCount): SchemaAggregator {
             $callCount++;
 
-            return [];
+            return new SchemaAggregator();
         };
 
         // First call with [A, B]
@@ -288,10 +359,10 @@ final class MigrationCacheTest extends TestCase
         $cache = new MigrationCache($this->cacheDir);
         $callCount = 0;
 
-        $compute = static function () use (&$callCount): array {
+        $compute = static function () use (&$callCount): SchemaAggregator {
             $callCount++;
 
-            return [];
+            return new SchemaAggregator();
         };
 
         $sqlDump = $this->cacheDir . '/schema.sql';

@@ -37,7 +37,7 @@ final class MigrationSchemaBuilder
         $sqlDumpFiles = $this->discoverSqlDumpFiles($progress);
         $migrationFiles = $this->discoverMigrationFiles($progress);
 
-        $tables = $this->cache->remember($migrationFiles, $sqlDumpFiles, fn(): array => $this->parse(
+        $aggregator = $this->cache->remember($migrationFiles, $sqlDumpFiles, fn(): SchemaAggregator => $this->parse(
             $sqlDumpFiles,
             $migrationFiles,
             $progress,
@@ -45,17 +45,14 @@ final class MigrationSchemaBuilder
 
         $this->reportCacheStatus($progress);
 
-        $aggregator = new SchemaAggregator();
-        $aggregator->tables = $tables;
         return $aggregator;
     }
 
     /**
      * @param list<string> $sqlDumpFiles
      * @param list<string> $migrationFiles
-     * @return array<string, SchemaTable>
      */
-    private function parse(array $sqlDumpFiles, array $migrationFiles, Progress $progress): array
+    private function parse(array $sqlDumpFiles, array $migrationFiles, Progress $progress): SchemaAggregator
     {
         $aggregator = new SchemaAggregator();
 
@@ -72,7 +69,7 @@ final class MigrationSchemaBuilder
             }
         }
 
-        return $aggregator->tables;
+        return $aggregator;
     }
 
     private function reportCacheStatus(Progress $progress): void

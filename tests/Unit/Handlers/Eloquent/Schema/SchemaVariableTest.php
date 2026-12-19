@@ -73,9 +73,10 @@ final class SchemaVariableTest extends AbstractSchemaAggregatorTestCase
             };
             PHP);
 
-        $this->assertArrayHasKey('posts', $schema->tables);
-        $this->assertSchemaHasTableAndNotNullableColumnOfType('posts.id', 'int', $schema);
-        $this->assertSchemaHasTableAndNotNullableColumnOfType('posts.title', 'string', $schema);
+        $table = $schema->findTable('pgsql', 'posts');
+        $this->assertNotNull($table);
+        $this->assertTableHasNotNullableColumnOfType('id', 'int', $table);
+        $this->assertTableHasNotNullableColumnOfType('title', 'string', $table);
     }
 
     #[Test]
