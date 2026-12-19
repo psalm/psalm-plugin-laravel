@@ -7,8 +7,6 @@ namespace Psalm\LaravelPlugin\Handlers\Validation;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\LaravelPlugin\Internal\Arg;
 use Psalm\LaravelPlugin\Internal\PossibleClosure;
-use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
-use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
@@ -40,26 +38,12 @@ use Psalm\Type\Union;
  *
  * Architecture follows {@see \Psalm\LaravelPlugin\Handlers\Console\CommandArgumentHandler}.
  */
-final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, AfterCodebasePopulatedInterface
+final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
 {
     /**
      * Position of the `$rules` argument of each inline-validate pseudo-method.
      */
     private const INLINE_VALIDATE_RULES_POSITION = ['validate' => 0, 'validatewithbag' => 1];
-
-    /**
-     * Request subclasses carrying the {@see getSubclassInlineValidateReturnType()} closure, so a repeated
-     * population does not stack closures. Psalm builds a fresh return-type provider per Codebase, hence
-     * {@see reset()}.
-     *
-     * @var array<lowercase-string, true>
-     */
-    private static array $registered = [];
-
-    public static function reset(): void
-    {
-        self::$registered = [];
-    }
 
     /**
      * @return list<string>
@@ -406,54 +390,9 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
     }
 
     /**
-     * Psalm asks a pseudo-method's return type only of the provider of the called class, never of the class
-     * declaring the `@method` tag, so the `Request` and `FormRequest` registrations never see
-     * `$custom->validate([...])` or `$this->validate([...])` in a subclass. Register a closure on every Request
-     * subclass instead; {@see runsLaravelInlineValidate()} decides per call whether Laravel's macro runs.
-     *
-     * @todo-by >v7.45.0 https://github.com/vimeo/psalm/pull/17681 remove the per-subclass registration once Psalm asks the declaring class's provider for pseudo-methods
-     */
-    #[\Override]
-    public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
-    {
-        $codebase = $event->getCodebase();
-        $request = \strtolower(\Illuminate\Http\Request::class);
-        $formRequest = \strtolower(\Illuminate\Foundation\Http\FormRequest::class);
-
-        foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
-            if (!isset($storage->parent_classes[$request])) {
-                continue;
-            }
-
-            $key = \strtolower($storage->name);
-
-            if (isset(self::$registered[$key]) || $key === $formRequest) {
-                continue;
-            }
-
-            self::$registered[$key] = true;
-            $codebase->methods->return_type_provider->registerClosure(
-                $storage->name,
-                self::getSubclassInlineValidateReturnType(...),
-            );
-        }
-    }
-
-    /**
-     * The closure {@see afterCodebasePopulated()} registers. It fires for every method call on the subclass,
-     * so it answers only the inline-validate methods and leaves the rest to their own providers.
-     */
-    private static function getSubclassInlineValidateReturnType(MethodReturnTypeProviderEvent $event): ?Union
-    {
-        $method = $event->getMethodNameLowercase();
-
-        return $method === 'validate' || $method === 'validatewithbag'
-            ? self::resolveInlineValidate($event, $method)
-            : null;
-    }
-
-    /**
      * Whether calling `$method` on the called class runs Laravel's macro, so the inline rules describe the result.
+     * A call on a Request subclass reaches the `Request` registration as the class declaring the `@method` tag,
+     * with the subclass as the called class.
      * Not when `validate()` is a real method (own, inherited or from a trait): `validateWithBag()` returns
      * `$this->validate($rules)`, so the override decides both. Not when a class below `Request` re-declares the
      * `@method` tag either: its own docblock type stands.

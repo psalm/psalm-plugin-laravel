@@ -164,7 +164,7 @@ $_float = User::factory($float)->create();
 
 /** @var numeric-string $numeric */
 $numeric = '3';
-/** @psalm-suppress ArgumentTypeCoercion A string may name a callable. */
+/** @psalm-suppress InvalidArgument */
 $_numeric = User::factory($numeric)->create();
 /** @psalm-check-type-exact $_numeric = Collection<int, User> */;
 
