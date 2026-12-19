@@ -64,7 +64,20 @@ function test_some_accepts_generator(Generator $generator): bool
 /** @param array<string, int> $array */
 function test_every_named_arguments_and_bool_result(array $array): void
 {
-    $_result = Arr::every(callback: static fn ($value): bool => $value > 0, array: $array);
+    $_result = Arr::every(callback: static function ($value): bool {
+        $_value = $value;
+        /** @psalm-check-type-exact $_value = int */
+
+        return $value > 0;
+    }, array: $array);
     /** @psalm-check-type-exact $_result = bool */
 }
+
+/** @param array<string, int> $array */
+function test_every_callback_param_mismatch_is_reported(array $array): void
+{
+    Arr::every($array, static fn (string $value): bool => $value !== '');
+}
+
 --EXPECTF--
+InvalidScalarArgument on line %d: Argument 2 of Illuminate\Support\Arr::every expects callable[impure](int, string):bool, but Closure[pure](string):bool provided
