@@ -174,9 +174,10 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * Receiver class => [template carrying the filled model, methods that receiver fills it through,
      * delegated hooks those methods run on the way to the model]. A userland override of a hook can
      * rename keys like an override of a listed method, so hooks join the override scan only.
-     * BelongsToMany declares `create*` and, from Laravel 13.39, `forceCreate*`. `make`, and `forceCreate*`
-     * before 13.39, reach the Builder through `__call` and are declined by the called-method gate.
-     * Its second argument is pivot data and is never inspected.
+     * Laravel 12 declares only `create()`/`createMany()` on BelongsToMany; 13.33 adds the `Quietly` twins and
+     * 13.39 `forceCreate*`. A method it does not declare (`make()` on every release) goes through
+     * `Relation::__call()`, to a relation macro or else the related model's builder, and is declined.
+     * Its pivot argument (`$joining`/`$joinings`) is never inspected.
      * Factory `configure()` and after-callbacks are not hooks: they are routinely overridden. A factory
      * `__construct` that does not forward `$states` drops them, `forEachSequence()` runs through `count()`,
      * and `store()` runs between make and save.
@@ -755,9 +756,9 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
                 continue;
             }
 
-            // A method only the plugin's stub declares (`makeMany()` on Laravel 12) runs through
-            // `Factory::__call()` (macros) at runtime.
-            if ($ancestor === Factory::class && !\method_exists(Factory::class, $lowerMethod)) {
+            // A method only a stub declares (the plugin's `Factory::makeMany()` on Laravel 12, or a user stub
+            // of a `BelongsToMany` macro) runs through `__call()` at runtime.
+            if (!\method_exists($ancestor, $lowerMethod)) {
                 return null;
             }
 
