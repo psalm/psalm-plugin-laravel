@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797720740921,
+  "lastUpdate": 1797723327037,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21520,6 +21520,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 998,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3f60bf8de597725e4fab300f85796205394ecb3e",
+          "message": "Let Blade views opt out of HTML taint checks with `<plainTextView>` (#2511)\n\n* feat(blade): support plain text views\n\nRefs #2427\n\n* fix(blade): reject malformed <plainTextView> selectors\n\nRefs #2427\n\n* test(blade): keep only critical plain text view cases\n\n- One end-to-end run pins exempt in-template and view-data output plus the retained file, secret, declaration and unselected findings.\n- Config tests keep one case per rejection rule.\n\nRefs #2427",
+          "timestamp": "2026-12-20T00:31:55+01:00",
+          "tree_id": "0e71657184d9f3f4f0c3f1e2361e5a43ac3ac589",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/3f60bf8de597725e4fab300f85796205394ecb3e"
+        },
+        "date": 1797723325657,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.16,
+            "range": "± 0.04",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 999,
             "unit": "MB"
           }
         ]
