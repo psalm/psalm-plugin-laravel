@@ -675,6 +675,10 @@ final class SchemaAggregator
                     $table->setColumn(new SchemaColumn($column_name, 'int', $nullable, default: $default, unsigned: $is_unsigned));
                     break;
 
+                case 'year':
+                    $table->setColumn(new SchemaColumn($column_name, SchemaColumn::TYPE_YEAR, $nullable, default: $default));
+                    break;
+
                 case 'foreignidfor':
                     // foreignIdFor() accepts a class-string as first arg (e.g. foreignIdFor('App\Models\User')).
                     // If the string contains a namespace separator, it's a class name, not a column name —
@@ -696,7 +700,9 @@ final class SchemaAggregator
                 case 'uuid':
                 case 'ulid':
                 case 'timestamp':
+                case 'timestamptz':
                 case 'time':
+                case 'timetz':
                 case 'tinytext':
                 case 'text':
                 case 'string':
@@ -885,9 +891,6 @@ final class SchemaAggregator
                     $table->setColumn(new SchemaColumn($column_name, SchemaColumn::TYPE_SET, $nullable, $second_arg_array ?? [], default: $default));
                     break;
 
-                case 'year':
-                case 'timetz':
-                case 'timestamptz':
                 case 'softdeletesdatetime':
                 case 'softdeletestz':
                 case 'softdeletes':

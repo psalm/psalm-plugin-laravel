@@ -22,6 +22,8 @@ final class SchemaColumn
 
     public const TYPE_MIXED = 'mixed';
 
+    public const TYPE_YEAR = 'year';
+
     /**
      * Allowed values for enum/set columns, e.g. ['draft', 'published'] from
      * {@see \Illuminate\Database\Schema\Blueprint::enum()} or

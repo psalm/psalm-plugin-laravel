@@ -100,6 +100,25 @@ final class SqlSchemaParserTest extends TestCase
         $this->assertTrue($table->columns['col_tinyint']->unsigned);
     }
 
+    #[Test]
+    public function it_parses_mysql_year_type(): void
+    {
+        $sql = <<<'SQL'
+            CREATE TABLE `test` (
+              `founded_in` year NOT NULL,
+              `closed_in` year(4) DEFAULT NULL
+            );
+            SQL;
+
+        $table = $this->parse($sql)->tables['test'];
+
+        $this->assertSame(SchemaColumn::TYPE_YEAR, $table->columns['founded_in']->type);
+        $this->assertFalse($table->columns['founded_in']->nullable);
+
+        $this->assertSame(SchemaColumn::TYPE_YEAR, $table->columns['closed_in']->type);
+        $this->assertTrue($table->columns['closed_in']->nullable);
+    }
+
     // ──────────────────────────────────────────────────
     // MySQL: tinyint(1) → boolean
     // ──────────────────────────────────────────────────
