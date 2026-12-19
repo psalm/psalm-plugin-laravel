@@ -3,6 +3,7 @@
 
 use App\Models\Shop;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
@@ -24,13 +25,15 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * cases below pin both, so a later "unify the families" edit cannot silently
  * flip them to Builder and re-break Relation-closure users.
  *
- * Scope: among the aggregate methods, only Model::loadCount was stubbed with a
- * typed callable, so it was the only false positive. The rest use loose types
- * (loadMax/loadMin/... keep Laravel's `array|string`, withCount/withAggregate
- * use `mixed`) and Collection::loadCount is unstubbed (no false positive today)
- * — all out of scope here. Laravel's own Collection docblock mistypes this as
- * callable(Relation<*, *, *>); our stub deliberately diverges to Builder, so do
- * not "sync" it back.
+ * Scope: the stub fallbacks that hold where RelationCallbackParamsHandler does
+ * not type the closure (a computed key, an unresolved relation). Model::loadCount
+ * and the Eloquent Collection aggregates (loadAggregate, loadCount, ...,
+ * loadExists) declare callable(Builder); the other Model aggregates keep
+ * Laravel's `array|string` and the Builder ones `mixed`/`string|array`. Laravel's
+ * own Collection docblock mistypes the closure as callable(Relation<*, *, *>);
+ * our stubs deliberately diverge to Builder, so do not "sync" them back. A
+ * literal relation key gets the related model's builder from the handler, see
+ * tests/Type/tests/Relation/AggregateConstraintParamTest.phpt.
  *
  * Uses the autoloadable Shop archetype so the per-model handler is registered.
  */
@@ -63,6 +66,31 @@ function test_load_family_accepts_relation_closure(Shop $shop): Shop
 }
 
 /**
+ * Eloquent Collection aggregates run the same Builder::withAggregate(): under a
+ * computed key (the stub fallback) a Builder closure is accepted.
+ *
+ * @param Collection<int, Shop> $shops
+ */
+function test_collection_load_count_accepts_builder_closure(Collection $shops, string $relation): void
+{
+    $shops->loadCount([
+        $relation => static fn (Builder $query): Builder => $query->where('status', 'active'),
+    ]);
+}
+
+/**
+ * And a Relation closure is reported: it would receive a Builder at runtime.
+ *
+ * @param Collection<int, Shop> $shops
+ */
+function test_collection_load_count_rejects_relation_closure(Collection $shops, string $relation): void
+{
+    $shops->loadSum([
+        $relation => static fn (Relation $query): Relation => $query,
+    ], 'total');
+}
+
+/**
  * Plain string / variadic form — must stay clean.
  */
 function test_load_count_accepts_string(Shop $shop): Shop
@@ -82,4 +110,6 @@ function test_load_count_wrong_param_type_errors(Shop $shop): Shop
 }
 ?>
 --EXPECTF--
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::loadSum expects array<array-key, array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>):mixed|string>|string, but non-empty-array<string, Closure[pure](Illuminate\Database\Eloquent\Relations\Relation):Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>> provided
 InvalidArgument on line %d: Argument 1 of App\Models\Shop::loadCount expects %s, but %s provided
+  offset 'workOrders' expects %s, %s provided

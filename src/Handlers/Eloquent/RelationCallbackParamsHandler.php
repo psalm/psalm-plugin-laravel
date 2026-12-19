@@ -30,6 +30,7 @@ use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\AggregateCallParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationPath;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
@@ -109,8 +110,17 @@ use Psalm\Type\Union;
  * answer mirrors the literal and Psalm infers the closure params from it (vimeo/psalm#17293); every pass first restores
  * a closure param to its declaration ({@see beforeExpressionAnalysis()}), so a declined pass revokes earlier inference.
  *
+ * Aggregate constraints (#1778): a closure value of a literal `withCount()`/`withSum()`/`withMax()`/`withMin()`/`withAvg()`/
+ * `withExists()`/`withAggregate()` relations array, and of the `load*()` counterparts on a model or an Eloquent Collection,
+ * is typed as the related model's builder, like a plain `whereHas()` slot: `Builder::withAggregate()` runs it through
+ * `callScope()` on `$relation->getRelated()->newQuery()`. The same machinery and receiver gates apply, with the aggregate
+ * path instead of the eager-load one ({@see BUILDER_AGGREGATE_PATH}, plus `loadAggregate()` of the model and its
+ * collection). A ` as alias` key names the relation before it; a dot path or a `:columns` key (runtime errors), a nested
+ * array and a non-top-level closure decline.
+ *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1676
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1945
+ * @see https://github.com/psalm/psalm-plugin-laravel/issues/1778
  */
 final class RelationCallbackParamsHandler implements
     AfterCodebasePopulatedInterface,
@@ -204,17 +214,32 @@ final class RelationCallbackParamsHandler implements
     ];
 
     /**
-     * Eager-load methods whose relations argument may carry constraint closures => the host families that declare
-     * them. `with()` is a real static method on Model (so a static call dispatches on the model class) and an
-     * instance method on Builder.
+     * Eager-load and relation-aggregate methods whose relations argument may carry constraint closures => [the host
+     * families that declare them, the name of the relations param, whether the method is an aggregate]. `with()` is a
+     * real static method on Model (so a static call dispatches on the model class) and an instance method on Builder.
+     * Every aggregate ends in `Builder::withAggregate()`; `withMax()` and its siblings name the param `$relation`.
      *
-     * @var array<lowercase-string, non-empty-list<class-string>>
+     * @var array<lowercase-string, array{non-empty-list<class-string>, string, bool}>
      */
     private const EAGER_LOAD = [
-        'with' => [Builder::class, Model::class],
-        'withonly' => [Builder::class],
-        'load' => [Model::class, EloquentCollection::class],
-        'loadmissing' => [Model::class, EloquentCollection::class],
+        'with' => [[Builder::class, Model::class], 'relations', false],
+        'withonly' => [[Builder::class], 'relations', false],
+        'load' => [[Model::class, EloquentCollection::class], 'relations', false],
+        'loadmissing' => [[Model::class, EloquentCollection::class], 'relations', false],
+        'withaggregate' => [[Builder::class], 'relations', true],
+        'withcount' => [[Builder::class], 'relations', true],
+        'withmax' => [[Builder::class], 'relation', true],
+        'withmin' => [[Builder::class], 'relation', true],
+        'withsum' => [[Builder::class], 'relation', true],
+        'withavg' => [[Builder::class], 'relation', true],
+        'withexists' => [[Builder::class], 'relation', true],
+        'loadaggregate' => [[Model::class, EloquentCollection::class], 'relations', true],
+        'loadcount' => [[Model::class, EloquentCollection::class], 'relations', true],
+        'loadmax' => [[Model::class, EloquentCollection::class], 'relations', true],
+        'loadmin' => [[Model::class, EloquentCollection::class], 'relations', true],
+        'loadsum' => [[Model::class, EloquentCollection::class], 'relations', true],
+        'loadavg' => [[Model::class, EloquentCollection::class], 'relations', true],
+        'loadexists' => [[Model::class, EloquentCollection::class], 'relations', true],
     ];
 
     /**
@@ -238,6 +263,26 @@ final class RelationCallbackParamsHandler implements
         'createselectwithconstraint',
         'combineconstraints',
         'addnestedwiths',
+    ];
+
+    /**
+     * Every Builder method an aggregate constraint passes through before `callScope()` hands it the related model's
+     * builder (Laravel's `Eloquent\Builder` and its `QueriesRelationships` trait, identical v12 to v13), `whereKey()`
+     * included for the query `Collection::loadAggregate()` builds. Each must be Laravel's own: the trait keeps
+     * declaring its methods in Psalm's storage, so they are checked with {@see laravelDeclaring()}.
+     *
+     * @var non-empty-list<lowercase-string>
+     */
+    private const BUILDER_AGGREGATE_PATH = [
+        'withaggregate',
+        'getrelationwithoutconstraints',
+        'parsewithrelations',
+        'preparenestedwithrelationships',
+        'parsenameandattributeselectionconstraint',
+        'createselectwithconstraint',
+        'combineconstraints',
+        'addnestedwiths',
+        'wherekey',
     ];
 
     /**
@@ -542,7 +587,7 @@ final class RelationCallbackParamsHandler implements
      */
     private static function eagerLoadClosures(array $args, string $method): array
     {
-        $relations = ArgUtil::boundTo($args, 'relations', 0)?->value;
+        $relations = ArgUtil::boundTo($args, self::EAGER_LOAD[$method][1] ?? 'relations', 0)?->value;
         $callback = ArgUtil::boundTo($args, 'callback', 1)?->value;
 
         $closures = $relations instanceof Array_ ? self::closureLiterals($relations) : [];
@@ -560,7 +605,7 @@ final class RelationCallbackParamsHandler implements
     private static function eagerLoadParams(MethodParamsProviderEvent $event, array $args, StatementsAnalyzer $source): ?array
     {
         $method = $event->getMethodNameLowercase();
-        $hosts = self::EAGER_LOAD[$method];
+        [$hosts, $param, $aggregate] = self::EAGER_LOAD[$method];
 
         foreach ($args as $arg) {
             if ($arg->unpack) {
@@ -568,7 +613,7 @@ final class RelationCallbackParamsHandler implements
             }
         }
 
-        $relations = ArgUtil::boundTo($args, 'relations', 0)?->value;
+        $relations = ArgUtil::boundTo($args, $param, 0)?->value;
         $callback = $method === 'with' ? ArgUtil::boundTo($args, 'callback', 1)?->value : null;
         $callbackForm = $relations instanceof String_
             && !\str_contains($relations->value, ':')
@@ -594,7 +639,7 @@ final class RelationCallbackParamsHandler implements
         // `Model::with('a', fn)` is `func_get_args()`: the closure sits under a numeric key and is never applied.
         $target = $host === null || ($callbackForm && $host !== Builder::class)
             ? null
-            : self::eagerTarget($source, $call, $dispatched, $method, $host);
+            : self::eagerTarget($source, $call, $dispatched, $method, $host, $aggregate);
         if ($target === null) {
             return null;
         }
@@ -618,26 +663,27 @@ final class RelationCallbackParamsHandler implements
 
         $counts = [];
         $plain = self::countPaths($relations, '', $counts);
-        $properties = self::walkEagerLoad($source, $model, $relations, '', $method !== 'loadmissing', $counts);
+        $properties = self::walkEagerLoad($source, $model, $relations, '', $method !== 'loadmissing' && !$aggregate, $counts, $aggregate);
         // A spread or computed key at any depth may hide a repeated path: no shape, so no closure of the call is typed.
         // `loadMissing()` does not walk nested arrays, so only `countPaths()` sees a computed key there.
         if ($properties === null || !$plain) {
             return null;
         }
 
-        $shape = self::eagerShape($properties, self::declaredElement($codebase, $declaring));
+        $shape = self::eagerShape($properties, self::declaredElement($codebase, $declaring, $param));
 
-        return $shape instanceof Union ? self::withParamType($codebase, $declaring, 'relations', $shape) : null;
+        return $shape instanceof Union ? self::withParamType($codebase, $declaring, $param, $shape) : null;
     }
 
     /**
      * The model the eager-load call runs on and Laravel's own declaration of the method (a userland override keeps
-     * its own contract and declines).
+     * its own contract and declines). An aggregate on a model or a collection also runs through `loadAggregate()` of
+     * the model and of its collection (`newCollection([$this])->loadAggregate()`), which must be Laravel's too.
      *
      * @param class-string $host the family that declares the method: Builder, Model or Eloquent Collection
      * @return array{class-string<Model>, MethodIdentifier}|null
      */
-    private static function eagerTarget(StatementsAnalyzer $source, MethodCall|NullsafeMethodCall|StaticCall $call, string $dispatched, string $method, string $host): ?array
+    private static function eagerTarget(StatementsAnalyzer $source, MethodCall|NullsafeMethodCall|StaticCall $call, string $dispatched, string $method, string $host, bool $aggregate): ?array
     {
         $codebase = $source->getCodebase();
 
@@ -654,8 +700,8 @@ final class RelationCallbackParamsHandler implements
             // The receiver runs on its own class; a static or Relation-forwarded call runs on the model's builder.
             if (self::hasUnknownBuilder($codebase, $model)
                 || ($forwards && $atomic instanceof TNamedObject && !self::isLaravelRelation($atomic->value))
-                || !self::builderIsLaravels($codebase, $dispatched)
-                || ($forwards && !self::modelRunsLaravelsEagerLoad($codebase, $model))
+                || !self::builderIsLaravels($codebase, $dispatched, $aggregate)
+                || ($forwards && !self::modelRunsLaravelsEagerLoad($codebase, $model, $aggregate))
             ) {
                 return null;
             }
@@ -672,8 +718,13 @@ final class RelationCallbackParamsHandler implements
 
         return $model !== null
             && $declaring instanceof MethodIdentifier
-            && self::modelRunsLaravelsEagerLoad($codebase, $model)
+            && self::modelRunsLaravelsEagerLoad($codebase, $model, $aggregate)
             && ($method !== 'loadmissing' || (self::collectionIsLaravels($codebase, $collection) && ($host !== Model::class || !self::hasUnknownCollection($codebase, $model))))
+            && (!$aggregate || (
+                self::declaredBy($codebase, $dispatched, 'loadaggregate', $host) instanceof MethodIdentifier
+                && self::declaredBy($codebase, $collection, 'loadaggregate', EloquentCollection::class) instanceof MethodIdentifier
+                && ($host !== Model::class || !self::hasUnknownCollection($codebase, $model))
+            ))
             ? [$model, $declaring]
             : null;
     }
@@ -731,14 +782,19 @@ final class RelationCallbackParamsHandler implements
     }
 
     /**
-     * Whether every Builder method of the eager-load path is Laravel's own on `$builder`. An unknown class declines.
+     * Whether every Builder method of the eager-load path (with `$aggregate`, of the aggregate path) is Laravel's own on
+     * `$builder`. An unknown class declines.
      *
      * @psalm-pure
      */
-    private static function builderIsLaravels(Codebase $codebase, string $builder): bool
+    private static function builderIsLaravels(Codebase $codebase, string $builder, bool $aggregate = false): bool
     {
-        foreach (self::BUILDER_EAGER_PATH as $method) {
-            if (!self::declaredBy($codebase, $builder, $method, Builder::class) instanceof MethodIdentifier) {
+        foreach ($aggregate ? self::BUILDER_AGGREGATE_PATH : self::BUILDER_EAGER_PATH as $method) {
+            $declaring = $aggregate
+                ? self::laravelDeclaring($codebase, $builder, $method)
+                : self::declaredBy($codebase, $builder, $method, Builder::class);
+
+            if (!$declaring instanceof MethodIdentifier) {
                 return false;
             }
         }
@@ -749,13 +805,14 @@ final class RelationCallbackParamsHandler implements
     /**
      * Whether eager loading on `$model` runs through Laravel's own code: the model builds its query with Model's
      * methods, and runs it on a known builder whose eager-load path is Builder's own. The one guard shared by the
-     * receiver, a forwarded receiver and every intermediate model of a dot path.
+     * receiver, a forwarded receiver and every intermediate model of a dot path. `$aggregate` checks the builder's
+     * aggregate path instead of its eager-load path.
      *
      * @param class-string<Model> $model
      */
-    private static function modelRunsLaravelsEagerLoad(Codebase $codebase, string $model): bool
+    private static function modelRunsLaravelsEagerLoad(Codebase $codebase, string $model, bool $aggregate = false): bool
     {
-        if (self::hasUnknownBuilder($codebase, $model) || !self::builderIsLaravels($codebase, ModelMethodHandler::getBuilderClassForModel($model))) {
+        if (self::hasUnknownBuilder($codebase, $model) || !self::builderIsLaravels($codebase, ModelMethodHandler::getBuilderClassForModel($model), $aggregate)) {
             return false;
         }
 
@@ -913,13 +970,14 @@ final class RelationCallbackParamsHandler implements
      *
      * Declines a closure (it stays out of the shape) on a `:columns` key, a repeated path, a nested array where
      * `$allowNested` is false, a path through an overriding builder, or a path that does not resolve to a Relation.
+     * An `$aggregate` closure gets the related builder instead ({@see aggregateSlot()}), only at the top level.
      *
      * @param class-string<Model> $model
      * @param array<string, int> $counts
      * @return array<string, Union>|null null when an entry is not a plain literal (a spread, a computed key): the
      *         shape would reject what the literal really holds, or hide a repeated path: the call types no closure.
      */
-    private static function walkEagerLoad(StatementsAnalyzer $source, string $model, Array_ $array, string $prefix, bool $allowNested, array $counts): ?array
+    private static function walkEagerLoad(StatementsAnalyzer $source, string $model, Array_ $array, string $prefix, bool $allowNested, array $counts, bool $aggregate): ?array
     {
         $properties = [];
         $clean = true;
@@ -933,11 +991,17 @@ final class RelationCallbackParamsHandler implements
                 $value = $item->value;
 
                 if ($value instanceof Array_) {
-                    $nested = $allowNested || $prefix === '' ? self::walkEagerLoad($source, $model, $value, $path . '.', $allowNested, $counts) : [];
+                    $nested = $allowNested || $prefix === '' ? self::walkEagerLoad($source, $model, $value, $path . '.', $allowNested, $counts, $aggregate) : [];
                     $shape = $nested === null ? null : self::eagerShape($nested, Type::getMixed());
                     $clean = $clean && $nested !== null;
                     if ($shape instanceof Union) {
                         $properties[$key] = $shape;
+                    }
+                } elseif ($aggregate && ($value instanceof Closure || $value instanceof ArrowFunction)) {
+                    $slot = !($value->params[0]->byRef ?? false) && $prefix === '' ? self::aggregateSlot($source->getCodebase(), $model, $key) : null;
+
+                    if ($slot instanceof Union) {
+                        $properties[$key] = new Union([new TClosure(self::queryParams([$slot]), Type::getMixed())]);
                     }
                 } elseif ($value instanceof Closure || $value instanceof ArrowFunction) {
                     $relation = !($value->params[0]->byRef ?? false) && !\str_contains($key, ':') && ($counts[$path] ?? 0) === 1 && ($allowNested || $prefix === '') && self::pathBuildersAreLaravels($source->getCodebase(), $model, $path)
@@ -957,12 +1021,28 @@ final class RelationCallbackParamsHandler implements
     }
 
     /**
-     * The element type the declared `$relations` param gives an array entry (mixed when it is not an array type):
-     * entries the literal does not mirror keep exactly that.
+     * The related builder an aggregate constraint under `$key` receives (Laravel's `withAggregate()` runs it through
+     * `callScope()` on `$relation->getRelated()->newQuery()`, like `has()` runs a `whereHas()` callback). A
+     * `relation as alias` key names the relation before ` as ` ({@see AggregateCallParser::splitAlias()}). The relation
+     * is called by its name, so a dot path or a `:columns` suffix (kept on a closure-valued key) is a runtime error.
+     *
+     * @param class-string<Model> $model
+     */
+    private static function aggregateSlot(Codebase $codebase, string $model, string $key): ?Union
+    {
+        [$name] = AggregateCallParser::splitAlias($key);
+        $related = $name === '' || \strpbrk($name, '.:') !== false ? null : self::resolveRelation($codebase, $model, $name, false)[0] ?? null;
+
+        return ($related === null ? null : self::relationSlots($codebase, $related, null))[0] ?? null;
+    }
+
+    /**
+     * The element type the declared relations param (`$paramName`) gives an array entry (mixed when it is not an array
+     * type): entries the literal does not mirror keep exactly that.
      *
      * @psalm-capabilities read-props
      */
-    private static function declaredElement(Codebase $codebase, MethodIdentifier $declaring): Union
+    private static function declaredElement(Codebase $codebase, MethodIdentifier $declaring, string $paramName): Union
     {
         try {
             $params = $codebase->methods->getStorage($declaring)->params;
@@ -971,7 +1051,7 @@ final class RelationCallbackParamsHandler implements
         }
 
         foreach ($params as $param) {
-            foreach ($param->name === 'relations' && $param->type instanceof Union ? $param->type->getAtomicTypes() : [] as $atomic) {
+            foreach ($param->name === $paramName && $param->type instanceof Union ? $param->type->getAtomicTypes() : [] as $atomic) {
                 if ($atomic instanceof TArray) {
                     return $atomic->type_params[1];
                 }
