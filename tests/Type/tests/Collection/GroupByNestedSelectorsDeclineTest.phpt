@@ -3,7 +3,10 @@
 
 namespace App\Sandbox\GroupByNestedSelectorsDecline;
 
+use App\Models\CollectionGroupingModel;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Traits\EnumeratesValues;
 
 final class Rule
 {
@@ -55,7 +58,12 @@ final class TraitGroupBy extends Collection
 /** @extends Collection<int, Rule> */
 final class OwnNewInstance extends Collection
 {
-    #[\Override]
+    /**
+     * Not `#[\Override]`: Laravel 12.x has no newInstance().
+     *
+     * @param \Illuminate\Contracts\Support\Arrayable<int, Rule>|iterable<int, Rule>|null $items
+     * @return static
+     */
     protected function newInstance($items = [])
     {
         return new static($items);
@@ -72,13 +80,48 @@ final class OwnMap extends Collection
     }
 }
 
-/** @extends Collection<int, Rule> */
-final class OwnToBase extends Collection
+/** @extends EloquentCollection<int, CollectionGroupingModel> */
+final class OwnToBase extends EloquentCollection
 {
     #[\Override]
     public function toBase()
     {
         return parent::toBase();
+    }
+}
+
+/** @extends EloquentCollection<int, CollectionGroupingModel> */
+final class OwnContains extends EloquentCollection
+{
+    #[\Override]
+    public function contains($key, $operator = null, $value = null)
+    {
+        return parent::contains($key, $operator, $value);
+    }
+}
+
+/** @extends Collection<int, Rule> */
+final class AliasedMap extends Collection
+{
+    /** @use EnumeratesValues<int, Rule> */
+    use EnumeratesValues {
+        each as map;
+    }
+}
+
+/** @extends Collection<int, Rule> */
+final class MapProperty extends Collection
+{
+    public mixed $map = null;
+}
+
+/** @extends Collection<int, Rule> */
+final class OwnUseAsCallable extends Collection
+{
+    #[\Override]
+    protected function useAsCallable($value)
+    {
+        return parent::useAsCallable($value);
     }
 }
 
@@ -134,8 +177,9 @@ final class Reversed extends Collection
  * selectors of a longer list: the stub's Support fallback answers.
  *
  * @param Collection<int, Rule> $rules
+ * @param callable(Rule, int): int $callable
  */
-function callable_lists(Collection $rules, RuleCollection $custom, Selector $selector): void
+function callable_lists(Collection $rules, RuleCollection $custom, Selector $selector, callable $callable): void
 {
     $_static = $rules->groupBy([Selector::class, 'key']);
     /** @psalm-check-type-exact $_static = Collection<array-key, Collection<array-key, mixed>> */
@@ -151,6 +195,14 @@ function callable_lists(Collection $rules, RuleCollection $custom, Selector $sel
 
     $_lateStatic = $rules->groupBy(['n', 'static', 'map']);
     /** @psalm-check-type-exact $_lateStatic = Collection<array-key, Collection<array-key, mixed>> */
+
+    // `str` is the `Str` facade alias, so `['str', 'lower']` is a callable.
+    $_alias = $rules->groupBy(['type', 'str', 'lower']);
+    /** @psalm-check-type-exact $_alias = Collection<array-key, Collection<array-key, mixed>> */
+
+    // A `callable` value may be a string naming a method of `Closure`.
+    $_closureCallable = $rules->groupBy([static fn (Rule $rule): int => $rule->n, $callable]);
+    /** @psalm-check-type-exact $_closureCallable = Collection<array-key, Collection<array-key, mixed>> */
 
     $_customSuffix = $custom->groupBy(['n', Selector::class, 'key']);
     /** @psalm-check-type-exact $_customSuffix = Collection<array-key, Collection<array-key, mixed>> */
@@ -199,7 +251,11 @@ function overrides(
     OwnNewInstance $newInstance,
     OwnMap $map,
     OwnToBase $toBase,
+    OwnContains $contains,
     OwnMagicGet $magicGet,
+    AliasedMap $aliasedMap,
+    MapProperty $mapProperty,
+    OwnUseAsCallable $useAsCallable,
     OwnValueRetriever $retriever,
 ): void {
     $_own = $own->groupBy('type');
@@ -218,12 +274,31 @@ function overrides(
     $_mapNested = $map->groupBy(['type', 'n']);
     /** @psalm-check-type-exact $_mapNested = Collection<array-key, Collection<array-key, mixed>> */
 
-    $_toBaseNested = $toBase->groupBy(['type', 'n']);
+    // Eloquent's nested map() decides `toBase()` through contains().
+    $_toBaseSingle = $toBase->groupBy('foreign_id');
+    /** @psalm-check-type-exact $_toBaseSingle = EloquentCollection<int, OwnToBase> */
+
+    $_toBaseNested = $toBase->groupBy(['foreign_id', 'active']);
     /** @psalm-check-type-exact $_toBaseNested = Collection<array-key, Collection<array-key, mixed>> */
 
-    // `$result->map` reads the higher-order proxy through `__get()`.
+    $_containsNested = $contains->groupBy(['foreign_id', 'active']);
+    /** @psalm-check-type-exact $_containsNested = Collection<array-key, Collection<array-key, mixed>> */
+
+    // `$result->map->groupBy()` runs `__get()` and `map()`: an override, a `map` property or an alias of `map` changes it.
     $_magicGetNested = $magicGet->groupBy(['type', 'n']);
     /** @psalm-check-type-exact $_magicGetNested = Collection<array-key, Collection<array-key, mixed>> */
+
+    $_aliasedMap = $aliasedMap->groupBy(['type', 'n']);
+    /** @psalm-check-type-exact $_aliasedMap = Collection<array-key, Collection<array-key, mixed>> */
+
+    $_mapProperty = $mapProperty->groupBy(['type', 'n']);
+    /** @psalm-check-type-exact $_mapProperty = Collection<array-key, Collection<array-key, mixed>> */
+
+    $_mapPropertySingle = $mapProperty->groupBy('type');
+    /** @psalm-check-type-exact $_mapPropertySingle = Collection<array-key, MapProperty> */
+
+    $_useAsCallable = $useAsCallable->groupBy('type');
+    /** @psalm-check-type-exact $_useAsCallable = OwnUseAsCallable */
 
     $_retriever = $retriever->groupBy('type');
     /** @psalm-check-type-exact $_retriever = OwnValueRetriever */

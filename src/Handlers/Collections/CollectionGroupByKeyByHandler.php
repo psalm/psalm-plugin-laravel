@@ -75,7 +75,8 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
             // to itself, so its groups would read as items.
             // @todo-by https://github.com/vimeo/psalm/issues/13988 once `static<...>` is projected through `@extends`, the
             // stub types a single-level groupBy() on a subclass without templates: drop `$templateLess` for that shape
-            $templateLess = $templates === null && (ClassLineage::storage($codebase, $class)->template_types ?? []) === [];
+            $storage = ClassLineage::storage($codebase, $class);
+            $templateLess = $storage instanceof ClassLikeStorage && ($storage->template_types ?? []) === [];
             if ($selectors !== null || $templateLess) {
                 return self::nestedGroups($event, $selectors ?? [$arg], $class, $templateLess, $lhs, $args);
             }
@@ -255,15 +256,18 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
     }
 
     /**
-     * Whether `[$target, $method]` may pass `is_callable()`: the method must be a string, and the target an object or a
-     * class name. A literal is a column unless it names a known class, a namespaced one Psalm did not scan, or a
-     * late-static keyword; a closure is callable only with a method of `Closure`.
+     * Whether `[$target, $method]` may pass `is_callable()`: the method must be a string (a `callable` value may be
+     * one), and the target an object or a class name. A literal is a column unless it names a known class, a
+     * namespaced one Psalm did not scan, or a late-static keyword; a closure is callable only with a method of `Closure`.
      *
      * @psalm-mutation-free
      */
     private static function mayBeCallable(Union $target, Union $method, Codebase $codebase): bool
     {
-        $names = \array_filter($method->getAtomicTypes(), static fn(Type\Atomic $atomic): bool => $atomic instanceof TString);
+        $names = \array_filter(
+            $method->getAtomicTypes(),
+            static fn(Type\Atomic $atomic): bool => $atomic instanceof TString || $atomic instanceof TCallable,
+        );
         if ($names === []) {
             return false;
         }
@@ -293,7 +297,8 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
     /**
      * The key of one selector's level, by the rule `groupBy('column')` uses: `int` when GroupKeyTypeResolver proves
      * the grouped value (a model column, a callback's return) is one, else `array-key`. A string is never a string
-     * key, since PHP casts a numeric one to int. Null for a selector that is neither a path nor a callback.
+     * key, since PHP casts a numeric one to int. Only a `Closure` proves a callback: `useAsCallable()` reads a callable
+     * string as a path. Null for a selector that is neither a path nor a callback.
      *
      * @param class-string<\Illuminate\Database\Eloquent\Model>|null $model
      */
@@ -305,9 +310,9 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
         } else {
             $returns = [];
             foreach ($selector->getAtomicTypes() as $atomic) {
-                if ($atomic instanceof TClosure || $atomic instanceof TCallable) {
+                if ($atomic instanceof TClosure) {
                     $returns[] = $atomic->return_type ?? Type::getMixed();
-                } elseif (!$atomic instanceof TString) {
+                } elseif (!$atomic instanceof TString && !$atomic instanceof TCallable) {
                     return null;
                 }
             }
@@ -396,11 +401,25 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
                 return false;
             }
 
-            foreach ($dispatched as $name) {
+            $names = $dispatched;
+            if (\in_array('map', $dispatched, true)) {
+                // `$result->map` reads a declared `map` property instead of the `__get()` proxy.
+                if (isset($storage->declaring_property_ids['map'])) {
+                    return false;
+                }
+
+                // Eloquent's `map()` picks `toBase()` through `contains()`.
+                if (ClassLineage::isA($codebase, $atomic->value, EloquentCollection::class)) {
+                    $names[] = 'contains';
+                }
+            }
+
+            foreach ($names as $name) {
                 $declaring = $storage->declaring_method_ids[$name] ?? null;
+                // A trait alias (`use EnumeratesValues { each as map; }`) runs another Laravel method under this name.
                 if ($declaring === null ? $name !== 'newinstance'
-                    : !self::isBaseCollection($declaring->fq_class_name)
-                        && \strcasecmp($declaring->fq_class_name, \Illuminate\Support\Traits\EnumeratesValues::class) !== 0) {
+                    : $declaring->method_name !== $name || (!self::isBaseCollection($declaring->fq_class_name)
+                        && \strcasecmp($declaring->fq_class_name, \Illuminate\Support\Traits\EnumeratesValues::class) !== 0)) {
                     return false;
                 }
             }

@@ -40,8 +40,9 @@ class ModelRows extends EloquentCollection {}
  * `groupBy([$a, $b, ...])` nests one level per selector (`$result->map->groupBy($rest)`).
  *
  * @param Collection<string, Rule> $rules
+ * @param callable(Rule, int): int $callable
  */
-function support_receiver(Collection $rules, bool $flag): void
+function support_receiver(Collection $rules, bool $flag, callable $callable): void
 {
     $_two = $rules->groupBy(['type', 'n']);
     /** @psalm-check-type-exact $_two = Collection<array-key, Collection<array-key, Collection<int, Rule>>> */
@@ -63,6 +64,14 @@ function support_receiver(Collection $rules, bool $flag): void
 
     $_closures = $rules->groupBy([static fn (Rule $rule): int => $rule->n, 'type', static fn (Rule $rule): string => $rule->type]);
     /** @psalm-check-type-exact $_closures = Collection<int, Collection<array-key, Collection<array-key, Collection<int, Rule>>>> */
+
+    // `Closure` has no method `type`, so the pair is two selectors.
+    $_closurePair = $rules->groupBy([static fn (Rule $rule): int => $rule->n, 'type']);
+    /** @psalm-check-type-exact $_closurePair = Collection<int, Collection<array-key, Collection<int, Rule>>> */
+
+    // A `callable` may be a string, which useAsCallable() reads as a path: its return type proves no key.
+    $_callable = $rules->groupBy(['type', $callable]);
+    /** @psalm-check-type-exact $_callable = Collection<array-key, Collection<array-key, Collection<int, Rule>>> */
 }
 
 /** @param EloquentCollection<int, CollectionGroupingModel> $models */

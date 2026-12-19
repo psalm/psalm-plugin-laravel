@@ -39,6 +39,9 @@ final class RuleCollection extends Collection
 /** @extends Collection<string, Rule> */
 final class StringKeyedRules extends Collection {}
 
+/** @extends EloquentCollection<string, CollectionGroupingModel> */
+final class StringKeyedModels extends EloquentCollection {}
+
 /** @extends Collection<int, Rule> */
 class OpenRules extends Collection
 {
@@ -90,7 +93,8 @@ function string_selector(RuleCollection $rules): void
     /** @psalm-check-type-exact $_generic = Collection<array-key, FixedGenericRules> */
 }
 
-function callback_selector_keys(RuleCollection $rules, string $field): void
+/** @param callable(Rule, int): int $callable */
+function callback_selector_keys(RuleCollection $rules, string $field, callable $callable): void
 {
     // Keys follow groupBy('column'): an int, a bool or an int-backed enum is an int key; PHP casts a numeric
     // string key to int, so any string (and a Stringable or string-backed enum) is an array key.
@@ -114,6 +118,10 @@ function callback_selector_keys(RuleCollection $rules, string $field): void
 
     $_field = $rules->groupBy($field);
     /** @psalm-check-type-exact $_field = Collection<array-key, RuleCollection> */
+
+    // Only a Closure proves a callback: a `callable` may be a string, which useAsCallable() reads as a path.
+    $_callable = $rules->groupBy($callable);
+    /** @psalm-check-type-exact $_callable = Collection<array-key, RuleCollection> */
 }
 
 function preserve_keys(RuleCollection $rules, StringKeyedRules $keyed, bool $flag): void
@@ -141,8 +149,14 @@ function preserve_keys(RuleCollection $rules, StringKeyedRules $keyed, bool $fla
     /** @psalm-check-type-exact $_maybe = Collection<array-key, Collection<int|string, Rule>> */
 }
 
-function eloquent_subclass(CollectionGroupingCollection $items): void
+function eloquent_subclass(CollectionGroupingCollection $items, StringKeyedModels $keyed): void
 {
+    $_renumbered = $keyed->groupBy('foreign_id');
+    /** @psalm-check-type-exact $_renumbered = EloquentCollection<int, EloquentCollection<int, CollectionGroupingModel>> */
+
+    $_kept = $keyed->groupBy('foreign_id', true);
+    /** @psalm-check-type-exact $_kept = EloquentCollection<int, StringKeyedModels> */
+
     $_column = $items->groupBy('foreign_id');
     /** @psalm-check-type-exact $_column = EloquentCollection<int, CollectionGroupingCollection> */
 
