@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Blade;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Config\PluginConfig;
+use Psalm\LaravelPlugin\Config\PluginOverrides;
 
 #[CoversClass(PluginConfig::class)]
 final class BladeConfigTest extends TestCase
@@ -85,5 +87,67 @@ final class BladeConfigTest extends TestCase
         );
 
         $this->assertSame('build/blade-shadows', $config->bladeCacheDir);
+    }
+
+    #[Test]
+    public function blade_reads_plain_text_view_selectors_from_xml(): void
+    {
+        $config = PluginConfig::fromXml(new \SimpleXMLElement(
+            '<pluginClass><blade><plainTextView name="emails.welcome-text" />'
+            . '<plainTextView name="prompts/*" /><plainTextView name="emails.*-text" /></blade></pluginClass>',
+        ));
+
+        $this->assertSame(['emails.welcome-text', 'prompts/*', 'emails.*-text'], $config->bladePlainTextViews);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function invalidPlainTextViews(): iterable
+    {
+        yield 'unknown child while disabled' => [
+            '<blade value="false"><plainTextViews /></blade>',
+            "<blade>: unknown element 'plainTextViews'. Supported elements: plainTextView.",
+        ];
+
+        yield 'unknown attribute' => [
+            '<blade><plainTextView name="prompts.*" view="prompts.*" /></blade>',
+            "<plainTextView>: unknown attribute 'view'. Supported attributes: name.",
+        ];
+
+        yield 'unknown namespaced element' => [
+            '<blade xmlns:other="urn:other"><other:textView name="prompts.*" /></blade>',
+            "<blade>: unknown element 'textView'. Supported elements: plainTextView.",
+        ];
+
+        yield 'unknown namespaced attribute' => [
+            '<blade xmlns:other="urn:other"><plainTextView other:view="prompts.*" /></blade>',
+            "<plainTextView>: unknown attribute 'view'. Supported attributes: name.",
+        ];
+
+        foreach (['missing' => '', 'empty' => ' name=""', 'blank' => ' name=" "', 'padded' => ' name=" prompts.* "'] as $label => $attribute) {
+            yield $label => [
+                "<blade><plainTextView{$attribute} /></blade>",
+                "<plainTextView> requires a non-empty 'name' attribute, e.g. <plainTextView name=\"prompts.*\" />.",
+            ];
+        }
+
+        yield 'selector in a later blade element' => [
+            '<blade /><blade><plainTextView name="prompts.*" /></blade>',
+            '<plainTextView> must be declared in the first <blade> element.',
+        ];
+
+        yield 'unknown child in a later blade element' => [
+            '<blade /><blade><typo /></blade>',
+            "<blade>: unknown element 'typo'. Supported elements: plainTextView.",
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('invalidPlainTextViews')]
+    public function invalid_plain_text_views_fail_even_with_blade_forced_off(string $blade, string $message): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/^' . \preg_quote($message, '/') . '$/D');
+
+        PluginConfig::fromXml(new \SimpleXMLElement("<pluginClass>{$blade}</pluginClass>"), PluginOverrides::parse('blade=false'));
     }
 }
