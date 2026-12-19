@@ -151,6 +151,59 @@ the same template. Making that inference safe would mean duplicating Psalm's own
 analysis inside a relation-specific handler, which is disproportionate for the rarest case and has
 previously caused catastrophic memory use.
 
+**Macros called through a relation.** Psalm asks the relation's return type provider before it types a macro's
+pseudo-method, so `MethodForwardingHandler` (Path 2) reads the macro from `MacroRegistry`. A macro a step applies to
+ends the lookup, answered or declined (`null`: Psalm types the pseudo-method). The rule:
+
+> A bound macro that declares to return just the object it runs on returns the relation it is called through;
+> a `Query\Builder` macro always does.
+
+| Macro host | Declared return | Through a relation | Why |
+|---|---|---|---|
+| `Eloquent\Builder` | `static`, `Builder` or a subclass | the receiver relation | `forwardDecoratedCallTo()` swaps the builder for the relation |
+| `Relation` | `static`, a relation class the receiver is an instance of | the receiver relation | the macro runs on the relation |
+| `Relation` | `Builder`, anything else | the declared type | `macroCall()` returns the result as is |
+| `Query\Builder` | anything | the receiver relation | `Eloquent\Builder::__call()` discards the result and returns itself |
+| `Query\Builder` | `never` | the declared type | the exception propagates; `forwardCallTo()` rewrites only undefined-method errors |
+| `Eloquent\Builder`, `Relation` | an unbound callable (static closure, array or invokable callable, a closure from `$obj->m(...)`) | the declared type | Laravel binds `$this` only to a Closure; the plugin counts only a non-static anonymous closure as bound |
+| `Eloquent\Builder`, `Relation` | a union, a scalar, no type | the declared type | not answered: a provider answer skips Psalm's type expansion |
+
+The answer is the receiver atomic itself: intersections (`HasMany<A, B>&Marker`), `*` markers and pivot shapes
+are kept. A template receiver declines.
+
+Lookup order in Path 2, against Laravel's:
+
+- A macro step applies only to the exact registered name: Laravel's lookup (`isset(static::$macros[$name])`) is
+  case-sensitive, PHP's method and scope lookup is not (`->BYSTATUS()` runs the scope, not the `byStatus` macro).
+- Relation macro: first, as in `Relation::__call()`.
+- Eloquent Builder macro: after a real custom-builder method, the real Builder and Query\Builder methods
+  (`ReturnTypeResolver`) and the model-trait builder methods (local macros at runtime), before scopes.
+- `Query\Builder` macro: after scopes and after every real Eloquent\Builder method, fluent or not (PHP calls
+  `Eloquent\Builder::getModel()` without reaching `__call()`), before dynamic `where{Column}`.
+- The Builder and `Query\Builder` macro steps need exactly one known related model. Through `HasMany<*, X>`, a
+  relation without type arguments or typed `Model` (the `Model` bound), or a union of models
+  (`HasMany<A|B, X>`, a `MorphTo` over several models) a model's custom builder or scopes may hold the name, so
+  the steps are skipped and Psalm types the pseudo-method.
+
+Accepted approximations:
+
+- A macro declared `Builder` that returns ANOTHER builder (`$this->getModel()->newQuery()`) is typed as the
+  relation too: a declared type cannot express object identity (`RelationMacroNewBuilderKnownLimitation.phpt`),
+  the same approximation as for custom builder methods above.
+- A Builder macro named like a fluent Builder or Query\Builder method keeps that method's answer (the relation),
+  whatever the macro declares. At runtime `Eloquent\Builder::__call()` runs the global macro first.
+- A Builder macro named like a stub-declared passthru method (`count`, `exists`) is argument-checked against the
+  stub's signature: Psalm checks a real mixin method's arguments before it asks the provider.
+- An untyped Relation macro named like a fluent Builder method is `mixed`: `Relation::__call()` runs the macro
+  first, and Psalm's view of an untyped macro is `mixed`, where the real method alone gave the relation.
+- A macro made from a method closure (`$builder->m(...)`) keeps its declared type, even where Laravel can rebind it:
+  a closure from a method rebinds only within its own class, which the registry does not prove, so the plugin
+  treats every first-class callable as unbound.
+- Two macros whose names differ only in case: `MacroRegistry` keeps one definition per case-insensitive name, so
+  a call spelled like the other one falls through to normal resolution (it can reach a scope of that name).
+- A `Query\Builder` macro declared `never` keeps `never`, also through `MorphTo`, which returns itself when the
+  macro throws a `BadMethodCallException`.
+
 
 ### 2. Eloquent Builder → Query Builder
 
@@ -464,6 +517,9 @@ time are visible (conditional macros and unbooted providers are not); Eloquent B
 the Testbench fallback (no `bootstrap/app.php`); vendor closures outside `<projectFiles>` fall back
 to `mixed` signatures.
 
+Through a relation, a Relation, Eloquent Builder or `Query\Builder` macro is typed by
+`MethodForwardingHandler` first (section 1, "Macros called through a relation").
+
 
 ### 7. Container `make()` / `app()` resolution
 
@@ -577,7 +633,8 @@ When Psalm encounters `$obj->method()` during analysis, it follows PHP's own met
 3. @mixin classes
    - If method not found in steps 1-2, Psalm checks @mixin targets
    - The method is resolved AS IF it were on the mixin class
-   - MethodReturnTypeProvider fires for the MIXIN class, not the original
+   - MethodReturnTypeProvider fires for the RECEIVER class first (the pre-mixin class),
+     then for the mixin or declaring class (see Return Type Resolution below)
    - Psalm has two mutually exclusive mixin paths (connected by elseif):
      a. Templated mixins (@mixin T), checked first. Has two inner guards:
         - isSingle(): rejects union types (e.g., A|B)
@@ -591,19 +648,24 @@ When Psalm encounters `$obj->method()` during analysis, it follows PHP's own met
      (ignoring templatedMixins for triggering), but once inside, build a union from
      both templatedMixins and namedMixins. Instance calls use the mutually exclusive
      if/elseif structure described above, only one path executes per call.
-   - Mixin resolution is NOT transitive: Psalm calls handleRegularMixins/
-     handleTemplatedMixins once with no loop or recursion. Relation → @mixin Builder
-     → @mixin Query\Builder appears to chain only because Query\Builder's methods
-     are already in Builder's declaring_method_ids (declared explicitly in the
-     plugin's stubs, @mixin never populates declaring_method_ids).
-     The mixin resolves one hop, finding the method on Builder.
-     Consequence: Query\Builder methods NOT re-declared on the Eloquent\Builder stub
-     are invisible to relations and fall to Relation::__call. MethodForwardingHandler
-     still resolves the fluent ones (returning the relation), but non-fluent results
-     (bool, string, int, ...) stay `mixed`. The Eloquent\Builder::$passthru methods
-     (exists, toSql, insert, raw, ...) are all non-fluent, so they are re-declared on
+   - Mixin resolution is transitive in Psalm 7 (MixinLookup): the mixins of a
+     mixin are looked up right after it, first match wins. Relation → @mixin Builder
+     → @mixin Query\Builder reaches a Query\Builder method that the Eloquent\Builder
+     stub does not re-declare (`$relation->getColumns()` is `list<string>`), and a
+     Query\Builder macro's pseudo-method. The Eloquent\Builder::$passthru methods
+     (exists, toSql, insert, raw, ...) are re-declared on
      stubs/common/Database/Eloquent/Builder.phpstub with the Query\Builder return
      types and taint sinks (#1734).
+   - Provider order through `@mixin` in Psalm 7, two separate paths:
+     - A REAL method of a mixin: the RECEIVER's provider first
+       (MethodCallReturnTypeFetcher::getReturnTypeOfProvider(), the pre-mixin method
+       id), then the mixin's or declaring class's provider. A relation call reaches
+       MethodForwardingHandler as Path 2 (the relation class) first, and Path 1
+       (Builder) only when Path 2 declines.
+     - A `@method` of a mixin (a macro's pseudo-method), on a class receiver: the
+       RECEIVER's provider only (MissingMethodCallHandler::handleMagicMethod()), then
+       Psalm types the pseudo-method. A macro called through a relation reaches
+       Path 2 only, never Path 1.
 
 4. __call / __callStatic (three-step process, not just a type lookup)
    a. Psalm first fires MethodReturnTypeProvider with the ORIGINAL method_id
@@ -636,9 +698,10 @@ Once the method is found, Psalm determines its return type. **First non-null win
    - CRITICAL: Provider dispatch has two lookup steps:
      a. First tries the calling class (e.g., User when calling User::find())
      b. Then tries the declaring class (e.g., Model where find() is defined)
-     For the @mixin case: the "calling class" in step a is the mixin target (e.g., Builder),
-     not the original class (e.g., Relation). So a handler for Relation won't fire , 
-     only a handler for Builder (step a) or the declaring class (step b) will.
+     For the @mixin case, Psalm 7 first asks the provider of the ORIGINAL (pre-mixin)
+     class (e.g., Relation). For a real mixin method it then asks the mixin target
+     (e.g., Builder) or the declaring class; for a mixin's `@method` it types the
+     pseudo-method instead. See the two paths under "Method Resolution", step 3.
      Note: $event->getCalledFqClasslikeName() returns null in step a for ALL
      dispatch (not just mixin). In step b, getCalledFqClasslikeName() returns
      the calling class (e.g., User), while getFqClasslikeName() returns the
@@ -763,10 +826,10 @@ flowchart TD
 
 ### Common Pitfalls for Plugin Development
 
-**1. `@mixin` bypasses your handler**
-If a method is found via `@mixin`, the `MethodReturnTypeProvider` fires for the **mixin target class**, not the original. If you register a handler for `Relation` but the method is found via `@mixin Builder`, your handler for Relation won't fire, only a handler for Builder would.
+**1. `@mixin` decides the method, not just the type**
+If a method is found via `@mixin`, Psalm 7 asks the receiver class's `MethodReturnTypeProvider` first, then the **mixin target class**'s. A provider answer wins, but when every provider declines the type is the mixin method's (`Builder::where()` returns `Builder`, not the relation), and the arguments are checked against the mixin method.
 
-**Fix:** Declare the method directly on the class (via stub) so it's found at step 1/2 before the mixin.
+**Fix:** Declare the method directly on the class (via stub) so it's found at step 1/2 before the mixin, or answer in the receiver's provider.
 
 **2. Stub return type vs handler return type**
 If your handler returns `null` (decline), Psalm uses the stub's declared return type. This is intentional, handlers can selectively override only some calls.
@@ -816,5 +879,6 @@ but the handler ensures template params propagate correctly.
 | Custom collections         | `CustomCollectionHandler`                                    | Narrows `Builder::get()`, `findMany()`, `Model::all()` return types  |
 | Model attributes           | Virtual properties from `@property` / migrations             | Requires schema analysis or annotations                              |
 | Macros                     | `MacroHandler` (runtime reflection → pseudo-methods)         | Boot-time registrations only; Builder `$localMacros` not covered     |
+| Macros through a relation  | `MethodForwardingHandler` (bound macro declaring its host → receiver) | A macro declared `Builder` that returns another builder is typed as the relation; untyped macros keep `mixed` |
 | Factory `has*` / `for*`    | `FactoryRelationMethodProvider` (return-type + params pair)  | Needs one bound model and a proven relation; any relation kind passes |
 | Container resolution       | `ContainerHandler`                                           | Only known bindings are narrowed                                     |

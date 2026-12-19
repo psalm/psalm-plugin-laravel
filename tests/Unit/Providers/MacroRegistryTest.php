@@ -346,6 +346,45 @@ final class MacroRegistryTest extends TestCase
         $this->assertNotNull(MacroRegistry::get(Stringable::class, 'mixinone'));
         $this->assertNotNull(MacroRegistry::get(Stringable::class, 'mixintwo'));
     }
+
+    #[Test]
+    public function marks_only_non_static_closures_as_bound(): void
+    {
+        // Macroable::__call() and Eloquent\Builder::__call() call `bindTo($this, static::class)` on a Closure
+        // only, and a static closure cannot take a `$this`.
+        // Declared in a namespace: PHP 8.2/8.3 name it `Tests\...\{closure}`, so only isAnonymous() recognises it.
+        Stringable::macro('boundClosure', fn(): string => $this::class);
+        Stringable::macro('staticClosure', static fn(): string => 'x');
+        Stringable::macro('arrayCallable', [MacroCallableFixture::class, 'staticHelper']);
+        Stringable::macro('invokable', new MacroInvokableFixture());
+        // A closure created from a function cannot be rebound, one from a method only within its own class.
+        Stringable::macro('methodClosure', (new BoundMixinFixture())->boundMixin(...));
+        Stringable::macro('functionClosure', \strlen(...));
+        Stringable::mixin(new BoundMixinFixture());
+
+        MacroRegistry::init(new VoidProgress());
+
+        $this->assertEquals(
+            [
+                'boundclosure' => true,
+                'staticclosure' => false,
+                'arraycallable' => false,
+                'invokable' => false,
+                'methodclosure' => false,
+                'functionclosure' => false,
+                'boundmixin' => true,
+            ],
+            \array_map(static fn(MacroDefinition $definition): bool => $definition->bound, MacroRegistry::for(Stringable::class)),
+        );
+    }
+}
+
+final class BoundMixinFixture
+{
+    public function boundMixin(): \Closure
+    {
+        return fn(): string => $this::class;
+    }
 }
 
 final class MixinFixture

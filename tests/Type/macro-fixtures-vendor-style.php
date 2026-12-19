@@ -94,3 +94,21 @@ MacroFixtureBag::macro('astBodyInferBailsOnComplex', static fn() => new \stdClas
 // constant-folding pass would defeat the test if it collapses the concat at
 // authoring time. See rector.php skip-path comment.
 MacroFixtureBag::macro('astBodyInferConcatTest', static fn() => 'a' . 'b');
+
+// Eloquent Builder macros without a native return type, reached through a relation
+// (tests/Type/tests/Macros/RelationMacro*.phpt): one declares nothing, one only a docblock `@return`.
+\Illuminate\Database\Eloquent\Builder::macro('untypedBuilderMacro', function () {
+    return $this;
+});
+
+/**
+ * @return \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>
+ */
+\Illuminate\Database\Eloquent\Builder::macro('docblockBuilderMacro', function () {
+    return $this;
+});
+
+// Named like the fluent `Query\Builder::orHavingNotNull()`: through a relation it keeps that method's answer.
+\Illuminate\Database\Eloquent\Builder::macro('orHavingNotNull', function (string $column) {
+    return $this;
+});

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Magic;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser\Node\Expr\MethodCall;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
@@ -14,6 +17,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelatedBuilderMethodResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ResolvedForwardedMethod;
+use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\LaravelPlugin\Internal\GenericReceiver;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -21,6 +25,7 @@ use Psalm\Plugin\EventHandler\MethodParamsProviderInterface;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Type\Atomic\TGenericObject;
+use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
 
 /**
@@ -28,12 +33,13 @@ use Psalm\Type\Union;
  * and preserves the caller's generic type for fluent (self-returning) methods.
  *
  * Two resolution paths:
- * - Path 1 (Mixin interception): Psalm resolves a method via @mixin on the source class
- *   (e.g., HasOne -> @mixin Builder -> Builder::where). The handler fires for Builder,
- *   detects the original caller was a Relation, and returns the Relation's generic type.
- * - Path 2 (Direct __call): The method isn't found via @mixin (mixin is single-hop),
- *   so Psalm falls to __call on the source class. The handler fires for HasOne directly
- *   and resolves via the search classes.
+ * - Path 2 (receiver): Psalm 7 asks the provider of the receiver class (HasOne, BelongsTo, ...)
+ *   first, for a method found via @mixin (real or `@method`) and for one that falls to __call.
+ *   The handler resolves via the search classes.
+ * - Path 1 (Mixin interception): when Path 2 declines for a REAL method found via @mixin
+ *   (e.g., HasOne -> @mixin Builder -> Builder::where), Psalm asks Builder's provider; the
+ *   handler detects the original caller was a Relation and returns the Relation's generic type.
+ *   A mixin's `@method` (a macro) never gets here: Psalm then types the pseudo-method.
  *
  * Also implements MethodParamsProvider for Path 2 methods (QueryBuilder-only methods
  * like orderBy, limit, groupBy) so Psalm can check arguments.
@@ -51,6 +57,9 @@ use Psalm\Type\Union;
  * Also resolves model scope methods called on relation chains
  * (e.g., $user->posts()->published()->get() where Post::scopePublished() exists).
  * Both legacy scope{Name}() methods and modern #[Scope] attribute methods are supported.
+ *
+ * Also types Relation, Eloquent Builder and Query\Builder macros called on relation chains, at the
+ * positions Laravel looks for them (see resolveMacroOnRelation()).
  */
 final class MethodForwardingHandler implements MethodReturnTypeProviderInterface, MethodParamsProviderInterface
 {
@@ -82,8 +91,11 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * Direct Relation::__call signature hand-off. The return-type provider resolves a
      * custom-builder or trait method immediately before Psalm asks this params provider
      * to validate the same call. Entries are consumed once to prevent cross-call leakage.
+     * null is a macro: Psalm checks the call against the macro's own pseudo-method. A null
+     * entry for a name Psalm resolves as a real mixin method is never consumed (Psalm checks
+     * those arguments through the mixin's own params); harmless, as null only defers to Psalm.
      *
-     * @var array<string, list<FunctionLikeParameter>>
+     * @var array<string, list<FunctionLikeParameter>|null>
      */
     private static array $pendingBuilderMethodParams = [];
 
@@ -188,6 +200,13 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
             ? GenericReceiver::rebuild($receiver, $fqClassName, $templateParams)
             : null;
 
+        // Relation::__call() runs a Relation macro before it forwards anything to the builder.
+        $macro = self::macroCalled(Relation::class, $event, $methodName);
+
+        if ($macro instanceof MacroDefinition) {
+            return self::resolveMacroOnRelation($codebase, $macro, $receiver);
+        }
+
         // A real method introduced by the related model's custom builder wins over
         // Builder::__call and Query Builder forwarding, matching PHP dispatch.
         if ($relationAtomic instanceof TGenericObject) {
@@ -226,12 +245,31 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
             }
         }
 
+        // Eloquent\Builder::__call() runs a global macro after a local one and before a scope.
+        $macro = self::macroCalled(Builder::class, $event, $methodName);
+
+        if ($macro instanceof MacroDefinition && self::relatedModelIsKnown($codebase, $relationAtomic)) {
+            return self::resolveMacroOnRelation($codebase, $macro, $receiver);
+        }
+
         // Scope method fallback for Path 2: check if the method is a scope on the related model.
         // Handles $relation->published() where the related model has scopePublished() or #[Scope] published().
         $scopeResult = self::resolveScopeOnRelation($codebase, $methodName, $relationAtomic);
 
         if ($scopeResult instanceof Union) {
             return $scopeResult;
+        }
+
+        // Query\Builder::__call() runs a macro before a dynamic where. A real Eloquent\Builder method, fluent or
+        // not, is called by PHP before Eloquent\Builder::__call() can forward anything.
+        $macro = self::macroCalled(QueryBuilder::class, $event, $methodName);
+
+        if (
+            $macro instanceof MacroDefinition
+            && self::relatedModelIsKnown($codebase, $relationAtomic)
+            && !self::isInDeclaringMethodIds($codebase, Builder::class, $methodName)
+        ) {
+            return self::resolveMacroOnRelation($codebase, $macro, $receiver);
         }
 
         // Dynamic where{Column} fallback for Path 2 (opt-in).
@@ -461,6 +499,138 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
+     * The receiver relation for a macro called through it, or null to leave the macro's declared type to Psalm.
+     *
+     * A bound macro that declares to return just the object it runs on returns the relation it is called through;
+     * a `Query\Builder` macro always does.
+     * - Query\Builder macro: Eloquent\Builder::__call() discards what it returns and returns itself, which
+     *   Relation::__call() swaps for the relation.
+     * - Eloquent Builder macro declared `static` or a `Builder`: the builder the relation swaps for itself.
+     * - Relation macro declared `static` or a relation class the receiver is an instance of: it runs on the
+     *   relation, and Relation::__call() returns its result as is, so a declared `Builder` stays a builder.
+     * - Bound: Laravel binds `$this` only for a non-static Closure ({@see MacroDefinition::$bound}). A static
+     *   closure, an array callable or an invokable object cannot return the object it is called on.
+     *
+     * Caveat: static analysis cannot express object identity. A macro declared to return its host that returns
+     * ANOTHER object of that class (`$this->getModel()->newQuery()`, `clone $this`) is typed as the relation too,
+     * the approximation {@see decorateBuilderReturn()} makes for custom builder methods
+     * (RelationMacroNewBuilderKnownLimitation.phpt).
+     *
+     * Caveat: the Builder macro lookup sits after the real Builder and Query\Builder methods and the model-trait
+     * builder methods, so a Builder macro named like a fluent Builder or Query\Builder method keeps that method's
+     * answer (the relation), whatever the macro declares. At runtime the global macro runs first.
+     *
+     * Caveat: a Relation macro runs first at runtime, so an untyped one named like a fluent Builder method is
+     * `mixed` (Psalm's view of the macro), where the real method alone gave the relation.
+     *
+     * Caveat: a `Query\Builder` macro declared `never` keeps `never`, also through `MorphTo`, which returns itself
+     * when the macro throws a `BadMethodCallException`.
+     *
+     * The answer is the receiver atomic itself (intersections, `*` markers and pivot shapes kept), never the
+     * declared type: a provider answer skips Psalm's type expansion, so a declared union (`?Builder`) is left to
+     * Psalm. A template receiver declines.
+     */
+    private static function resolveMacroOnRelation(
+        Codebase $codebase,
+        MacroDefinition $macro,
+        ?TGenericObject $relation,
+    ): ?Union {
+        if (!$relation instanceof TGenericObject || !self::macroReturnsReceiver($codebase, $macro, $relation->value)) {
+            return null;
+        }
+
+        self::$pendingBuilderMethodParams[\strtolower($relation->value) . '::' . $macro->methodName] = null;
+
+        return new Union([$relation]);
+    }
+
+    /**
+     * @psalm-capabilities read-props
+     */
+    private static function macroReturnsReceiver(Codebase $codebase, MacroDefinition $macro, string $relationClass): bool
+    {
+        // A `never` macro throws, and forwardCallTo() rethrows anything but an undefined-method error.
+        if ($macro->declaringClass === QueryBuilder::class) {
+            return !$macro->returnType->isNever();
+        }
+
+        if (!$macro->bound || !$macro->returnType->isSingleAtomic()) {
+            return false;
+        }
+
+        $declared = $macro->returnType->getSingleAtomic();
+
+        if (!$declared instanceof TNamedObject) {
+            return false;
+        }
+
+        if (ReturnTypeResolver::isSelfReference($declared)) {
+            return true;
+        }
+
+        if ($macro->declaringClass === Builder::class) {
+            return self::isEloquentBuilder($codebase, $declared);
+        }
+
+        return self::isRelationOf($codebase, $declared, $relationClass);
+    }
+
+    /**
+     * The macro Laravel runs for the call: its lookup (`isset(static::$macros[$name])`) is case-sensitive, while
+     * PHP finds a real method or a scope whatever the case.
+     *
+     * @param class-string $host
+     * @param lowercase-string $methodName
+     */
+    private static function macroCalled(
+        string $host,
+        MethodReturnTypeProviderEvent $event,
+        string $methodName,
+    ): ?MacroDefinition {
+        $macro = MacroRegistry::get($host, $methodName);
+
+        if (
+            !$macro instanceof MacroDefinition
+            || $macro->casedName !== DynamicWhereResolver::originalMethodName($event->getStmt(), $methodName)
+        ) {
+            return null;
+        }
+
+        return $macro;
+    }
+
+    /**
+     * A related model whose custom builder and scopes are known. Through `HasMany<*, X>` or a relation without
+     * type arguments (the `Model` bound) either may hold the name, so which method PHP runs is not established.
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function relatedModelIsKnown(Codebase $codebase, ?TGenericObject $relation): bool
+    {
+        // A union of models: another alternative's custom builder or scopes may hold the name.
+        $related = $relation->type_params[0] ?? null;
+
+        if (!$related instanceof Union || !$related->isSingleAtomic()) {
+            return false;
+        }
+
+        $model = ModelPropertyResolver::extractModelFromUnion($related, $codebase);
+
+        return $model !== null && $model !== Model::class;
+    }
+
+    /**
+     * The declared class is a relation class the receiver is an instance of.
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function isRelationOf(Codebase $codebase, TNamedObject $declared, string $relationClass): bool
+    {
+        return ClassLineage::isA($codebase, $declared->value, Relation::class)
+            && ClassLineage::isA($codebase, $relationClass, $declared->value);
+    }
+
+    /**
      * Resolve a real custom-builder method and apply Relation::forwardDecoratedCallTo
      * semantics to its localized return type.
      *
@@ -543,21 +713,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         $changed = false;
 
         foreach ($returnType->getAtomicTypes() as $key => $atomicType) {
-            if (!$atomicType instanceof \Psalm\Type\Atomic\TNamedObject) {
-                continue;
-            }
-
-            $isBuilder = \strtolower($atomicType->value) === \strtolower(Builder::class);
-
-            if (!$isBuilder) {
-                try {
-                    $isBuilder = $codebase->classExtendsOrImplements($atomicType->value, Builder::class);
-                } catch (\InvalidArgumentException) {
-                    $isBuilder = false;
-                }
-            }
-
-            if (!$isBuilder) {
+            if (!$atomicType instanceof TNamedObject || !self::isEloquentBuilder($codebase, $atomicType)) {
                 continue;
             }
 
@@ -567,6 +723,25 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         }
 
         return $changed ? $builder->freeze() : $returnType;
+    }
+
+    /**
+     * Eloquent `Builder` or a subclass: the forwarded result Relation::forwardDecoratedCallTo() may swap for the
+     * relation.
+     *
+     * @psalm-pure
+     */
+    private static function isEloquentBuilder(Codebase $codebase, TNamedObject $atomicType): bool
+    {
+        if (\strtolower($atomicType->value) === \strtolower(Builder::class)) {
+            return true;
+        }
+
+        try {
+            return $codebase->classExtendsOrImplements($atomicType->value, Builder::class);
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
     }
 
     /**

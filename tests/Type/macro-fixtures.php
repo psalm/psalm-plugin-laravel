@@ -236,3 +236,106 @@ if (\class_exists(\Laravel\Ai\Tools\Request::class)) {
     'hasMacroCollision',
     static fn(string $label): int => \strlen($label),
 );
+
+// Macros reached through a relation (tests/Type/tests/Macros/RelationMacro*.phpt). `Relation::__call()` runs a
+// Relation macro as is; anything else goes to the wrapped Eloquent builder, whose `__call()` runs a global Builder
+// macro, then a scope, and forwards the rest to the base query, discarding the result. The macros without a native
+// return type live in macro-fixtures-vendor-style.php, which Rector leaves alone.
+Builder::macro('fluentBuilderMacro', function (string $column): Builder {
+    /** @var Builder<\Illuminate\Database\Eloquent\Model> $this */
+    return $this->latest($column);
+});
+Builder::macro('staticBuilderMacro', function (string $column): static {
+    /** @var Builder<\Illuminate\Database\Eloquent\Model> $this */
+    return $this->latest($column);
+});
+Builder::macro('newBuilderMacro', function (): Builder {
+    /** @var Builder<\Illuminate\Database\Eloquent\Model> $this */
+    return $this->getModel()->newQuery();
+});
+Builder::macro('nullableBuilderMacro', function (bool $apply): ?Builder {
+    /** @var Builder<\Illuminate\Database\Eloquent\Model> $this */
+    return $apply ? $this : null;
+});
+// Named like a dynamic where: the call must still be checked against the macro's own parameters.
+Builder::macro('whereFluentBuilderMacro', function (string $column): Builder {
+    /** @var Builder<\Illuminate\Database\Eloquent\Model> $this */
+    return $this->latest($column);
+});
+// `VehicleBuilder::countByMake()` is a real method: PHP calls it before `Builder::__call()` looks for a macro.
+Builder::macro('countByMake', static fn(): string => 'shadowed by the custom builder method');
+// `Customer::scopeOfNames()` shares the name and the parameters: `Builder::__call()` runs a global macro before a scope.
+Builder::macro('ofNames', static fn(string ...$names): int => \count($names));
+// Unbound: Laravel binds `$this` only for a non-static Closure, so these cannot return the object they run on.
+Builder::macro('unboundStaticBuilderMacro', static fn(): Builder => \App\Models\Vehicle::query());
+Builder::macro('unboundArrayBuilderMacro', [\Tests\Psalm\LaravelPlugin\Type\Fixtures\RelationMacroCallables::class, 'builder']);
+\Illuminate\Database\Eloquent\Relations\Relation::macro(
+    'unboundStaticRelationMacro',
+    static fn(): \Illuminate\Database\Eloquent\Relations\Relation => (new \App\Models\Vehicle())->customer(),
+);
+\Illuminate\Database\Eloquent\Relations\Relation::macro(
+    'unboundInvokableRelationMacro',
+    new \Tests\Psalm\LaravelPlugin\Type\Fixtures\RelationMacroCallables(),
+);
+
+\Illuminate\Database\Eloquent\Relations\Relation::macro(
+    'fluentRelationMacro',
+    function (string $column): \Illuminate\Database\Eloquent\Relations\Relation {
+        /** @var \Illuminate\Database\Eloquent\Relations\Relation<\Illuminate\Database\Eloquent\Model, \Illuminate\Database\Eloquent\Model, mixed> $this */
+        return $this->latest($column);
+    },
+);
+\Illuminate\Database\Eloquent\Relations\Relation::macro('staticRelationMacro', function (string $column): static {
+    /** @var \Illuminate\Database\Eloquent\Relations\Relation<\Illuminate\Database\Eloquent\Model, \Illuminate\Database\Eloquent\Model, mixed> $this */
+    return $this->latest($column);
+});
+\Illuminate\Database\Eloquent\Relations\Relation::macro('queryRelationMacro', function (): Builder {
+    /** @var \Illuminate\Database\Eloquent\Relations\Relation<\Illuminate\Database\Eloquent\Model, \Illuminate\Database\Eloquent\Model, mixed> $this */
+    return $this->getQuery();
+});
+\Illuminate\Database\Eloquent\Relations\Relation::macro(
+    'hasManyRelationMacro',
+    function (): \Illuminate\Database\Eloquent\Relations\HasMany {
+        /** @var \Illuminate\Database\Eloquent\Relations\HasMany<\Illuminate\Database\Eloquent\Model, \Illuminate\Database\Eloquent\Model> $this */
+        return $this;
+    },
+);
+\Illuminate\Database\Eloquent\Relations\Relation::macro('countRelationMacro', static fn(): int => 1);
+// `WorkOrder::scopeByStatus()` shares the name: `Relation::__call()` finds the macro before it forwards to the builder.
+\Illuminate\Database\Eloquent\Relations\Relation::macro('byStatus', static fn(string $status): int => \strlen($status));
+
+\Illuminate\Database\Query\Builder::macro(
+    'fluentQueryMacro',
+    function (string $column): \Illuminate\Database\Query\Builder {
+        /** @var \Illuminate\Database\Query\Builder $this */
+        return $this->orderBy($column);
+    },
+);
+\Illuminate\Database\Query\Builder::macro('countQueryMacro', static fn(): int => 1);
+// The exception propagates: `forwardCallTo()` rewrites only undefined-method errors.
+\Illuminate\Database\Query\Builder::macro('neverQueryMacro', static function (): never {
+    throw new \RuntimeException('Registered as a macro for its signature only.');
+});
+// `Eloquent\Builder::getModel()` is a real method: PHP calls it, so through a relation this macro never runs.
+\Illuminate\Database\Query\Builder::macro('getModel', static fn(): int => 1);
+// `AppointmentBuilder::inThePast()` is a real method, but `Relation::__call()` finds the macro first.
+\Illuminate\Database\Eloquent\Relations\Relation::macro('inThePast', static fn(): int => 1);
+// On both hosts: through a relation the Relation macro runs, the Builder macro never does.
+Builder::macro('relationOverBuilderMacro', function (): Builder {
+    /** @var Builder<\Illuminate\Database\Eloquent\Model> $this */
+    return $this;
+});
+\Illuminate\Database\Eloquent\Relations\Relation::macro('relationOverBuilderMacro', static fn(): int => 1);
+
+// The same name on both hosts (larastan/larastan#2657): through a relation the Relation macro runs.
+Builder::macro('latestFirst', function (string $column): Builder {
+    /** @var Builder<\Illuminate\Database\Eloquent\Model> $this */
+    return $this->orderBy($column, 'desc');
+});
+\Illuminate\Database\Eloquent\Relations\Relation::macro(
+    'latestFirst',
+    function (string $column): \Illuminate\Database\Eloquent\Relations\Relation {
+        /** @var \Illuminate\Database\Eloquent\Relations\Relation<\Illuminate\Database\Eloquent\Model, \Illuminate\Database\Eloquent\Model, mixed> $this */
+        return $this->orderBy($column, 'desc');
+    },
+);

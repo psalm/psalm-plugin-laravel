@@ -786,12 +786,10 @@ class Builder implements BuilderContract
     public function count($columns = '*') {}
 
     // Eloquent\Builder::$passthru methods: at runtime these return toBase()->{$method}(),
-    // so they belong to Query\Builder. They are re-declared here because Psalm follows a
-    // single @mixin hop: relations (@mixin Eloquent\Builder) would otherwise never see the
-    // Query\Builder signatures; Relation::__call then yields mixed for these non-fluent
-    // results (MethodForwardingHandler only resolves fluent ones). Types and taint sinks
-    // mirror stubs/common/Database/Query/Builder.phpstub (taint sinks must live in this file
-    // too, or Eloquent\Builder receivers lose them). See #1734.
+    // so they belong to Query\Builder. They are re-declared here (#1734) with the
+    // Query\Builder types and taint sinks of stubs/common/Database/Query/Builder.phpstub:
+    // taint sinks must live in this file too, or Eloquent\Builder receivers lose them.
+    // (Psalm 7's @mixin lookup is transitive, so relations also reach Query\Builder itself.)
     // Not declared: count (above), sum/avg/average/min/max (Relation stub), aggregate,
     // existsOr, doesntExistOr (mixed upstream), dump/dumpRawSql.
 
