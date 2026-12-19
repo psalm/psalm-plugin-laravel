@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797682607410,
+  "lastUpdate": 1797695301793,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21170,6 +21170,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 996,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3e06619821c8841f8540dc8701ff86853bc96c7c",
+          "message": "fix(schema): type year() as int|numeric-string and honor nullable() on timeTz() and timestampTz() (#2478)\n\nBlueprint::year(), timeTz() and timestampTz() are plain addColumn() calls; only the softDeletes*() helpers chain ->nullable().\nMySQL YEAR is ZEROFILL, so mysqlnd returns it as a 4-digit string, while the Postgres, SQLite and SQL Server grammars store year() as integer; migrations and MySQL schema dumps now give year columns int|numeric-string.",
+          "timestamp": "2026-12-19T16:44:19+01:00",
+          "tree_id": "48259c035c0bf5d97c2a073e1f30eb4863179021",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/3e06619821c8841f8540dc8701ff86853bc96c7c"
+        },
+        "date": 1797695300114,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 42.46,
+            "range": "± 0.56",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 998,
             "unit": "MB"
           }
         ]
