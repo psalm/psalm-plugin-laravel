@@ -811,6 +811,12 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Arguments:** one required `mixed $value`: Laravel reads `$parameters[0]` unconditionally and ignores the rest, so `withFoo()` reports `TooFewArguments` and `withFoo(1, 2)` `TooManyArguments`, both naming the called method. Any unpacked argument makes it `mixed ...$parameters`.
 
+**Other names (`RedirectResponse`):** the stub re-declaration had left the class unsealed, so `$r->foo()` and `$r->WithFoo(1)`, which throw `BadMethodCallException`, were silently `mixed`. `RedeclaredClassSealHandler` lists `RedirectResponse`, which copies `sealAllMethods` onto it, so they report `UndefinedMagicMethod` again, as on any user subclass. Boot macros stay callable (pseudo-methods come before the seal check), and `with*` names stay typed (the provider comes before it too). The costs, all reported as an `UndefinedMagicMethod` though Laravel serves them:
+- a first-class callable `$r->withFoo(...)`, which gets no provider;
+- a macro registered after boot under a name not starting with `with` (invisible to `MacroHandler`);
+- `parent::withFoo(1)` inside a subclass instance method, a static call the provider does not serve;
+- in the language server, after a file reload the Populator copies `RedirectResponse`'s now non-null seal over a subclass's own `@psalm-no-seal-methods` until restart.
+
 **Known gaps (`RedirectResponse`):**
 - A named argument (`withFoo(value: 1)`) or an empty unpack (`withSuccess(...[])`) is accepted; `$parameters[0]` is then undefined at runtime.
 - Psalm asks no return-type provider for a first-class callable, so `$r->withFoo(...)` returns `mixed`.

@@ -882,5 +882,5 @@ but the handler ensures template params propagate correctly.
 | Macros                     | `MacroHandler` (runtime reflection → pseudo-methods)         | Boot-time registrations only; Builder `$localMacros` not covered     |
 | Macros through a relation  | `MethodForwardingHandler` (bound macro declaring its host → receiver) | A macro declared `Builder` that returns another builder is typed as the relation; untyped macros keep `mixed` |
 | Factory `has*` / `for*`    | `FactoryRelationMethodProvider` (return-type + params pair)  | Needs one bound model and a proven relation; any relation kind passes |
-| `RedirectResponse` `with*` | `RedirectWithMethodProvider` (return-type + params pair)     | Named arguments accepted; a first-class callable `withFoo(...)` is not typed; other names are `mixed` |
+| `RedirectResponse` `with*` | `RedirectWithMethodProvider` (return-type + params pair); `RedeclaredClassSealHandler` seals other names | Named arguments accepted; a first-class callable `withFoo(...)` is reported as an `UndefinedMagicMethod` |
 | Container resolution       | `ContainerHandler`                                           | Only known bindings are narrowed                                     |

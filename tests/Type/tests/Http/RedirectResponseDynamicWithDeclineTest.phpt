@@ -5,7 +5,8 @@ namespace App\Sandbox\RedirectResponseDynamicWithDecline;
 
 use Illuminate\Http\RedirectResponse;
 
-// Declines: Psalm resolves or reports the call as without RedirectWithMethodProvider.
+// Declines: Psalm resolves or reports the call as without RedirectWithMethodProvider. RedeclaredClassSealHandler
+// restores the `sealAllMethods` default on `RedirectResponse`, so a name `__call` throws for is reported.
 
 /** @method int withTagged(string $label) */
 abstract class Tagged extends RedirectResponse {}
@@ -154,7 +155,9 @@ function intersection_part_reaches_the_name(RedirectResponse $contract, Redirect
 ?>
 --EXPECTF--
 MixedAssignment on line %d: Unable to determine the type that $capital is being assigned to
+UndefinedMagicMethod on line %d: Magic method Illuminate\Http\RedirectResponse::withfoo does not exist
 MixedAssignment on line %d: Unable to determine the type that $other is being assigned to
+UndefinedMagicMethod on line %d: Magic method Illuminate\Http\RedirectResponse::foo does not exist
 TooFewArguments on line %d: Too few arguments for Illuminate\Http\RedirectResponse::withnothing - expecting value to be passed
 TooManyArguments on line %d: Too many arguments for Illuminate\Http\RedirectResponse::withtwo - expecting 1 but saw 2
 InvalidArgument on line %d: Argument 1 of withFixtureMacro expects string, but 1 provided

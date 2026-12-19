@@ -23,6 +23,7 @@ final class RedeclaredClassSealHandler implements AfterCodebasePopulatedInterfac
 {
     /** Only classes whose `__call` throws for an unknown name belong here; a class without one needs no seal. */
     private const METHOD_SEALED_CLASSES = [
+        'Illuminate\Http\RedirectResponse',
         'Illuminate\Process\Factory',
         'Illuminate\Testing\TestComponent',
         'Laravel\Ai\Tools\Request',
