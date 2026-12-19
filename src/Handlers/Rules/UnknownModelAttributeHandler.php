@@ -36,10 +36,13 @@ use Psalm\LaravelPlugin\Issues\UnknownModelAttribute;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\StatementsSource;
+use Psalm\Type\Atomic\TClassString;
 use Psalm\Type\Atomic\TFloat;
 use Psalm\Type\Atomic\TInt;
+use Psalm\Type\Atomic\TLiteralClassString;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
+use Psalm\Type\Atomic\TTemplateParamClass;
 use Psalm\Type\Union;
 
 /**
@@ -107,6 +110,17 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     ];
 
     /**
+     * Factory methods whose data Laravel never calls as a closure: `lazy()` / `insert()` take a native
+     * `array`, and `crossJoinSequence()` combines its inner items with `array_merge()`.
+     *
+     * @var array<lowercase-string, true>
+     */
+    private const ARRAY_ONLY_FACTORY_METHODS = ['lazy' => true, 'insert' => true, 'crossjoinsequence' => true];
+
+    /** Laravel 13 only, so named by string: `::class` on an absent class fails self-analysis on 12.x. */
+    private const USE_MODEL_ATTRIBUTE = 'Illuminate\Database\Eloquent\Factories\Attributes\UseModel';
+
+    /**
      * Mass-assignment methods taking the attribute map as the first arg (`$attributes`). The
      * `Quietly` twins (events off) and `updateOrFail` (throws) share the shape; `make()` is
      * {@see ModelMakeHandler}'s; the two-arg family (`updateOrCreate`/`firstOrCreate`/`firstOrNew`)
@@ -159,7 +173,9 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * rename keys like an override of a listed method, so hooks join the override scan only.
      * BelongsToMany declares only `create*`; its `make`/`forceCreate` reach the Builder through
      * `__call`, so they are not listed. Its second argument is pivot data and is never inspected.
-     * Factory `configure()` and after-callbacks are not hooks: they are routinely overridden.
+     * Factory `configure()` and after-callbacks are not hooks: they are routinely overridden. A factory
+     * `__construct` that does not forward `$states` drops them, `forEachSequence()` runs through `count()`,
+     * and `store()` runs between make and save.
      *
      * @var array<class-string, array{string, array<lowercase-string, mixed>, list<lowercase-string>}>
      */
@@ -178,12 +194,15 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         Factory::class => [
             'TModel',
             self::FACTORY_METHODS,
-            ['newinstance', 'makeinstance', 'getrawattributes', 'getexpandedattributes', 'expandattributes', 'newmodel', 'modelname'],
+            [
+                '__construct', 'count', 'newinstance', 'makeinstance', 'getrawattributes', 'getexpandedattributes',
+                'expandattributes', 'newmodel', 'modelname', 'store',
+            ],
         ],
     ];
 
     /**
-     * The only framework classes that declare a scanned builder/relation method (verified against
+     * The only framework classes that declare a scanned builder/relation/factory method (verified against
      * laravel/framework). The check is by exact declaring class, not an `Illuminate\` namespace prefix: a
      * userland class can live in that namespace. A future framework redeclaration outside this list only
      * costs a false negative.
@@ -311,8 +330,8 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         foreach ($maps as $map) {
             if ($map instanceof ArrowFunction) {
-                // Only a factory calls a state closure for its map.
-                if (!$isFactory || !$map->expr instanceof Array_) {
+                // Only a factory calls a state closure for its map, and not for every method.
+                if (!$isFactory || isset(self::ARRAY_ONLY_FACTORY_METHODS[$lowerMethod]) || !$map->expr instanceof Array_) {
                     continue;
                 }
 
@@ -602,7 +621,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         $resolved = self::typeReceiver($source->getNodeTypeProvider()->getType($expr), 'state', $codebase);
 
-        return $resolved !== null && $resolved[2] && $resolved[0] === $className ? [$className, $className, true] : null;
+        return $resolved !== null && $resolved[0] === $className ? [$className, $className, true] : null;
     }
 
     /**
@@ -718,6 +737,12 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
                 continue;
             }
 
+            // A method only the plugin's stub declares (`makeMany()` on Laravel 12) runs through
+            // `Factory::__call()` (macros) at runtime.
+            if ($ancestor === Factory::class && !\method_exists(Factory::class, $lowerMethod)) {
+                return null;
+            }
+
             /** @var list<lowercase-string> $scanned the allowlist keys and hooks are lowercase literals */
             $scanned = [...\array_keys($methods), ...$hooks];
 
@@ -738,10 +763,60 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             $modelClass = ModelPropertyResolver::extractExactlyOneModelFromUnion($projected, $codebase);
 
             // The unbound `Model` is what a generic bound degrades to, never a model whose columns exist.
-            return $modelClass === Model::class ? null : $modelClass;
+            if ($modelClass === null || $modelClass === Model::class) {
+                return null;
+            }
+
+            return $ancestor === Factory::class && self::factoryNamesOtherModel($atomic->value, $modelClass, $codebase)
+                ? null
+                : $modelClass;
         }
 
         return null;
+    }
+
+    /**
+     * Does the factory name a model other than `$modelClass` where Laravel's `modelName()` looks before
+     * `@extends`: its own `#[UseModel]` or its `$model` default? Nothing readable trusts `@extends`.
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function factoryNamesOtherModel(string $factoryClass, string $modelClass, Codebase $codebase): bool
+    {
+        $storage = ClassLineage::storage($codebase, $factoryClass);
+        $types = [];
+
+        foreach ($storage->attributes ?? [] as $attribute) {
+            $argType = $attribute->args[0]->type ?? null;
+
+            if ($argType instanceof Union && \strcasecmp($attribute->fq_class_name, self::USE_MODEL_ATTRIBUTE) === 0) {
+                $types[] = $argType;
+            }
+        }
+
+        // Laravel's own `$model` is null; a subclass's default lives on the class that declares it.
+        $declaring = $storage->declaring_property_ids['model'] ?? Factory::class;
+        $property = \strcasecmp($declaring, Factory::class) === 0
+            ? null
+            : ClassLineage::storage($codebase, $declaring)->properties['model'] ?? null;
+
+        foreach ([...$types, $property?->suggested_type, $property?->type] as $type) {
+            foreach ($type?->getAtomicTypes() ?? [] as $atomic) {
+                $named = match (true) {
+                    $atomic instanceof TLiteralClassString => $atomic->value,
+                    // The inherited `class-string<TModel>` names the template's bound, not a model.
+                    $atomic instanceof TTemplateParamClass => null,
+                    $atomic instanceof TClassString => $atomic->as_type?->value,
+                    default => null,
+                };
+
+                if ($named !== null && \strcasecmp(ClassLineage::canonicalName($codebase, $named), $modelClass) !== 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

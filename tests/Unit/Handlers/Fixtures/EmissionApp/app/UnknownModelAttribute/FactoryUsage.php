@@ -9,10 +9,14 @@ use Illuminate\Database\Eloquent\Model;
 use KnownAttributeFixture\Factories\ChildOfOverridingPostFactory;
 use KnownAttributeFixture\Factories\FactoryPostFactory;
 use KnownAttributeFixture\Factories\HookPostFactory;
+use KnownAttributeFixture\Factories\MismatchedModelFactory;
 use KnownAttributeFixture\Factories\OverridingPostFactory;
 use KnownAttributeFixture\Factories\TraitPostFactory;
+use KnownAttributeFixture\Factories\UseModelFactory;
+use KnownAttributeFixture\Models\ChildFactoryPost;
 use KnownAttributeFixture\Models\ConstructedPost;
 use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\OwnFactoryPost;
 
 /**
  * Model factory attribute maps. Factories build the model with `new $model($attributes)` under
@@ -107,8 +111,11 @@ function silent_factory_known_keys(): void
     ]);
 }
 
-/** @param array<string, mixed> $attributes */
-function silent_factory_non_literal(array $attributes, string $key): void
+/**
+ * @param array<string, mixed>       $attributes
+ * @param list<array<string, mixed>> $rest
+ */
+function silent_factory_non_literal(array $attributes, string $key, array $rest): void
 {
     FactoryPost::factory()->create($attributes);
     FactoryPost::factory()->create([$key => 1]);
@@ -116,7 +123,31 @@ function silent_factory_non_literal(array $attributes, string $key): void
     FactoryPost::factory()->state(function (): array {
         return ['silent_statement_closure' => 1];
     });
-    FactoryPost::factory()->sequence(...[['silent_sequence_spread' => 1]]);
+    // Variadics are skipped on any unpack or named argument.
+    FactoryPost::factory()->sequence(['silent_sequence_spread' => 1], ...$rest);
+    FactoryPost::factory()->sequence(foo: ['silent_sequence_named' => 1]);
+}
+
+/** Laravel calls no closure for these: a native `array` parameter, or `array_merge()` of inner items. */
+function silent_factory_closure_where_laravel_needs_an_array(): void
+{
+    FactoryPost::factory()->lazy(fn(): array => ['silent_lazy_fn' => 1]);
+    FactoryPost::factory()->crossJoinSequence([fn(): array => ['silent_cross_join_fn' => 1]]);
+}
+
+/** `modelName()` prefers the factory's own `#[UseModel]` and `$model` over `@extends`. */
+function silent_factory_runtime_model_differs(): void
+{
+    MismatchedModelFactory::new()->create(['silent_model_property_mismatch' => 1]);
+    UseModelFactory::new()->create(['silent_use_model_mismatch' => 1]);
+}
+
+function silent_model_factory_not_for_this_model(): void
+{
+    // A model declaring its own factory() decides where its arguments go.
+    OwnFactoryPost::factory(['silent_model_factory_override' => 1]);
+    // The inherited factory builds the parent model.
+    ChildFactoryPost::factory(['silent_factory_other_model' => 1]);
 }
 
 /** `raw()` returns an array (often a request payload), it never builds a model. */
