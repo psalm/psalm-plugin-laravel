@@ -259,22 +259,22 @@ final class ShadowManifest
             return null;
         }
 
-        $facts = [];
+        [$classLiterals, $tagClasses, $slotNames, $viewNames] = \array_values($data);
 
-        /** @psalm-suppress MixedAssignment untyped data straight from an included file */
-        foreach (\array_values($data) as $names) {
-            $validNames = \is_array($names) ? $this->normalizeNames($names) : null;
-
-            if ($validNames === null) {
-                return null;
-            }
-
-            $facts[] = $validNames;
+        if (!\is_array($classLiterals) || !\is_array($tagClasses) || !\is_array($slotNames) || !\is_array($viewNames)) {
+            return null;
         }
 
-        [$classLiterals, $tagClasses, $slotNames, $viewNames] = $facts;
+        $validClassLiterals = $this->normalizeNames($classLiterals);
+        $validTagClasses = $this->normalizeNames($tagClasses);
+        $validSlotNames = $this->normalizeNames($slotNames);
+        $validViewNames = $this->normalizeNames($viewNames);
 
-        return [$classLiterals, $tagClasses, $slotNames, $viewNames];
+        if ($validClassLiterals === null || $validTagClasses === null || $validSlotNames === null || $validViewNames === null) {
+            return null;
+        }
+
+        return [$validClassLiterals, $validTagClasses, $validSlotNames, $validViewNames];
     }
 
     /**
