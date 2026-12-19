@@ -267,6 +267,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Handlers\Jobs\DispatchableHandler::reset();
         Handlers\Magic\MacroRegistry::reset();
         Handlers\Producers\ProducerReturnTypeHandler::reset();
+        Handlers\Rules\UnknownModelAttributeHandler::reset();
         Handlers\Rules\UnregisteredRouteNameHandler::reset();
         Handlers\Rules\NoEnvOutsideConfigHandler::reset();
         Handlers\Support\ConditionableCallbackParamsHandler::reset();

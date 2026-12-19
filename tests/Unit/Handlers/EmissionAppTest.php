@@ -109,6 +109,7 @@ final class EmissionAppTest extends TestCase
         'typo_factory_union_counts' => ['FactoryPostFactory::create', 'FactoryPost'],
         'typo_factory_base' => ['Factory::make', 'FactoryPost'],
         'typo_factory_use_model_wins' => ['UseModelWinsFactory::create', 'FactoryPost'],
+        'typo_factory_docblock_model' => ['DocblockModelFactory::create', 'FactoryPost'],
         'typo_ctor_model_create' => ['ConstructedPost::create', 'ConstructedPost'],
     ];
 

@@ -13,15 +13,19 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
+use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\PropertyItem;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\Exception\UnpopulatedClasslikeException;
@@ -36,6 +40,7 @@ use Psalm\LaravelPlugin\Issues\UnknownModelAttribute;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\StatementsSource;
+use Psalm\Storage\PropertyStorage;
 use Psalm\Type\Atomic\TFloat;
 use Psalm\Type\Atomic\TInt;
 use Psalm\Type\Atomic\TLiteralString;
@@ -228,6 +233,18 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
     /** @var list<class-string> */
     private const TRUSTED_MODEL_DECLARERS = [Model::class, GuardsAttributes::class];
+
+    /**
+     * Class a factory's `$model` default names in source, per lowercase declaring class (null: unreadable).
+     *
+     * @var array<lowercase-string, ?string>
+     */
+    private static array $sourceModelDefaults = [];
+
+    public static function reset(): void
+    {
+        self::$sourceModelDefaults = [];
+    }
 
     /** @inheritDoc */
     #[\Override]
@@ -588,7 +605,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      */
     private static function staticReceiver(StaticCall $expr, string $lowerMethod, StatementsSource $source, Codebase $codebase): ?array
     {
-        $className = $expr->class instanceof Name ? self::resolveClassName($expr->class, $source) : null;
+        $className = $expr->class instanceof Name ? self::resolveClassName($expr->class, $source->getFQCLN()) : null;
 
         if ($className === null) {
             return null;
@@ -626,11 +643,11 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * Resolve a `Name` class reference to an FQCN. `self` / `static` resolve to the enclosing class;
      * `parent` is not resolved. Mirrors {@see UndefinedModelRelationHandler::resolveClassName()}.
      */
-    private static function resolveClassName(Name $class, StatementsSource $source): ?string
+    private static function resolveClassName(Name $class, ?string $enclosingClass): ?string
     {
         if ($class->isSpecialClassName()) {
             return match ($class->toLowerString()) {
-                'self', 'static' => $source->getFQCLN(),
+                'self', 'static' => $enclosingClass,
                 default => null,
             };
         }
@@ -722,7 +739,6 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * to exactly one concrete Model subclass (unresolved template, `Model` itself, union, no `@extends`).
      *
      * @return class-string<Model>|null
-     * @psalm-capabilities read-props
      */
     private static function creationReceiverModel(TNamedObject $atomic, string $lowerMethod, Codebase $codebase): ?string
     {
@@ -778,8 +794,6 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * factory's own `#[UseModel]`, else a `$model` default declared below Laravel's `Factory`; with neither,
      * the `TModel` binding is trusted. Only a literal class name proves it: a constant argument is not
      * resolved in storage, and a declared `class-string<X>` type bounds the default without naming it.
-     *
-     * @psalm-capabilities read-props
      */
     private static function factoryNamesOtherModel(string $factoryClass, string $modelClass, Codebase $codebase): bool
     {
@@ -803,10 +817,53 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             return false;
         }
 
-        // Psalm records the default in `suggested_type`; an annotated property leaves it empty.
-        $default = $property->suggested_type;
+        // Psalm records the default in `suggested_type` only for a property with no declared type, so a
+        // docblocked one (Laravel 8's `/** @var string */ protected $model = User::class;`) is read from source.
+        if ($property->suggested_type instanceof Union) {
+            return !self::namesModel($property->suggested_type, $modelClass, $codebase);
+        }
 
-        return !$default instanceof Union || !self::namesModel($default, $modelClass, $codebase);
+        $named = self::sourceModelDefault($declaring, $property, $codebase);
+
+        return $named === null || \strcasecmp(ClassLineage::canonicalName($codebase, $named), $modelClass) !== 0;
+    }
+
+    /**
+     * The class a `$model` default names in source: `X::class` (`self::class` is the declaring class) or a
+     * non-empty quoted name; null for anything else or an unreadable file. Memoized: each factory call site
+     * would otherwise re-read the file.
+     */
+    private static function sourceModelDefault(string $declaring, PropertyStorage $property, Codebase $codebase): ?string
+    {
+        $key = \strtolower($declaring);
+
+        if (\array_key_exists($key, self::$sourceModelDefaults)) {
+            return self::$sourceModelDefaults[$key];
+        }
+
+        $location = $property->location;
+
+        try {
+            $stmts = $location instanceof CodeLocation ? $codebase->getStatementsForFile($location->file_path) : [];
+        } catch (\InvalidArgumentException|\UnexpectedValueException) {
+            $stmts = [];
+        }
+
+        // Psalm locates a property at its name, so the start offset picks the declaring class's item.
+        $item = (new NodeFinder())->findFirst(
+            $stmts,
+            static fn(Node $node): bool => $node instanceof PropertyItem
+                && $node->name->getStartFilePos() === $location?->raw_file_start,
+        );
+        $default = $item instanceof PropertyItem ? $item->default : null;
+
+        return self::$sourceModelDefaults[$key] = match (true) {
+            $default instanceof String_ && $default->value !== '' => $default->value,
+            $default instanceof ClassConstFetch && $default->class instanceof Name
+                && $default->name instanceof Identifier && $default->name->toLowerString() === 'class'
+                => self::resolveClassName($default->class, $declaring),
+            default => null,
+        };
     }
 
     /**

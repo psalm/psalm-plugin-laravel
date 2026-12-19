@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use KnownAttributeFixture\Factories\AnnotatedModelFactory;
 use KnownAttributeFixture\Factories\ChildOfOverridingPostFactory;
+use KnownAttributeFixture\Factories\DocblockModelFactory;
 use KnownAttributeFixture\Factories\FactoryPostFactory;
 use KnownAttributeFixture\Factories\HookPostFactory;
 use KnownAttributeFixture\Factories\MismatchedModelFactory;
@@ -99,10 +100,11 @@ function factory_base_receiver(Factory $factory): void
     $factory->make(['typo_factory_base' => 1]);
 }
 
-/** `modelName()` takes the own `#[UseModel]` and ignores `$model`. */
+/** `modelName()` takes the own `#[UseModel]` and ignores `$model`; a docblocked `$model` is read from source. */
 function factory_runtime_model_matches(): void
 {
     UseModelWinsFactory::new()->create(['typo_factory_use_model_wins' => 1]);
+    DocblockModelFactory::new()->create(['typo_factory_docblock_model' => 1]);
 }
 
 /** Negative control for the constructor scan: the plain Model path still checks the model. */
@@ -154,7 +156,7 @@ function silent_factory_runtime_model_differs(): void
     UseModelFactory::new()->create(['silent_use_model_mismatch' => 1]);
     QuotedModelFactory::new()->create(['silent_quoted_model_mismatch' => 1]);
     QuotedUseModelFactory::new()->create(['silent_quoted_use_model_mismatch' => 1]);
-    // Unreadable as a class name: a constant attribute argument, a default behind an annotation.
+    // A constant attribute argument proves no model; an annotated default naming another model.
     UseModelConstantFactory::new()->create(['silent_use_model_constant' => 1]);
     AnnotatedModelFactory::new()->create(['silent_factory_annotated_model' => 1]);
 }
