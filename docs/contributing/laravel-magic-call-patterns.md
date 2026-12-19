@@ -878,7 +878,9 @@ but the handler ensures template params propagate correctly.
 | Model scopes               | `BuilderScopeHandler`                                        | Resolves scope calls on Builder to model scope methods               |
 | Custom collections         | `CustomCollectionHandler`                                    | Narrows `Builder::get()`, `findMany()`, `Model::all()` return types  |
 | Model attributes           | Virtual properties from `@property` / migrations             | Requires schema analysis or annotations                              |
+| `Fluent` dynamic setters   | `Fluent` stub re-declares `__call`; the class is not sealed, so Psalm types the call through `__call` (`$this`); `FluentDescendantUnsealHandler` unseals untagged descendants | Static `Fluent::undeclared()` (and on an untagged descendant) is not reported; a wrong value names `__call`; a subclass rescanned by the language server is reported until restart |
 | Macros                     | `MacroHandler` (runtime reflection → pseudo-methods)         | Boot-time registrations only; Builder `$localMacros` not covered     |
 | Macros through a relation  | `MethodForwardingHandler` (bound macro declaring its host → receiver) | A macro declared `Builder` that returns another builder is typed as the relation; untyped macros keep `mixed` |
 | Factory `has*` / `for*`    | `FactoryRelationMethodProvider` (return-type + params pair)  | Needs one bound model and a proven relation; any relation kind passes |
+| `RedirectResponse` `with*` | `RedirectWithMethodProvider` (return-type + params pair); `RedeclaredClassSealHandler` seals other names | Named arguments accepted; a first-class callable `withFoo(...)` is reported as an `UndefinedMagicMethod` |
 | Container resolution       | `ContainerHandler`                                           | Only known bindings are narrowed                                     |

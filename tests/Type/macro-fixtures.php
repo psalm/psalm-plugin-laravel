@@ -339,3 +339,21 @@ Builder::macro('latestFirst', function (string $column): Builder {
         return $this->orderBy($column, 'desc');
     },
 );
+
+// A boot-time Fluent macro: Laravel's `Fluent::__call()` serves a macro first, so the macro keeps its own return
+// type on the class and on subclasses (Support/FluentDynamicCallTest.phpt).
+\Illuminate\Support\Fluent::macro(
+    'fixtureFluentMacro',
+    static fn(string $label): int => \strlen($label),
+);
+
+// Boot-time RedirectResponse macros, one named like a dynamic `with{Key}()`: Laravel's `__call` serves a macro first,
+// so `RedirectWithMethodProvider` must leave both to `MacroHandler` (Http/RedirectResponseDynamicWithTest.phpt).
+\Illuminate\Http\RedirectResponse::macro(
+    'withFixtureMacro',
+    static fn(string $label): int => \strlen($label),
+);
+\Illuminate\Http\RedirectResponse::macro(
+    'fixtureRedirectMacro',
+    static fn(string $label): int => \strlen($label),
+);
