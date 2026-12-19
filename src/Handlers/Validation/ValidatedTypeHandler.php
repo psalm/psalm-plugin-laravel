@@ -411,7 +411,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
      * `$custom->validate([...])` or `$this->validate([...])` in a subclass. Register a closure on every Request
      * subclass instead; {@see runsLaravelInlineValidate()} decides per call whether Laravel's macro runs.
      *
-     * @todo-by https://github.com/vimeo/psalm/pull/17681 remove the per-subclass registration once Psalm asks the declaring class's provider for pseudo-methods
+     * @todo-by >v7.45.0 https://github.com/vimeo/psalm/pull/17681 remove the per-subclass registration once Psalm asks the declaring class's provider for pseudo-methods
      */
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
