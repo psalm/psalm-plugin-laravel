@@ -6,6 +6,7 @@ namespace Psalm\LaravelPlugin\Handlers\Rules;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\GuardsAttributes;
+use Illuminate\Database\Eloquent\Concerns\HasAttributes;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -33,6 +34,8 @@ use Psalm\Internal\MethodIdentifier;
 use Psalm\IssueBuffer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\PropertyOrigin;
+use Psalm\LaravelPlugin\Handlers\Eloquent\ModelAggregatePropertyHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
@@ -67,6 +70,11 @@ use Psalm\Type\Union;
  * builds the model with `new $model($attributes)` under `Model::unguarded()`, so `$fillable` never bounds
  * the keys: a typo is persisted or fails at SQL time. `Model::factory([...])` and `XFactory::new([...])`
  * are their static entry points.
+ *
+ * The attribute-name methods {@see self::ATTRIBUTE_KEY_METHODS} (`getOriginal()`, `isDirty()`, `isClean()`,
+ * `wasChanged()`) check their literal names against the same set, and additionally admit an aggregate name
+ * (`posts_count`) the property-read path accepts. `getAttribute()` / `setAttribute()` are not checked: they
+ * are how code reaches raw select aliases and virtual attributes.
  */
 final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInterface
 {
@@ -84,6 +92,9 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
     /** One literal attribute name. */
     private const SHAPE_KEY = 4;
+
+    /** A literal name, a list of literal names, or several literal names as arguments (`isDirty('a', 'b')`). */
+    private const SHAPE_NAMES = 5;
 
     /**
      * Factory methods => [parameter carrying the attribute data, its shape]. `raw()` builds no model (its
@@ -240,6 +251,24 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     private const TRUSTED_MODEL_DECLARERS = [Model::class, GuardsAttributes::class];
 
     /**
+     * `HasAttributes` methods taking attribute names => [parameter carrying them, shape, delegated hooks a
+     * userland override of which can serve or rename a name]. `Model` is trusted for `getDirty()` /
+     * `getChanges()`, which the plugin's Model stub redeclares.
+     *
+     * @var array<lowercase-string, array{string, self::SHAPE_*, list<lowercase-string>}>
+     */
+    private const ATTRIBUTE_KEY_METHODS = [
+        'getoriginal' => ['key', self::SHAPE_KEY, ['getoriginalwithoutrewindingmodel', 'transformmodelvalue', 'setrawattributes']],
+        'isdirty' => ['attributes', self::SHAPE_NAMES, ['getdirty', 'getattributes', 'mergeattributesfromcachedcasts', 'haschanges']],
+        'isclean' => [
+            'attributes',
+            self::SHAPE_NAMES,
+            ['isdirty', 'getdirty', 'getattributes', 'mergeattributesfromcachedcasts', 'haschanges'],
+        ],
+        'waschanged' => ['attributes', self::SHAPE_NAMES, ['getchanges', 'haschanges']],
+    ];
+
+    /**
      * Class a factory's `$model` default names in source, per lowercase declaring class (null: unreadable).
      *
      * @var array<lowercase-string, ?string>
@@ -275,6 +304,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         } else {
             // A builder/relation method shares its name's shape with the factory method of that name.
             $shape = self::FACTORY_METHODS[$lowerMethod] ?? match (true) {
+                isset(self::ATTRIBUTE_KEY_METHODS[$lowerMethod]) => self::ATTRIBUTE_KEY_METHODS[$lowerMethod],
                 isset(self::LIST_CREATION_METHODS[$lowerMethod]) => ['records', self::SHAPE_LIST],
                 isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod]),
                 isset(self::MAP_CREATION_METHODS[$lowerMethod]) => ['attributes', self::SHAPE_MAP],
@@ -313,8 +343,19 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         // Only a factory hands the keys to the constructor (`new $model($attributes)`); the other paths
         // construct the model empty and fill() it.
         $fillMethods = $isFactory ? [...self::MODEL_FILL_METHODS, '__construct'] : self::MODEL_FILL_METHODS;
+        $keyMethod = self::ATTRIBUTE_KEY_METHODS[$lowerMethod] ?? null;
 
-        if (self::declaresUserlandMethod($modelClass, null, $fillMethods, self::TRUSTED_MODEL_DECLARERS, $codebase)) {
+        if (
+            $keyMethod === null
+                ? self::declaresUserlandMethod($modelClass, null, $fillMethods, self::TRUSTED_MODEL_DECLARERS, $codebase)
+                : self::declaresUserlandMethod(
+                    $modelClass,
+                    $lowerMethod,
+                    [...$fillMethods, $lowerMethod, ...$keyMethod[2]],
+                    [...self::TRUSTED_MODEL_DECLARERS, HasAttributes::class],
+                    $codebase,
+                )
+        ) {
             return null;
         }
 
@@ -340,7 +381,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             return null;
         }
 
-        $allowedKeys = self::allowedKeys($metadata, $modelClass, $codebase);
+        $allowedKeys = self::allowedKeys($metadata, $modelClass, $codebase, $keyMethod !== null);
         $receiverName = self::shortClassName($receiverClass);
         $modelName = self::shortClassName($modelClass);
 
@@ -369,14 +410,22 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             }
         }
 
+        $verb = $keyMethod !== null ? 'references' : 'is assigned';
+
         foreach ($keys as $key) {
-            if (self::unknownKeys($allowedKeys, [$key->value]) === []) {
+            if (
+                self::unknownKeys($allowedKeys, [$key->value]) === []
+                // Laravel reads a dotted key with `Arr::get()` and returns the whole array for '' / '0'.
+                || ($lowerMethod === 'getoriginal' && !self::isPlainOriginalKey($key->value))
+                // `withCount()` loads `posts_count` into the original attributes.
+                || ($keyMethod !== null && ModelAggregatePropertyHandler::isAggregateAttribute($codebase, $modelClass, $key->value))
+            ) {
                 continue;
             }
 
             IssueBuffer::accepts(
                 new UnknownModelAttribute(
-                    "{$receiverName}::{$expr->name->name}() is assigned an unknown attribute '{$key->value}'. "
+                    "{$receiverName}::{$expr->name->name}() {$verb} an unknown attribute '{$key->value}'. "
                     . "It matches no column, cast, accessor, relation, \$appends entry, or @property "
                     . "of {$modelName} — check for a typo.",
                     new CodeLocation($source, $key),
@@ -414,6 +463,8 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
                 $values[] = $arg->value;
             }
+        } elseif ($shape === self::SHAPE_NAMES) {
+            return self::attributeNames($args, $paramName);
         } else {
             $value = self::dataArgument($args, $paramName)?->value;
 
@@ -443,6 +494,64 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         }
 
         return $maps;
+    }
+
+    /**
+     * Is `$key` a name `getOriginal()` resolves as one attribute? An empty or `'0'` key returns the whole
+     * array, and a dotted one is walked with `Arr::get()`.
+     *
+     * @psalm-pure
+     */
+    public static function isPlainOriginalKey(string $key): bool
+    {
+        return $key !== '' && $key !== '0' && !\str_contains($key, '.');
+    }
+
+    /**
+     * The literal names `isDirty()` and its siblings check: Laravel takes the first argument when it is an
+     * array, else `func_get_args()`. A non-literal item carries no provable name and is skipped; a list
+     * with a spread or an explicit key is skipped whole, since a keyed spread may overwrite a literal.
+     *
+     * @param array<array-key, \PhpParser\Node> $args
+     *
+     * @return list<String_>
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function attributeNames(array $args, string $paramName): array
+    {
+        $first = self::dataArgument($args, $paramName);
+        $value = $first?->value;
+
+        if ($value instanceof Array_) {
+            $names = [];
+
+            foreach ($value->items as $item) {
+                if ($item->unpack || $item->key !== null) {
+                    return [];
+                }
+
+                if ($item->value instanceof String_) {
+                    $names[] = $item->value;
+                }
+            }
+
+            return $names;
+        }
+
+        if (!$value instanceof String_) {
+            return [];
+        }
+
+        $names = [$value];
+
+        foreach ($args as $arg) {
+            if ($arg !== $first && $arg instanceof Arg && !$arg->unpack && !$arg->name instanceof Identifier && $arg->value instanceof String_) {
+                $names[] = $arg->value;
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -535,6 +644,9 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * matching. Unions three sources so an always-on rule does not flag legitimately-assignable keys:
      * the registry's {@see ModelMetadata::knownProperties()}, the model's `$fillable`, and the model's
      * Psalm pseudo-properties (`@property*` docblocks plus the plugin's synthesized write types).
+     * `$withoutRelations` drops a name that is only a relation: it is never a stored attribute, so the
+     * dirty/original checks report it, even when a `@property-read` documents it. The plugin's synthesized
+     * write types cover relations, so that mode reads user `@property` getters only.
      *
      * @param ModelMetadata<Model> $metadata
      * @param class-string<Model>  $modelClass
@@ -543,18 +655,39 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      *
      * @psalm-mutation-free
      */
-    private static function allowedKeys(ModelMetadata $metadata, string $modelClass, Codebase $codebase): array
+    private static function allowedKeys(ModelMetadata $metadata, string $modelClass, Codebase $codebase, bool $withoutRelations): array
     {
         // knownProperties() keys are already normalized through accessorPropertyKey(), so they are
         // admitted as-is; the $fillable and pseudo-property names below still need normalizing.
         $known = \array_fill_keys(\array_keys($metadata->knownProperties()), true);
+
+        $relationOnly = [];
+
+        if ($withoutRelations) {
+            foreach ($metadata->knownProperties() as $name => $origins) {
+                if ($origins->toList() === [PropertyOrigin::Relation]) {
+                    unset($known[$name]);
+                    $relationOnly[$name] = true;
+                }
+            }
+        }
 
         // `$fillable` is an explicit "this name is mass-assignable" declaration, so a fillable entry
         // must never be flagged — even one the schema/cast/accessor parse did not surface (a JSON
         // column, a dynamic attribute). knownProperties() omits `$fillable` by design (there it is a
         // guard-list over columns); this consumer re-admits it. Pseudo-property names then cover user
         // `@property*` docblocks the registry does not fold.
-        $rawNames = [...$metadata->fillable, ...self::pseudoPropertyNames($modelClass, $codebase)];
+        $pseudoNames = self::pseudoPropertyNames($modelClass, $codebase, !$withoutRelations);
+
+        if ($relationOnly !== []) {
+            // An IDE-helper `@property-read Collection<int, Post> $posts` documents the relation, not a stored attribute.
+            $pseudoNames = \array_filter(
+                $pseudoNames,
+                static fn(string $name): bool => !isset($relationOnly[EloquentModelMethods::accessorPropertyKey($name) ?? '']),
+            );
+        }
+
+        $rawNames = [...$metadata->fillable, ...$pseudoNames];
 
         foreach ($rawNames as $rawName) {
             $normalized = EloquentModelMethods::accessorPropertyKey($rawName);
@@ -571,7 +704,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * Property names from the model's pseudo-property storage (get and set), with the leading `$`
      * stripped. Covers user `@property` / `@property-read` / `@property-write` docblocks that the
      * registry does not fold, plus the plugin's own synthesized column/accessor/relation write
-     * types. Returns raw names; the caller normalizes them.
+     * types (unless `$withSetTypes` is false). Returns raw names; the caller normalizes them.
      *
      * @param class-string<Model> $modelClass
      *
@@ -579,7 +712,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      *
      * @psalm-mutation-free
      */
-    private static function pseudoPropertyNames(string $modelClass, Codebase $codebase): array
+    private static function pseudoPropertyNames(string $modelClass, Codebase $codebase, bool $withSetTypes): array
     {
         try {
             $storage = $codebase->classlike_storage_provider->get(\strtolower($modelClass));
@@ -593,7 +726,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             $names[] = \ltrim($key, '$');
         }
 
-        foreach (\array_keys($storage->pseudo_property_set_types) as $key) {
+        foreach ($withSetTypes ? \array_keys($storage->pseudo_property_set_types) : [] as $key) {
             $names[] = \ltrim($key, '$');
         }
 
@@ -715,7 +848,11 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
             if (self::isModelSubclass($atomicType->value, $codebase)) {
                 $kind = 'model';
-                $candidate = isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod]) ? $atomicType->value : null;
+                // A many-to-many result is `Tag&object{pivot: ...}`: `pivot` / `as()` names are loaded relations.
+                $candidate = isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod])
+                    || (isset(self::ATTRIBUTE_KEY_METHODS[$lowerMethod]) && $atomicType->extra_types === [])
+                    ? $atomicType->value
+                    : null;
             } else {
                 $kind = ClassLineage::isA($codebase, $atomicType->value, Factory::class) ? 'factory' : 'creation';
                 $candidate = self::creationReceiverModel($atomicType, $lowerMethod, $codebase);

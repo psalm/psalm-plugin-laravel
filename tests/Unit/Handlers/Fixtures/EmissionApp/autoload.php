@@ -15,6 +15,7 @@ const EMISSION_APP_NAMESPACES = [
     'DynamicWhereFixture\\' => 'DynamicWhereSchemaColumns',
     'AppendsFixture\\' => 'UnresolvableAppendedModelAttribute',
     'UnregisteredRouteNameFixture\\' => 'UnregisteredRouteName',
+    'AttributeKeyFixture\\' => 'UnknownModelAttributeKey',
 ];
 
 \spl_autoload_register(static function (string $class): void {

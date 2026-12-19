@@ -6,7 +6,7 @@ nav_order: 11
 
 # UnknownModelAttribute
 
-Emitted when an array passed to an Eloquent mass-assignment method, to a creation method on a query builder or relation, or to a model factory names a key that is not a known attribute of the model being filled. This catches typos such as `User::create(['nmae' => $name])`, `$user->roles()->create(['nmae' => $name])`, and `User::factory()->create(['nmae' => $name])`.
+Emitted when an array passed to an Eloquent mass-assignment method, to a creation method on a query builder or relation, or to a model factory names a key that is not a known attribute of the model being filled, or when a literal attribute name passed to `getOriginal()`, `isDirty()`, `isClean()`, or `wasChanged()` is not a known attribute of the model. This catches typos such as `User::create(['nmae' => $name])`, `$user->roles()->create(['nmae' => $name])`, `User::factory()->create(['nmae' => $name])`, and `$user->isDirty('nmae')`.
 
 ## Why this is a problem
 
@@ -23,7 +23,7 @@ The recognized set is the union of:
 - schema columns and their casts (read from migrations),
 - accessors, mutators, and relations,
 - the `$appends` and `$fillable` arrays,
-- every `@property`, `@property-read`, and `@property-write` docblock on the model.
+- every `@property`, `@property-read`, and `@property-write` docblock on the model (the attribute-name methods below do not admit a name declared only with `@property-write`).
 
 Creation calls on a builder or relation are checked against the model they fill, taken from the receiver's type (`Builder<Post>`, `HasMany<Post, User>`, a custom builder bound to a model):
 
@@ -51,6 +51,17 @@ Model factories are checked against their `TModel`: the model in `@extends Facto
 Where Laravel accepts a callable, an arrow function returning a literal array is checked too (`state(fn (array $attributes) => ['name' => 'x'])`): the attribute array of `make()`, `makeOne()`, `create()`, `createOne()`, `createQuietly()`, `createOneQuietly()`, `state()`, `prependState()`, `new()`, and `User::factory()`, every argument of `sequence()` / `forEachSequence()`, and every item of `createMany()` / `createManyQuietly()` / `makeMany()`. `lazy()` and `insert()` take a plain array, and `crossJoinSequence()` merges its inner arrays, so an arrow function there is not checked. A closure with a statement body is never inspected.
 
 Not checked: `raw()` (it returns an array, often a request payload with keys such as `password_confirmation`), `has()` / `hasAttached()` / `for()` and the magic `hasPosts()` / `forUser()` methods (related-model and pivot data), and `new Sequence([...])` objects.
+
+The attribute-name methods are checked on an instance of one model (`$user->isDirty('nmae')`):
+
+| Method | Checked argument |
+| --- | --- |
+| `getOriginal($key)` | the literal `$key`, except a dotted key (`'options.theme'`, which Laravel walks with `Arr::get()`) and `''` / `'0'` (they return the whole array) |
+| `isDirty($attributes)`, `isClean($attributes)`, `wasChanged($attributes)` | a literal string, every literal string of a literal list (`['a', 'b']`), or every literal string argument (`isDirty('a', 'b')`) |
+
+Non-literal names, unpacked arguments, and non-literal list items are skipped, and so is a list containing a spread or an explicit key (a keyed spread can overwrite a literal). These methods also accept an aggregate attribute the property-read path accepts, such as `posts_count`, `posts_sum_amount`, or `posts_exists` (`withCount()` loads them into the original attributes). A relation name is reported: a relation is never a stored attribute, so `isDirty('posts')` is always false and `getOriginal('posts')` is always null. That holds even when the relation is documented with `@property-read` (an IDE-helper style annotation). A name declared only with `@property-write` is not accepted either: a write-only virtual name is never stored under that key.
+
+`getAttribute()` and `setAttribute()` are not checked: they are how code reaches raw select aliases (`selectRaw('count(*) as total')`) and virtual attributes, and `setAttribute()` creates any key.
 
 Keys are matched case insensitively and ignoring separators, so `fullName`, `full_name`, and `fullname` all resolve to the same attribute. A JSON path key such as `options->theme` is validated by its base column `options`, the column Laravel writes the nested value into.
 
@@ -86,12 +97,16 @@ The rule is on by default and reported at error levels 1 to 4 (like Psalm's `Und
 - **Userland factory overrides.** A factory whose hierarchy (a parent factory or a trait) declares any checked factory method outside Laravel's `Factory`, or one of the hooks that turn the arrays into a model (`__construct()`, `count()`, `newModel()`, `modelName()`, `newInstance()`, `makeInstance()`, `getRawAttributes()`, `getExpandedAttributes()`, `expandAttributes()`, `store()`), is skipped for every factory call. Overriding `configure()` or registering `afterMaking()` / `afterCreating()` callbacks does not skip it. A factory method that Laravel's `Factory` does not declare in the installed version (it would run through `__call()` and macros) is skipped too.
 - **Factories that build another model.** At runtime Laravel takes the model from the factory's own `#[UseModel]` attribute, else its `$model` property, else its model-name resolvers. When the first of `#[UseModel]` / `$model` that the factory declares names a class other than its `TModel` (a `::class` constant or a quoted class name), the factory is skipped. A `#[UseModel]` argument or `$model` default that is not a class-name literal (`Post::class` or a quoted class name), such as a constant, is skipped too.
 - **Unprovable record lists.** A `*Many()` list containing a spread or an explicit outer key is skipped entirely, because records may be merged or overwritten.
+- **Many-to-many results.** The attribute-name methods skip a receiver that is an intersection, such as the `Tag&object{pivot: ...}` a `BelongsToMany` returns: `pivot` and an `as()` name are loaded relations there.
+- **Userland attribute overrides.** The attribute-name methods are skipped when a class outside Laravel's `Model` / `HasAttributes` declares the called method or one of the methods it runs through: `getOriginal()` (`getOriginalWithoutRewindingModel()`, `transformModelValue()`, `setRawAttributes()`), `isDirty()` (`getDirty()`, `getAttributes()`, `mergeAttributesFromCachedCasts()`, `hasChanges()`), `isClean()` (`isDirty()` and its hooks), and `wasChanged()` (`getChanges()`, `hasChanges()`). The mass-assignment overrides below skip them too.
 - **Models that customize mass assignment.** When a model's hierarchy (parent classes and traits, such as a custom-fields package trait) redeclares `fill()`, `forceFill()`, `newInstance()`, `isFillable()`, or `fillableFromArray()` outside Laravel's `Model` / `GuardsAttributes`, the model can accept keys that are no column, so it is skipped on every path: static, instance, builder, relation, and factory calls. For factory calls a `__construct()` override counts too, because factories pass the attributes to the constructor.
-- **Migration files.** A mass-assignment call inside a migration file is skipped (a file counts as a migration when its name carries the migrator's `YYYY_MM_DD_HHMMSS_` prefix or it sits in a `migrations` directory). The plugin replays every migration into one final schema, so a column a later migration drops is absent from it, and a migration that legitimately wrote that column when it ran would be wrongly flagged against the final state.
+- **Migration files.** A mass-assignment or attribute-name call inside a migration file is skipped (a file counts as a migration when its name carries the migrator's `YYYY_MM_DD_HHMMSS_` prefix or it sits in a `migrations` directory). The plugin replays every migration into one final schema, so a column a later migration drops is absent from it, and a migration that legitimately wrote that column when it ran would be wrongly flagged against the final state.
 
 ## Known limitation
 
-- Relations inherited from a parent class or a trait are not part of a model's own recognized set, so a key naming such an inherited relation may be flagged. Declare it with a `@property` annotation on the model to resolve this.
+- A relation is part of a model's own recognized set only when it is declared in the model's own body, so a mass-assignment key naming an inherited relation (from a parent class or a trait) may be flagged. Declare it with a `@property` annotation on the model to resolve this.
+- Names the model gains only at runtime are reported by the attribute-name methods: a key a model event adds, and an `$attributes` default with no column. Declare them with a `@property` annotation.
+- A stored attribute with no column, documented only by `@property`, whose name normalizes to the same key as a relation (`latest_post` and a `latestPost()` relation) is reported by the attribute-name methods. Suppress the issue at that call site.
 - A model that widens mass assignment only through `setAttribute()` (a `__set`-style override that accepts extra keys) is not detected and is still checked against its recognized attributes. Suppress the issue at that call site.
 - The array a factory's `definition()` returns is not checked.
 - An `afterMaking()` callback (for example registered in `configure()`) that removes a virtual key before the model is saved is not modeled, so that key is still flagged. Suppress the issue at that call site, or declare the key with a `@property` annotation.

@@ -115,6 +115,30 @@ final class EmissionAppTest extends TestCase
     ];
 
     /**
+     * UnknownModelAttributeKey: flagged key => "Model::method" the message must start with.
+     *
+     * @var array<string, string>
+     */
+    private const EXPECTED_KEY_METHOD_FINDINGS = [
+        'typo_original' => 'Item::getOriginal',
+        'typo_original_default' => 'Item::getOriginal',
+        'typo_dirty' => 'Item::isDirty',
+        'typo_dirty_list' => 'Item::isDirty',
+        'typo_dirty_variadic' => 'Item::isDirty',
+        'typo_clean' => 'Item::isClean',
+        'typo_changed' => 'Item::wasChanged',
+        'typo_changed_named' => 'Item::wasChanged',
+        'typo_nope_count' => 'Item::getOriginal',
+        // A relation is never a dirty or original attribute.
+        'posts' => 'Item::isDirty',
+        'things' => 'DocumentedRelationModel::isDirty',
+        // An override only silences the methods that run through it.
+        'typo_trait_override_dirty' => 'VirtualReadModel::isDirty',
+        'typo_other_hook' => 'CustomDirtyModel::wasChanged',
+        'typo_original_on_dirty_model' => 'CustomDirtyModel::getOriginal',
+    ];
+
+    /**
      * DynamicWhereSchemaColumns: issue types a failed dynamic `where{Column}` resolution surfaces as.
      */
     private const DYNAMIC_WHERE_ISSUES = [
@@ -202,6 +226,30 @@ final class EmissionAppTest extends TestCase
         $this->assertCount(3 + \count($expected), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
         // Experimental mode enforces the rule, so every finding is an error rather than the default info.
         $this->assertSame(\array_fill(0, \count($findings), 'error'), \array_column($findings, 'severity'));
+    }
+
+    #[Test]
+    public function unknown_model_attribute_is_reported_for_attribute_key_methods_and_stays_silent_on_valid_keys(): void
+    {
+        $findings = $this->scenarioFindings('UnknownModelAttributeKey', 'UnknownModelAttribute');
+        $joined = \implode("\n", $this->messages($findings));
+
+        foreach (self::EXPECTED_KEY_METHOD_FINDINGS as $key => $prefix) {
+            $this->assertMatchesRegularExpression(
+                '/^' . \preg_quote($prefix, '/') . '\(\) references an unknown attribute \'' . \preg_quote($key, '/') . '\'\. .* — check for a typo\.$/m',
+                $joined,
+                "'{$key}' must be flagged as {$prefix}().",
+            );
+        }
+
+        // Valid keys (column, cast, accessors, @property, aggregate, JSON path), declined keys (dotted, falsy,
+        // spread or keyed lists, getAttribute() / setAttribute()) and declined receivers (a pivot-carrying
+        // intersection, an override) carry no `typo_` prefix.
+        foreach (['pivot', 'silent_', 'virtual', 'total', 'display_name', 'score', 'name->nested', 'options.', '0'] as $silent) {
+            $this->assertStringNotContainsString("'{$silent}", $joined, "'{$silent}' must not be flagged.");
+        }
+
+        $this->assertCount(\count(self::EXPECTED_KEY_METHOD_FINDINGS), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
     }
 
     #[Test]

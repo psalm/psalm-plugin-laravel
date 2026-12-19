@@ -11,7 +11,9 @@ use Psalm\Issue\PluginIssue;
  * `update()` and their `forceCreate` / `forceFill` / `Quietly` / `updateOrFail` variants), to a
  * builder or relation creation method, or to a model factory (`create()` / `make()` / `state()` /
  * `sequence()` and kin, `Model::factory([...])`) is not a known attribute of the receiving Eloquent
- * model — typically a typo like `['nmae' => ...]`. The recognized set unions the model's columns,
+ * model — typically a typo like `['nmae' => ...]` — or when a literal name passed to `getOriginal()` /
+ * `isDirty()` / `isClean()` / `wasChanged()` is not (those also accept aggregates such as `posts_count`).
+ * The recognized set unions the model's columns,
  * casts, accessors, mutators, relations, `$appends`, `$fillable`, and `@property*` docblocks
  * (`$fillable` only widens it: factories build unguarded); the check is skipped when the schema is
  * unknown (migrations off), so it stays silent rather than risk false positives.

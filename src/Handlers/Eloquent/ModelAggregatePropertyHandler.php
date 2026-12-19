@@ -255,6 +255,19 @@ final class ModelAggregatePropertyHandler
     }
 
     /**
+     * Is `$propertyName` shaped like an aggregate of the model (`posts_count`, `posts_sum_amount`, ...)? True
+     * even when the user declared a `@property` for it: a caller asking about stored values must not take
+     * that type for the aggregate's. Such a name is parsed uncached, since {@see self::$matchCache} only
+     * holds names no user `@property` covers (see getPropertyType()).
+     */
+    public static function isAggregateAttribute(Codebase $codebase, string $fqClasslikeName, string $propertyName): bool
+    {
+        return (self::hasUserPseudoProperty($codebase, $fqClasslikeName, $propertyName)
+            ? self::doParseAggregateProperty($codebase, $fqClasslikeName, $propertyName)
+            : self::parseAggregateProperty($codebase, $fqClasslikeName, $propertyName)) !== null;
+    }
+
+    /**
      * Parse an aggregate property name into [function, relation method, column, proven], or null
      * when it does not correspond to an aggregate accessor on this model.
      *
