@@ -10,8 +10,11 @@ namespace Illuminate\Support;
  * `random()` is not stubbed: its reflected conditional already resolves. The `Macroable` trait
  * is copied verbatim per stub convention; every other static helper merges from reflection.
  *
- * `map()` and `mapWithKeys()` are stubbed because Laravel types `map()` as a bare `array` and
- * `mapWithKeys()` returns a bare `array` too (its own `@template`s only reach the parameters).
+ * `map()`, `mapWithKeys()`, `except()` and `only()` are stubbed because Laravel types them as a bare `array`
+ * (`mapWithKeys()`'s own `@template`s only reach the parameters). `every()` and `some()` declare their
+ * callback as `callable(mixed, array-key)`, so an untyped closure gets `mixed` params. `sole()` does the same
+ * and also declares that callback as returning `array`. `whereNotNull()` is generic only from Laravel 13.3,
+ * and bare on every 12.x release.
  */
 class Arr
 {
@@ -47,6 +50,94 @@ class Arr
      * @return array<TMapWithKeysKey, TMapWithKeysValue>
      */
     public static function mapWithKeys(array $array, callable $callback)
+    {
+    }
+
+    /**
+     * Known limitation: a dot key removes a NESTED element (`forget()`); the stub keeps the nested value type (see
+     * ArrExceptDotKeyKnownLimitation.phpt).
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  array|string|int|float  $keys
+     * @return array<TKey, TValue>
+     */
+    public static function except($array, $keys)
+    {
+    }
+
+    /**
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  array|string|int  $keys
+     * @return array<TKey, TValue>
+     */
+    public static function only($array, $keys)
+    {
+    }
+
+    /**
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue|null>  $array
+     * @return array<TKey, TValue>
+     */
+    public static function whereNotNull($array)
+    {
+    }
+
+    /**
+     * Laravel declares `iterable`, but before 13.22.0 the body hands the input to `array_all()` unchecked, so a
+     * Traversable throws a TypeError. The array-only stub is right for those releases; `stubs/13.22.0/` widens it.
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  (callable(TValue, TKey): bool)  $callback
+     * @return bool
+     */
+    public static function every($array, callable $callback)
+    {
+    }
+
+    /**
+     * Laravel declares `iterable`, but before 13.22.0 the body hands the input to `array_all()` unchecked, so a
+     * Traversable throws a TypeError. The array-only stub is right for those releases; `stubs/13.22.0/` widens it.
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  (callable(TValue, TKey): bool)  $callback
+     * @return bool
+     */
+    public static function some($array, callable $callback)
+    {
+    }
+
+    /**
+     * Laravel declares the callback as returning `array` (it feeds `where()`, whose callback returns bool), so every
+     * bool closure is rejected.
+     *
+     * @todo-by https://github.com/laravel/framework/pull/63054 keep this stub until the support floors ship the fixed docblock; then keep only what Laravel lacks
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  (callable(TValue, TKey): bool)|null  $callback
+     * @return TValue
+     *
+     * @throws \Illuminate\Support\ItemNotFoundException
+     * @throws \Illuminate\Support\MultipleItemsFoundException
+     */
+    public static function sole($array, ?callable $callback = null)
     {
     }
 }
