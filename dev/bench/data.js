@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797696884957,
+  "lastUpdate": 1797700074265,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21275,6 +21275,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 996,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8b6b1462a40afd6126ee3ae147f752ba5e825a7b",
+          "message": "fix(stubs): return the plain model from BelongsToMany::save() and saveQuietly() (#2483)\n\nThe method template kept a pivot the argument already carried, but save() only attaches and never loads this relation's pivot, so that pivot is stale. Align with laravel/framework#63046.",
+          "timestamp": "2026-12-19T18:03:43+01:00",
+          "tree_id": "197a8224922cb71b60a42fe718e6baf03923f2b4",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8b6b1462a40afd6126ee3ae147f752ba5e825a7b"
+        },
+        "date": 1797700072843,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 43.76,
+            "range": "± 0.71",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
             "unit": "MB"
           }
         ]
