@@ -200,6 +200,13 @@ Builder::macro('testBuilderMacro', static fn(): string => 'builder macro OK');
     static fn(string $name): int => \strlen($name),
 );
 
+// Process\Factory forwards unknown calls through a stub `@mixin` and is re-sealed by RedeclaredClassSealHandler:
+// a registered macro must still resolve (ProcessFactoryForwardingTest.phpt).
+\Illuminate\Process\Factory::macro(
+    'testProcessFactoryMacro',
+    static fn(string $command): int => \strlen($command),
+);
+
 // laravel/ai is optional (not a root dependency): its stubs seal Tools\Request, so a registered macro
 // must still resolve (PromptInjection/ToolRequestSealedMethods.phpt).
 if (\class_exists(\Laravel\Ai\Tools\Request::class)) {
