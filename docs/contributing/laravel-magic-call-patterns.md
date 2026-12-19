@@ -665,12 +665,23 @@ When Psalm encounters `$obj->method()` during analysis, it follows PHP's own met
      - A `@method` of a mixin (a macro's pseudo-method), on a class receiver: the
        RECEIVER's provider only (MissingMethodCallHandler::handleMagicMethod()), then
        Psalm types the pseudo-method. A macro called through a relation reaches
-       Path 2 only, never Path 1.
+       Path 2 only, never Path 1. (A class's own or inherited `@method` also reaches
+       its declaring class's provider, step 4b; a mixin's does not.)
 
 4. __call / __callStatic (three-step process, not just a type lookup)
    a. Psalm first fires MethodReturnTypeProvider with the ORIGINAL method_id
       (e.g., `HasMany::where`), giving handlers a chance to intercept
-   b. Then checks pseudo_methods (@method annotations)
+   b. Then checks pseudo_methods (@method annotations). When the receiver's
+      provider declined, Psalm asks the provider of the class, interface or trait
+      declaring the `@method` (getFqClasslikeName() is the declaring class,
+      getCalledFqClasslikeName() the called class), as for an inherited real
+      method, and also for `parent::` / `Ancestor::` calls of an instance
+      `@method` from an instance method (vimeo/psalm#17681). A mixin's `@method`
+      and a class without `__call` / `__callStatic` get no such fallback. The static
+      pseudo-methods the plugin injects for macros (`MacroHandler::injectPseudoMethod()`)
+      record their declaring class too, since Psalm takes the declaring class of a
+      static pseudo-method only from that id, so a `parent::` call reaches the macro
+      owner's provider.
    c. Then re-dispatches as an actual __call(name, args) method call
       - For __callStatic: provider fires with original method_id (not __callstatic)
       - For __call: re-dispatches through __call as a real method call
