@@ -6,6 +6,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Model;
 use Psalm\Internal\Type\TypeExpander;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AccessorInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ColumnInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
@@ -14,6 +15,10 @@ use Psalm\Plugin\EventHandler\Event\PropertyExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\PropertyTypeProviderEvent;
 use Psalm\Plugin\EventHandler\Event\PropertyVisibilityProviderEvent;
 use Psalm\Type;
+use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TTemplateParam;
+use Psalm\Type\TypeNode;
+use Psalm\Type\TypeVisitor;
 use Psalm\Type\Union;
 
 /**
@@ -156,9 +161,11 @@ final class ModelPropertyHandler
      * `@property` → accessor ({@see ModelPropertyAccessorHandler}) → cast / schema ({@see getPropertyType}).
      * {@see resolveColumnType()} alone would skip the accessor tier.
      *
-     * Accessor types are stored unexpanded, so `self`/`static` become the model. Null when nothing proves
-     * the read: an unknown attribute, an incomplete method inventory (it could hide an accessor), a
-     * `mixed` type, or a template/late-static atomic that survives expansion.
+     * Accessor types are stored unexpanded: `self`/`parent` are read against the class the accessor appears in
+     * (a trait accessor: the class using the trait), `static` is the model. The property fetch expands in the
+     * queried model's scope instead, so where the two scopes disagree the read declines. Null when nothing proves
+     * the read: an unknown attribute, an incomplete method inventory (it could hide an accessor), a `mixed` type,
+     * or a template or relative class (`self`, `static`, `parent`) left anywhere in the type.
      *
      * @param class-string<Model> $fqClasslikeName
      */
@@ -174,21 +181,69 @@ final class ModelPropertyHandler
         }
 
         $type = $classStorage->pseudo_property_get_types['$' . $attribute] ?? null;
+        $selfClass = $fqClasslikeName;
         if (!$type instanceof Union) {
             $metadata = ModelMetadataRegistry::for($fqClasslikeName);
             if (!$metadata instanceof ModelMetadata || !$metadata->isComplete(ModelMetadata::SECTION_METHODS)) {
                 return null;
             }
 
-            $type = $metadata->accessor($attribute)->returnType ?? self::columnTypeFromRegistry($fqClasslikeName, $attribute);
+            $accessor = $metadata->accessor($attribute);
+            $type = $accessor->returnType ?? self::columnTypeFromRegistry($fqClasslikeName, $attribute);
             if (!$type instanceof Union) {
                 return null;
             }
+
+            if ($accessor instanceof AccessorInfo) {
+                $appearing = $classStorage->appearing_method_ids[\strtolower((string) $accessor->method->cased_name)] ?? null;
+                $selfClass = $appearing->fq_class_name ?? $fqClasslikeName;
+            }
         }
 
-        $type = TypeExpander::expandUnion($codebase, $type, $fqClasslikeName, $fqClasslikeName, null, final: true);
+        $expanded = self::expandRelative($codebase, $type, $selfClass, $fqClasslikeName);
+        if ($selfClass !== $fqClasslikeName
+            && $expanded->getId() !== self::expandRelative($codebase, $type, $fqClasslikeName, $fqClasslikeName)->getId()
+        ) {
+            return null;
+        }
 
-        return $type->isMixed() || $type->hasTemplateOrStatic() ? null : $type;
+        return $expanded->isMixed() || !self::isBound($expanded) ? null : $expanded;
+    }
+
+    /** `self` and `parent` against `$selfClass`, `static` against the queried model. */
+    private static function expandRelative(\Psalm\Codebase $codebase, Union $type, string $selfClass, string $model): Union
+    {
+        try {
+            $parent = $codebase->classlike_storage_provider->get($selfClass)->parent_class;
+        } catch (\InvalidArgumentException) {
+            $parent = null;
+        }
+
+        return TypeExpander::expandUnion($codebase, $type, $selfClass, $model, $parent, final: true);
+    }
+
+    /**
+     * Whether no template or relative class (`self`, `static`, `parent`) is left in the type, at any depth.
+     *
+     * @psalm-pure
+     */
+    private static function isBound(Union $type): bool
+    {
+        $visitor = new class extends TypeVisitor {
+            /** @psalm-pure */
+            #[\Override]
+            protected function enterNode(TypeNode $type): ?int
+            {
+                $open = $type instanceof TTemplateParam
+                    || $type instanceof TNamedObject
+                    && ($type->is_static || \in_array(\strtolower($type->value), ['self', 'static', 'parent', '$this'], true));
+
+                return $open ? self::STOP_TRAVERSAL : null;
+            }
+        };
+
+        // traverse() returns false exactly when enterNode() stopped the traversal.
+        return $visitor->traverse($type);
     }
 
     /**

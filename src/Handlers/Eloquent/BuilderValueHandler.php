@@ -31,6 +31,15 @@ use Psalm\Type\Union;
 final class BuilderValueHandler implements MethodReturnTypeProviderInterface
 {
     /**
+     * Each method with the builder methods whose override changes the model it hydrates; the deeper delegates
+     * (`get()`, `newFromBuilder()`) are an accepted gap.
+     */
+    private const DELEGATES = [
+        'value' => ['value', 'first'],
+        'valueorfail' => ['valueorfail', 'firstorfail', 'first'],
+        'solevalue' => ['solevalue', 'sole'],
+    ];
+    /**
      * @return list<string>
      * @psalm-pure
      */
@@ -55,7 +64,10 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
 
         $source = $event->getSource();
         $columnType = $source->getNodeTypeProvider()->getType($columnArg->value);
-        if (!$columnType instanceof Union || !$columnType->isSingleStringLiteral()) {
+        // Whitespace means an alias (`table as t.col`) or an expression: Laravel reads another key than the column.
+        if (!$columnType instanceof Union || !$columnType->isSingleStringLiteral()
+            || \preg_match('/\s/', $columnType->getSingleStringLiteral()->value) === 1
+        ) {
             return null;
         }
 
@@ -85,15 +97,11 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
         $result = null;
 
         foreach ($models as $model) {
-            // The model's own builder may override the method: the provider is not consulted for that on a
-            // `Model::value()` call (`@mixin Builder<static>`), and a declared `Builder<Model>` or a relation
-            // forward is typed as the base builder while the override runs. An abstract base has no registered
-            // custom builder, but the registry still knows its `#[UseEloquentBuilder]`.
-            $metadata = ModelMetadataRegistry::for($model);
-            $builderClass = $metadata->customBuilder ?? ModelMethodHandler::getBuilderClassForModel($model);
-            if (self::builderOverrides($codebase, $builderClass, $method)) {
+            if (self::anyBuilderOverrides($codebase, $model, $method)) {
                 return null;
             }
+
+            $metadata = ModelMetadataRegistry::for($model);
 
             $attribute = $column;
             $dot = \strrpos($column, '.');
@@ -187,7 +195,10 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
 
         $models = [];
         foreach ($modelType->getAtomicTypes() as $atomic) {
-            if (!$atomic instanceof TNamedObject || !ClassLineage::isA($codebase, $atomic->value, Model::class)) {
+            // An intersection (`Base&Child`) may run the builder of any of its classes.
+            if (!$atomic instanceof TNamedObject || $atomic->extra_types !== []
+                || !ClassLineage::isA($codebase, $atomic->value, Model::class)
+            ) {
                 return null;
             }
 
@@ -198,23 +209,62 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
-     * Whether the builder class redeclares the method below {@see Builder}.
+     * Whether the model's builder, or that of any registered subclass, overrides the method or what it delegates to.
      *
+     * The provider is not consulted for an override on a `Model::value()` call (`@mixin Builder<static>`), and a
+     * declared `Builder<Model>` or a relation forward is typed as the base builder while the override runs. A
+     * receiver of `Model` may be a subclass at runtime (`static::`, `class-string<T>`), so subclass builders count.
+     * An abstract base has no registered custom builder, but the registry still knows its `#[UseEloquentBuilder]`.
+     *
+     * @param class-string<Model> $model
+     */
+    private static function anyBuilderOverrides(Codebase $codebase, string $model, string $method): bool
+    {
+        $methods = self::DELEGATES[$method];
+        $builder = ModelMetadataRegistry::for($model)->customBuilder ?? ModelMethodHandler::getBuilderClassForModel($model);
+        if (self::builderOverrides($codebase, $builder, $methods)) {
+            return true;
+        }
+
+        foreach (ModelMetadataRegistry::all() as $class => $metadata) {
+            if ($class !== $model && ClassLineage::isA($codebase, $class, $model)
+                && self::builderOverrides($codebase, $metadata->customBuilder ?? ModelMethodHandler::getBuilderClassForModel($class), $methods)
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the builder class declares one of the methods itself, or through an application class or trait.
+     *
+     * Not a comparison with `Builder`'s declaring ids: for `first()` Psalm resolves a subclass to the
+     * `BuildsQueries` trait where `Builder` itself reports its own stub, so the two differ with no override.
+     *
+     * @param list<lowercase-string> $methods
      * @psalm-mutation-free
      */
-    private static function builderOverrides(Codebase $codebase, string $builderClass, string $method): bool
+    private static function builderOverrides(Codebase $codebase, string $builderClass, array $methods): bool
     {
         if ($builderClass === Builder::class) {
             return false;
         }
 
         try {
-            $custom = $codebase->classlike_storage_provider->get($builderClass)->declaring_method_ids[$method] ?? null;
-            $base = $codebase->classlike_storage_provider->get(Builder::class)->declaring_method_ids[$method] ?? null;
+            $declaring = $codebase->classlike_storage_provider->get($builderClass)->declaring_method_ids;
         } catch (\InvalidArgumentException) {
             return true;
         }
 
-        return \strtolower((string) ($custom ?? '')) !== \strtolower((string) ($base ?? ''));
+        foreach ($methods as $method) {
+            $owner = isset($declaring[$method]) ? \strtolower($declaring[$method]->fq_class_name) : null;
+            if ($owner !== null && !\str_starts_with($owner, 'illuminate\\database\\')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -1,11 +1,13 @@
 --FILE--
 <?php declare(strict_types=1);
 
+use App\Models\AliasedTableModel;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Mechanic;
 use App\Models\NativePropertyModel;
 use App\Models\Supplier;
+use App\Models\ScopedAccessorChild;
 use App\Models\ValueOverridingModel;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
@@ -154,6 +156,37 @@ function test_value_accessor_returning_static_is_the_model(ValueOverridingModel 
 
     $_sole = ValueOverridingModel::query()->soleValue('parent');
     /** @psalm-check-type-exact $_sole = ValueOverridingModel */
+}
+
+// --- Accessor types are read in the scope that declares them ---
+
+function test_trait_accessor_returning_self_is_the_class_using_the_trait(): void
+{
+    // the property fetch types `$child->origin` as the queried subclass, which `new self()` never is
+    $_value = ScopedAccessorChild::query()->valueOrFail('origin');
+    /** @psalm-check-type-exact $_value = mixed */
+}
+
+function test_trait_accessor_returning_parent_is_the_parent_of_the_class_using_the_trait(): void
+{
+    $_value = ScopedAccessorChild::query()->valueOrFail('ancestor');
+    /** @psalm-check-type-exact $_value = App\Models\ScopedAccessorBase */
+}
+
+function test_accessor_with_a_nested_template_declines(): void
+{
+    $_value = ScopedAccessorChild::query()->valueOrFail('items');
+    /** @psalm-check-type-exact $_value = mixed */
+}
+
+function test_column_with_whitespace_declines(): void
+{
+    // `aliased_models as src.label` hydrates the key `src.label`, which Laravel does not read as `label`
+    $_alias = AliasedTableModel::query()->valueOrFail('aliased_models as src.label');
+    /** @psalm-check-type-exact $_alias = mixed */
+
+    $_padded = Customer::query()->value(' id');
+    /** @psalm-check-type-exact $_padded = mixed */
 }
 
 // --- Table-qualified column ---

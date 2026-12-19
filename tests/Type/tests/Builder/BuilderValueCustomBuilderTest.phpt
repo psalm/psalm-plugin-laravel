@@ -9,6 +9,10 @@ use App\Builders\ReorderedTemplateBuilder;
 use App\Builders\SubVehicleBuilder;
 use App\Builders\VehicleBuilder;
 use App\Models\AbstractValueOverridingModel;
+use App\Models\DescendantBuilderBase;
+use App\Models\DescendantBuilderChild;
+use App\Models\FirstOverridingModel;
+use App\Models\SoleOverridingModel;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\ValueOverridingModel;
@@ -93,6 +97,59 @@ function test_value_on_two_level_chain_with_the_model_in_a_later_slot(ReorderedC
 {
     $_value = $builder->valueOrFail('id');
     /** @psalm-check-type-exact $_value = string */
+}
+
+// --- The methods value() reads the model through ---
+
+function test_override_of_the_delegated_first_declines(): void
+{
+    $_value = FirstOverridingModel::query()->value('label');
+    /** @psalm-check-type-exact $_value = mixed */
+
+    $_valueOrFail = FirstOverridingModel::valueOrFail('label');
+    /** @psalm-check-type-exact $_valueOrFail = mixed */
+
+    $_sole = FirstOverridingModel::query()->soleValue('label');
+    /** @psalm-check-type-exact $_sole = string */
+}
+
+function test_override_of_the_delegated_sole_declines(): void
+{
+    $_sole = SoleOverridingModel::soleValue('label');
+    /** @psalm-check-type-exact $_sole = mixed */
+
+    $_value = SoleOverridingModel::query()->value('label');
+    /** @psalm-check-type-exact $_value = string|null */
+}
+
+// --- A receiver model may be a subclass at runtime ---
+
+/**
+ * The subclass only has to be known to Psalm (a project scan finds it, here this parameter does).
+ *
+ * @param Builder<DescendantBuilderBase> $builder
+ */
+function test_value_declines_when_a_subclass_builder_overrides(Builder $builder, ?DescendantBuilderChild $_child = null): void
+{
+    $_value = $builder->value('label');
+    /** @psalm-check-type-exact $_value = mixed */
+}
+
+/**
+ * @template T of DescendantBuilderBase
+ * @param class-string<T> $class
+ */
+function test_value_declines_on_a_class_string_receiver(string $class): void
+{
+    $_value = $class::value('label');
+    /** @psalm-check-type-exact $_value = mixed */
+}
+
+/** @param Builder<Customer&\Stringable> $builder */
+function test_value_declines_on_an_intersection_model(Builder $builder): void
+{
+    $_value = $builder->valueOrFail('id');
+    /** @psalm-check-type-exact $_value = mixed */
 }
 
 // --- An abstract base model: the plugin registers no custom builder for it, the attribute still applies ---
