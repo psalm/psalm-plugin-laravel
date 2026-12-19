@@ -7,6 +7,41 @@ use Illuminate\Contracts\Support\Renderable;
 
 class Mailable implements MailableContract, Renderable
 {
+    /**
+     * The person the message is from.
+     *
+     * @var list<array{name: string|null, address: string}>
+     */
+    public $from = [];
+
+    /**
+     * The "to" recipients of the message.
+     *
+     * @var list<array{name: string|null, address: string}>
+     */
+    public $to = [];
+
+    /**
+     * The "cc" recipients of the message.
+     *
+     * @var list<array{name: string|null, address: string}>
+     */
+    public $cc = [];
+
+    /**
+     * The "bcc" recipients of the message.
+     *
+     * @var list<array{name: string|null, address: string}>
+     */
+    public $bcc = [];
+
+    /**
+     * The "reply to" recipients of the message.
+     *
+     * @var list<array{name: string|null, address: string}>
+     */
+    public $replyTo = [];
+
     // from(), to(), cc(), bcc() and replyTo() carry their header sinks in stubs/gated/mail-address-sinks/ (#2382).
     /**
      * Set the sender of the message.
