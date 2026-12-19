@@ -34,14 +34,20 @@ final readonly class SqlSchemaParser
     /**
      * Keywords that start an index/exclusion constraint but can also be an unquoted column name:
      * PostgreSQL does not reserve KEY, INDEX and EXCLUDE, so pg_dump leaves such columns unquoted.
-     * The line is a constraint only if the rest is `[name] [USING method] (` followed by something
-     * other than a number (a number means a type modifier, as in `key varchar(255)`).
+     * The line is a constraint when the rest is `[name] [USING method] (` and the parenthesis does
+     * not open a numeric type modifier (as in `key varchar(255)`).
      *
      * @var list<string>
      */
     private const AMBIGUOUS_KEYWORDS = ['KEY', 'INDEX', 'EXCLUDE'];
 
-    private const INDEX_DEFINITION_TAIL = '/^(?:(?:`[^`]*`|"[^"]*"|\w+)\s*)?(?:USING\s+\w+\s*)?\((?!\s*\d+\s*[,)])/i';
+    /**
+     * Backticked or double-quoted (doubled quote escapes) or bare identifier. No `.`, so a
+     * schema-qualified type such as `public.geometry(Point,4326)` stays a column type.
+     */
+    private const IDENTIFIER = '`(?:[^`]|``)*`|"(?:[^"]|"")*"|[\w$\x80-\xff]+';
+
+    private const INDEX_DEFINITION_TAIL = '/^(?:(?:' . self::IDENTIFIER . ')\s*)?(?:USING\s+(?:' . self::IDENTIFIER . ')\s*)?\((?!\s*\d+\s*[,)])/i';
 
     /**
      * Parse a SQL schema dump and add discovered tables to the aggregator.

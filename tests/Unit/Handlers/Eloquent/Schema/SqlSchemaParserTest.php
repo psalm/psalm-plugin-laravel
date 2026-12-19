@@ -516,7 +516,11 @@ final class SqlSchemaParserTest extends TestCase
               KEY (c),
               INDEX idx_d USING BTREE (d),
               KEY `idx_e` ((lower(e))),
-              EXCLUDE USING gist (f WITH =)
+              EXCLUDE USING gist (f WITH =),
+              KEY "idx_g" ("g"),
+              KEY `a``b` (`c`),
+              KEY idx$h (h),
+              EXCLUDE USING "gist" (f WITH =)
             );
             SQL;
 
