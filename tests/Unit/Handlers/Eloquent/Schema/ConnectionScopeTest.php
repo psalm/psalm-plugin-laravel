@@ -582,6 +582,87 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
     }
 
     #[Test]
+    public function a_guarded_rename_never_installs_the_source_over_a_target_an_alias_copy_sees(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::create('legacy', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::create('older', function (Blueprint $table): void {
+                        $table->id();
+                    });
+
+                    $logs = Schema::connection('logs');
+                    $logs->create('legacy', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    $logs->create('older', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    $logs->create('events', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('payload');
+                    });
+
+                    if (!$logs->hasTable('events')) {
+                        $logs->rename('legacy', 'events');
+                        $logs->table('older', function (Blueprint $table): void {
+                            $table->rename('events');
+                        });
+                    }
+                }
+            };
+            PHP);
+
+        // `logs` may be the default connection, where the guard skips both renames.
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable(null, 'events')));
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable('logs', 'events')));
+        $this->assertSame(['id'], self::columns($schema->tables['legacy'] ?? null));
+        $this->assertSame(['id'], self::columns($schema->tables['older'] ?? null));
+    }
+
+    #[Test]
+    public function numeric_column_names_survive_an_additive_restore(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::create('metrics', function (Blueprint $table): void {
+                        $table->id();
+                        $table->integer('2024');
+                    });
+                    Schema::connection('logs')->create('metrics', function (Blueprint $table): void {
+                        $table->id();
+                        $table->integer('2024');
+                    });
+                    Schema::connection('logs')->table('metrics', function (Blueprint $table): void {
+                        $table->renameColumn('2024', 'year_2024');
+                    });
+
+                    Schema::create('totals', function (Blueprint $table): void {
+                        $table->integer('2024');
+                    });
+                    Schema::connection('logs')->create('totals', function (Blueprint $table): void {
+                        $table->integer('2024');
+                    });
+                    Schema::connection('logs')->rename('totals', 'sums');
+                }
+            };
+            PHP);
+
+        $this->assertSame(['id', 'year_2024'], self::columns($schema->findTable('logs', 'metrics')));
+        // The default copy may be another database: it keeps `2024` and gains `year_2024`.
+        $this->assertSame('2024', $schema->tables['metrics']->columns['2024']->name ?? null);
+        $this->assertArrayHasKey('year_2024', $schema->tables['metrics']->columns ?? []);
+        $this->assertSame('2024', $schema->tables['totals']->columns['2024']->name ?? null);
+        $this->assertSame('2024', $schema->findTable('logs', 'sums')?->columns['2024']->name);
+    }
+
+    #[Test]
     public function a_rebuild_onto_a_kept_default_copy_keeps_the_new_columns(): void
     {
         $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'

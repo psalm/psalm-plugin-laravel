@@ -534,7 +534,8 @@ final class SchemaAggregator
     /**
      * Runs $operation on a bucket the call may hit without proof, then puts back every table and column it
      * removed, so the bucket only gains. The snapshot holds the column maps (copy-on-write, no clones); a
-     * restored column is cloned because `renameColumn()` renames the column object in place.
+     * restored column is cloned because `renameColumn()` renames the column object in place, and named from
+     * its key, cast back to string since PHP turns a numeric name such as `'2024'` into an int key.
      *
      * @param non-empty-string|null $bucket
      * @param callable(): void $operation
@@ -558,7 +559,7 @@ final class SchemaAggregator
             foreach ($columns as $column_name => $column) {
                 if (!isset($table->columns[$column_name])) {
                     $restored = clone $column;
-                    $restored->name = $column_name;
+                    $restored->name = (string) $column_name;
                     $table->columns[$column_name] = $restored;
                 }
             }
@@ -622,6 +623,8 @@ final class SchemaAggregator
      * - The call may see the target elsewhere ($seen, decided before the call): which copy the rename hit
      *   is unknown, so the moved source and every alias copy of the target each gain the other's columns.
      * - Otherwise a plain move. In an additive bucket, additively() puts the source back afterwards.
+     * An additive bucket does nothing when the target is seen: the rename may sit behind a `hasTable()`
+     * guard, and installing the source there would shadow the real target for that bucket's readers.
      *
      * @param non-empty-string|null $bucket
      * @param non-empty-string|false|null $connection
@@ -630,7 +633,7 @@ final class SchemaAggregator
     private function moveTable(?string $bucket, string|false|null $connection, string $old_name, string $new_name, bool $seen, bool $additive): string
     {
         $table = $this->tableIn($bucket, $old_name);
-        if (!$table instanceof SchemaTable || $old_name === $new_name) {
+        if (!$table instanceof SchemaTable || $old_name === $new_name || $additive && $seen) {
             return $old_name;
         }
 
@@ -647,7 +650,7 @@ final class SchemaAggregator
 
         $this->putTable($bucket, $new_name, $table);
 
-        if ($seen && !$additive) {
+        if ($seen) {
             foreach ($this->holding($this->aliasBuckets($connection), $new_name) as $alias) {
                 $alias_table = $this->tableIn($alias, $new_name);
                 if ($alias !== $bucket && $alias_table instanceof SchemaTable) {
