@@ -75,7 +75,7 @@ jobs:
           ini-values: zend.assertions=1
           coverage: none
 
-      # `--with` overrides the root `vimeo/psalm: ^7.44.0@stable` for this run only; minimum-stability
+      # `--with` overrides the root `vimeo/psalm: ^7.45.1@stable` for this run only; minimum-stability
       # is already dev. The cooldown policy does not withhold dev branches, only tagged releases.
       - name: Install with ${{ matrix.upstream }}
         env:

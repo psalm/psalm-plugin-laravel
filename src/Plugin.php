@@ -274,7 +274,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Handlers\Translations\TranslationKeyHandler::reset();
         Handlers\Filesystem\StorageHandler::reset();
         Handlers\Validation\FormRequestPropertyHandler::reset();
-        Handlers\Validation\ValidatedTypeHandler::reset();
         Handlers\Validation\ValidationRuleAnalyzer::reset();
         Handlers\Views\MissingViewHandler::reset();
         Handlers\Views\ViewContractHandler::reset();
@@ -617,6 +616,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $registration->registerHooksFromClass(Handlers\Support\ArrPluckHandler::class);
         require_once __DIR__ . '/Handlers/Support/ArrGetHandler.php';
         $registration->registerHooksFromClass(Handlers\Support\ArrGetHandler::class);
+        require_once __DIR__ . '/Handlers/Support/ArrSubsetHandler.php';
+        $registration->registerHooksFromClass(Handlers\Support\ArrSubsetHandler::class);
 
         require_once __DIR__ . '/Handlers/Console/CommandArgumentHandler.php';
         $registration->registerHooksFromClass(Handlers\Console\CommandArgumentHandler::class);
