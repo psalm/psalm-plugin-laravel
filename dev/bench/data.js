@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797696045456,
+  "lastUpdate": 1797696884957,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21235,6 +21235,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 41.79,
             "range": "± 0.25",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 996,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ac18d5d5cecc58b9b1622697ae9445002df211a3",
+          "message": "Type `RedirectResponse::with{Key}()` and dynamic `Fluent` calls (#2481)\n\n* feat: type dynamic `Fluent` setters through a partial stub\n\nA stub re-declaration is not user-defined, so sealAllMethods no longer\nseals `Fluent` and Psalm types `$fluent->anything(5)` through `__call()`\nand its `@return $this`, keeping generics, `&static` and intersections.\nThe stub carries no seal tag: Psalm copies an explicit parent seal onto\nevery child, which would unseal the schema definitions.\n\n* feat: type `RedirectResponse::with{Key}()` dynamic calls\n\n`RedirectWithMethodProvider` answers a `with*` call that Laravel's\n`RedirectResponse::__call()` serves with the receiver, on the class and\nevery descendant, and checks one required `mixed $value` argument.\nThe slot and receiver checks move from `FactoryRelationMethodProvider`\ninto `Internal\\MagicCallSlot`, parameterised by the `__call` owner.\n\n* feat: report unknown `RedirectResponse` methods under `sealAllMethods`\n\nThe stub re-declaration left `RedirectResponse` unsealed, so `foo()` and\n`WithFoo()`, which throw `BadMethodCallException`, were silently `mixed`.\n`RedeclaredClassSealHandler` now copies `sealAllMethods` onto it; boot\nmacros and `with*` names stay typed. A first-class callable `withFoo(...)`\nis reported, pinned as a known limitation.\n\n* feat: accept dynamic calls on untagged `Fluent` subclasses\n\nA user subclass of `Fluent` is sealed by `sealAllMethods` although\nLaravel's `__call` accepts any name. `FluentDescendantUnsealHandler`\nunseals descendants with no seal of their own that still run\n`Fluent::__call()`, never the base; `@method` tags and\n`@psalm-seal-methods` keep a class sealed.",
+          "timestamp": "2026-12-19T17:09:56+01:00",
+          "tree_id": "db77cb72f55192153a2cf66fb16575173983dde4",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/ac18d5d5cecc58b9b1622697ae9445002df211a3"
+        },
+        "date": 1797696883072,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 45.33,
+            "range": "± 1.2",
             "unit": "s"
           },
           {
