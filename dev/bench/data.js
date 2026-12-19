@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797723327037,
+  "lastUpdate": 1797724094011,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21555,6 +21555,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 999,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ce6a5f5c3900ba86b79a27d69bef6f7058fe133d",
+          "message": "Recognize relations registered with `resolveRelationUsing()` in `UndefinedModelRelation` (#2496)\n\n* fix(rules): recognize relations registered with resolveRelationUsing()\n\nRefs #2487\n\n* fix(rules): cover resolver relations on the boot path and tighten the docs\n\nRefs #2487\n\n- pin the `$with` defaults path (parent resolver silent, child-only resolver reported)\n- check the resolver registry before the uncached descendant scan\n- correct the lazy-read rationale, clarify the docs and test comments\n\n* fix(rules): ignore resolvers for models with their own registry and scope the fixture\n\nRefs #2487\n\n- answer false for a model that redeclares `$relationResolvers`\n- move the resolver registrations into a dedicated opt-in autoloader\n- harden the EmissionApp boot loader, correct the docs\n\n* docs(rules): state one rule for which resolver registrations are recognized\n\nRefs #2487",
+          "timestamp": "2026-12-20T00:44:29+01:00",
+          "tree_id": "dbffc210cb4059c242a5dd6c1ed782b246f2a8d1",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/ce6a5f5c3900ba86b79a27d69bef6f7058fe133d"
+        },
+        "date": 1797724092045,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.05,
+            "range": "± 0.09",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 998,
             "unit": "MB"
           }
         ]
