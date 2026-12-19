@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797613039557,
+  "lastUpdate": 1797682310776,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21100,6 +21100,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 991,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a6e6f9a301ef35a798c148c77c6633b86da246b7",
+          "message": "chore: require Psalm 7.45 and resolve its todo-by triggers (#2472)\n\n- Raise the vimeo/psalm floor to ^7.45.0\n- Expect LooseEqualityComparison on author-written template comparisons (vimeo/psalm#17536)\n- Keep the eager-load closure param restore: 7.45 fixes the trait case only; retag to vimeo/psalm#17655 for the loop case\n- Retag the vimeo/psalm#17414 limitation to >v7.45.0, as its fix merged after that release\n- Mark MethodForwardingHandler::decorateBuilderReturn() pure, as Psalm 7.45 asks",
+          "timestamp": "2026-12-19T13:08:13+01:00",
+          "tree_id": "8da6817bdf88b912d10a8a154c97b7f94720db32",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/a6e6f9a301ef35a798c148c77c6633b86da246b7"
+        },
+        "date": 1797682309087,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.11,
+            "range": "± 0.2",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
             "unit": "MB"
           }
         ]
