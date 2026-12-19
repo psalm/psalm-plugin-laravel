@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use KnownAttributeFixture\Models\FactoryPost;
 
 /**
- * A `class-string<Model>` annotation on `$model` is the generic bound, not another model.
+ * An annotated `$model`: its default cannot be read through the annotation, so it proves no model.
  *
  * @extends Factory<FactoryPost>
  */

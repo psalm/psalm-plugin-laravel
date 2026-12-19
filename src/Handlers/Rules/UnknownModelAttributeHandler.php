@@ -36,13 +36,11 @@ use Psalm\LaravelPlugin\Issues\UnknownModelAttribute;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\StatementsSource;
-use Psalm\Type\Atomic\TClassString;
 use Psalm\Type\Atomic\TFloat;
 use Psalm\Type\Atomic\TInt;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
-use Psalm\Type\Atomic\TTemplateParamClass;
 use Psalm\Type\Union;
 
 /**
@@ -776,57 +774,58 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     }
 
     /**
-     * Does the factory name a model other than `$modelClass` where Laravel's `modelName()` looks first: its
-     * own `#[UseModel]`, else its `$model` default? Nothing readable trusts the `TModel` binding.
+     * Does the first source Laravel's `modelName()` reads fail to prove `$modelClass`? That source is the
+     * factory's own `#[UseModel]`, else a `$model` default declared below Laravel's `Factory`; with neither,
+     * the `TModel` binding is trusted. Only a literal class name proves it: a constant argument is not
+     * resolved in storage, and a declared `class-string<X>` type bounds the default without naming it.
      *
      * @psalm-capabilities read-props
      */
     private static function factoryNamesOtherModel(string $factoryClass, string $modelClass, Codebase $codebase): bool
     {
         $storage = ClassLineage::storage($codebase, $factoryClass);
-        $types = null;
 
-        // `modelName()` takes the factory's own `#[UseModel]` and then ignores `$model`.
         foreach ($storage->attributes ?? [] as $attribute) {
             if (\strcasecmp($attribute->fq_class_name, self::USE_MODEL_ATTRIBUTE) === 0) {
-                $types = [$attribute->args[0]->type ?? null];
+                $argType = $attribute->args[0]->type ?? null;
 
-                break;
+                return !$argType instanceof Union || !self::namesModel($argType, $modelClass, $codebase);
             }
         }
 
-        if ($types === null) {
-            // Laravel's own `$model` is null; a subclass's default lives on the class that declares it.
-            $declaring = $storage->declaring_property_ids['model'] ?? Factory::class;
-            $property = \strcasecmp($declaring, Factory::class) === 0
-                ? null
-                : ClassLineage::storage($codebase, $declaring)->properties['model'] ?? null;
-            $types = [$property?->suggested_type, $property?->type];
+        // Laravel's own `$model` is null; a subclass's default lives on the class that declares it.
+        $declaring = $storage->declaring_property_ids['model'] ?? Factory::class;
+        $property = \strcasecmp($declaring, Factory::class) === 0
+            ? null
+            : ClassLineage::storage($codebase, $declaring)->properties['model'] ?? null;
+
+        if ($property === null || !$property->has_default) {
+            return false;
         }
 
-        foreach ($types as $type) {
-            foreach ($type instanceof Union ? $type->getAtomicTypes() : [] as $atomic) {
-                $named = match (true) {
-                    // A quoted class name too (`'App\Models\Post'`).
-                    $atomic instanceof TLiteralString => $atomic->value,
-                    // The inherited `class-string<TModel>` names the template's bound, not a model.
-                    $atomic instanceof TTemplateParamClass => null,
-                    $atomic instanceof TClassString => $atomic->as_type?->value,
-                    default => null,
-                };
+        // Psalm records the default in `suggested_type`; an annotated property leaves it empty.
+        $default = $property->suggested_type;
 
-                // A `class-string<Model>` annotation is the generic bound too.
-                if ($named === null || $named === Model::class) {
-                    continue;
-                }
+        return !$default instanceof Union || !self::namesModel($default, $modelClass, $codebase);
+    }
 
-                if (\strcasecmp(ClassLineage::canonicalName($codebase, $named), $modelClass) !== 0) {
-                    return true;
-                }
+    /**
+     * Is every atomic a literal class name (`Post::class` or a quoted `'App\Models\Post'`) of `$modelClass`?
+     *
+     * @psalm-mutation-free
+     */
+    private static function namesModel(Union $type, string $modelClass, Codebase $codebase): bool
+    {
+        foreach ($type->getAtomicTypes() as $atomic) {
+            if (
+                !$atomic instanceof TLiteralString
+                || \strcasecmp(ClassLineage::canonicalName($codebase, $atomic->value), $modelClass) !== 0
+            ) {
+                return false;
             }
         }
 
-        return false;
+        return true;
     }
 
     /**
