@@ -32,16 +32,16 @@ final class ShadowManifest
      * the plugin's own checkout and path repositories, this is the only lever that self-invalidates
      * plugin-side derived facts such as the {@see ViewDataContract} cached in slot 5.
      */
-    private const MARKER_PASS_VERSION = 13;
+    private const MARKER_PASS_VERSION = 14;
 
     /** {@see self::isFresh()}: the data-includes slot must have been collected for the entry to count as fresh. */
     public const SLOT_DATA_INCLUDES = 1;
 
     /**
-     * @var array<string, array{0: string, 1: array<int, int>, 2: string, 3: array<int, list<string>>, 4: array{0: array<string, array{0: string, 1: int, 2: bool}>, 1: bool, 2: list<string>, 3: bool, 4: list<string>, 5: list<string>}, 5: array{0: list<string>, 1: bool}|null, 6: string, 7: string}>
+     * @var array<string, array{0: string, 1: array<int, int>, 2: string, 3: array<int, list<string>>, 4: array{0: array<string, array{0: string, 1: int, 2: bool}>, 1: bool, 2: list<string>, 3: bool, 4: list<string>, 5: list<string>}, 5: array{0: list<string>, 1: bool}|null, 6: string, 7: string, 8: array{0: list<string>, 1: list<string>, 2: list<string>, 3: list<string>}}>
      *      shadow path => [template path, lineMap, fingerprint, suppressions, contract,
-     *      dataIncludes, compiled hash, shadow hash]. The dataIncludes slot is null when its
-     *      collection pass was disabled.
+     *      dataIncludes, compiled hash, shadow hash, token facts]. The dataIncludes slot is null when
+     *      its collection pass was disabled.
      */
     private array $entries = [];
 
@@ -86,7 +86,7 @@ final class ShadowManifest
      * file was corrupted mid-write. Individually malformed entries are
      * dropped rather than failing the whole load.
      *
-     * @return array<string, array{0: string, 1: array<int, int>, 2: string, 3: array<int, list<string>>, 4: array{0: array<string, array{0: string, 1: int, 2: bool}>, 1: bool, 2: list<string>, 3: bool, 4: list<string>, 5: list<string>}, 5: array{0: list<string>, 1: bool}|null, 6: string, 7: string}>
+     * @return array<string, array{0: string, 1: array<int, int>, 2: string, 3: array<int, list<string>>, 4: array{0: array<string, array{0: string, 1: int, 2: bool}>, 1: bool, 2: list<string>, 3: bool, 4: list<string>, 5: list<string>}, 5: array{0: list<string>, 1: bool}|null, 6: string, 7: string, 8: array{0: list<string>, 1: list<string>, 2: list<string>, 3: list<string>}}>
      *
      * @psalm-mutation-free
      */
@@ -101,7 +101,7 @@ final class ShadowManifest
         foreach ($data as $shadowPath => $entry) {
             // The exact arity gates entries written with a different slot layout. Recompiling is
             // safer than misreading a derived cache entry of a different shape.
-            if (!\is_string($shadowPath) || !\is_array($entry) || \count($entry) !== 8) {
+            if (!\is_string($shadowPath) || !\is_array($entry) || \count($entry) !== 9) {
                 continue;
             }
 
@@ -134,6 +134,12 @@ final class ShadowManifest
                 continue;
             }
 
+            $validTokenFacts = $this->normalizeTokenFacts($slots[8]);
+
+            if ($validTokenFacts === null) {
+                continue;
+            }
+
             $validLineMap = [];
 
             /** @psalm-suppress MixedAssignment untyped data straight from an included file */
@@ -145,7 +151,7 @@ final class ShadowManifest
                 $validLineMap[$shadowLine] = $bladeLine;
             }
 
-            $entries[$shadowPath] = [$templatePath, $validLineMap, $hash, $validSuppressions, $validContract, $validDataIncludes, $compiledHash, $shadowHash];
+            $entries[$shadowPath] = [$templatePath, $validLineMap, $hash, $validSuppressions, $validContract, $validDataIncludes, $compiledHash, $shadowHash, $validTokenFacts];
         }
 
         return $entries;
@@ -239,6 +245,36 @@ final class ShadowManifest
         }
 
         return [$validVars, $propsUnknown, $validReads, $readsUnknown, $validLocals, $validRaw];
+    }
+
+    /**
+     * @return array{0: list<string>, 1: list<string>, 2: list<string>, 3: list<string>}|null null when the shape is
+     *         wrong, which drops the entry
+     *
+     * @psalm-mutation-free
+     */
+    private function normalizeTokenFacts(mixed $data): ?array
+    {
+        if (!\is_array($data) || \count($data) !== 4) {
+            return null;
+        }
+
+        [$classLiterals, $tagClasses, $slotNames, $viewNames] = \array_values($data);
+
+        if (!\is_array($classLiterals) || !\is_array($tagClasses) || !\is_array($slotNames) || !\is_array($viewNames)) {
+            return null;
+        }
+
+        $validClassLiterals = $this->normalizeNames($classLiterals);
+        $validTagClasses = $this->normalizeNames($tagClasses);
+        $validSlotNames = $this->normalizeNames($slotNames);
+        $validViewNames = $this->normalizeNames($viewNames);
+
+        if ($validClassLiterals === null || $validTagClasses === null || $validSlotNames === null || $validViewNames === null) {
+            return null;
+        }
+
+        return [$validClassLiterals, $validTagClasses, $validSlotNames, $validViewNames];
     }
 
     /**
@@ -431,9 +467,36 @@ final class ShadowManifest
             $dataIncludes,
             $compiledHash,
             \hash('xxh128', $shadow->contents),
+            self::tokenFacts($shadow->contents),
         ];
 
         return $shadowPath;
+    }
+
+    /**
+     * What the shadow's tokens name, including for a template fresh enough to skip recompiling this run, so that
+     * a warm run doesn't tokenize every shadow again: the class names in its string literals
+     * ({@see ClassLiteralCollector}), and the component classes, named slots and views its tags render
+     * ({@see ComponentTagCollector}). Null for an unknown shadow path.
+     *
+     * @return array{0: list<string>, 1: list<string>, 2: list<string>, 3: list<string>}|null
+     *
+     * @psalm-mutation-free
+     */
+    public function tokenFactsFor(string $shadowPath): ?array
+    {
+        return $this->entries[$shadowPath][8] ?? null;
+    }
+
+    /**
+     * @return array{0: list<string>, 1: list<string>, 2: list<string>, 3: list<string>}
+     */
+    private static function tokenFacts(string $shadowSource): array
+    {
+        $tokens = \token_get_all($shadowSource);
+        [$tagClasses, $slotNames, $viewNames] = ComponentTagCollector::collect($tokens);
+
+        return [(new ClassLiteralCollector())->collectFromTokens($tokens), $tagClasses, $slotNames, $viewNames];
     }
 
     /** @psalm-pure */

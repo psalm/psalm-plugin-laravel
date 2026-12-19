@@ -51,10 +51,21 @@ final class BladeIssueRemapHandler implements BeforeAddIssueInterface
      */
     private static array $targets = [];
 
+    /**
+     * The shadow whose statements, functions and match arms {@see self::$suppressionCandidates} holds: the issues
+     * of a shadow come in a row while Psalm analyzes it, and finding them walks its whole tree
+     */
+    private static ?string $suppressionCandidatesPath = null;
+
+    /** @var array<array-key, Node> */
+    private static array $suppressionCandidates = [];
+
     public static function reset(): void
     {
         self::$remapping = false;
         self::$targets = [];
+        self::$suppressionCandidatesPath = null;
+        self::$suppressionCandidates = [];
     }
 
     #[\Override]
@@ -178,19 +189,26 @@ final class BladeIssueRemapHandler implements BeforeAddIssueInterface
     {
         $issue = $event->getIssue();
         $location = $issue->code_location;
-        try {
-            $statements = $event->getCodebase()->getStatementsForFile($issue->getFilePath());
-        } catch (\InvalidArgumentException|\UnexpectedValueException) {
-            // Unregistered or unreadable shadow: no suppressions provable, never a crash mid-emission.
-            return [];
+        $path = $issue->getFilePath();
+
+        if (self::$suppressionCandidatesPath !== $path) {
+            try {
+                $statements = $event->getCodebase()->getStatementsForFile($path);
+            } catch (\InvalidArgumentException|\UnexpectedValueException) {
+                // Unregistered or unreadable shadow: no suppressions provable, never a crash mid-emission.
+                return [];
+            }
+
+            self::$suppressionCandidates = (new NodeFinder())->find($statements, static fn(Node $node): bool
+                => $node instanceof Node\Stmt || $node instanceof Node\FunctionLike || $node instanceof Node\MatchArm);
+            self::$suppressionCandidatesPath = $path;
         }
 
         // The event omits Psalm's suppression list. Only enclosing statements can contribute it;
         // a sibling's docblock must never become a template-wide suppression. A type issue can
         // point inside the enclosing node's own docblock, before its first code token.
-        $enclosing = (new NodeFinder())->find($statements, static fn(Node $node): bool
-            => ($node instanceof Node\Stmt || $node instanceof Node\FunctionLike || $node instanceof Node\MatchArm)
-            && ($node->getDocComment()?->getStartFilePos() ?? $node->getStartFilePos()) <= $location->raw_file_start
+        $enclosing = \array_filter(self::$suppressionCandidates, static fn(Node $node): bool
+            => ($node->getDocComment()?->getStartFilePos() ?? $node->getStartFilePos()) <= $location->raw_file_start
             && $node->getEndFilePos() >= $location->raw_file_end);
         $rules = [];
         foreach ($enclosing as $node) {
