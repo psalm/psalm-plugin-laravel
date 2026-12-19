@@ -1,0 +1,24 @@
+name: PR opened
+
+# Only triggers assign-author.yml, which needs a write token that pull_request runs of forks do not get.
+# GitHub blocks pull_request_target on public repositories without an Actions policy that allows it.
+# The job runs nothing, so it has no harden-runner step.
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  opened:
+    name: Trigger author assignment
+    if: github.event.pull_request.user.type != 'Bot' && github.event.pull_request.assignees[0] == null
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: 'true'

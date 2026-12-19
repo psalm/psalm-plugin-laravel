@@ -1,0 +1,46 @@
+name: Assign PR author
+
+# Assigns the author of a pull request to it, so every open PR has an owner in the assignee filters.
+# Runs after pr-opened.yml from the default branch with a write token, and never checks out or runs PR code.
+# The triggering run comes from PR code, so only its head repository and branch are used, to look the PR up.
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: [PR opened]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: assign-author-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  assign:
+    name: Assign the PR author
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      pull-requests: write # add the assignee
+    steps:
+      - name: Harden the runner (Block all outbound calls except allowlist)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      - name: Assign the author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          gh api -X GET "repos/${GITHUB_REPOSITORY}/pulls" -f state=open -f head="${HEAD_OWNER}:${HEAD_BRANCH}" \
+            | jq -r --arg repo "$HEAD_REPO" \
+              '.[] | select(.head.repo.full_name == $repo and .user.type != "Bot" and .assignees == []) | "\(.number) \(.user.login)"' \
+            | while read -r pr author; do
+                gh pr edit "$pr" --repo "$GITHUB_REPOSITORY" --add-assignee "$author"
+              done
