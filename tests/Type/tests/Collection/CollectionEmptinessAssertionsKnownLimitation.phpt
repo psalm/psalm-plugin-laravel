@@ -28,7 +28,9 @@ final class EmptinessLimitBadge
  *    `Collection` file is deep-scanned, as it is once any analyzed class extends `Collection`. The `--CONFLICTS--`
  *    key keeps this fixture out of the shared run, whose other fixtures declare such subclasses.
  *
- * @todo-by https://github.com/vimeo/psalm/issues/17414 drop the --CONFLICTS-- key and assert the result Psalm then gives in the shared run for limitation 3
+ * Fixed upstream by https://github.com/vimeo/psalm/pull/17607 (vimeo/psalm#17414), merged after Psalm 7.45.0.
+ *
+ * @todo-by >v7.45.0 raise the vimeo/psalm floor to that release, drop the --CONFLICTS-- key and assert the result Psalm then gives in the shared run for limitation 3
  */
 final class CollectionEmptinessAssertionsKnownLimitation
 {

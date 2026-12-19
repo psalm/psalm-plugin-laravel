@@ -630,10 +630,7 @@ final class ShadowIssueRelocatorTest extends TestCase
 
     private const STRICT_MESSAGE = 'in_array() is called without $strict, so it compares with ==';
 
-    /**
-     * #2447: a comparison a vendor directive wrote, absent from the template. Psalm does not yet hand
-     * a template's `LooseEqualityComparison` to the relocator, so only a unit test reaches it.
-     */
+    /** #2447: a comparison a vendor directive wrote, absent from the template. */
     #[Test]
     public function a_loose_comparison_a_directive_wrote_is_dropped(): void
     {
