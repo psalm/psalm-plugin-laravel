@@ -363,10 +363,15 @@ final class ModelMetadataRegistryBuilder
         $table = null;
         // UnknownModelAttributeHandler trusts SECTION_SCHEMA, so withhold it on a partial prepare.
         if ($instancePrepared) {
+            // Its own try: a throwing getTable() only leaves the table unknown (a prefixed column then declines)
+            // and must not add a schema failure the schema computation below does not have by itself.
             try {
-                $tableName = $instance->getTable();
-                $table = self::asNonEmptyString($tableName);
-                $resolvedSchema = self::computeSchema($tableName);
+                $table = self::asNonEmptyString($instance->getTable());
+            } catch (\Throwable) {
+            }
+
+            try {
+                $resolvedSchema = self::computeSchema($instance);
                 if ($resolvedSchema instanceof TableSchema) {
                     $tableSchema = $resolvedSchema;
                     $completeSections |= ModelMetadata::SECTION_SCHEMA;
@@ -1374,13 +1379,14 @@ final class ModelMetadataRegistryBuilder
         return \is_string($value) && $value !== '' ? $value : null;
     }
 
-    private static function computeSchema(string $tableName): ?TableSchema
+    private static function computeSchema(Model $instance): ?TableSchema
     {
         $schema = SchemaStateProvider::getSchema();
         if (!$schema instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator) {
             return null;
         }
 
+        $tableName = $instance->getTable();
         if (!isset($schema->tables[$tableName])) {
             return null;
         }

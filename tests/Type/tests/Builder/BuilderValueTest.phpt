@@ -9,6 +9,8 @@ use App\Models\ValueOverridingModel;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -81,6 +83,24 @@ function test_value_on_belongs_to(BelongsTo $belongsTo): void
 {
     $_value = $belongsTo->value('id');
     /** @psalm-check-type-exact $_value = string|null */
+}
+
+/** @param BelongsToMany<Vehicle, Customer> $belongsToMany */
+function test_value_on_belongs_to_many_with_annotated_related_model(BelongsToMany $belongsToMany): void
+{
+    $_value = $belongsToMany->value('make');
+    /** @psalm-check-type-exact $_value = string|null */
+
+    $_sole = $belongsToMany->soleValue('model');
+    /** @psalm-check-type-exact $_sole = string */
+}
+
+/** @param MorphTo<Customer|ValueOverridingModel, Invoice> $morphTo */
+function test_value_on_morph_to_union_combines_the_models(MorphTo $morphTo): void
+{
+    // Customer `id: string`, ValueOverridingModel `id: int`
+    $_value = $morphTo->valueOrFail('id');
+    /** @psalm-check-type-exact $_value = int|string */
 }
 
 function test_value_on_belongs_to_many(Mechanic $mechanic): void
@@ -164,6 +184,13 @@ function test_value_with_dynamic_column_declines(string $column): void
 function test_value_with_expression_declines(): void
 {
     $_value = Customer::query()->value(DB::raw('count(*)'));
+    /** @psalm-check-type-exact $_value = mixed */
+}
+
+function test_value_with_native_public_property_name_declines(): void
+{
+    // `$result->exists` is Model::$exists, not an attribute
+    $_value = Customer::query()->value('exists');
     /** @psalm-check-type-exact $_value = mixed */
 }
 

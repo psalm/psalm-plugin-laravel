@@ -7,14 +7,15 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Psalm\Codebase;
+use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
-use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -84,20 +85,28 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
         $result = null;
 
         foreach ($models as $model) {
-            // A custom builder overriding the method reaches here only through `Model::value()`'s
-            // `@mixin Builder<static>` leg, which would otherwise skip the override.
-            if (self::builderOverrides($codebase, ModelMethodHandler::getBuilderClassForModel($model), $method)) {
+            // The model's own builder may override the method: the provider is not consulted for that on a
+            // `Model::value()` call (`@mixin Builder<static>`), and a declared `Builder<Model>` or a relation
+            // forward is typed as the base builder while the override runs. An abstract base has no registered
+            // custom builder, but the registry still knows its `#[UseEloquentBuilder]`.
+            $metadata = ModelMetadataRegistry::for($model);
+            $builderClass = $metadata->customBuilder ?? ModelMethodHandler::getBuilderClassForModel($model);
+            if (self::builderOverrides($codebase, $builderClass, $method)) {
                 return null;
             }
 
             $attribute = $column;
             $dot = \strrpos($column, '.');
             if ($dot !== false) {
-                if (ModelMetadataRegistry::for($model)?->table !== \substr($column, 0, $dot)) {
+                if ($metadata?->table !== \substr($column, 0, $dot)) {
                     return null;
                 }
 
                 $attribute = \substr($column, $dot + 1);
+            }
+
+            if (self::isPublicNativeProperty($codebase, $model, $attribute)) {
+                return null;
             }
 
             $type = ModelPropertyHandler::resolveAttributeReadType($codebase, $model, $attribute);
@@ -112,26 +121,65 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
+     * `$result->{$column}` of a public property the model class declares (`exists`, `timestamps`, a user's own)
+     * is that property, not the attribute.
+     *
+     * @psalm-mutation-free
+     */
+    private static function isPublicNativeProperty(Codebase $codebase, string $model, string $attribute): bool
+    {
+        try {
+            $declaring = $codebase->classlike_storage_provider->get($model)->declaring_property_ids[$attribute] ?? null;
+            if ($declaring === null) {
+                return false;
+            }
+
+            $property = $codebase->classlike_storage_provider->get($declaring)->properties[$attribute] ?? null;
+        } catch (\InvalidArgumentException) {
+            return true;
+        }
+
+        return $property === null || $property->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+    }
+
+    /**
+     * Psalm hands the provider the called class's OWN type arguments, so a builder's model is found structurally:
+     * a subclass of `Builder` binds `TModel` through its storage (`@extends Builder<...>`), which names either a
+     * concrete model or one of its own templates (read at that template's index). Only `Builder` itself, and
+     * relations forwarding to it, carry the model in the first argument.
+     *
      * @return non-empty-list<class-string<Model>>|null
      * @psalm-mutation-free
      */
     private static function receiverModels(MethodReturnTypeProviderEvent $event, Codebase $codebase): ?array
     {
         $templateParams = $event->getTemplateTypeParameters();
+        $called = $event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName();
+        $modelType = $templateParams[0] ?? null;
 
-        // A non-generic custom builder (`@extends Builder<Invoice>`) has no template params: bind its model from the
-        // called class, never from the call's LHS expression, which in a union of receivers describes every leg.
-        if ($templateParams === null) {
-            $model = ModelPropertyResolver::extractModelFromLhsBuilderExtends(
-                new Union([new TNamedObject($event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName())]),
-                $codebase,
-            );
+        if (\strtolower($called) !== \strtolower(Builder::class) && ClassLineage::isA($codebase, $called, Builder::class)) {
+            try {
+                $storage = $codebase->classlike_storage_provider->get($called);
+            } catch (\InvalidArgumentException) {
+                return null;
+            }
 
-            return $model === null ? null : [$model];
+            $modelType = $storage->template_extended_params[Builder::class]['TModel'] ?? null;
+            $own = $modelType?->isSingleAtomic() === true ? $modelType->getSingleAtomic() : null;
+            if ($own instanceof TTemplateParam) {
+                $index = \array_search($own->param_name, \array_keys($storage->template_types ?? []), true);
+                $modelType = \strtolower($own->defining_class) === \strtolower($storage->name) && $index !== false
+                    ? $templateParams[$index] ?? null
+                    : null;
+            }
+        }
+
+        if (!$modelType instanceof Union) {
+            return null;
         }
 
         $models = [];
-        foreach ($templateParams[0]->getAtomicTypes() as $atomic) {
+        foreach ($modelType->getAtomicTypes() as $atomic) {
             if (!$atomic instanceof TNamedObject || !ClassLineage::isA($codebase, $atomic->value, Model::class)) {
                 return null;
             }

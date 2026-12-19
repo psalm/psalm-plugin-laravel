@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent;
 
+use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Model;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -54,6 +55,7 @@ final class BuilderValueHandlerTest extends TestCase
 
         $this->classLikeStorageProvider = new ClassLikeStorageProvider();
         $this->classLikeStorageProvider->create(WorkOrder::class)->parent_classes = ['illuminate\database\eloquent\model' => Model::class];
+        $this->classLikeStorageProvider->create(Vehicle::class)->parent_classes = ['illuminate\database\eloquent\model' => Model::class];
 
         $this->codebase = $this->makeCodebase();
     }
@@ -167,13 +169,23 @@ final class BuilderValueHandlerTest extends TestCase
     }
 
     #[Test]
-    public function value_of_models_combines_their_types(): void
+    public function value_of_models_combines_their_different_types(): void
     {
         $this->override(columns: ['provider' => $this->col('provider', SchemaColumn::TYPE_STRING)]);
+        $this->override(columns: ['provider' => $this->col('provider', SchemaColumn::TYPE_INT)], model: Vehicle::class);
 
-        $result = BuilderValueHandler::resolveReadType($this->codebase, [WorkOrder::class, WorkOrder::class], 'value', 'provider');
+        $result = BuilderValueHandler::resolveReadType($this->codebase, [WorkOrder::class, Vehicle::class], 'value', 'provider');
 
-        $this->assertSame('string', (string) $result);
+        $this->assertSame('int|string', (string) $result);
+    }
+
+    #[Test]
+    public function any_unresolved_model_declines_the_whole_union(): void
+    {
+        $this->override(columns: ['provider' => $this->col('provider', SchemaColumn::TYPE_STRING)]);
+        $this->override(columns: [], model: Vehicle::class);
+
+        $this->assertNull(BuilderValueHandler::resolveReadType($this->codebase, [WorkOrder::class, Vehicle::class], 'value', 'provider'));
     }
 
     private function read(string $column): ?string
@@ -193,6 +205,7 @@ final class BuilderValueHandlerTest extends TestCase
      * @param array<non-empty-string, ColumnInfo> $columns
      * @param array<non-empty-string, CastInfo> $casts
      * @param array<non-empty-lowercase-string, AccessorInfo> $accessors
+     * @param class-string<Model> $model
      */
     private function override(
         array $columns,
@@ -200,9 +213,10 @@ final class BuilderValueHandlerTest extends TestCase
         array $accessors = [],
         ?string $table = 'work_orders',
         int $completeSections = ModelMetadata::ALL_SECTIONS,
+        string $model = WorkOrder::class,
     ): void {
         $metadata = new ModelMetadata(
-            fqcn: WorkOrder::class,
+            fqcn: $model,
             primaryKey: new PrimaryKeyInfo('id', PrimaryKeyType::Integer, incrementing: true, uuidColumns: []),
             traits: new TraitFlags(
                 hasSoftDeletes: false,
@@ -236,7 +250,7 @@ final class BuilderValueHandlerTest extends TestCase
             completeSections: $completeSections,
         );
 
-        ModelMetadataRegistryBuilder::overrideForTesting(WorkOrder::class, $metadata);
+        ModelMetadataRegistryBuilder::overrideForTesting($model, $metadata);
     }
 
     private function makeCodebase(): Codebase

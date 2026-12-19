@@ -1,9 +1,12 @@
 --FILE--
 <?php declare(strict_types=1);
 
+use App\Builders\FixedModelGenericBuilder;
 use App\Builders\InvoiceBuilder;
 use App\Builders\InvoiceDeepBuilder;
+use App\Builders\ReorderedTemplateBuilder;
 use App\Builders\VehicleBuilder;
+use App\Models\AbstractValueOverridingModel;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\ValueOverridingModel;
@@ -53,6 +56,32 @@ function test_value_on_generic_custom_builder(VehicleBuilder $builder): void
 function test_value_on_unsubstituted_generic_custom_builder_declines(VehicleBuilder $builder): void
 {
     $_value = $builder->value('id');
+    /** @psalm-check-type-exact $_value = mixed */
+}
+
+// --- A generic builder is read through its own templates, not by slot ---
+
+/** @param ReorderedTemplateBuilder<ValueOverridingModel, Customer> $builder */
+function test_value_on_builder_with_the_model_in_a_later_template_slot(ReorderedTemplateBuilder $builder): void
+{
+    // TModel is the second template: Customer (`id: string`), never slot 0's ValueOverridingModel (`id: int`)
+    $_value = $builder->valueOrFail('id');
+    /** @psalm-check-type-exact $_value = string */
+}
+
+/** @param FixedModelGenericBuilder<ValueOverridingModel> $builder */
+function test_value_on_generic_builder_with_a_fixed_model(FixedModelGenericBuilder $builder): void
+{
+    // `@extends Builder<Customer>`: the own template argument is not the model
+    $_value = $builder->valueOrFail('id');
+    /** @psalm-check-type-exact $_value = string */
+}
+
+// --- An abstract base model: the plugin registers no custom builder for it, the attribute still applies ---
+
+function test_value_declines_on_abstract_base_with_overriding_attribute_builder(): void
+{
+    $_value = AbstractValueOverridingModel::query()->value('label');
     /** @psalm-check-type-exact $_value = mixed */
 }
 
