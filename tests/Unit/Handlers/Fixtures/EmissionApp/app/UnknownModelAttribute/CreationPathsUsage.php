@@ -99,6 +99,13 @@ function relation_belongs_to_many_create_many(Post $post): void
     $post->tags()->createMany([['typo_tagmany' => 1]], [['pivot_col' => 1]]);
 }
 
+function relation_belongs_to_many_force_create(Post $post): void
+{
+    // Laravel declares these from 13.39; older releases forward them to the builder through __call (declined).
+    $post->tags()->forceCreate(['typo_btm_force' => 1, 'label' => 'x'], ['pivot_col' => 1]);
+    $post->tags()->forceCreateQuietly(['typo_btm_force_quiet' => 1]);
+}
+
 /** @param MorphMany<Post, Author> $relation */
 function relation_morph_many(MorphMany $relation): Post
 {
@@ -154,12 +161,12 @@ function silent_pivot_keys(Post $post): void
 {
     $post->tags()->create(['label' => 'x'], ['silent_pivot' => 1]);
     $post->tags()->createMany([['label' => 'x']], [['silent_joining' => 1]]);
+    $post->tags()->forceCreate(['label' => 'x'], ['silent_force_pivot' => 1]);
 }
 
 function silent_belongs_to_many_unlisted_methods(Post $post): void
 {
-    // Reaches BelongsToMany through __call forwarding, not its own fill path.
-    $post->tags()->forceCreate(['silent_btm_force' => 1]);
+    // make() is not declared by BelongsToMany: it reaches the Builder through __call, not its own fill path.
     $post->tags()->make(['silent_btm_make' => 1]);
 }
 
