@@ -223,6 +223,7 @@ final class ModelPropertyResolverPluckSchemaTest extends TestCase
             visible: [],
             connection: null,
             morphAlias: null,
+            table: 'work_orders',
             customBuilder: null,
             customCollection: null,
             schemaData: new TableSchema($columns),

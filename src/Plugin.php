@@ -575,6 +575,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderScopeHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/BuilderPluckHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderPluckHandler::class);
+        require_once __DIR__ . '/Handlers/Eloquent/BuilderValueHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\BuilderValueHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/BuilderAggregateHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderAggregateHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/ModelAttributeTaintSourceHandler.php';

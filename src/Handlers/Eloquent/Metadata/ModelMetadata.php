@@ -53,6 +53,7 @@ final readonly class ModelMetadata
      * Same reason the `castsData` map is keyed by original-case column name.
      *
      * @param class-string<T>                               $fqcn
+     * @param non-empty-string|null                         $table    `getTable()` of the prepared instance; null for an abstract/uninstantiable model or when the lookup threw. Independent of the schema, so it is known with migrations disabled.
      * @param list<non-empty-string>                        $fillable
      * @param list<non-empty-string>                        $guarded
      * @param list<non-empty-string>                        $appends
@@ -82,6 +83,7 @@ final readonly class ModelMetadata
         public array $visible,
         public ?string $connection,
         public ?string $morphAlias,
+        public ?string $table,
         public ?string $customBuilder,
         public ?string $customCollection,
         private TableSchema $schemaData,

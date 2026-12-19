@@ -230,6 +230,16 @@ They produce no false positives, and there's no real-world scenario where a user
 - Query-level `min()` / `max()` on a timestamp read the cast type, although the driver returns the raw string. This is the existing cast-aware aggregate decision (`BuilderAggregateHandler`), now reaching `created_at` / `updated_at`.
 - `UnresolvableAppendedModelAttributeHandler` counts every cast key as backed. A timestamp listed in `$appends` without an accessor is therefore not flagged, the documented false-negative direction of that rule.
 
+#### `value()`, `valueOrFail()` and `soleValue()` read the attribute through the model
+
+**Decision:** `Eloquent\Builder::value()` is typed `T|null`, `valueOrFail()` and `soleValue()` `T`, where `T` is the type of `$model->column` (`BuilderValueHandler` → `ModelPropertyHandler::resolveAttributeReadType()`). Laravel returns `$result->{Str::afterLast($column, '.')}` of the hydrated model, so `@property`, accessors and casts all apply, in the property providers' own order: `@property`, then accessor, then cast / schema. This differs from `pluck()`, which reads the raw column and ignores accessors. Accessor types are expanded (`self`/`static` become the model); `mixed`, an unknown column, an incomplete method inventory or a surviving template/late-static atomic decline to the stub's `mixed`.
+
+- Receivers: a union of models gives the union of their types, and any model that cannot resolve declines the whole call (`null` is neutral). A template receiver (`Builder<T of Customer>`) and a non-model decline. A non-generic custom builder leg takes its model from its own `@extends Builder<Model>`, never from the call's left-hand side, which in a union describes every leg.
+- Column: a literal non-empty string only (named `column:` included). A spread, a variable or an `Expression` (`DB::raw()`) declines, and ` as ` aliases are not parsed. A column with a `.` reads the part after the last dot, so the part before must be the model's own table (`ModelMetadata::$table`, from `getTable()` at registry build); any other prefix, or an unknown table, declines.
+- Overrides: a custom builder that declares the called method below `Eloquent\Builder` declines, because `Model::value()` reaches `Builder::value()` through `@mixin Builder<static>` and would skip it. Instance and relation calls already resolve to the override.
+
+**Accepted gaps (not modeled):** overrides of the methods `value()` delegates to (`first()`, `firstOrFail()`, `sole()`, `get()`, `newFromBuilder()`, `getAttribute()`); a prior `select()` that drops the column; a relation-named `@property`, whose SQL select fails at runtime. `Query\Builder::value()` (no model) and taint are unchanged: `value('email')` stays a non-source.
+
 ### Relations and aggregates
 
 #### Aggregate accessor proof (`{relation}_count`, `{relation}_exists`)

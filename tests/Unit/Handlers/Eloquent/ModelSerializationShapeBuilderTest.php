@@ -392,6 +392,7 @@ final class ModelSerializationShapeBuilderTest extends TestCase
             visible: $visible,
             connection: null,
             morphAlias: null,
+            table: 'work_orders',
             customBuilder: null,
             customCollection: null,
             schemaData: new TableSchema($columns),

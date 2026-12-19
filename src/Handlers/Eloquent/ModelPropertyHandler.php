@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Model;
+use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ColumnInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
@@ -148,6 +149,46 @@ final class ModelPropertyHandler
         }
 
         return self::columnTypeFromRegistry($fqClasslikeName, $columnName);
+    }
+
+    /**
+     * The type a read of `$model->{$attribute}` yields, in the property providers' own precedence:
+     * `@property` → accessor ({@see ModelPropertyAccessorHandler}) → cast / schema ({@see getPropertyType}).
+     * {@see resolveColumnType()} alone would skip the accessor tier.
+     *
+     * Accessor types are stored unexpanded, so `self`/`static` become the model. Null when nothing proves
+     * the read: an unknown attribute, an incomplete method inventory (it could hide an accessor), a
+     * `mixed` type, or a template/late-static atomic that survives expansion.
+     *
+     * @param class-string<Model> $fqClasslikeName
+     */
+    public static function resolveAttributeReadType(
+        \Psalm\Codebase $codebase,
+        string $fqClasslikeName,
+        string $attribute,
+    ): ?Union {
+        try {
+            $classStorage = $codebase->classlike_storage_provider->get($fqClasslikeName);
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
+
+        $type = $classStorage->pseudo_property_get_types['$' . $attribute] ?? null;
+        if (!$type instanceof Union) {
+            $metadata = ModelMetadataRegistry::for($fqClasslikeName);
+            if (!$metadata instanceof ModelMetadata || !$metadata->isComplete(ModelMetadata::SECTION_METHODS)) {
+                return null;
+            }
+
+            $type = $metadata->accessor($attribute)->returnType ?? self::columnTypeFromRegistry($fqClasslikeName, $attribute);
+            if (!$type instanceof Union) {
+                return null;
+            }
+        }
+
+        $type = TypeExpander::expandUnion($codebase, $type, $fqClasslikeName, $fqClasslikeName, null, final: true);
+
+        return $type->isMixed() || $type->hasTemplateOrStatic() ? null : $type;
     }
 
     /**

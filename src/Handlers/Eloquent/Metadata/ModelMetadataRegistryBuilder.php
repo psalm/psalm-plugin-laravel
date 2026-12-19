@@ -360,10 +360,13 @@ final class ModelMetadataRegistryBuilder
         }
 
         $tableSchema = new TableSchema([]);
+        $table = null;
         // UnknownModelAttributeHandler trusts SECTION_SCHEMA, so withhold it on a partial prepare.
         if ($instancePrepared) {
             try {
-                $resolvedSchema = self::computeSchema($instance);
+                $tableName = $instance->getTable();
+                $table = self::asNonEmptyString($tableName);
+                $resolvedSchema = self::computeSchema($tableName);
                 if ($resolvedSchema instanceof TableSchema) {
                     $tableSchema = $resolvedSchema;
                     $completeSections |= ModelMetadata::SECTION_SCHEMA;
@@ -416,6 +419,7 @@ final class ModelMetadataRegistryBuilder
             visible: $runtime['visible'],
             connection: $runtime['connection'],
             morphAlias: $runtime['morphAlias'],
+            table: $table,
             customBuilder: $customBuilder,
             customCollection: $customCollection,
             schemaData: $tableSchema,
@@ -512,6 +516,7 @@ final class ModelMetadataRegistryBuilder
             // Instance-derived — empty for an abstract base (no instance, no table).
             connection: null,
             morphAlias: self::computeMorphAlias($modelFqcn),
+            table: null,
             customBuilder: $customBuilder,
             customCollection: $customCollection,
             schemaData: $schema,
@@ -577,6 +582,7 @@ final class ModelMetadataRegistryBuilder
             visible: self::stringListDefault($defaults, 'visible'),
             connection: null,
             morphAlias: null,
+            table: null,
             customBuilder: $customBuilder,
             customCollection: $customCollection,
             schemaData: $schema,
@@ -1368,14 +1374,13 @@ final class ModelMetadataRegistryBuilder
         return \is_string($value) && $value !== '' ? $value : null;
     }
 
-    private static function computeSchema(Model $instance): ?TableSchema
+    private static function computeSchema(string $tableName): ?TableSchema
     {
         $schema = SchemaStateProvider::getSchema();
         if (!$schema instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator) {
             return null;
         }
 
-        $tableName = $instance->getTable();
         if (!isset($schema->tables[$tableName])) {
             return null;
         }
