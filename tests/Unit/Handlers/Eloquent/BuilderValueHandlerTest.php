@@ -160,16 +160,18 @@ final class BuilderValueHandlerTest extends TestCase
     }
 
     #[Test]
-    public function a_spaced_column_name_resolves_but_an_alias_declines(): void
+    public function a_spaced_column_name_resolves_but_an_alias_or_json_selector_declines(): void
     {
         $this->override(columns: [
             'order total' => $this->col('order total', SchemaColumn::TYPE_INT),
             'label as alias' => $this->col('label as alias', SchemaColumn::TYPE_STRING),
+            'meta->name' => $this->col('meta->name', SchemaColumn::TYPE_STRING),
         ]);
 
         $this->assertSame('int', $this->read('order total'));
         $this->assertNull($this->read('label as alias'));
         $this->assertNull($this->read('label AS alias'));
+        $this->assertNull($this->read('meta->name'));
     }
 
     #[Test]

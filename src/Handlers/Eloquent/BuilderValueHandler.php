@@ -106,8 +106,9 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
      */
     public static function resolveReadType(Codebase $codebase, array $models, string $method, string $column): ?Union
     {
-        // `table as t.col` and `col as alias` select another key than the one Laravel reads. Plain spaces are a name.
-        if (\preg_match('/\sas\s/i', $column) === 1) {
+        // `table as t.col`, `col as alias` and a JSON selector (`col->key`, a json_extract) select another key than
+        // the one Laravel reads. Plain spaces are a name.
+        if (\preg_match('/\sas\s/i', $column) === 1 || \str_contains($column, '->')) {
             return null;
         }
 
