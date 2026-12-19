@@ -13,6 +13,7 @@ use App\Models\WorkOrder;
 use App\Models\WrappedModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /*
@@ -159,6 +160,18 @@ function test_dotted_alias(): void
 function test_mixed_entries(): void
 {
     Customer::query()->withCount(['vehicles', 'workOrders', 'vehicles as electric_count' => function ($q): void {
+        /** @psalm-check-type-exact $q = VehicleBuilder<Vehicle> */
+        $q->whereElectric();
+    }, 'vehicles:id']);
+}
+
+/**
+ * A repeated relation is not declined: the closure at the string key comes first in its `combineConstraints()` chain
+ * (the plain names add constraints that return null), so it always receives the builder.
+ */
+function test_repeated_relation(): void
+{
+    Customer::query()->withCount(['vehicles', 'vehicles' => function ($q): void {
         /** @psalm-check-type-exact $q = VehicleBuilder<Vehicle> */
         $q->whereElectric();
     }, 'vehicles:id']);
@@ -334,6 +347,34 @@ function test_builder_overriding_with(): void
     WrappedModel::query()->withCount(['parts' => function ($q): void {
         /** @psalm-check-type-exact $q = Builder<Part> */
         $q->where('name', 'x');
+    }]);
+}
+
+/**
+ * `whereKey()` only runs on the query `Collection::loadAggregate()` builds: a Builder receiver overriding it keeps the
+ * typed slot.
+ *
+ * @template TModel of Model
+ * @extends Builder<TModel>
+ */
+final class WhereKeyOverridingBuilder extends Builder
+{
+    /** @inheritDoc */
+    #[\Override]
+    public function whereKey($id)
+    {
+        parent::whereKey($id);
+
+        return $this;
+    }
+}
+
+/** @param WhereKeyOverridingBuilder<Customer> $builder */
+function test_builder_overriding_where_key(WhereKeyOverridingBuilder $builder): void
+{
+    $builder->withCount(['vehicles' => function ($q): void {
+        /** @psalm-check-type-exact $q = VehicleBuilder<Vehicle> */
+        $q->whereElectric();
     }]);
 }
 

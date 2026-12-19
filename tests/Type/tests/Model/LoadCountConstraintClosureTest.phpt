@@ -83,7 +83,7 @@ function test_collection_load_count_accepts_builder_closure(Collection $shops, s
  *
  * @param Collection<int, Shop> $shops
  */
-function test_collection_load_count_rejects_relation_closure(Collection $shops, string $relation): void
+function test_collection_load_sum_rejects_relation_closure(Collection $shops, string $relation): void
 {
     $shops->loadSum([
         $relation => static fn (Relation $query): Relation => $query,

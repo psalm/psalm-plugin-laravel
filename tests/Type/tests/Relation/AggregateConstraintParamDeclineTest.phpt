@@ -2,6 +2,9 @@
 <?php declare(strict_types=1);
 
 use App\Builders\VehicleBuilder;
+use App\Collections\AggregateOverridingCollection;
+use App\Models\AggregateCollectionModel;
+use App\Models\AggregateOverridingModel;
 use App\Models\CombiningModel;
 use App\Models\Customer;
 use App\Models\CustomRelationOwner;
@@ -11,7 +14,6 @@ use App\Models\ForwardingModel;
 use App\Models\Supplier;
 use App\Models\UnknownCollectionModel;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 
 /*
@@ -195,23 +197,8 @@ function test_builder_overrides_decline(CountOverridingBuilder $counting, Aggreg
 /**
  * A collection overriding `loadAggregate()`, which every collection aggregate delegates to.
  *
- * @template TKey of array-key
- * @template TModel of Model
- * @extends Collection<TKey, TModel>
+ * @param AggregateOverridingCollection<int, Customer> $customers
  */
-final class AggregateOverridingCollection extends Collection
-{
-    /** @inheritDoc */
-    #[\Override]
-    public function loadAggregate($relations, $column, $function = null)
-    {
-        parent::loadAggregate($relations, $column, $function);
-
-        return $this;
-    }
-}
-
-/** @param AggregateOverridingCollection<int, Customer> $customers */
 function test_collection_override_declines(AggregateOverridingCollection $customers): void
 {
     $customers->loadCount(['vehicles' => function ($q): void {
@@ -243,6 +230,38 @@ function test_owner_overrides_decline(CombiningModel $combining, UnknownCollecti
         takes_mixed($q);
     }], 'year');
     $owner->vehicles()->withCount(['workOrders' => function ($q): void {
+        /** @psalm-check-type-exact $q = mixed */
+        takes_mixed($q);
+    }]);
+}
+
+/**
+ * A model's `load*()` aggregates run `newCollection([$this])->loadAggregate()`: a model overriding `loadAggregate()`,
+ * or one whose registered collection overrides it, keeps its own contract.
+ */
+function test_model_host_load_aggregate_overrides_decline(AggregateOverridingModel $overriding, AggregateCollectionModel $collected): void
+{
+    $overriding->loadCount(['vehicles' => function ($q): void {
+        /** @psalm-check-type-exact $q = Builder<Model> */
+        takes_mixed($q);
+    }]);
+    $collected->loadCount(['vehicles' => function ($q): void {
+        /** @psalm-check-type-exact $q = Builder<Model> */
+        takes_mixed($q);
+    }]);
+}
+
+/**
+ * A key naming a userland relation class: it may override `getRelationExistenceQuery()`, or reorder its templates
+ * (`SwappedHasMany` binds its first one to the declaring model), so its related builder is not proven.
+ */
+function test_custom_relation_class_keys_decline(): void
+{
+    CustomRelationOwner::query()->withCount(['swapped' => function ($q): void {
+        /** @psalm-check-type-exact $q = mixed */
+        takes_mixed($q);
+    }]);
+    CustomRelationOwner::query()->withCount(['vehicles' => function ($q): void {
         /** @psalm-check-type-exact $q = mixed */
         takes_mixed($q);
     }]);
@@ -293,6 +312,8 @@ function test_loop_widening_revokes_earlier_inference(bool $flag, bool $other): 
 }
 ?>
 --EXPECTF--
+MissingClosureParamType on line %d: Parameter $q has no provided type
+MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type

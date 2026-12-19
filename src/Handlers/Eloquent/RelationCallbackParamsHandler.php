@@ -115,8 +115,9 @@ use Psalm\Type\Union;
  * is typed as the related model's builder, like a plain `whereHas()` slot: `Builder::withAggregate()` runs it through
  * `callScope()` on `$relation->getRelated()->newQuery()`. The same machinery and receiver gates apply, with the aggregate
  * path instead of the eager-load one ({@see BUILDER_AGGREGATE_PATH}, plus `loadAggregate()` of the model and its
- * collection). A ` as alias` key names the relation before it; a dot path or a `:columns` key (runtime errors), a nested
- * array and a non-top-level closure decline.
+ * collection, and `whereKey()` for those hosts). A ` as alias` key names the relation before it; a dot path or a
+ * `:columns` key (runtime errors), a nested array, a non-top-level closure and a relation class that is not one of
+ * {@see LARAVEL_RELATIONS} decline.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1676
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1945
@@ -267,9 +268,10 @@ final class RelationCallbackParamsHandler implements
 
     /**
      * Every Builder method an aggregate constraint passes through before `callScope()` hands it the related model's
-     * builder (Laravel's `Eloquent\Builder` and its `QueriesRelationships` trait, identical v12 to v13), `whereKey()`
-     * included for the query `Collection::loadAggregate()` builds. Each must be Laravel's own: the trait keeps
-     * declaring its methods in Psalm's storage, so they are checked with {@see laravelDeclaring()}.
+     * builder (Laravel's `Eloquent\Builder` and its `QueriesRelationships` trait, identical v12 to v13). Each must be
+     * Laravel's own: the trait keeps declaring its methods in Psalm's storage, so they are checked with
+     * {@see laravelDeclaring()}. The query `Collection::loadAggregate()` builds also runs `whereKey()`, checked for those
+     * hosts only.
      *
      * @var non-empty-list<lowercase-string>
      */
@@ -282,7 +284,6 @@ final class RelationCallbackParamsHandler implements
         'createselectwithconstraint',
         'combineconstraints',
         'addnestedwiths',
-        'wherekey',
     ];
 
     /**
@@ -587,7 +588,7 @@ final class RelationCallbackParamsHandler implements
      */
     private static function eagerLoadClosures(array $args, string $method): array
     {
-        $relations = ArgUtil::boundTo($args, self::EAGER_LOAD[$method][1] ?? 'relations', 0)?->value;
+        $relations = ArgUtil::boundTo($args, self::EAGER_LOAD[$method][1], 0)?->value;
         $callback = ArgUtil::boundTo($args, 'callback', 1)?->value;
 
         $closures = $relations instanceof Array_ ? self::closureLiterals($relations) : [];
@@ -614,6 +615,12 @@ final class RelationCallbackParamsHandler implements
         }
 
         $relations = ArgUtil::boundTo($args, $param, 0)?->value;
+
+        // An aggregate without a closure literal has no slot to type: it keeps the stub without any receiver gate.
+        if ($aggregate && (!$relations instanceof Array_ || self::closureLiterals($relations) === [])) {
+            return null;
+        }
+
         $callback = $method === 'with' ? ArgUtil::boundTo($args, 'callback', 1)?->value : null;
         $callbackForm = $relations instanceof String_
             && !\str_contains($relations->value, ':')
@@ -723,6 +730,7 @@ final class RelationCallbackParamsHandler implements
             && (!$aggregate || (
                 self::declaredBy($codebase, $dispatched, 'loadaggregate', $host) instanceof MethodIdentifier
                 && self::declaredBy($codebase, $collection, 'loadaggregate', EloquentCollection::class) instanceof MethodIdentifier
+                && self::laravelDeclaring($codebase, ModelMethodHandler::getBuilderClassForModel($model), 'wherekey') instanceof MethodIdentifier
                 && ($host !== Model::class || !self::hasUnknownCollection($codebase, $model))
             ))
             ? [$model, $declaring]
@@ -1025,13 +1033,21 @@ final class RelationCallbackParamsHandler implements
      * `callScope()` on `$relation->getRelated()->newQuery()`, like `has()` runs a `whereHas()` callback). A
      * `relation as alias` key names the relation before ` as ` ({@see AggregateCallParser::splitAlias()}). The relation
      * is called by its name, so a dot path or a `:columns` suffix (kept on a closure-valued key) is a runtime error.
+     * Only Laravel's own relation classes ({@see LARAVEL_RELATIONS}) are typed: a userland subclass may override
+     * `getRelationExistenceQuery()` or reorder its templates, so its first one need not be the related model.
      *
      * @param class-string<Model> $model
      */
     private static function aggregateSlot(Codebase $codebase, string $model, string $key): ?Union
     {
         [$name] = AggregateCallParser::splitAlias($key);
-        $related = $name === '' || \strpbrk($name, '.:') !== false ? null : self::resolveRelation($codebase, $model, $name, false)[0] ?? null;
+        if ($name === '' || \strpbrk($name, '.:') !== false
+            || !self::isLaravelRelation(self::relationClass($codebase, $model, $name, self::relationType($codebase, $model, $name)) ?? '')
+        ) {
+            return null;
+        }
+
+        $related = self::resolveRelation($codebase, $model, $name, false)[0] ?? null;
 
         return ($related === null ? null : self::relationSlots($codebase, $related, null))[0] ?? null;
     }
