@@ -1,0 +1,175 @@
+name: Canary
+
+# Runs the plugin's own checks nightly against UNRELEASED upstream code (Psalm's dev-master, the next
+# Laravel 13 minor), so an upstream change that breaks the plugin shows up before it ships in a release
+# instead of after (each Psalm minor has needed an "Adapt to Psalm 7.x" follow-up). Non-blocking: it
+# never runs on push, and each upstream keeps one rolling issue that the next green run closes.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+  # Exercises the legs and the issue logic (dry run, step summary only) when this file changes.
+  pull_request:
+    paths:
+      - '.github/workflows/canary.yml'
+
+permissions: {}
+
+# A pull request supersedes its own runs; a nightly run is never cancelled before it reports.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Psalm requires `psalm/plugin-laravel: ^4.17.4`. A checkout has no tag, so Composer guesses a root
+  # version that fails that constraint and silently resolves an older Psalm without template defaults
+  # (composer.json `conflict` turns that into a solve error). Stating the branch version keeps the root
+  # a valid 4.x.
+  COMPOSER_ROOT_VERSION: 4.x-dev
+
+jobs:
+  canary:
+    # The report job below derives each issue title from this name: keep the prefix in sync.
+    name: Tests against ${{ matrix.upstream }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read # checkout
+    strategy:
+      # One upstream breaking must not hide the other's verdict.
+      fail-fast: false
+      matrix:
+        include:
+          # Psalm's default branch (branch alias 7.x-dev) with the latest stable Laravel.
+          - upstream: vimeo/psalm dev-master
+            package: vimeo/psalm
+            constraint: 7.x-dev
+          # The next unreleased Laravel 13 minor with the latest stable Psalm.
+          - upstream: laravel/framework 13.x-dev
+            package: laravel/framework
+            constraint: 13.x-dev
+    steps:
+      - name: Harden the runner (Block all outbound calls except allowlist)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            codeload.github.com:443
+            github.com:443
+            objects.githubusercontent.com:443
+            packagist.org:443
+            release-assets.githubusercontent.com:443
+            repo.packagist.org:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          # The production ini default (zend.assertions=-1) would skip assert() checks.
+          ini-values: zend.assertions=1
+          coverage: none
+
+      # `--with` overrides the root `vimeo/psalm: ^7.44.0@stable` for this run only; minimum-stability
+      # is already dev. The cooldown policy does not withhold dev branches, only tagged releases.
+      - name: Install with ${{ matrix.upstream }}
+        env:
+          PACKAGE: ${{ matrix.package }}
+          CONSTRAINT: ${{ matrix.constraint }}
+        run: >-
+          composer update --with="$PACKAGE:$CONSTRAINT" --with-all-dependencies
+          --no-interaction --no-progress --prefer-dist
+
+      # A canary that silently resolved a stable release would stay green while testing nothing new.
+      - name: Verify the unreleased upstream is installed
+        id: installed
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          php <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $package = getenv('PACKAGE');
+          $version = Composer\InstalledVersions::getPrettyVersion($package);
+          $reference = Composer\InstalledVersions::getReference($package);
+          file_put_contents(getenv('GITHUB_STEP_SUMMARY'), "Tested `$package` $version at `$reference`\n", FILE_APPEND);
+          exit(str_starts_with($version, 'dev-') || str_ends_with($version, '-dev') ? 0 : 1);
+          PHP
+
+      # The checks below run even when an earlier one fails, so one run reports every broken check.
+      - name: Run Unit tests
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' }}
+        run: composer test:unit
+
+      - name: Run Type tests
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' }}
+        run: composer test:type -- --no-progress
+
+      - name: Run self-analysis
+        if: ${{ !cancelled() && steps.installed.outcome == 'success' }}
+        run: composer psalm -- --no-progress --output-format=github
+
+  report:
+    name: Report canary results
+    needs: canary
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # No checkout and no dependency code here: this is the only job holding a write token.
+    permissions:
+      actions: read # read each canary leg's conclusion from this run
+      issues: write # open, comment on, and close the rolling issue of each leg
+    steps:
+      - name: Harden the runner (Block all outbound calls except allowlist)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      # One open issue per upstream, found by exact title: created on the first failure, commented on
+      # by every later failure, closed by the first green run. Cancelled legs leave it untouched.
+      # Pull request runs only print what they would do.
+      - name: Update the rolling issue of each leg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DRY_RUN: ${{ github.event_name == 'pull_request' }}
+        run: |
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          today=$(date -u +%F)
+          verb=$([[ $DRY_RUN == true ]] && echo 'Would' || echo 'Going to')
+          # $1 describes the write for the log and step summary; the rest is the gh command.
+          write() {
+            printf -- '- %s %s\n' "$verb" "$1" | tee -a "$GITHUB_STEP_SUMMARY"
+            [[ $DRY_RUN == true ]] || "${@:2}"
+          }
+          open_issues=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+            --jq '.[] | select(.pull_request == null) | [.number, .title] | @tsv')
+          # The default filter=latest returns each job's latest attempt, so a re-run of a failed leg counts.
+          legs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+            --jq '.jobs[] | select(.name | startswith("Tests against ")) | [(.name | ltrimstr("Tests against ")), .conclusion] | @tsv')
+          [[ -n $legs ]] || { echo "::error::No canary leg found in this run"; exit 1; }
+          while IFS=$'\t' read -r upstream conclusion; do
+            title="Canary: tests fail against $upstream"
+            number=$(awk -F'\t' -v t="$title" '$2 == t { print $1; exit }' <<< "$open_issues")
+            printf -- "- \`%s\`: %s, open issue: %s\n" "$upstream" "$conclusion" "${number:-none}" | tee -a "$GITHUB_STEP_SUMMARY"
+            case "$conclusion:${number:+open}" in
+              failure:)
+                body="The nightly canary (\`.github/workflows/canary.yml\`) fails against unreleased \`$upstream\` since $today: $run_url"
+                body+=$'\n\nEvery further failing run comments here; the first green run closes this issue.'
+                write "create issue \"$title\": $body" gh issue create --title "$title" --body "$body" ;;
+              failure:open)
+                write "comment on #$number: Still failing on $today: $run_url" \
+                  gh issue comment "$number" --body "Still failing on $today: $run_url" ;;
+              success:open)
+                write "close #$number with comment: Green again on $today: $run_url" \
+                  gh issue close "$number" --comment "Green again on $today: $run_url" ;;
+              *) printf -- '- Nothing to write\n' | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            esac
+          done <<< "$legs"
