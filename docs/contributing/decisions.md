@@ -347,6 +347,7 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 - Receiver dispatch is trusted as in `with()` and `load()`: a runtime subclass of a non-final model or collection element (`$this->loadCount()` in a non-final model, a collection whose `first()` is overridden), a `MorphTo` receiver with no morph type, and a protected model method named like the aggregate reached through `__callStatic()`.
 - The Collection stub states Laravel's own contract (`callable(Builder)`); a subclass that overrides `loadAggregate()` to pass something else inherits it, as `Model::loadCount()` has since #1164.
 - Relation factory hooks (`newHasMany()` and its siblings overridden to build a userland relation class) and a `newCollection()` declared to return the base Eloquent Collection are trusted, as in `with()` and `loadMissing()`.
+- The owner query's `select()` gate reads declared methods only: a local scope or a Builder macro named `select` on the owner model, which Laravel's `Builder::__call()` runs instead (`hasNamedScope()`, `hasMacro()`), keeps the typed slot for a model or collection host, and a builder declaring a protected `select()` declines although PHP still reaches `__call()` (a safe over-decline).
 
 **See:** [#1945](https://github.com/psalm/psalm-plugin-laravel/issues/1945), [#1778](https://github.com/psalm/psalm-plugin-laravel/issues/1778), `tests/Type/tests/Relation/EagerLoadConstraintParam*Test.phpt`, `tests/Type/tests/Relation/AggregateConstraintParam*Test.phpt`.
 
