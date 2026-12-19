@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797713186191,
+  "lastUpdate": 1797719828899,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21450,6 +21450,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2e95b392eec5d2a18d65caefd974fa631dfba514",
+          "message": "Look up what a Blade issue needs once per shadow, not once per issue (#2508)\n\nPsalm raises over 100k issues in the shadows of a large app, and the remap read the whole template to tell whether it writes the compiled attributes check, and walked the shadow's whole tree for the statements enclosing each issue. The target now knows the first once, and the remap keeps the statements of the last shadow it walked.",
+          "timestamp": "2026-12-19T23:32:48+01:00",
+          "tree_id": "a9f1457c413fb6d28053c75a8ac5e98674855863",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/2e95b392eec5d2a18d65caefd974fa631dfba514"
+        },
+        "date": 1797719827062,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.94,
+            "range": "± 0.15",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 998,
             "unit": "MB"
           }
         ]
