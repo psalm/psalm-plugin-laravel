@@ -136,6 +136,37 @@ final class ConfigKeyResolver
     }
 
     /**
+     * `Repository::array($key)` is `get($key)` plus a runtime `is_array()` check, so the
+     * reflected value is the answer when it is an array.
+     *
+     * Returns null (caller defers to the stub's `array<array-key, mixed>`) when there is no
+     * sound narrowed type:
+     *   - key absent → the default's shape is not reflected (same cut as
+     *     {@see resolveCollectionReturnType()}).
+     *   - value is not an array → `array()` throws at runtime, so no array is ever produced.
+     *   - value is an empty array → `array<never, never>` makes every later read of the
+     *     result a `never`, which is worse than the stub for a snapshot of one environment.
+     */
+    public function resolveArrayReturnType(string $key): ?Union
+    {
+        $this->warm($key);
+
+        $reflected = $this->cache[$key];
+
+        if ($reflected === null) {
+            return null;
+        }
+
+        $atomic = self::singleArrayAtomic($reflected);
+
+        if ($atomic === null || ($atomic instanceof TArray && $atomic->type_params[1]->isNever())) {
+            return null;
+        }
+
+        return $reflected;
+    }
+
+    /**
      * Shared entry point for both `config()` and `Repository::get()` handlers.
      * Returns null on non-narrowable shapes (no args, dynamic key, array
      * first-arg) so the caller defers to the stub.
@@ -169,6 +200,23 @@ final class ConfigKeyResolver
         }
 
         return self::instance()->resolveCollectionReturnType($key);
+    }
+
+    /**
+     * `array()` counterpart of {@see resolveCollectionFromCallArgs()}; the default argument is
+     * ignored for the same reason.
+     *
+     * @param list<\PhpParser\Node\Arg> $call_args
+     */
+    public static function resolveArrayFromCallArgs(array $call_args, \Psalm\NodeTypeProvider $nodeTypeProvider): ?Union
+    {
+        $key = self::extractLiteralKey($call_args, $nodeTypeProvider);
+
+        if ($key === null || $key === false) {
+            return null;
+        }
+
+        return self::instance()->resolveArrayReturnType($key);
     }
 
     /**
@@ -343,13 +391,7 @@ final class ConfigKeyResolver
      */
     private function wrapReflectedArrayInCollection(Union $reflected): ?Union
     {
-        // ConfigValueReflector emits a single atomic for array values; anything
-        // else (a union) is unexpected, so play safe and defer.
-        if (!$reflected->isSingleAtomic()) {
-            return null;
-        }
-
-        $atomic = $reflected->getSingleAtomic();
+        $atomic = self::singleArrayAtomic($reflected);
 
         if ($atomic instanceof TKeyedArray) {
             $keyType = $atomic->getGenericKeyType();
@@ -367,6 +409,23 @@ final class ConfigKeyResolver
         return new Union([
             new TGenericObject(\Illuminate\Support\Collection::class, [$keyType, $valueType]),
         ]);
+    }
+
+    /**
+     * ConfigValueReflector emits a single atomic for array values; anything else (a scalar, or
+     * a union) is not an array reflection, so the caller defers.
+     *
+     * @psalm-pure
+     */
+    private static function singleArrayAtomic(Union $reflected): TKeyedArray|TArray|null
+    {
+        if (!$reflected->isSingleAtomic()) {
+            return null;
+        }
+
+        $atomic = $reflected->getSingleAtomic();
+
+        return $atomic instanceof TKeyedArray || $atomic instanceof TArray ? $atomic : null;
     }
 
     private function warm(string $key): void

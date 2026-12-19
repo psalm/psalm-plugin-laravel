@@ -76,7 +76,7 @@ Disable if dynamic where resolution conflicts with your codebase.
 
 **default**: `true`
 
-When enabled, the plugin narrows `config('some.key')`, `Config::get('some.key')`, and `Repository::get('some.key')` (both the concrete `\Illuminate\Config\Repository` and the contract) from `mixed` to the runtime type reflected from the booted Laravel app.
+When enabled, the plugin narrows `config('some.key')`, `Config::get('some.key')`, and `Repository::get('some.key')` (both the concrete `\Illuminate\Config\Repository` and the contract) from `mixed` to the runtime type reflected from the booted Laravel app. `Config::array('some.key')` and `config()->array('some.key')` return the reflected array type, and `collection()` wraps it in `Collection<key, value>`; a non-array value, an absent key or an empty array keeps the declared return type.
 
 Scalar values are intentionally generalised (`config('app.debug')` stays `bool`, not the boot-time literal `false`) so env-driven overrides keep working at the call site without triggering spurious `TypeDoesNotContainType` warnings.
 Arrays preserve shape up to depth 5 with a 64-key per-level cap and a 512-property cross-level budget; beyond any cap, the value degrades to `array<array-key, mixed>`.
@@ -91,7 +91,7 @@ Closure values stored in config reflect to `\Closure`. Closure defaults resolve 
 
 ### When to disable
 
-When you always use `Config::integer()`, `Config::string()` and other typed calls consistently.
+When you always use `Config::integer()`, `Config::string()` and the other scalar typed calls consistently. `array()` and `collection()` are narrowed by this flag too, so disabling it also returns them to `array<array-key, mixed>` and `Collection<array-key, mixed>`.
 
 ### Example
 

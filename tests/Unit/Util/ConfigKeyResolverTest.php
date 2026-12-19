@@ -244,6 +244,32 @@ final class ConfigKeyResolverTest extends TestCase
         $this->assertNull($resolver->resolveCollectionReturnType('app.providers'));
     }
 
+    #[Test]
+    public function resolveArrayReturnType_returns_the_reflected_array(): void
+    {
+        $repo = $this->fakeRepository(['app.aliases' => [1, 2, 3]]);
+        $resolver = new ConfigKeyResolver($repo);
+
+        $type = $resolver->resolveArrayReturnType('app.aliases');
+
+        $this->assertNotNull($type);
+        $this->assertSame('list{int, int, int}', $type->getId());
+    }
+
+    #[Test]
+    public function resolveArrayReturnType_returns_null_for_absent_key_scalar_and_empty_array(): void
+    {
+        $repo = $this->fakeRepository(['app.name' => 'Laravel', 'app.providers' => []]);
+        $resolver = new ConfigKeyResolver($repo);
+
+        // Absent key: the default's shape is not reflected.
+        $this->assertNull($resolver->resolveArrayReturnType('app.missing'));
+        // Scalar value: array() throws at runtime.
+        $this->assertNull($resolver->resolveArrayReturnType('app.name'));
+        // Empty array: `array<never, never>` is worse than the stub's type.
+        $this->assertNull($resolver->resolveArrayReturnType('app.providers'));
+    }
+
     /**
      * @param array<string, mixed> $values
      */
