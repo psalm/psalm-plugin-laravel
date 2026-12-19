@@ -29,6 +29,33 @@ class StoreRequest extends FormRequest
 /** A grandchild inherits the pseudo-methods through its own parent. */
 class ChildStoreRequest extends StoreRequest {}
 
+/** `parent::validate()` from a grandchild reaches the inline rules through the intermediate subclass. */
+abstract class BaseFormRequest extends FormRequest {}
+
+class ParentCallFormRequest extends BaseFormRequest
+{
+    public function handle(): void
+    {
+        $_data = parent::validate(['name' => 'required|string']);
+        /** @psalm-check-type-exact $_data = array{name: string} */
+
+        $_bag = parent::validateWithBag('b', ['name' => 'required|string']);
+        /** @psalm-check-type-exact $_bag = array{name: string} */
+    }
+}
+
+abstract class ParentCallCustomRequest extends CustomRequest
+{
+    public function handle(): void
+    {
+        $_data = parent::validate(['name' => 'required|string']);
+        /** @psalm-check-type-exact $_data = array{name: string} */
+
+        $_bag = parent::validateWithBag('b', ['name' => 'required|string']);
+        /** @psalm-check-type-exact $_bag = array{name: string} */
+    }
+}
+
 /**
  * A real `validate()` is not Laravel's macro: its own return type stands, and `validateWithBag()`, which
  * returns `$this->validate($rules)`, gets no shape either.

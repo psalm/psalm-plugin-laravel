@@ -918,11 +918,9 @@ final class ShadowIssueRelocator
      */
     private static function isGeneratedAttributesCheck(CodeIssue $issue, ShadowTarget $target): bool
     {
-        $check = 'isset($attributes) && $attributes instanceof Illuminate\View\ComponentAttributeBag';
-
         return $target->attributesFromTag
-            && self::selectedText($issue->code_location) === $check
-            && !TemplateSnippetMatcher::occursInWithRawTextRewrites($check, $target->templateSource, $target->markerPrefix());
+            && !$target->templateWritesAttributesCheck
+            && self::selectedText($issue->code_location) === ShadowTarget::COMPILED_ATTRIBUTES_CHECK;
     }
 
     /**
