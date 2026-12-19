@@ -115,7 +115,8 @@ use Psalm\Type\Union;
  * is typed as the related model's builder, like a plain `whereHas()` slot: `Builder::withAggregate()` runs it through
  * `callScope()` on `$relation->getRelated()->newQuery()`. The same machinery and receiver gates apply, with the aggregate
  * path instead of the eager-load one ({@see BUILDER_AGGREGATE_PATH}, plus `loadAggregate()` of the model and its
- * collection, and `whereKey()` for those hosts). A ` as alias` key names the relation before it; a dot path or a
+ * collection, and the owner query of those hosts, see {@see ownerQueryIsLaravels()}). A ` as alias` key names the
+ * relation before it; a repeated literal key, a variadic or by-reference param, a dot path or a
  * `:columns` key (runtime errors), a nested array, a non-top-level closure and a relation class that is not one of
  * {@see LARAVEL_RELATIONS} decline.
  *
@@ -270,8 +271,8 @@ final class RelationCallbackParamsHandler implements
      * Every Builder method an aggregate constraint passes through before `callScope()` hands it the related model's
      * builder (Laravel's `Eloquent\Builder` and its `QueriesRelationships` trait, identical v12 to v13). Each must be
      * Laravel's own: the trait keeps declaring its methods in Psalm's storage, so they are checked with
-     * {@see laravelDeclaring()}. The query `Collection::loadAggregate()` builds also runs `whereKey()`, checked for those
-     * hosts only.
+     * {@see laravelDeclaring()}. The query `Collection::loadAggregate()` builds also runs `whereKey()` and `select()`,
+     * checked for those hosts only ({@see ownerQueryIsLaravels()}).
      *
      * @var non-empty-list<lowercase-string>
      */
@@ -730,11 +731,26 @@ final class RelationCallbackParamsHandler implements
             && (!$aggregate || (
                 self::declaredBy($codebase, $dispatched, 'loadaggregate', $host) instanceof MethodIdentifier
                 && self::declaredBy($codebase, $collection, 'loadaggregate', EloquentCollection::class) instanceof MethodIdentifier
-                && self::laravelDeclaring($codebase, ModelMethodHandler::getBuilderClassForModel($model), 'wherekey') instanceof MethodIdentifier
+                && self::ownerQueryIsLaravels($codebase, ModelMethodHandler::getBuilderClassForModel($model))
                 && ($host !== Model::class || !self::hasUnknownCollection($codebase, $model))
             ))
             ? [$model, $declaring]
             : null;
+    }
+
+    /**
+     * Whether the query `Collection::loadAggregate()` builds on the owner model's builder before `withAggregate()`
+     * (`newModelQuery()->whereKey(..)->select(..)`) stays that builder: `whereKey()` is Laravel's, and `select()` is no
+     * method of the builder's own (Eloquent's Builder has none; its `__call()` forwards it to the base query and
+     * returns the builder), so a builder declaring `select()` may return another one.
+     *
+     * @psalm-pure
+     */
+    private static function ownerQueryIsLaravels(Codebase $codebase, string $builder): bool
+    {
+        return self::laravelDeclaring($codebase, $builder, 'wherekey') instanceof MethodIdentifier
+            && $codebase->getDeclaringMethodId($builder . '::select') === null
+            && self::declaredBy($codebase, $builder, '__call', Builder::class) instanceof MethodIdentifier;
     }
 
     /**
@@ -990,6 +1006,14 @@ final class RelationCallbackParamsHandler implements
         $properties = [];
         $clean = true;
 
+        // PHP keeps the last value of a repeated literal key, the shape the first: an aggregate types neither.
+        $keys = [];
+        foreach ($aggregate ? $array->items : [] as $item) {
+            if ($item->key instanceof String_) {
+                $keys[$item->key->value] = ($keys[$item->key->value] ?? 0) + 1;
+            }
+        }
+
         foreach ($array->items as $item) {
             if ($item->unpack || $item->byRef) {
                 $clean = false;
@@ -1006,7 +1030,9 @@ final class RelationCallbackParamsHandler implements
                         $properties[$key] = $shape;
                     }
                 } elseif ($aggregate && ($value instanceof Closure || $value instanceof ArrowFunction)) {
-                    $slot = !($value->params[0]->byRef ?? false) && $prefix === '' ? self::aggregateSlot($source->getCodebase(), $model, $key) : null;
+                    $slot = !($value->params[0]->byRef ?? false) && !($value->params[0]->variadic ?? false) && $prefix === '' && ($keys[$key] ?? 0) === 1
+                        ? self::aggregateSlot($source->getCodebase(), $model, $key)
+                        : null;
 
                     if ($slot instanceof Union) {
                         $properties[$key] = new Union([new TClosure(self::queryParams([$slot]), Type::getMixed())]);

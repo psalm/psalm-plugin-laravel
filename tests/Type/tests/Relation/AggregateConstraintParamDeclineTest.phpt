@@ -11,8 +11,10 @@ use App\Models\CustomRelationOwner;
 use App\Models\DamageReport;
 use App\Models\DocblockBuilderOwner;
 use App\Models\ForwardingModel;
+use App\Models\SelectOverridingModel;
 use App\Models\Supplier;
 use App\Models\UnknownCollectionModel;
+use App\Models\WhereKeyOverridingModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -252,6 +254,40 @@ function test_model_host_load_aggregate_overrides_decline(AggregateOverridingMod
 }
 
 /**
+ * The owner model's query `Collection::loadAggregate()` builds runs `whereKey()` and `select()` before
+ * `withAggregate()`: a builder overriding `whereKey()`, or declaring its own `select()` (which may return another
+ * builder), keeps its own contract.
+ */
+function test_owner_query_overrides_decline(WhereKeyOverridingModel $whereKey, SelectOverridingModel $select): void
+{
+    $whereKey->loadCount(['vehicles' => function ($q): void {
+        /** @psalm-check-type-exact $q = Builder<Model> */
+        takes_mixed($q);
+    }]);
+    $select->loadCount(['vehicles' => function ($q): void {
+        /** @psalm-check-type-exact $q = Builder<Model> */
+        takes_mixed($q);
+    }]);
+}
+
+/**
+ * A variadic param is not typed (like the plain `whereHas()` slot), and a repeated literal key keeps only its last
+ * value at runtime, so the closure under its first occurrence is never applied.
+ */
+function test_variadic_param_and_repeated_literal_key_decline(): void
+{
+    Customer::query()->withCount(['vehicles' => function (...$q): void {
+        /** @psalm-check-type-exact $q = array<array-key, mixed> */
+        takes_mixed($q);
+    }]);
+    /** @psalm-suppress DuplicateArrayKey */
+    Customer::query()->withCount(['vehicles' => function ($q): void {
+        /** @psalm-check-type-exact $q = mixed */
+        takes_mixed($q);
+    }, 'vehicles' => 'trim']);
+}
+
+/**
  * A key naming a userland relation class: it may override `getRelationExistenceQuery()`, or reorder its templates
  * (`SwappedHasMany` binds its first one to the declaring model), so its related builder is not proven.
  */
@@ -312,6 +348,8 @@ function test_loop_widening_revokes_earlier_inference(bool $flag, bool $other): 
 }
 ?>
 --EXPECTF--
+MissingClosureParamType on line %d: Parameter $q has no provided type
+MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type

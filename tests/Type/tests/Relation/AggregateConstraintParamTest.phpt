@@ -7,13 +7,14 @@ use App\Collections\ChainOverridingCollection;
 use App\Models\Customer;
 use App\Models\LoadOverridingModel;
 use App\Models\Part;
+use App\Models\SelectOverridingModel;
 use App\Models\Supplier;
 use App\Models\Vehicle;
+use App\Models\WhereKeyOverridingModel;
 use App\Models\WorkOrder;
 use App\Models\WrappedModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /*
@@ -351,28 +352,20 @@ function test_builder_overriding_with(): void
 }
 
 /**
- * `whereKey()` only runs on the query `Collection::loadAggregate()` builds: a Builder receiver overriding it keeps the
- * typed slot.
- *
- * @template TModel of Model
- * @extends Builder<TModel>
+ * `whereKey()` and `select()` only run on the query `Collection::loadAggregate()` builds: a Builder receiver
+ * overriding them keeps the typed slot.
  */
-final class WhereKeyOverridingBuilder extends Builder
+function test_builder_overriding_owner_query_methods(): void
 {
-    /** @inheritDoc */
-    #[\Override]
-    public function whereKey($id)
-    {
-        parent::whereKey($id);
-
-        return $this;
-    }
+    WhereKeyOverridingModel::query()->withCount(['vehicles' => function ($q): void {
+        /** @psalm-check-type-exact $q = VehicleBuilder<Vehicle> */
+        $q->whereElectric();
+    }]);
 }
 
-/** @param WhereKeyOverridingBuilder<Customer> $builder */
-function test_builder_overriding_where_key(WhereKeyOverridingBuilder $builder): void
+function test_builder_declaring_select(): void
 {
-    $builder->withCount(['vehicles' => function ($q): void {
+    SelectOverridingModel::query()->withCount(['vehicles' => function ($q): void {
         /** @psalm-check-type-exact $q = VehicleBuilder<Vehicle> */
         $q->whereElectric();
     }]);
