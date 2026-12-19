@@ -508,6 +508,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // Serves `has{Relation}()` / `for{Relation}()` (Factory::__call) on `Factory` and, per class, on every
         // user factory subclass (providers dispatch on the receiver's exact class). See #2215.
         $registration->registerHooksFromClass(Handlers\Eloquent\FactoryRelationMethodProvider::class);
+        // Serves `with{Key}()` (RedirectResponse::__call) on `RedirectResponse` and every descendant, the same shape.
+        require_once __DIR__ . '/Handlers/Http/RedirectWithMethodProvider.php';
+        $registration->registerHooksFromClass(Handlers\Http\RedirectWithMethodProvider::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
         // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and

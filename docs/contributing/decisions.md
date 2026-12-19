@@ -595,7 +595,7 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - A call served by `__call` never passes the user-method body rule, so a wrapper like `withLinks(): static { return $this->hasLinks(2); }` gets the default count.
 - `static::hasLinks()` / `self::hasLinks()` inside an instance method stays reported, as does a factory with its own `__call`.
 - A descendant that declares the same `has*` / `for*` name or its own `__call` is not seen through a parent-typed receiver.
-- An interface or mixin `@method` of that name is not seen.
+- A mixin method of that name is not seen. An interface `@method` of that name wins, as Psalm resolves it (`Internal\MagicCallSlot::isFree()`).
 
 **Pinned by:** `FactoryRelationMagicMethodTest`, `FactoryRelationMagicMethodDeclineTest`.
 
@@ -777,7 +777,7 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - Disclosed gap: producer internals like `Factory::viewInstance()` are protected, so a producer subclass inheriting the mapped method but overriding the construction still narrows to the stock concrete. Accepted (matches the Cache manager precedent). A substitute implementation yields a false negative (a stock-only method resolves though the substitute lacks it), plus a false positive (a substitute-only method flagged undefined) when the stock concrete is not Macroable. The View concrete's `__call` masks the false positive; a non-Macroable producer such as PasswordBroker would exhibit it. Standard apps return the stock concrete, and a call site that hits the gap can suppress locally.
 - Excluded: driver-variant surfaces (Auth guards, Hash, Queue, Broadcast, Redis, Filesystem) where the concrete depends on runtime config.
 
-### `Fluent` dynamic setters come from a stub, not a provider
+### `Fluent` dynamic setters come from a stub; `RedirectResponse::with{Key}()` from a provider pair
 
 **Decision (`Fluent`):** `stubs/common/Support/Fluent.phpstub` re-declares `Fluent` with `__call` only, so Psalm analyses `$fluent->anything(5)` as a call of `__call()` and its `@return $this`. No plugin code runs on the call.
 
@@ -802,6 +802,32 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 3. Unsealing without the stub, leaving Laravel's `__call` docblock in charge: on 12.x (and 13.x before 13.17) `$f->flag()` reports `InvalidArgument ... expects array{0: int|null}, but array<never, never> provided`, and on 13.17+ `$f->x(1, 2)` reports the extra key.
 
 **Pinned by:** `FluentDynamicCallTest`, `FluentDynamicCallSealedTest`, `FluentDynamicCallKnownLimitation`.
+
+**Decision (`RedirectResponse`):** `RedirectWithMethodProvider` answers `$redirect->withSuccess(true)`, which Laravel's `RedirectResponse::__call()` serves as `with('success', true)`, with the receiver itself, so `&static`, intersections and templates ride along.
+
+**Mechanism (`RedirectResponse`):** the return-type + params pair of `FactoryRelationMethodProvider` (#2215), registered in `AfterCodebasePopulated` on `RedirectResponse` and every descendant, with the slot check and the receiver match shared through `Internal\MagicCallSlot` (intersections and mixins are handled in the provider alone, so the factory decisions stay as they were). Laravel's `__call` says `@return mixed`, and Laravel's prefix test is on the spelled name, which no docblock can express.
+
+**Gate (otherwise resolved as before):** an instance call whose spelled name is longer than `with` and starts with lowercase `with`; the class has no real method of that name (on an abstract class also none it inherits unimplemented from an interface); no `@method` of that name is found where Psalm looks for one (the class's `pseudo_methods`, which hold own, trait and ancestor tags and boot macros, then each implemented interface), since Psalm resolves pseudo-methods only after the providers; `__call` is Laravel's own; no `@mixin` is declared by the class, an ancestor, or a trait either of them uses, since Psalm resolves mixin members before asking the provider (blanket, `RedirectResponse` has none). An intersection receiver is answered whole, `Marker&RedirectResponse` included, only when every other part is an object shape without that method, or a class-like that does not own the name (no real method, unimplemented interface method of an abstract class, `@method` or interface `@method` of it) and reaches no `@mixin`; otherwise that member is left to Psalm. A `@method` tag elsewhere on the class does not stop the provider: Psalm asks it before the seal check, as for factories.
+
+**Arguments:** one required `mixed $value`: Laravel reads `$parameters[0]` unconditionally and ignores the rest, so `withFoo()` reports `TooFewArguments` and `withFoo(1, 2)` `TooManyArguments`, both naming the called method. Any unpacked argument makes it `mixed ...$parameters`.
+
+**Known gaps (`RedirectResponse`):**
+- A named argument (`withFoo(value: 1)`) or an empty unpack (`withSuccess(...[])`) is accepted; `$parameters[0]` is then undefined at runtime.
+- Psalm asks no return-type provider for a first-class callable, so `$r->withFoo(...)` returns `mixed`.
+- A macro registered after boot under a `with*` name is typed as the receiver, and its own signature is lost (`TooFewArguments` for a parameterless one).
+- A descendant that declares the same `with*` name or its own `__call` is not seen through a parent-typed receiver.
+- A class with a `@mixin` in reach (own, an ancestor's, or a used trait's) declines every `with*` name, so one the mixin does not declare is reported. The same holds for an intersection whose other part reaches a `@mixin`: with `RedirectResponse&Marker`, where `Marker` has `@mixin Helper` declaring only `unrelated()`, `withSuccess(true)` is reported.
+- A `protected` / `private` `with*` method declared on a subclass stays reported when called from outside, although PHP then runs `__call`.
+- A subclass that overrides `with()` (for example to return `never`) is still typed as the receiver.
+- A template receiver with a union bound (`T of SubA|SubB`) declines.
+- In the language server, a `RedirectResponse` subclass first scanned after startup gets no provider until restart.
+
+**Rejected for `RedirectResponse`:**
+1. A stubbed `RedirectResponse::__call()` with `@return $this`: Psalm passes `__call` the lowercased name, so `WithFoo(1)`, `foo()` and `withNothing()` would all become `RedirectResponse`, and no conditional return can test the spelling.
+2. A `MethodExistenceProvider`: it gets the lowercased name and no call node, so it cannot apply the case-sensitive test, and it makes `methodExists()` true for every caller (#2215).
+3. Pseudo-methods injected at population (`MacroHandler` style): the names are open-ended, and `pseudo_methods` keys are lowercase, so `WithFoo` would resolve to a harvested `withfoo`.
+
+**Pinned by:** `RedirectResponseDynamicWithTest`, `RedirectResponseDynamicWithDeclineTest`, `RedirectResponseDynamicWithKnownLimitation`.
 
 ## Taint and Issue Emission
 

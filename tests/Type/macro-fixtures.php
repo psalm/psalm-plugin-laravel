@@ -346,3 +346,14 @@ Builder::macro('latestFirst', function (string $column): Builder {
     'fixtureFluentMacro',
     static fn(string $label): int => \strlen($label),
 );
+
+// Boot-time RedirectResponse macros, one named like a dynamic `with{Key}()`: Laravel's `__call` serves a macro first,
+// so `RedirectWithMethodProvider` must leave both to `MacroHandler` (Http/RedirectResponseDynamicWithTest.phpt).
+\Illuminate\Http\RedirectResponse::macro(
+    'withFixtureMacro',
+    static fn(string $label): int => \strlen($label),
+);
+\Illuminate\Http\RedirectResponse::macro(
+    'fixtureRedirectMacro',
+    static fn(string $label): int => \strlen($label),
+);
