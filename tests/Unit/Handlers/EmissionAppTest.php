@@ -207,16 +207,17 @@ final class EmissionAppTest extends TestCase
     #[Test]
     public function a_model_on_a_named_connection_reads_that_connections_table(): void
     {
-        // larastan/larastan#2550: a plain dropIfExists() of the old default-connection copy must not take the
-        // table the model's connection holds; the returned columns type and the typo'd key is caught.
-        $findings = $this->psalmRun()['findings'];
-        $scenario = \array_values(\array_filter(
-            $findings,
-            static fn(array $finding): bool => \str_starts_with($finding['file_name'], 'app/SchemaPerConnection/'),
+        // larastan/larastan#2550: a smaller copy of the table on the default connection must not hide the
+        // columns of the model's own connection; the real columns type and only the typo'd key is caught.
+        $messages = $this->messages($this->scenarioFindings(
+            'SchemaPerConnection',
+            'UnknownModelAttribute',
+            'UndefinedMagicPropertyFetch',
+            'MixedReturnTypeCoercion',
         ));
 
-        $this->assertSame(['UnknownModelAttribute'], \array_column($scenario, 'type'), \implode("\n", $this->messages($scenario)));
-        $this->assertStringContainsString("'nmae'", $scenario[0]['message']);
+        $this->assertCount(1, $messages, \implode("\n", $messages));
+        $this->assertStringContainsString("'nmae'", $messages[0]);
     }
 
     #[Test]

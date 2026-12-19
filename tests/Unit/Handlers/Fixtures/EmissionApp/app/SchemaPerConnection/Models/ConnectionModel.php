@@ -8,6 +8,5 @@ use Illuminate\Database\Eloquent\Model;
 
 abstract class ConnectionModel extends Model
 {
-    #[\Override]
     protected $connection = 'subcontract_agreements';
 }

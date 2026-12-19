@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent\Schema;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaTable;
 
 /**
- * Tables are kept per connection: an operation on one connection never removes or alters
- * a table created on another known one. larastan/larastan#2550.
+ * Tables are kept per connection: an operation on one connection never removes a table or column
+ * proven to be another connection's, and a reader never comes back empty while a copy exists.
+ * larastan/larastan#2550.
  */
 #[CoversClass(SchemaAggregator::class)]
 final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
@@ -103,7 +105,7 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
         $this->assertNull($schema->findTable('a', 'renamed_on_b'));
         $this->assertSame(['id'], self::columns($schema->findTable('a', 'blueprint_renamed')));
         $this->assertSame(['id'], self::columns($schema->findTable('a', 'altered')));
-        // b never had `altered`: the auto-created copy holds only what b's call added, as for any unseen table.
+        // b never had `altered`: its copy starts from what b's readers saw (a's table), then b's call applies.
         $this->assertSame(['only_on_b'], self::columns($schema->findTable('b', 'altered')));
     }
 
@@ -144,11 +146,70 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
 
         $this->assertSame(['id', 'path', 'duration'], self::columns($schema->findTable('logs', 'api_logs')));
         $this->assertSame(['id'], self::columns($schema->findTable('logs', 'user_logs')));
+        $this->assertArrayNotHasKey('api_logs', $schema->tables);
         $this->assertArrayNotHasKey('user_logs', $schema->tables);
     }
 
     #[Test]
-    public function unknown_connections_act_like_todays_single_map(): void
+    public function connection_names_are_normalized_like_laravel_does(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::create('events', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::connection('123')->create('metrics', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::table('metrics', function (Blueprint $table): void {
+                        $table->string('payload');
+                    });
+                }
+            };
+            PHP);
+        $this->addMigrationStatements($schema, self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                protected $connection = 'logs::write';
+
+                public function up(): void
+                {
+                    Schema::connection('logs::read')->create('events', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('payload');
+                    });
+                }
+            };
+            PHP);
+        $this->addMigrationStatements($schema, <<<'PHP'
+            <?php
+            use Illuminate\Database\Migrations\Migration as BaseMigration;
+            use Illuminate\Database\Schema\Blueprint;
+            use Illuminate\Support\Facades\Schema;
+
+            return new class extends BaseMigration {
+                protected $connection = 'logs';
+
+                public function up(): void
+                {
+                    Schema::create('aliased_parent', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                }
+            };
+            PHP);
+
+        // A numeric name would be an int array key: it is unknown, so the table lands on the default connection.
+        $this->assertSame(['id', 'payload'], self::columns($schema->tables['metrics'] ?? null));
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable('logs::write', 'events')));
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable('logs', 'events')));
+        $this->assertSame(['id'], self::columns($schema->findTable('logs', 'aliased_parent')));
+        $this->assertArrayNotHasKey('aliased_parent', $schema->tables);
+    }
+
+    #[Test]
+    public function unknown_connections_act_like_todays_single_map_for_a_single_copy(): void
     {
         $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
             return new class extends Migration {
@@ -160,9 +221,11 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
 
                     Schema::connection('logs')->create('user_logs', function (Blueprint $table): void {
                         $table->id();
+                        $table->string('legacy');
                     });
                     Schema::connection($this->connectionName)->table('user_logs', function (Blueprint $table): void {
                         $table->string('added_by_unknown');
+                        $table->dropColumn('legacy');
                     });
 
                     Schema::connection('logs')->create('recreated', function (Blueprint $table): void {
@@ -183,67 +246,93 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
         $this->assertArrayHasKey('activity_log', $schema->tables);
         $this->assertSame(['id'], self::columns($schema->findTable('logs', 'activity_log')));
         $this->assertSame(['id', 'added_by_unknown'], self::columns($schema->findTable('logs', 'user_logs')));
-        $this->assertSame(['uuid'], self::columns($schema->findTable('logs', 'recreated')));
+        // An unknown create lands on the default connection and never erases the copy it may not have hit.
+        $this->assertSame(['uuid'], self::columns($schema->tables['recreated'] ?? null));
+        $this->assertSame(['id', 'uuid'], self::columns($schema->findTable('logs', 'recreated')));
         $this->assertNull($schema->findTable('logs', 'dropped'));
     }
 
-    #[Test]
-    public function custom_bases_constructors_and_overridden_get_connection_are_unknown(): void
+    /** @return iterable<string, array{string}> */
+    public static function unknownClassConnections(): iterable
     {
-        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+        yield 'custom base class' => [<<<'PHP'
             return new class extends \App\Database\TenantMigration {
-                protected $connection = 'tenant';
+                protected $connection = 'other';
+            PHP];
 
-                public function up(): void
-                {
-                    Schema::create('custom_base', function (Blueprint $table): void {
-                        $table->id();
-                    });
-                }
-            };
-            PHP);
-        $this->addMigrationStatements($schema, self::HEADER . <<<'PHP'
+        yield 'overridden getConnection()' => [<<<'PHP'
             return new class extends Migration {
-                protected $connection = 'tenant';
-
-                public function up(): void
-                {
-                    Schema::create('overridden', function (Blueprint $table): void {
-                        $table->id();
-                    });
-                }
+                protected $connection = 'other';
 
                 public function getConnection(): ?string
                 {
                     return config('tenant.connection');
                 }
-            };
-            PHP);
-        $this->addMigrationStatements($schema, self::HEADER . <<<'PHP'
+            PHP];
+
+        yield 'constructor' => [<<<'PHP'
             return new class extends Migration {
-                protected $connection = 'tenant';
+                protected $connection = 'other';
 
                 public function __construct()
                 {
                     $this->connection = config('tenant.connection');
                 }
+            PHP];
 
+        yield 'trait' => [<<<'PHP'
+            return new class extends Migration {
+                use \App\Database\UsesTenantConnection;
+
+                protected $connection = 'other';
+            PHP];
+
+        yield 'assigned $this->connection' => [<<<'PHP'
+            return new class extends Migration {
+                protected $connection = 'other';
+
+                public function before(): void
+                {
+                    $this->connection = config('tenant.connection');
+                }
+            PHP];
+    }
+
+    #[Test]
+    #[DataProvider('unknownClassConnections')]
+    public function a_migration_whose_connection_may_change_is_unknown(string $classOpening): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
                 public function up(): void
                 {
-                    Schema::create('constructed', function (Blueprint $table): void {
+                    Schema::connection('tenant')->create('single', function (Blueprint $table): void {
                         $table->id();
                     });
-                    Schema::connection($this->connection)->create('constructed_by_property', function (Blueprint $table): void {
+                    Schema::connection('a')->create('double', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::connection('b')->create('double', function (Blueprint $table): void {
                         $table->id();
                     });
                 }
             };
             PHP);
+        $this->addMigrationStatements($schema, self::HEADER . $classOpening . <<<'PHP'
 
-        $this->assertArrayHasKey('custom_base', $schema->tables);
-        $this->assertArrayHasKey('overridden', $schema->tables);
-        $this->assertArrayHasKey('constructed', $schema->tables);
-        $this->assertArrayHasKey('constructed_by_property', $schema->tables);
+                public function up(): void
+                {
+                    Schema::dropIfExists('single');
+                    Schema::connection($this->connection)->dropIfExists('double');
+                }
+            };
+            PHP);
+
+        // Unknown: the only copy of `single` is removed (a default or `other` drop would keep it), and with two
+        // copies of `double` the drop's target is unproven, so both stay.
+        $this->assertNull($schema->findTable('tenant', 'single'));
+        $this->assertSame(['id'], self::columns($schema->findTable('a', 'double')));
+        $this->assertSame(['id'], self::columns($schema->findTable('b', 'double')));
     }
 
     #[Test]
@@ -278,7 +367,40 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
     }
 
     #[Test]
-    public function a_named_reader_never_reads_another_named_connections_table(): void
+    public function a_create_reaches_every_copy_a_drop_left_behind(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::connection('mysql')->create('posts', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::dropIfExists('posts');
+                    Schema::create('posts', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('title');
+                    });
+
+                    Schema::create('users', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::connection('mysql')->dropIfExists('users');
+                    Schema::connection('mysql')->create('users', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('name');
+                    });
+                }
+            };
+            PHP);
+
+        // Either connection may be the default one, so the re-create may have replaced the copy the drop kept.
+        $this->assertSame(['id', 'title'], self::columns($schema->findTable('mysql', 'posts')));
+        $this->assertSame(['id', 'name'], self::columns($schema->findTable(null, 'users')));
+    }
+
+    #[Test]
+    public function a_reader_falls_back_to_the_union_of_the_copies(): void
     {
         $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
             return new class extends Migration {
@@ -288,21 +410,23 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
                         $table->id();
                     });
                     Schema::connection('b')->create('events', function (Blueprint $table): void {
-                        $table->uuid('uuid');
+                        $table->id();
+                        $table->string('payload');
                     });
                 }
             };
             PHP);
 
         $this->assertSame(['id'], self::columns($schema->findTable('a', 'events')));
-        $this->assertSame(['uuid'], self::columns($schema->findTable('b', 'events')));
-        $this->assertNull($schema->findTable('c', 'events'));
-        // Either copy may be the default connection's: read the first rather than withhold the table.
-        $this->assertSame(['id'], self::columns($schema->findTable(null, 'events')));
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable('b', 'events')));
+        // Psalm seals model properties: a missing or smaller table would report valid columns.
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable(null, 'events')));
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable(false, 'events')));
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable('c', 'events')));
     }
 
     #[Test]
-    public function a_default_connection_call_reaches_every_named_copy(): void
+    public function calls_that_may_hit_several_copies_only_add_columns(): void
     {
         $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
             return new class extends Migration {
@@ -310,26 +434,88 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
                 {
                     Schema::connection('a')->create('events', function (Blueprint $table): void {
                         $table->id();
-                        $table->string('legacy');
+                        $table->string('payload');
                     });
                     Schema::connection('b')->create('events', function (Blueprint $table): void {
-                        $table->uuid('uuid');
-                        $table->string('legacy');
+                        $table->id();
+                        $table->string('payload');
                     });
 
                     Schema::table('events', function (Blueprint $table): void {
                         $table->string('name');
+                        $table->renameColumn('payload', 'body');
                     });
-                    Schema::dropColumns('events', ['legacy']);
-                    Schema::rename('events', 'logged_events');
+                    Schema::dropColumns('events', ['id']);
+
+                    Schema::connection(config('x'))->dropColumns('events', ['payload']);
+                    Schema::connection(config('x'))->dropIfExists('events');
+                    Schema::connection(config('x'))->create('events', function (Blueprint $table): void {
+                        $table->uuid('uuid');
+                    });
                 }
             };
             PHP);
 
-        $this->assertSame(['id', 'name'], self::columns($schema->findTable('a', 'logged_events')));
-        $this->assertSame(['uuid', 'name'], self::columns($schema->findTable('b', 'logged_events')));
-        $this->assertNull($schema->findTable('a', 'events'));
-        $this->assertArrayNotHasKey('logged_events', $schema->tables);
+        $this->assertSame(['id', 'name', 'body', 'payload', 'uuid'], self::columns($schema->findTable('a', 'events')));
+        $this->assertSame(['id', 'name', 'body', 'payload', 'uuid'], self::columns($schema->findTable('b', 'events')));
+        $this->assertSame(['uuid'], self::columns($schema->tables['events'] ?? null));
+    }
+
+    #[Test]
+    public function a_guarded_rename_never_shadows_the_table_its_readers_see(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::create('events', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('payload');
+                    });
+                    Schema::connection('logs')->create('legacy', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::connection('logs')->create('older', function (Blueprint $table): void {
+                        $table->id();
+                    });
+
+                    if (!Schema::connection('logs')->hasTable('events')) {
+                        Schema::connection('logs')->rename('legacy', 'events');
+                        Schema::connection('logs')->table('older', function (Blueprint $table): void {
+                            $table->rename('events');
+                        });
+                    }
+                }
+            };
+            PHP);
+
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable('logs', 'events')));
+        $this->assertSame(['id'], self::columns($schema->findTable('logs', 'legacy')));
+        $this->assertSame(['id'], self::columns($schema->findTable('logs', 'older')));
+    }
+
+    #[Test]
+    public function foreign_id_for_reads_the_referenced_models_connection(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\ScalarFieldsModel;
+
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::connection('reporting')->create('scalar_fields_models', function (Blueprint $table): void {
+                        $table->uuid('id');
+                    });
+                    Schema::connection('sales')->create('purchases', function (Blueprint $table): void {
+                        $table->foreignIdFor(ScalarFieldsModel::class);
+                    });
+                }
+            };
+            PHP);
+
+        $purchases = $schema->findTable('sales', 'purchases');
+        $this->assertNotNull($purchases);
+        $this->assertTableHasNotNullableColumnOfType('scalar_fields_model_id', 'string', $purchases);
     }
 
     /** @return list<string>|null */

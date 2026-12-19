@@ -305,7 +305,7 @@ final class MigrationCacheTest extends TestCase
         });
 
         $this->assertSame(1, $callCount);
-        $this->assertStringContainsString('incompatible', $cache->getReadFailureReason() ?? '');
+        $this->assertStringContainsString('older plugin build', $cache->getReadFailureReason() ?? '');
     }
 
     #[Test]

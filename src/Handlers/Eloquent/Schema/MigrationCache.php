@@ -166,7 +166,13 @@ final class MigrationCache
             'allowed_classes' => [SchemaAggregator::class, SchemaTable::class, SchemaColumn::class, SchemaColumnDefault::class],
         ]);
 
-        // A payload from an older plugin build (a bare table map) is rejected here and re-parsed.
+        // Older plugin builds stored a bare table map.
+        if (\is_array($data)) {
+            $this->readFailureReason = "migration schema cache file '{$cachePath}' is from an older plugin build, rebuilding it";
+
+            return null;
+        }
+
         if (!$data instanceof SchemaAggregator) {
             $this->readFailureReason = "corrupt or incompatible cache file '{$cachePath}' — delete it or run with --clear-cache";
 

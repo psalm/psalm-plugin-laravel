@@ -18,6 +18,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\CastsMethodParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\ColumnTypeMapper;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumn;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaStateProvider;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaTable;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
@@ -363,7 +364,8 @@ final class ModelMetadataRegistryBuilder
         // UnknownModelAttributeHandler trusts SECTION_SCHEMA, so withhold it on a partial prepare.
         if ($instancePrepared) {
             try {
-                $resolvedSchema = self::computeSchema($instance, $runtime['connection']);
+                // An unread connection is unknown: the model reads every copy of its table.
+                $resolvedSchema = self::computeSchema($instance, $runtimeRead ? $runtime['connection'] : false);
                 if ($resolvedSchema instanceof TableSchema) {
                     $tableSchema = $resolvedSchema;
                     $completeSections |= ModelMetadata::SECTION_SCHEMA;
@@ -1368,8 +1370,8 @@ final class ModelMetadataRegistryBuilder
         return \is_string($value) && $value !== '' ? $value : null;
     }
 
-    /** @param ?string $connection the model's connection; null for the default one or when unreadable */
-    private static function computeSchema(Model $instance, ?string $connection): ?TableSchema
+    /** @param string|false|null $connection the model's connection: null for the default one, false when unread */
+    private static function computeSchema(Model $instance, string|false|null $connection): ?TableSchema
     {
         $schema = SchemaStateProvider::getSchema();
         if (!$schema instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator) {
@@ -1377,7 +1379,7 @@ final class ModelMetadataRegistryBuilder
         }
 
         $table = $schema->findTable($connection, $instance->getTable());
-        if (!$table instanceof \Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaTable) {
+        if (!$table instanceof SchemaTable) {
             return null;
         }
 

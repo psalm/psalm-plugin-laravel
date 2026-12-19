@@ -248,7 +248,7 @@ final class ModelMetadataRegistryTest extends TestCase
     }
 
     #[Test]
-    public function a_model_reads_its_connections_table_after_the_default_copy_is_dropped(): void
+    public function a_model_reads_its_connections_table_next_to_a_smaller_default_copy(): void
     {
         // larastan/larastan#2550: the model inherits `$connection` from an abstract app base model.
         $schema = new SchemaAggregator();
@@ -261,17 +261,16 @@ final class ModelMetadataRegistryTest extends TestCase
             return new class extends Migration {
                 public function up(): void
                 {
-                    Schema::create('subcontract_agreements', function (Blueprint $table): void {
-                        $table->id();
-                        $table->uuid('uuid');
-                    });
                     Schema::connection('subcontract_agreements')->create('subcontract_agreements', function (Blueprint $table): void {
                         $table->id();
                         $table->uuid('uuid');
                         $table->unsignedTinyInteger('version');
                         $table->string('status');
                     });
-                    Schema::dropIfExists('subcontract_agreements');
+                    Schema::create('subcontract_agreements', function (Blueprint $table): void {
+                        $table->id();
+                        $table->uuid('uuid');
+                    });
                 }
             };
             PHP, \PHP_VERSION_ID));
@@ -290,7 +289,7 @@ final class ModelMetadataRegistryTest extends TestCase
     }
 
     #[Test]
-    public function a_model_never_reads_another_named_connections_table(): void
+    public function a_model_reads_another_named_connections_table_rather_than_none(): void
     {
         $schema = new SchemaAggregator();
         $schema->addStatements(StatementsProvider::parseStatements(<<<'PHP'
@@ -315,8 +314,11 @@ final class ModelMetadataRegistryTest extends TestCase
 
         ModelMetadataRegistryBuilder::warmUp($codebase, ScalarFieldsModel::class);
 
-        // ScalarFieldsModel is on `reporting`; `analytics` is a different known connection.
-        $this->assertFalse($this->metadataFor(ScalarFieldsModel::class)->isComplete(ModelMetadata::SECTION_SCHEMA));
+        // ScalarFieldsModel is on `reporting`, which has no copy. Psalm seals model properties, so no table
+        // would report every column: read the copy that exists.
+        $metadata = $this->metadataFor(ScalarFieldsModel::class);
+        $this->assertTrue($metadata->isComplete(ModelMetadata::SECTION_SCHEMA));
+        $this->assertTrue($metadata->schema()->has('id'));
     }
 
     #[Test]
