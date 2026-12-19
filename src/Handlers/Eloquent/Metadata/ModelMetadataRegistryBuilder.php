@@ -340,23 +340,17 @@ final class ModelMetadataRegistryBuilder
             false,
         );
 
-        $runtimeRead = false;
         $runtime = self::computeSection(
             0,
             'runtime configuration',
             $completeSections,
             $failures,
-            static function () use ($modelFqcn, $storage, $instance, &$runtimeRead): array {
-                $runtime = self::readRuntimeConfiguration($modelFqcn, $storage, $instance);
-                $runtimeRead = true;
-
-                return $runtime;
-            },
+            static fn(): array => self::readRuntimeConfiguration($modelFqcn, $storage, $instance),
             self::runtimeConfigurationFallback($baseTraits),
         );
         // $instancePrepared gates every instance-derived section: a partial walk (some initializers/mirrors
         // ran, then one threw) leaves the instance's runtime config, schema, casts and key all untrustworthy.
-        if ($instancePrepared && $runtimeRead) {
+        if ($instancePrepared && !isset($failures['runtime configuration'])) {
             $completeSections |= ModelMetadata::SECTION_RUNTIME_CONFIGURATION;
         }
 
@@ -365,7 +359,10 @@ final class ModelMetadataRegistryBuilder
         if ($instancePrepared) {
             try {
                 // An unread connection is unknown: the model reads every copy of its table.
-                $resolvedSchema = self::computeSchema($instance, $runtimeRead ? $runtime['connection'] : false);
+                $resolvedSchema = self::computeSchema(
+                    $instance,
+                    isset($failures['runtime configuration']) ? false : $runtime['connection'],
+                );
                 if ($resolvedSchema instanceof TableSchema) {
                     $tableSchema = $resolvedSchema;
                     $completeSections |= ModelMetadata::SECTION_SCHEMA;
