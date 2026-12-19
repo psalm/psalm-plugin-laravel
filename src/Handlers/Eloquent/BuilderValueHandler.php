@@ -71,16 +71,21 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
 
         $source = $event->getSource();
         $columnType = $source->getNodeTypeProvider()->getType($columnArg->value);
-        // Whitespace means an alias (`table as t.col`) or an expression: Laravel reads another key than the column.
-        if (!$columnType instanceof Union || !$columnType->isSingleStringLiteral()
-            || \preg_match('/\s/', $columnType->getSingleStringLiteral()->value) === 1
-        ) {
+        if (!$columnType instanceof Union || !$columnType->isSingleStringLiteral()) {
             return null;
         }
 
         $codebase = $source->getCodebase();
         $models = self::receiverModels($event, $codebase);
         if ($models === null) {
+            return null;
+        }
+
+        // The receiver's own builder, which need not be the model's registered one (`SeparateBuilder extends Builder<M>`).
+        $called = $event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName();
+        if (\strtolower($called) !== \strtolower(Builder::class) && ClassLineage::isA($codebase, $called, Builder::class)
+            && self::builderOverrides($codebase, $called, self::DELEGATES[$method])
+        ) {
             return null;
         }
 
@@ -101,10 +106,15 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
      */
     public static function resolveReadType(Codebase $codebase, array $models, string $method, string $column): ?Union
     {
+        // `table as t.col` and `col as alias` select another key than the one Laravel reads. Plain spaces are a name.
+        if (\preg_match('/\sas\s/i', $column) === 1) {
+            return null;
+        }
+
         $result = null;
 
         foreach ($models as $model) {
-            if (self::anyBuilderOverrides($codebase, $model, $method)) {
+            if (self::modelBuilderOverrides($codebase, $model, $method)) {
                 return null;
             }
 
@@ -216,32 +226,19 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
-     * Whether the model's builder, or that of any registered subclass, overrides the method or what it delegates to.
+     * Whether the model's own builder overrides the method or what it delegates to.
      *
      * The provider is not consulted for an override on a `Model::value()` call (`@mixin Builder<static>`), and a
-     * declared `Builder<Model>` or a relation forward is typed as the base builder while the override runs. A
-     * receiver of `Model` may be a subclass at runtime (`static::`, `class-string<T>`), so subclass builders count.
-     * An abstract base has no registered custom builder, but the registry still knows its `#[UseEloquentBuilder]`.
+     * declared `Builder<Model>` or a relation forward is typed as the base builder while the override runs. An
+     * abstract base has no registered custom builder, but the registry still knows its `#[UseEloquentBuilder]`.
      *
      * @param class-string<Model> $model
      */
-    private static function anyBuilderOverrides(Codebase $codebase, string $model, string $method): bool
+    private static function modelBuilderOverrides(Codebase $codebase, string $model, string $method): bool
     {
-        $methods = self::DELEGATES[$method];
         $builder = ModelMetadataRegistry::for($model)->customBuilder ?? ModelMethodHandler::getBuilderClassForModel($model);
-        if (self::builderOverrides($codebase, $builder, $methods)) {
-            return true;
-        }
 
-        foreach (ModelMetadataRegistry::all() as $class => $metadata) {
-            if ($class !== $model && ClassLineage::isA($codebase, $class, $model)
-                && self::builderOverrides($codebase, $metadata->customBuilder ?? ModelMethodHandler::getBuilderClassForModel($class), $methods)
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+        return self::builderOverrides($codebase, $builder, self::DELEGATES[$method]);
     }
 
     /**
@@ -266,8 +263,12 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
         }
 
         foreach ($methods as $method) {
-            $owner = isset($declaring[$method]) ? \strtolower($declaring[$method]->fq_class_name) : null;
-            if ($owner !== null && !\in_array($owner, self::STOCK_DECLARING_CLASSES, true)) {
+            // The same method, too: `use BuildsQueries { first as value; }` declares `value` as `BuildsQueries::first`.
+            $id = $declaring[$method] ?? null;
+            if ($id !== null
+                && ($id->method_name !== $method
+                    || !\in_array(\strtolower($id->fq_class_name), self::STOCK_DECLARING_CLASSES, true))
+            ) {
                 return true;
             }
         }

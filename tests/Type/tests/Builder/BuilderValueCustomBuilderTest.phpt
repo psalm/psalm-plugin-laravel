@@ -5,12 +5,12 @@ use App\Builders\FixedModelGenericBuilder;
 use App\Builders\InvoiceBuilder;
 use App\Builders\InvoiceDeepBuilder;
 use App\Builders\ReorderedChildBuilder;
+use App\Builders\SeparateOverridingBuilder;
 use App\Builders\ReorderedTemplateBuilder;
 use App\Builders\SubVehicleBuilder;
 use App\Builders\VehicleBuilder;
 use App\Models\AbstractValueOverridingModel;
-use App\Models\DescendantBuilderBase;
-use App\Models\DescendantBuilderChild;
+use App\Models\AliasedValueModel;
 use App\Models\FirstOverridingModel;
 use App\Models\SoleOverridingModel;
 use App\Models\Customer;
@@ -122,28 +122,23 @@ function test_override_of_the_delegated_sole_declines(): void
     /** @psalm-check-type-exact $_value = string|null */
 }
 
-// --- A receiver model may be a subclass at runtime ---
+// --- The receiver's own builder, which need not be the model's registered one ---
 
-/**
- * The subclass only has to be known to Psalm (a project scan finds it, here this parameter does).
- *
- * @param Builder<DescendantBuilderBase> $builder
- */
-function test_value_declines_when_a_subclass_builder_overrides(Builder $builder, ?DescendantBuilderChild $_child = null): void
+function test_value_declines_when_the_called_builder_overrides_a_delegate(SeparateOverridingBuilder $builder): void
 {
-    $_value = $builder->value('label');
+    $_value = $builder->valueOrFail('id');
     /** @psalm-check-type-exact $_value = mixed */
 }
 
-/**
- * @template T of DescendantBuilderBase
- * @param class-string<T> $class
- */
-function test_value_declines_on_a_class_string_receiver(string $class): void
+// --- A trait alias replacing the method is no stock declaration ---
+
+function test_value_declines_when_the_builder_aliases_another_method_to_it(): void
 {
-    $_value = $class::value('label');
+    $_value = AliasedValueModel::value('label');
     /** @psalm-check-type-exact $_value = mixed */
 }
+
+// --- An intersection model may run the builder of any of its classes ---
 
 /** @param Builder<Customer&\Stringable> $builder */
 function test_value_declines_on_an_intersection_model(Builder $builder): void

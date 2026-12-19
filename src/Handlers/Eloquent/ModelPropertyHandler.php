@@ -15,8 +15,14 @@ use Psalm\Plugin\EventHandler\Event\PropertyExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\PropertyTypeProviderEvent;
 use Psalm\Plugin\EventHandler\Event\PropertyVisibilityProviderEvent;
 use Psalm\Type;
+use Psalm\Type\Atomic\TConditional;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TTemplateIndexedAccess;
+use Psalm\Type\Atomic\TTemplateKeyOf;
 use Psalm\Type\Atomic\TTemplateParam;
+use Psalm\Type\Atomic\TTemplateParamClass;
+use Psalm\Type\Atomic\TTemplatePropertiesOf;
+use Psalm\Type\Atomic\TTemplateValueOf;
 use Psalm\Type\TypeNode;
 use Psalm\Type\TypeVisitor;
 use Psalm\Type\Union;
@@ -235,6 +241,12 @@ final class ModelPropertyHandler
             protected function enterNode(TypeNode $type): ?int
             {
                 $open = $type instanceof TTemplateParam
+                    || $type instanceof TTemplateParamClass
+                    || $type instanceof TTemplateKeyOf
+                    || $type instanceof TTemplateValueOf
+                    || $type instanceof TTemplateIndexedAccess
+                    || $type instanceof TTemplatePropertiesOf
+                    || $type instanceof TConditional
                     || $type instanceof TNamedObject
                     && ($type->is_static || \in_array(\strtolower($type->value), ['self', 'static', 'parent', '$this'], true));
 

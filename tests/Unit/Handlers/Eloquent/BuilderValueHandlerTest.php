@@ -160,6 +160,19 @@ final class BuilderValueHandlerTest extends TestCase
     }
 
     #[Test]
+    public function a_spaced_column_name_resolves_but_an_alias_declines(): void
+    {
+        $this->override(columns: [
+            'order total' => $this->col('order total', SchemaColumn::TYPE_INT),
+            'label as alias' => $this->col('label as alias', SchemaColumn::TYPE_STRING),
+        ]);
+
+        $this->assertSame('int', $this->read('order total'));
+        $this->assertNull($this->read('label as alias'));
+        $this->assertNull($this->read('label AS alias'));
+    }
+
+    #[Test]
     public function column_prefix_declines_when_the_table_is_unknown(): void
     {
         $this->override(columns: ['provider' => $this->col('provider', SchemaColumn::TYPE_STRING)], table: null);

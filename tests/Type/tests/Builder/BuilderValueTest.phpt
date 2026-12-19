@@ -3,6 +3,7 @@
 
 use App\Models\AliasedTableModel;
 use App\Models\Customer;
+use App\Models\GenericReferenceModel;
 use App\Models\Invoice;
 use App\Models\Mechanic;
 use App\Models\NativePropertyModel;
@@ -173,20 +174,24 @@ function test_trait_accessor_returning_parent_is_the_parent_of_the_class_using_t
     /** @psalm-check-type-exact $_value = App\Models\ScopedAccessorBase */
 }
 
+/** @param Builder<GenericReferenceModel<Customer>> $builder */
+function test_accessor_with_a_template_class_string_declines(Builder $builder): void
+{
+    $_value = $builder->valueOrFail('reference');
+    /** @psalm-check-type-exact $_value = mixed */
+}
+
 function test_accessor_with_a_nested_template_declines(): void
 {
     $_value = ScopedAccessorChild::query()->valueOrFail('items');
     /** @psalm-check-type-exact $_value = mixed */
 }
 
-function test_column_with_whitespace_declines(): void
+function test_aliased_column_declines(): void
 {
     // `aliased_models as src.label` hydrates the key `src.label`, which Laravel does not read as `label`
     $_alias = AliasedTableModel::query()->valueOrFail('aliased_models as src.label');
     /** @psalm-check-type-exact $_alias = mixed */
-
-    $_padded = Customer::query()->value(' id');
-    /** @psalm-check-type-exact $_padded = mixed */
 }
 
 // --- Table-qualified column ---
