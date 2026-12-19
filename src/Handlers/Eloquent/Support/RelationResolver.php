@@ -59,7 +59,8 @@ final class RelationResolver
 
     /**
      * Relation names registered with `Model::resolveRelationUsing()`, keyed by the registering class. Read lazily:
-     * the app boots (and registers its resolvers) after plugin init. Closures are not kept.
+     * Psalm runs the config's `autoloader` file after plugin init, and that file can register resolvers too.
+     * Closures are not kept.
      *
      * @var ?array<class-string, array<string, true>>
      */

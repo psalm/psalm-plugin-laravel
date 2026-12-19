@@ -209,7 +209,7 @@ final class EmissionAppTest extends TestCase
     {
         $messages = $this->messages($this->scenarioFindings('UndefinedModelRelationDefaults', 'UndefinedModelRelation'));
 
-        $this->assertCount(5, $messages, \implode("\n", $messages));
+        $this->assertCount(6, $messages, \implode("\n", $messages));
 
         foreach ([
             ['misspelledRelation', 'BadDefaultsModel', 'with'],
@@ -217,6 +217,8 @@ final class EmissionAppTest extends TestCase
             ['childRelation', 'SiblingWithoutInheritedRelation', 'with'],
             ['numericMissing', 'NumericKeyedDefaultsModel', 'with'],
             ['comments  AS  total', 'MalformedAliasModel', 'withCount'],
+            // A resolver registered on a subclass does not define the relation for the parent's own `$with`.
+            ['childOnlyResolver', 'ResolverParentModel', 'with'],
         ] as [$relation, $model, $property]) {
             $class = 'RelationDefaultsFixture\\Models\\' . $model;
             $this->assertContains("Relation '{$relation}' from {$class}::\${$property} is not defined on {$class}.", $messages);

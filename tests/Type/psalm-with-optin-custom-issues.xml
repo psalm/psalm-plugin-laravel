@@ -1,7 +1,8 @@
 <?xml version="1.0"?>
 <!-- Every non-default plugin setting in one config, so all fixtures that need one share a single
      Psalm run. Settings only add opt-in findings or flip the dynamic-where default, which
-     fixtures outside this config must not see. -->
+     fixtures outside this config must not see. The shared macro autoloader only registers
+     boot-time macros and relation resolvers. -->
 <psalm
     autoloader="./macro-fixtures.php"
     disableSuppressAll="true"

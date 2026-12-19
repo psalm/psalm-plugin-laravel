@@ -18,16 +18,19 @@ use App\Models\Vehicle;
 Customer::with('activeVehicles');
 Customer::query()->whereHas('activeVehicles');
 
+// The walk of a dotted path stops after a resolver segment: the closure's related model is not typed.
+Customer::with('activeVehicles.anything');
+
 function resolver_relation_on_instance(Customer $customer): void
 {
     $customer->load('activeVehicles');
+
+    // Registered on a subclass only: a Customer receiver may be that subclass at runtime.
+    $customer->load('vipVehicles');
 }
 
 // Inherited by a subclass of the registering class.
 BaseCollectionCustomer::with('activeVehicles');
-
-// Registered on a subclass only: a Customer receiver may be that subclass at runtime.
-Customer::with('vipVehicles');
 
 // Registered on Customer, not on Vehicle.
 Vehicle::with('activeVehicles');
