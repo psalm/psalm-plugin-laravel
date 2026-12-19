@@ -1005,6 +1005,18 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 
 ## Blade Template Analysis
 
+### Plain text is an output policy, not a property of the value or file context
+
+**Decision (#2427):** `<plainTextView>` uses Laravel view names and composer wildcards. `RemoveCallTaintsInterface` masks HTML and quote taints at `echo` and `print` arguments in selected templates. All other edges and taint kinds stay intact. `@json` needs no provenance carve-out: its compiled `echo` also writes text, regardless of encoder flags.
+
+**Rejected alternatives:**
+
+* `markFileAsCliOnly()` misstates the SAPI. It also hides `CliOnlyCall` and propagates through PHP `include`.
+* `RemoveTaintsInterface` is expression scoped. Removing taints can also change the expression's callee return edge shared with unrelated callers ([vimeo/psalm#11924](https://github.com/vimeo/psalm/issues/11924)).
+* An issue filter would rely on a journey label and a reported location that can point to the predecessor instead of the sink.
+* A shadow rewrite would make generated text depend on configuration and require new shadow cache keying.
+* Seeing a text mail call does not prove a text only view. `Mailer::render()` returns the text view for previews, `MailMessage::text()` keeps an existing HTML view, and `Content` is mutable.
+
 ### `$attributes`/`$slot` classify a component view from its own SOURCE, not its render path or view location
 
 **Decision:** `PreludeBuilder::componentTypesFor()` declares `$attributes`/`$slot` only when the template's own source writes `@props(...)`, `@aware(...)`, or mentions either name, never from where the view lives (`components/` or a registered anonymous namespace) or how it is reached (`<x-*>` vs `@component('view', [...])`). `$component` is not view data; compiler-bookkeeping declarations are described in [Blade Analysis Internals](blade.md).
