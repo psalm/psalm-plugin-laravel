@@ -30,6 +30,7 @@
             <failOnInternalError value="true" />
             <experimental value="true" />
             <resolveDynamicWhereClauses value="false" />
+            <generalizeConsoleInputTypes value="true" />
         </pluginClass>
     </plugins>
     <issueHandlers>

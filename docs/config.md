@@ -23,6 +23,7 @@ Full config example:
         <modelProperties columnFallback="none" />
         <resolveDynamicWhereClauses value="false" />
         <resolveConfigReturnTypes value="false" />
+        <generalizeConsoleInputTypes value="true" />
         <reportImplicitQueryBuilderCalls value="true" />
         <findMissingTranslations value="true" />
         <findMissingViews value="false" />
@@ -97,6 +98,42 @@ When you always use `Config::integer()`, `Config::string()` and other typed call
 
 ```xml
 <resolveConfigReturnTypes value="false" />
+```
+
+## `generalizeConsoleInputTypes`
+
+**default**: `false`
+
+By default the plugin infers `string` for every value slot of `$this->argument()` and `$this->option()`. `Artisan::call()`, `Artisan::queue()`, `$this->call()` and the `artisan()` test helper build a Symfony `ArrayInput` when given a parameter array (`Artisan::call('report', ['user' => 5])`), which keeps the PHP values, so a command can also receive `5`, `1.5` or `true` (a command string alone, `Artisan::call('report 5')`, is parsed into strings). With the `string` inference, `!is_string($this->argument('user'))` for a required `{user}` is reported as `TypeDoesNotContainType` (and the positive `is_string()` form as `RedundantCondition`).
+
+When enabled, every value slot is inferred as `bool|float|int|string` (Psalm prints it as `scalar`). That covers scalar values and array elements: `{ids*}` and `{--tag=*}` become `array<int, scalar>` (`array<int, bool|float|int|string>`).
+
+These stay as they are:
+
+- `VALUE_NONE` flags (`{--force}`) stay `bool`, and negatable flags (`--ansi` / `--no-ansi`) stay `bool|null`
+- array-ness stays `array<int, ...>`
+- nullability: `{name?}` and `{--limit=}` still include `null`, a required argument and an argument with a default still do not
+
+**Before**
+
+```php
+// signature: 'report {user}'
+$user = $this->argument('user'); // string
+if (!is_string($user)) {         // TypeDoesNotContainType
+    return 1;
+}
+```
+
+**After**
+
+```php
+$user = $this->argument('user'); // scalar, that is bool|float|int|string
+```
+
+### Example
+
+```xml
+<generalizeConsoleInputTypes value="true" />
 ```
 
 ## `reportImplicitQueryBuilderCalls`

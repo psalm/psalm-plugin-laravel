@@ -57,6 +57,7 @@ final class PluginConfigTest extends TestCase
         $this->assertNull($config->findPromptInjection);
         $this->assertTrue($config->resolveDynamicWhereClauses);
         $this->assertTrue($config->resolveConfigReturnTypes);
+        $this->assertFalse($config->generalizeConsoleInputTypes);
         $this->assertSame([], $config->configDirectories);
     }
 
@@ -132,6 +133,7 @@ final class PluginConfigTest extends TestCase
             'reportImplicitQueryBuilderCalls',
             'resolveDynamicWhereClauses',
             'resolveConfigReturnTypes',
+            'generalizeConsoleInputTypes',
             'experimental',
         ] as $element) {
             yield $element => [$element];
@@ -258,6 +260,7 @@ final class PluginConfigTest extends TestCase
             'modelProperties.columnFallback=none',
             'resolveDynamicWhereClauses=false',
             'resolveConfigReturnTypes=false',
+            'generalizeConsoleInputTypes=true',
             'reportImplicitQueryBuilderCalls=true',
             'findMissingTranslations=true',
             'findMissingViews=true',
@@ -275,6 +278,7 @@ final class PluginConfigTest extends TestCase
         $this->assertSame(ColumnFallback::None, $config->modelPropertiesColumnFallback);
         $this->assertFalse($config->resolveDynamicWhereClauses);
         $this->assertFalse($config->resolveConfigReturnTypes);
+        $this->assertTrue($config->generalizeConsoleInputTypes);
         $this->assertTrue($config->reportImplicitQueryBuilderCalls);
         $this->assertTrue($config->findMissingTranslations);
         $this->assertTrue($config->findMissingViews);

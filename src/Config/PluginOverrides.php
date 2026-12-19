@@ -27,6 +27,7 @@ final readonly class PluginOverrides
         'modelProperties.columnFallback' => ['migrations', 'none'],
         'resolveDynamicWhereClauses' => self::BOOL,
         'resolveConfigReturnTypes' => self::BOOL,
+        'generalizeConsoleInputTypes' => self::BOOL,
         'reportImplicitQueryBuilderCalls' => self::BOOL,
         'findMissingTranslations' => self::BOOL,
         'findMissingTranslations.keys' => ['all', 'short'],

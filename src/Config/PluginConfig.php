@@ -29,6 +29,7 @@ final readonly class PluginConfig
         public array $configDirectories,
         public bool $resolveDynamicWhereClauses,
         public bool $resolveConfigReturnTypes,
+        public bool $generalizeConsoleInputTypes,
         public bool $reportImplicitQueryBuilderCalls,
         public bool $findMissingTranslations,
         public TranslationKeys $findMissingTranslationsKeys,
@@ -120,6 +121,7 @@ final readonly class PluginConfig
         $findPromptInjection = self::xmlPromptInjectionAttr($config);
         $resolveDynamicWhereClauses = self::xmlBoolAttr($config?->resolveDynamicWhereClauses, 'resolveDynamicWhereClauses', true);
         $resolveConfigReturnTypes = self::xmlBoolAttr($config?->resolveConfigReturnTypes, 'resolveConfigReturnTypes', true);
+        $generalizeConsoleInputTypes = self::xmlBoolAttr($config?->generalizeConsoleInputTypes, 'generalizeConsoleInputTypes');
         $configDirectories = self::xmlNameList($config, 'configDirectory');
         $xmlBladeEnabled = self::xmlBladeEnabled($config);
         $deprecations = [];
@@ -130,6 +132,7 @@ final readonly class PluginConfig
             configDirectories: $configDirectories,
             resolveDynamicWhereClauses: $overrides->bool('resolveDynamicWhereClauses') ?? $resolveDynamicWhereClauses,
             resolveConfigReturnTypes: $overrides->bool('resolveConfigReturnTypes') ?? $resolveConfigReturnTypes,
+            generalizeConsoleInputTypes: $overrides->bool('generalizeConsoleInputTypes') ?? $generalizeConsoleInputTypes,
             reportImplicitQueryBuilderCalls: $overrides->bool('reportImplicitQueryBuilderCalls') ?? $reportImplicitQueryBuilderCalls,
             findMissingTranslations: $overrides->bool('findMissingTranslations') ?? $findMissingTranslations,
             findMissingTranslationsKeys: TranslationKeys::tryFrom($overrides->string('findMissingTranslations.keys') ?? '') ?? $translationKeys,

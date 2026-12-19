@@ -33,6 +33,20 @@ use Symfony\Component\Console\Input\InputOption;
  */
 final class CommandArgumentHandler implements MethodReturnTypeProviderInterface
 {
+    private static bool $generalizeInputTypes = false;
+
+    /** Opt-in (`generalizeConsoleInputTypes`): value slots become `bool|float|int|string` (Psalm prints `scalar`). */
+    public static function enableGeneralizedInputTypes(): void
+    {
+        self::$generalizeInputTypes = true;
+    }
+
+    /** Clears the opt-in flag so a re-bootstrap in the same process does not inherit it. */
+    public static function reset(): void
+    {
+        self::$generalizeInputTypes = false;
+    }
+
     /**
      * @return list<string>
      * @psalm-pure
@@ -173,29 +187,40 @@ final class CommandArgumentHandler implements MethodReturnTypeProviderInterface
     /**
      * Map an InputArgument to its narrowed Psalm type.
      *
-     * Array argument ({name*})        → array<int, string>
-     * Required scalar ({name})        → string
-     * Optional scalar ({name?})       → string|null
+     * Array argument ({name*})        → array<int, V>
+     * Required scalar ({name})        → V
+     * Optional scalar ({name?})       → V|null
+     *
+     * V is string, or bool|float|int|string with `generalizeConsoleInputTypes`.
      */
     private static function argumentToType(InputArgument $argument): Type\Union
     {
         if ($argument->isArray()) {
             return new Type\Union([
-                new Type\Atomic\TArray([Type::getInt(), Type::getString()]),
+                new Type\Atomic\TArray([Type::getInt(), self::valueType()]),
             ]);
         }
 
         if ($argument->isRequired()) {
-            return Type::getString();
+            return self::valueType();
         }
 
-        // Optional scalar with a non-null default — always returns string
+        // Optional scalar with a non-null default — always returns a value
         if ($argument->getDefault() !== null) {
-            return Type::getString();
+            return self::valueType();
         }
 
         // Optional scalar without default — may be null when not provided
-        return Type::combineUnionTypes(Type::getString(), Type::getNull());
+        return Type::combineUnionTypes(self::valueType(), Type::getNull());
+    }
+
+    /**
+     * Symfony's ArrayInput keeps the PHP values of Artisan::call()/$this->call() as given, so with the
+     * opt-in a value slot may hold a bool, float or int too, not only the string a CLI would pass.
+     */
+    private static function valueType(): Type\Union
+    {
+        return self::$generalizeInputTypes ? Type::getScalar() : Type::getString();
     }
 
     /**
@@ -203,8 +228,10 @@ final class CommandArgumentHandler implements MethodReturnTypeProviderInterface
      *
      * No-value flag ({--flag})            → bool
      * Negatable flag                      → bool|null
-     * Value-accepting ({--opt=})          → string|null
-     * Array option ({--opt=*})            → array<int, string>
+     * Value-accepting ({--opt=})          → V|null
+     * Array option ({--opt=*})            → array<int, V>
+     *
+     * V is string, or bool|float|int|string with `generalizeConsoleInputTypes`.
      *
      * Note: Laravel's signature parser always produces VALUE_OPTIONAL for {--opt=} syntax,
      * never VALUE_REQUIRED. At runtime, VALUE_OPTIONAL returns string when provided with
@@ -212,10 +239,10 @@ final class CommandArgumentHandler implements MethodReturnTypeProviderInterface
      */
     private static function optionToType(InputOption $option): Type\Union
     {
-        // Array options always return array<int, string>
+        // Array options always return array<int, V>
         if ($option->isArray()) {
             return new Type\Union([
-                new Type\Atomic\TArray([Type::getInt(), Type::getString()]),
+                new Type\Atomic\TArray([Type::getInt(), self::valueType()]),
             ]);
         }
 
@@ -230,8 +257,8 @@ final class CommandArgumentHandler implements MethodReturnTypeProviderInterface
         }
 
         // Value-accepting option (VALUE_OPTIONAL or VALUE_REQUIRED):
-        // string when provided with a value, null when absent
-        return Type::combineUnionTypes(Type::getString(), Type::getNull());
+        // a value when provided, null when absent
+        return Type::combineUnionTypes(self::valueType(), Type::getNull());
     }
 
     /**

@@ -185,6 +185,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Application/ContainerResolver.php';
         require_once __DIR__ . '/Handlers/Auth/AuthConfigAnalyzer.php';
         require_once __DIR__ . '/Handlers/Auth/GuardClassResolver.php';
+        require_once __DIR__ . '/Handlers/Console/CommandArgumentHandler.php';
         require_once __DIR__ . '/Handlers/Console/CommandDefinitionAnalyzer.php';
         require_once __DIR__ . '/Handlers/Console/CliOnlyConsoleCodeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/Metadata/ModelMetadataRegistry.php';
@@ -240,6 +241,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Handlers\Auth\GuardClassResolver::reset();
         Handlers\Auth\RequestHandler::reset();
         Handlers\Config\ConfigKeyResolver::reset();
+        Handlers\Console\CommandArgumentHandler::reset();
         Handlers\Console\CommandDefinitionAnalyzer::reset();
         Handlers\Console\CliOnlyConsoleCodeHandler::reset();
         Handlers\Eloquent\CustomBuilderMethodHandler::reset();
@@ -616,6 +618,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
 
         require_once __DIR__ . '/Handlers/Console/CommandArgumentHandler.php';
         $registration->registerHooksFromClass(Handlers\Console\CommandArgumentHandler::class);
+        if ($pluginConfig->generalizeConsoleInputTypes) {
+            Handlers\Console\CommandArgumentHandler::enableGeneralizedInputTypes();
+        }
         require_once __DIR__ . '/Handlers/Console/CliOnlyConsoleCodeHandler.php';
         $registration->registerHooksFromClass(Handlers\Console\CliOnlyConsoleCodeHandler::class);
 
