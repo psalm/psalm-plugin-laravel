@@ -164,7 +164,7 @@ $_float = User::factory($float)->create();
 
 /** @var numeric-string $numeric */
 $numeric = '3';
-/** @psalm-suppress InvalidArgument */
+/** @psalm-suppress ArgumentTypeCoercion A string may name a callable. */
 $_numeric = User::factory($numeric)->create();
 /** @psalm-check-type-exact $_numeric = Collection<int, User> */;
 
@@ -186,7 +186,7 @@ $_maybeInt = User::factory($maybeInt)->make();
 
 /** @var string $string */
 $string = '';
-/** @psalm-suppress InvalidArgument */
+/** @psalm-suppress ArgumentTypeCoercion */
 $_string = User::factory($string)->make();
 /** @psalm-check-type-exact $_string = User|Collection<int, User> */;
 
