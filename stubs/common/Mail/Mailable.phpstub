@@ -17,28 +17,36 @@ class Mailable implements MailableContract, Renderable
     /**
      * The "to" recipients of the message.
      *
-     * @var list<array{name: string|null, address: string}>
+     * Not a list: Laravel only iterates these, so array_filter() results are valid.
+     *
+     * @var array<array-key, array{name: string|null, address: string}>
      */
     public $to = [];
 
     /**
      * The "cc" recipients of the message.
      *
-     * @var list<array{name: string|null, address: string}>
+     * Not a list: Laravel only iterates these, so array_filter() results are valid.
+     *
+     * @var array<array-key, array{name: string|null, address: string}>
      */
     public $cc = [];
 
     /**
      * The "bcc" recipients of the message.
      *
-     * @var list<array{name: string|null, address: string}>
+     * Not a list: Laravel only iterates these, so array_filter() results are valid.
+     *
+     * @var array<array-key, array{name: string|null, address: string}>
      */
     public $bcc = [];
 
     /**
      * The "reply to" recipients of the message.
      *
-     * @var list<array{name: string|null, address: string}>
+     * Not a list: Laravel only iterates these, so array_filter() results are valid.
+     *
+     * @var array<array-key, array{name: string|null, address: string}>
      */
     public $replyTo = [];
 
