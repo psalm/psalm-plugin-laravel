@@ -337,6 +337,27 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 
 **See:** [#1945](https://github.com/psalm/psalm-plugin-laravel/issues/1945), `tests/Type/tests/Relation/EagerLoadConstraintParam*Test.phpt`.
 
+### Migration schema is kept per database connection (larastan/larastan#2550)
+
+**Decision:** `SchemaAggregator` keeps the default connection's tables (plain `Schema::` calls, SQL dumps, calls on an unknown connection) in `$tables`, and the tables of each literally named connection apart. A model reads its own connection's table (`ModelMetadata::$connection`, so an inherited `$connection`, `#[Connection]` and `getConnectionName()` all count) through `SchemaAggregator::findTable()`.
+
+**The connection of a call:** `Schema::connection('<literal>')`, chained or held in a `$schema` variable (a `::read`/`::write`/`::direct` suffix is stripped as `DatabaseManager` does). A plain call, `Schema::connection(null)`, `Schema::connection('')`, `Schema::connection($this->getConnection())` and `Schema::connection($this->connection)` take the class connection: a literal `$connection` on a direct `Migration` subclass, because the migrator makes `getConnection()` the default connection while `up()` runs, else the default connection. The class connection is unknown when the class overrides `getConnection()`, declares a constructor (it may assign `$connection`), or extends anything other than `Migration`. Any other argument (`config(...)`, a variable, a method call, an enum) is unknown.
+
+**The lookup rule (one function, `locate()`, for writes and reads):** a named connection reaches its own table, else the default connection's; the default connection reaches its own table, else every named connection holding it (a read takes the first, in the order the connections were first written); an unknown connection reaches every copy, which is how the single table map behaved before. `create` and `drop`/`dropIfExists` stay on the call's own connection (`create` on an unknown one replaces every copy and lands on the default connection). `table()`, `dropColumns()` and a static `rename()` cross between the default and a named connection, because the named one may be the default: the maintainer's example in larastan/larastan#2563 (plain `create('users')`, then `Schema::connection('mysql')->table('users', ...)` adding `name`) keeps `users.name`. Two named connections never reach each other. A project that never names a connection literally fills only `$tables` and gets exactly the earlier schema.
+
+**Why not `database.default`:** the default connection's name is environment config. CI commonly runs `sqlite` and local machines `mysql`, so reading it would give different tables per machine, break baselines shared between them, and need `DB_CONNECTION` in the migration cache key (larastan/larastan#2563 review). Plain `Schema::` is therefore a symbolic default connection, never equated with a named one, and the cache key is unchanged: the cache stores the whole aggregator, and a payload from an older build fails the `instanceof SchemaAggregator` check and is re-parsed.
+
+**Rejected:**
+- Connection tags on one flat map (larastan/larastan#2563's follow-up). One map cannot hold two tables of one name, such as Laravel's queue `jobs` table on the default connection next to a custom `jobs` table on a `jobs` connection, and it must either alter another connection's table on `table()` or lose the maintainer's `users.name`.
+- Bucketing SQL dumps by their `{connection}-schema.sql` name. Dumps are often named after a test connection (`testing-schema.sql`, `pgsql_test-schema.sql`), so default-connection models would lose their tables.
+- Forking a per-connection copy of each table when a call crosses the default/named boundary. More state for no case seen in real apps.
+
+**Known limitations:**
+- `Schema::connection('mysql')->dropIfExists('users')` after a plain `Schema::create('users')` keeps the default `users`, even when `mysql` is the default connection (a missed error, never a false positive). A later `Schema::connection('mysql')->create('users', ...)` then leaves models without `$connection` reading the stale default copy (`ConnectionChainingTest::a_named_connection_drop_keeps_a_default_table_known_limitation`).
+- A model on a named connection whose table exists only on another named connection gets no schema (its columns are untyped and unknown-attribute checks are skipped).
+- Migrations extending a custom base class have an unknown connection, even when the base declares a literal `$connection`.
+- Pivot tables (`withPivot()`, `using()`) are read from the default connection's view; a relation inheriting its parent's connection is not modeled.
+
 ### Pivot inference
 
 Pivot covariance of `TPivotModel` is a variance decision, recorded under [Variance](#variance).
