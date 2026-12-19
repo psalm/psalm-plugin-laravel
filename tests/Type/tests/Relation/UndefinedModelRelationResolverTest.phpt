@@ -1,0 +1,44 @@
+--ARGS--
+--no-progress --no-diff --config=./tests/Type/psalm-with-optin-custom-issues.xml
+--FILE--
+<?php declare(strict_types=1);
+
+use App\Models\BaseCollectionCustomer;
+use App\Models\Customer;
+use App\Models\Vehicle;
+
+/**
+ * Relations registered with `Model::resolveRelationUsing()` while the app boots are defined
+ * (see macro-fixtures.php), so the rule stays silent for them. Laravel looks the name up with its exact
+ * case, on the registering class and its subclasses. See
+ * https://github.com/psalm/psalm-plugin-laravel/issues/2487
+ */
+
+// Registered on Customer.
+Customer::with('activeVehicles');
+Customer::query()->whereHas('activeVehicles');
+
+function resolver_relation_on_instance(Customer $customer): void
+{
+    $customer->load('activeVehicles');
+}
+
+// Inherited by a subclass of the registering class.
+BaseCollectionCustomer::with('activeVehicles');
+
+// Registered on a subclass only: a Customer receiver may be that subclass at runtime.
+Customer::with('vipVehicles');
+
+// Registered on Customer, not on Vehicle.
+Vehicle::with('activeVehicles');
+
+// The resolver registry is case-sensitive.
+Customer::with('ActiveVehicles');
+
+// A subclass registration does not reach an unrelated model.
+Vehicle::with('vipVehicles');
+?>
+--EXPECTF--
+UndefinedModelRelation on line %d: Relation 'activeVehicles' is not defined on App\Models\Vehicle.
+UndefinedModelRelation on line %d: Relation 'ActiveVehicles' is not defined on App\Models\Customer.
+UndefinedModelRelation on line %d: Relation 'vipVehicles' is not defined on App\Models\Vehicle.

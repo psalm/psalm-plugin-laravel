@@ -3,6 +3,7 @@
      Psalm run. Settings only add opt-in findings or flip the dynamic-where default, which
      fixtures outside this config must not see. -->
 <psalm
+    autoloader="./macro-fixtures.php"
     disableSuppressAll="true"
     ensureArrayStringOffsetsExist="true"
     errorLevel="1"

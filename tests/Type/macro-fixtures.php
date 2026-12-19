@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Loaded via the `autoloader` attribute in psalm.xml. Registers macros on the
+ * Loaded via the `autoloader` attribute in psalm.xml and psalm-with-optin-custom-issues.xml. Registers macros on the
  * test fixture class at runtime so they appear in `Macroable::$macros` by the
  * time the plugin's `AfterCodebasePopulated` handler reads it.
  *
@@ -356,4 +356,15 @@ Builder::macro('latestFirst', function (string $column): Builder {
 \Illuminate\Http\RedirectResponse::macro(
     'fixtureRedirectMacro',
     static fn(string $label): int => \strlen($label),
+);
+
+// Relations registered with `Model::resolveRelationUsing()` for UndefinedModelRelationResolverTest.phpt (#2487).
+// The second one sits on a final subclass only: a receiver typed as its parent may be that subclass at runtime.
+\App\Models\Customer::resolveRelationUsing(
+    'activeVehicles',
+    static fn(\App\Models\Customer $customer) => $customer->hasMany(\App\Models\Vehicle::class),
+);
+\App\Models\BaseCollectionCustomer::resolveRelationUsing(
+    'vipVehicles',
+    static fn(\App\Models\BaseCollectionCustomer $customer) => $customer->hasMany(\App\Models\Vehicle::class),
 );

@@ -70,8 +70,9 @@ use Psalm\Type\Union;
  * or `@method`) with the name exists. A method that exists but is not a relation
  * is left alone. This targets the typo/missing case the issue describes while
  * keeping false positives near zero on real apps, where relations can be added in
- * ways static analysis cannot see (runtime `Model::resolveRelationUsing()`,
- * package macros). Resolution is also conservative: a non-model receiver, the
+ * ways static analysis cannot see (package macros). A relation registered with
+ * `Model::resolveRelationUsing()` while the plugin boots the app is read from Laravel's own
+ * registry and counts as defined; the walk of a dotted path stops there. Resolution is also conservative: a non-model receiver, the
  * bare/abstract base `Model`, an ambiguous union, a dynamic class-string, or an
  * unresolvable intermediate model (`morphTo`) all cause the rule to defer. A concrete
  * userland base model (`BookStack\App\Model`) is validated too, but a name that some analysed
@@ -593,6 +594,11 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
 
             if (!RelationResolver::relationMethodExists($codebase, $current, $name)) {
                 if ($receiverMayBeDescendant && RelationResolver::relationMethodExistsOnDescendant($codebase, $current, $name)) {
+                    return;
+                }
+
+                // No method to follow into: the closure behind a resolver is not typed, so the walk stops here.
+                if (RelationResolver::resolverRegistered($codebase, $current, $name, $receiverMayBeDescendant)) {
                     return;
                 }
 
