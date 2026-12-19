@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797695301793,
+  "lastUpdate": 1797696045456,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21205,6 +21205,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 998,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e4ff921bd71995dae7c2fd1721ca1bcb5e14afde",
+          "message": "Infer the relation for a macro called through a relation (#2480)\n\n* feat: infer the relation for a macro called through a relation\n\nA bound macro that declares to return just the object it runs on returns the\nrelation it is called through; a `Query\\Builder` macro always does.\n\n- `MethodForwardingHandler` looks macros up in `MacroRegistry` at Laravel's\n  dispatch positions, by exact (case-sensitive) name: Relation macro first,\n  Eloquent Builder macro after the real and model-trait builder methods and\n  before scopes, `Query\\Builder` macro after scopes and every real\n  Eloquent Builder method. The builder steps need exactly one known related model.\n  A macro a step applies to ends the lookup, answered or declined.\n- The only answer is the receiver atomic itself (intersections and `*` kept);\n  the call is still checked against the macro's own parameters.\n- `MacroDefinition::$bound`: only a non-static anonymous closure is bound to\n  the object it runs on, so other callables keep their declared type. A\n  `Query\\Builder` macro declared `never` keeps `never`.\n\n* docs: document macros called through a relation\n\n- laravel-magic-call-patterns.md: the rule, the lookup order and the accepted\n  approximations; Psalm 7's mixin lookup is transitive, and Psalm asks the\n  receiver's provider first for any call through `@mixin`.\n- decisions.md: the decision and the probed dead ends.\n- `MacroHandler` docblock and the Eloquent Builder stub: the relation-chain\n  path, the transitive mixin lookup, and a pointer from the fluent-narrowing\n  follow-up.",
+          "timestamp": "2026-12-19T16:56:20+01:00",
+          "tree_id": "aad88fc504ec3060463ce80609385e3666efd0f4",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/e4ff921bd71995dae7c2fd1721ca1bcb5e14afde"
+        },
+        "date": 1797696043306,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 41.79,
+            "range": "± 0.25",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 996,
             "unit": "MB"
           }
         ]
