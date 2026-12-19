@@ -531,6 +531,8 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * builder instance. Static analysis cannot express object identity, so a Builder
      * subtype is the established fluent approximation; every non-builder union branch
      * remains untouched.
+     *
+     * @psalm-pure
      */
     private static function decorateBuilderReturn(
         Codebase $codebase,

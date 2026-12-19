@@ -456,21 +456,18 @@ final class BladeIssueRemapTest extends TestCase
     }
 
     /**
-     * Known limitation: an author's `==` in a template is never reported. `LooseEqualityAnalyzer`
-     * checks `reportIssueInFile()` on the shadow path before it builds the issue, so the issue never
-     * reaches `BeforeAddIssue`. The project-file control proves the fixture config reports the class.
-     * Fixed upstream by https://github.com/vimeo/psalm/pull/17536, merged after Psalm 7.44.0.
-     *
-     * @todo-by >v7.44.0 raise the vimeo/psalm floor to that release and expect LooseEqualityComparison on lines 2 and 3 of loose-equality.blade.php
+     * An author's `==` and `!=` in a template report on their template lines. Psalm checks
+     * `reportIssueInFile()` on the shadow path only after plugins see the issue (vimeo/psalm#17536,
+     * Psalm 7.45). The project-file control proves the fixture config reports the class.
      */
     #[Test]
-    public function a_loose_equality_in_a_template_is_not_reported(): void
+    public function a_loose_equality_in_a_template_is_reported(): void
     {
         $issues = $this->analyze('psalm.xml');
         $json = \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR);
 
         $this->assertSame([12], $this->linesFor($issues, 'LooseEqualityComparison', 'app/LooseEquality.php'), $json);
-        $this->assertSame([], $this->linesFor($issues, 'LooseEqualityComparison', 'resources/views/loose-equality.blade.php'), $json);
+        $this->assertSame([2, 3], $this->linesFor($issues, 'LooseEqualityComparison', 'resources/views/loose-equality.blade.php'), $json);
     }
 
     /**
