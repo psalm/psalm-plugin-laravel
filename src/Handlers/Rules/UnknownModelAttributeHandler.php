@@ -174,8 +174,9 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * Receiver class => [template carrying the filled model, methods that receiver fills it through,
      * delegated hooks those methods run on the way to the model]. A userland override of a hook can
      * rename keys like an override of a listed method, so hooks join the override scan only.
-     * BelongsToMany declares only `create*`; its `make`/`forceCreate` reach the Builder through
-     * `__call`, so they are not listed. Its second argument is pivot data and is never inspected.
+     * BelongsToMany declares `create*` and, from Laravel 13.39, `forceCreate*`. `make`, and `forceCreate*`
+     * before 13.39, reach the Builder through `__call` and are declined by the called-method gate.
+     * Its second argument is pivot data and is never inspected.
      * Factory `configure()` and after-callbacks are not hooks: they are routinely overridden. A factory
      * `__construct` that does not forward `$states` drops them, `forEachSequence()` runs through `count()`,
      * and `store()` runs between make and save.
@@ -191,7 +192,10 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         ],
         BelongsToMany::class => [
             'TRelatedModel',
-            ['create' => false, 'createquietly' => false, 'createmany' => true, 'createmanyquietly' => true],
+            [
+                'create' => false, 'createquietly' => false, 'createmany' => true, 'createmanyquietly' => true,
+                'forcecreate' => false, 'forcecreatequietly' => false,
+            ],
             [],
         ],
         Factory::class => [
@@ -929,7 +933,8 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * Pure verdict over the declaring class of each scanned method. A given called method must be declared
      * by a trusted class (else its behaviour is unknown: decline). Every other scanned name declines only
      * when it IS declared by an untrusted class; an absent name is ignored — BelongsToMany's `*Quietly`
-     * methods do not exist at the Laravel 12.x floor, and their absence is not an override.
+     * methods do not exist at the Laravel 12.x floor (nor `forceCreate*` before 13.39), and their absence
+     * is not an override.
      *
      * @param array<lowercase-string, string> $declaringClasses declaring class per scanned name; absent names omitted
      * @param list<lowercase-string>          $scanned

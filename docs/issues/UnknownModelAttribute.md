@@ -31,9 +31,9 @@ Creation calls on a builder or relation are checked against the model they fill,
 | --- | --- | --- |
 | `Builder` and subclasses, including custom builders | `make()`, `create()`, `createQuietly()`, `forceCreate()`, `forceCreateQuietly()` | `TModel` |
 | `HasOne`, `HasMany`, `MorphOne`, `MorphMany` (`HasOneOrMany`) | the five above, plus `makeMany()`, `createMany()`, `createManyQuietly()`, `forceCreateMany()`, `forceCreateManyQuietly()` | `TRelatedModel` |
-| `BelongsToMany`, `MorphToMany` | `create()`, `createQuietly()`, `createMany()`, `createManyQuietly()` | `TRelatedModel` |
+| `BelongsToMany`, `MorphToMany` | `create()`, `createQuietly()`, `createMany()`, `createManyQuietly()`, `forceCreate()`, `forceCreateQuietly()` | `TRelatedModel` |
 
-For the `*Many()` methods every literal array in the literal list is checked. For `BelongsToMany` only the first argument is checked: the second (`$joining` / `$joinings`) is pivot data, not model attributes. `update()` on a builder or relation is not checked: it is a query-builder write that bypasses `fill()`, so its keys are plain column names.
+For the `*Many()` methods every literal array in the literal list is checked. For `BelongsToMany` only the first argument is checked: the second (`$joining` / `$joinings`) is pivot data, not model attributes. A method a Laravel release does not declare on `BelongsToMany` (`forceCreate()` and `forceCreateQuietly()` before 13.39) reaches the builder through `__call` and is not checked. `update()` on a builder or relation is not checked: it is a query-builder write that bypasses `fill()`, so its keys are plain column names.
 
 Model factories are checked against their `TModel`: the model in `@extends Factory<User>`, or, for a bare factory without that docblock, the model the plugin binds from its `#[UseModel]` attribute, its `$model` property, or the naming convention. A factory builds the model with `new $model($attributes)` while the model is unguarded, so `$fillable` never filters the keys: a typo is written as an attribute, `make()` returns a model carrying it, and `create()` fails at the database with an unknown-column error.
 

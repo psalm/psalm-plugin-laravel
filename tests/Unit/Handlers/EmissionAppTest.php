@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -170,10 +171,15 @@ final class EmissionAppTest extends TestCase
         // receiver::method() and the model the message must carry.
         $expected = self::EXPECTED_CREATION_PATH_FINDINGS;
 
-        // Factory::insert() and Factory::makeMany() are absent from older supported Laravel releases, where
-        // the call runs through Factory::__call() and is declined.
+        // Factory::insert(), Factory::makeMany() and BelongsToMany::forceCreate*() are absent from older
+        // supported Laravel releases, where the call runs through __call() and is declined.
         if (\method_exists(Factory::class, 'insert')) {
             $expected['typo_factory_insert'] = ['ArticleFactory::insert', 'Article'];
+        }
+
+        if (\method_exists(BelongsToMany::class, 'forceCreate')) {
+            $expected['typo_btm_force'] = ['BelongsToMany::forceCreate', 'Tag'];
+            $expected['typo_btm_force_quiet'] = ['BelongsToMany::forceCreateQuietly', 'Tag'];
         }
 
         if (\method_exists(Factory::class, 'makeMany')) {
