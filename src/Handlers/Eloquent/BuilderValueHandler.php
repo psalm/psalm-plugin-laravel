@@ -40,6 +40,13 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
         'solevalue' => ['solevalue', 'sole'],
     ];
     /**
+     * The classes Laravel declares the six methods on: `Builder` itself, and `BuildsQueries` for `first()` on a subclass.
+     *
+     * @var list<lowercase-string>
+     */
+    private const STOCK_DECLARING_CLASSES = ['illuminate\\database\\eloquent\\builder', 'illuminate\\database\\concerns\\buildsqueries'];
+
+    /**
      * @return list<string>
      * @psalm-pure
      */
@@ -238,7 +245,7 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
-     * Whether the builder class declares one of the methods itself, or through an application class or trait.
+     * Whether the builder class declares one of the methods itself,.
      *
      * Not a comparison with `Builder`'s declaring ids: for `first()` Psalm resolves a subclass to the
      * `BuildsQueries` trait where `Builder` itself reports its own stub, so the two differ with no override.
@@ -260,7 +267,7 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
 
         foreach ($methods as $method) {
             $owner = isset($declaring[$method]) ? \strtolower($declaring[$method]->fq_class_name) : null;
-            if ($owner !== null && !\str_starts_with($owner, 'illuminate\\database\\')) {
+            if ($owner !== null && !\in_array($owner, self::STOCK_DECLARING_CLASSES, true)) {
                 return true;
             }
         }
