@@ -94,7 +94,6 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
                     });
                     Schema::connection('b')->table('altered', function (Blueprint $table): void {
                         $table->string('only_on_b');
-                        $table->dropColumn('id');
                     });
                 }
             };
@@ -106,7 +105,7 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
         $this->assertSame(['id'], self::columns($schema->findTable('a', 'blueprint_renamed')));
         $this->assertSame(['id'], self::columns($schema->findTable('a', 'altered')));
         // b never had `altered`: its copy starts from what b's readers saw (a's table), then b's call applies.
-        $this->assertSame(['only_on_b'], self::columns($schema->findTable('b', 'altered')));
+        $this->assertSame(['id', 'only_on_b'], self::columns($schema->findTable('b', 'altered')));
     }
 
     #[Test]
@@ -462,7 +461,7 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
     }
 
     #[Test]
-    public function a_guarded_rename_never_shadows_the_table_its_readers_see(): void
+    public function a_rename_onto_a_table_its_readers_see_keeps_both_tables_columns(): void
     {
         $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
             return new class extends Migration {
@@ -489,9 +488,126 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
             };
             PHP);
 
+        // `logs` may be the default connection, where the guard skips the rename: a smaller moved source must
+        // not shadow the default `events`, nor lose its own columns.
         $this->assertSame(['id', 'payload'], self::columns($schema->findTable('logs', 'events')));
-        $this->assertSame(['id'], self::columns($schema->findTable('logs', 'legacy')));
-        $this->assertSame(['id'], self::columns($schema->findTable('logs', 'older')));
+        $this->assertSame(['id', 'payload'], self::columns($schema->tables['events'] ?? null));
+    }
+
+    #[Test]
+    public function a_guarded_rename_to_the_same_name_keeps_the_only_copy(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::create('events', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('payload');
+                    });
+
+                    if (!Schema::hasTable('events')) {
+                        Schema::rename('events', 'events');
+                        Schema::table('events', function (Blueprint $table): void {
+                            $table->rename('events');
+                        });
+                    }
+                }
+            };
+            PHP);
+
+        $this->assertSame(['id', 'payload'], self::columns($schema->tables['events'] ?? null));
+    }
+
+    #[Test]
+    public function a_rename_over_several_copies_moves_each_of_them(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::connection('b')->create('events', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::connection('a')->create('events', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('payload');
+                    });
+                    Schema::connection('b')->create('items', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::connection('a')->create('items', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('payload');
+                    });
+
+                    Schema::rename('events', 'logged');
+                    Schema::table('items', function (Blueprint $table): void {
+                        $table->rename('archived');
+                    });
+                }
+            };
+            PHP);
+
+        foreach (['logged', 'archived'] as $name) {
+            $this->assertSame(['id', 'payload'], self::columns($schema->findTable(null, $name)), $name);
+            $this->assertSame(['id', 'payload'], self::columns($schema->findTable(false, $name)), $name);
+            $this->assertSame(['id', 'payload'], self::columns($schema->findTable('a', $name)), $name);
+        }
+    }
+
+    #[Test]
+    public function a_rename_on_one_named_connection_never_vetoes_another(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::connection('a')->create('legacy', function (Blueprint $table): void {
+                        $table->id();
+                    });
+                    Schema::connection('b')->create('legacy', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('payload');
+                    });
+
+                    Schema::connection('a')->rename('legacy', 'events');
+                    Schema::connection('b')->rename('legacy', 'events');
+                }
+            };
+            PHP);
+
+        $this->assertSame(['id'], self::columns($schema->findTable('a', 'events')));
+        $this->assertSame(['id', 'payload'], self::columns($schema->findTable('b', 'events')));
+    }
+
+    #[Test]
+    public function a_rebuild_onto_a_kept_default_copy_keeps_the_new_columns(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::create('posts', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('title');
+                    });
+
+                    Schema::connection('mysql')->create('posts_new', function (Blueprint $table): void {
+                        $table->id();
+                        $table->string('title');
+                        $table->text('body');
+                    });
+                    Schema::connection('mysql')->dropIfExists('posts');
+                    Schema::connection('mysql')->rename('posts_new', 'posts');
+                }
+            };
+            PHP);
+
+        // The drop kept the default copy (known limitation), so the rename may have replaced either copy.
+        foreach ([null, false, 'mysql'] as $reader) {
+            $this->assertSame(['id', 'title', 'body'], self::columns($schema->findTable($reader, 'posts')));
+        }
     }
 
     #[Test]
@@ -506,6 +622,9 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
                     Schema::connection('reporting')->create('scalar_fields_models', function (Blueprint $table): void {
                         $table->uuid('id');
                     });
+                    Schema::connection('sales')->create('scalar_fields_models', function (Blueprint $table): void {
+                        $table->id();
+                    });
                     Schema::connection('sales')->create('purchases', function (Blueprint $table): void {
                         $table->foreignIdFor(ScalarFieldsModel::class);
                     });
@@ -513,9 +632,33 @@ final class ConnectionScopeTest extends AbstractSchemaAggregatorTestCase
             };
             PHP);
 
+        // The writer's (`sales`) and the default reader's view both have an int `id`: only the model's own
+        // connection (`reporting`) gives string.
         $purchases = $schema->findTable('sales', 'purchases');
         $this->assertNotNull($purchases);
         $this->assertTableHasNotNullableColumnOfType('scalar_fields_model_id', 'string', $purchases);
+    }
+
+    #[Test]
+    public function foreign_id_for_survives_a_connection_name_that_throws(): void
+    {
+        $schema = $this->schemaFromMigration(self::HEADER . <<<'PHP'
+            use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\ThrowingConnectionModel;
+
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::create('throwing_connection_models', function (Blueprint $table): void {
+                        $table->uuid('id');
+                    });
+                    Schema::create('purchases', function (Blueprint $table): void {
+                        $table->foreignIdFor(ThrowingConnectionModel::class);
+                    });
+                }
+            };
+            PHP);
+
+        $this->assertSchemaHasTableAndNotNullableColumnOfType('purchases.throwing_connection_model_id', 'string', $schema);
     }
 
     /** @return list<string>|null */

@@ -575,6 +575,44 @@ final class ModelMetadataRegistryTest extends TestCase
     }
 
     #[Test]
+    public function a_model_whose_connection_is_unread_reads_every_copy_of_its_table(): void
+    {
+        $schema = new SchemaAggregator();
+        $schema->addStatements(StatementsProvider::parseStatements(<<<'PHP'
+            <?php
+            use Illuminate\Database\Migrations\Migration;
+            use Illuminate\Database\Schema\Blueprint;
+            use Illuminate\Support\Facades\Schema;
+
+            return new class extends Migration {
+                public function up(): void
+                {
+                    Schema::connection('archive')->create('section_failure_models', function (Blueprint $table): void {
+                        $table->string('code');
+                    });
+                }
+            };
+            PHP, \PHP_VERSION_ID));
+        $default = new SchemaTable();
+        $default->setColumn(new SchemaColumn('flag', SchemaColumn::TYPE_BOOL));
+        $schema->setTable('section_failure_models', $default);
+        SchemaStateProvider::setSchema($schema);
+        SectionFailureModel::$failures = ['runtime configuration' => true];
+
+        $codebase = $this->makeCodebase();
+        $this->registerStorage(SectionFailureModel::class, [HasUuids::class]);
+
+        ModelMetadataRegistryBuilder::warmUp($codebase, SectionFailureModel::class);
+
+        // The model may be on `archive`: a default-only view would report `code` on a sealed model.
+        $metadata = $this->metadataFor(SectionFailureModel::class);
+        $this->assertFalse($metadata->isComplete(ModelMetadata::SECTION_RUNTIME_CONFIGURATION));
+        $this->assertTrue($metadata->isComplete(ModelMetadata::SECTION_SCHEMA));
+        $this->assertTrue($metadata->schema()->has('flag'));
+        $this->assertTrue($metadata->schema()->has('code'));
+    }
+
+    #[Test]
     public function complete_empty_schema_is_distinct_from_unavailable_schema(): void
     {
         $codebase = $this->makeCodebase();

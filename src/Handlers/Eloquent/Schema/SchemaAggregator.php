@@ -532,42 +532,76 @@ final class SchemaAggregator
     }
 
     /**
-     * Runs $operation on a copy the call may hit without proof, then puts back whatever it removed: columns
-     * (snapshot clones, since `renameColumn()` renames the column object in place) and, after a Blueprint
-     * `rename()`, the table under its old name, with a copy under the new one.
+     * Runs $operation on a bucket the call may hit without proof, then puts back every table and column it
+     * removed, so the bucket only gains. The snapshot holds the column maps (copy-on-write, no clones); a
+     * restored column is cloned because `renameColumn()` renames the column object in place.
      *
      * @param non-empty-string|null $bucket
      * @param callable(): void $operation
      */
-    private function additively(?string $bucket, string $name, callable $operation): void
+    private function additively(?string $bucket, callable $operation): void
     {
-        $table = $this->tableIn($bucket, $name);
-        if (!$table instanceof SchemaTable) {
-            return;
-        }
-
-        $before = \array_map(static fn(SchemaColumn $column): SchemaColumn => clone $column, $table->columns);
+        $before = \array_map(
+            static fn(SchemaTable $table): array => $table->columns,
+            $bucket === null ? $this->tables : $this->connectionTables[$bucket] ?? [],
+        );
 
         $operation();
 
-        foreach ($before as $column_name => $column) {
-            if (!isset($table->columns[$column_name])) {
-                $table->columns[$column_name] = $column;
+        foreach ($before as $name => $columns) {
+            $table = $this->tableIn($bucket, (string) $name);
+            if (!$table instanceof SchemaTable) {
+                $table = new SchemaTable();
+                $this->putTable($bucket, (string) $name, $table);
+            }
+
+            foreach ($columns as $column_name => $column) {
+                if (!isset($table->columns[$column_name])) {
+                    $restored = clone $column;
+                    $restored->name = $column_name;
+                    $table->columns[$column_name] = $restored;
+                }
             }
         }
+    }
 
-        if ($this->tableIn($bucket, $name) === $table) {
-            return;
+    /**
+     * Whether a call on $connection may already have a table named $name: its own bucket or one it may alias.
+     * Another named connection's copy, which the read fallback would show, is never the same database.
+     *
+     * @param non-empty-string|false|null $connection
+     * @psalm-mutation-free
+     */
+    private function seenBy(string|false|null $connection, string $name): bool
+    {
+        return $connection !== false && $this->tableIn($connection, $name) instanceof SchemaTable
+            || $this->holding($this->aliasBuckets($connection), $name) !== [];
+    }
+
+    /**
+     * The table names seenBy() answers for, taken before a call that writes several buckets, so a later
+     * bucket's rename is not decided by what an earlier bucket's rename just created.
+     *
+     * @param non-empty-string|false|null $connection
+     * @return array<array-key, true>
+     * @psalm-mutation-free
+     */
+    private function namesSeenBy(string|false|null $connection): array
+    {
+        $names = [];
+        foreach ([...($connection === false ? [] : [$connection]), ...$this->aliasBuckets($connection)] as $bucket) {
+            $names += \array_fill_keys(\array_keys($bucket === null ? $this->tables : $this->connectionTables[$bucket] ?? []), true);
         }
 
-        $tables = $bucket === null ? $this->tables : $this->connectionTables[$bucket] ?? [];
-        foreach ($tables as $other_name => $other) {
-            if ($other === $table) {
-                $this->putTable($bucket, (string) $other_name, self::copyTable($table));
-            }
-        }
+        return $names;
+    }
 
-        $this->putTable($bucket, $name, $table);
+    /** @psalm-capabilities read-props|write-props */
+    private static function mergeColumns(SchemaTable $from, SchemaTable $into): void
+    {
+        foreach ($from->columns as $column_name => $column) {
+            $into->columns[$column_name] = clone $column;
+        }
     }
 
     /** @psalm-capabilities read-props */
@@ -582,34 +616,49 @@ final class SchemaAggregator
     }
 
     /**
-     * Renames a table inside $bucket and returns the name the table being edited now has. A target that the
-     * call's readers already see means the rename sat behind a `hasTable()` guard: in the same bucket the
-     * source is dropped and edits go to the target (as before connections were kept apart); a target seen
-     * only through another connection keeps the source, so it is never shadowed by a smaller copy.
+     * Renames a table inside $bucket and returns the name the table being edited now has.
+     * - $bucket already holds the target: the source is dropped and edits go to the target, as the single
+     *   table map did (an additive bucket first merges the source's columns into the target).
+     * - The call may see the target elsewhere ($seen, decided before the call): which copy the rename hit
+     *   is unknown, so the moved source and every alias copy of the target each gain the other's columns.
+     * - Otherwise a plain move. In an additive bucket, additively() puts the source back afterwards.
      *
      * @param non-empty-string|null $bucket
      * @param non-empty-string|false|null $connection
-     * @psalm-capabilities read-props|write-this-props|write-refs
+     * @psalm-capabilities read-props|write-props|write-this-props|write-refs
      */
-    private function moveTable(?string $bucket, string|false|null $connection, string $old_name, string $new_name): string
+    private function moveTable(?string $bucket, string|false|null $connection, string $old_name, string $new_name, bool $seen, bool $additive): string
     {
         $table = $this->tableIn($bucket, $old_name);
-        if (!$table instanceof SchemaTable) {
+        if (!$table instanceof SchemaTable || $old_name === $new_name) {
             return $old_name;
         }
 
-        if ($this->findTable($connection, $new_name) instanceof SchemaTable) {
-            if (!$this->tableIn($bucket, $new_name) instanceof SchemaTable) {
-                return $old_name;
-            }
+        $target = $this->tableIn($bucket, $new_name);
+        $this->removeTable($bucket, $old_name);
 
-            $this->removeTable($bucket, $old_name);
+        if ($target instanceof SchemaTable) {
+            if ($additive) {
+                self::mergeColumns($table, $target);
+            }
 
             return $new_name;
         }
 
-        $this->removeTable($bucket, $old_name);
         $this->putTable($bucket, $new_name, $table);
+
+        if ($seen && !$additive) {
+            foreach ($this->holding($this->aliasBuckets($connection), $new_name) as $alias) {
+                $alias_table = $this->tableIn($alias, $new_name);
+                if ($alias !== $bucket && $alias_table instanceof SchemaTable) {
+                    foreach ($alias_table->columns as $column_name => $column) {
+                        $table->columns[$column_name] ??= clone $column;
+                    }
+
+                    self::mergeColumns($table, $alias_table);
+                }
+            }
+        }
 
         return $new_name;
     }
@@ -690,9 +739,7 @@ final class SchemaAggregator
             foreach ($this->holding($this->aliasBuckets($connection), $table_name) as $bucket) {
                 $alias = $this->tableIn($bucket, $table_name);
                 if ($bucket !== $own && $alias instanceof SchemaTable) {
-                    foreach ($table->columns as $column_name => $column) {
-                        $alias->columns[$column_name] = clone $column;
-                    }
+                    self::mergeColumns($table, $alias);
                 }
             }
 
@@ -715,15 +762,16 @@ final class SchemaAggregator
             return;
         }
 
+        $seen_names = \count($full) + \count($additive) > 1 ? $this->namesSeenBy($connection) : null;
+
         foreach ($full as $bucket) {
-            $this->processColumnUpdates($bucket, $connection, $table_name, $call_arg_name, $stmts);
+            $this->processColumnUpdates($bucket, $connection, $table_name, $call_arg_name, $stmts, $seen_names);
         }
 
         foreach ($additive as $bucket) {
             $this->additively(
                 $bucket,
-                $table_name,
-                fn() => $this->processColumnUpdates($bucket, $connection, $table_name, $call_arg_name, $stmts),
+                fn() => $this->processColumnUpdates($bucket, $connection, $table_name, $call_arg_name, $stmts, $seen_names, additive: true),
             );
         }
     }
@@ -767,7 +815,7 @@ final class SchemaAggregator
      * Known limitation: the default connection's name is never resolved from config, so
      * `Schema::connection('mysql')->dropIfExists('users')` after a plain `Schema::create('users')` keeps the
      * default `users` even when `mysql` is the default. A later `Schema::connection('mysql')->create('users')`
-     * merges its columns into that default copy, so the stale copy only misses errors.
+     * or rename onto `users` merges its columns into that default copy, so the stale copy only misses errors.
      *
      * @param non-empty-string|false|null $connection
      */
@@ -857,25 +905,34 @@ final class SchemaAggregator
         }
 
         [$full, $additive] = $this->targets($connection, $old_table_name);
+        $seen = $this->seenBy($connection, $new_table_name);
 
         foreach ($full as $bucket) {
-            $this->moveTable($bucket, $connection, $old_table_name, $new_table_name);
+            $this->moveTable($bucket, $connection, $old_table_name, $new_table_name, $seen, additive: false);
         }
 
         foreach ($additive as $bucket) {
-            $this->additively($bucket, $old_table_name, function () use ($bucket, $connection, $old_table_name, $new_table_name): void {
-                $this->moveTable($bucket, $connection, $old_table_name, $new_table_name);
+            $this->additively($bucket, function () use ($bucket, $connection, $old_table_name, $new_table_name, $seen): void {
+                $this->moveTable($bucket, $connection, $old_table_name, $new_table_name, $seen, additive: true);
             });
         }
     }
 
     /**
      * @param non-empty-string|null $bucket
-     * @param non-empty-string|false|null $connection the call's connection, for the readers a rename checks
+     * @param non-empty-string|false|null $connection the call's connection, for a Blueprint rename()
      * @param array<array-key, PhpParser\Node\Stmt> $stmts
+     * @param array<array-key, true>|null $seen_names namesSeenBy() before a call writing several buckets
      */
-    private function processColumnUpdates(?string $bucket, string|false|null $connection, string $table_name, string $call_arg_name, array $stmts): void
-    {
+    private function processColumnUpdates(
+        ?string $bucket,
+        string|false|null $connection,
+        string $table_name,
+        string $call_arg_name,
+        array $stmts,
+        ?array $seen_names = null,
+        bool $additive = false,
+    ): void {
         $table = $this->tableIn($bucket, $table_name);
         if (!$table instanceof SchemaTable) {
             return;
@@ -1211,7 +1268,15 @@ final class SchemaAggregator
                         && $second_arg->params[0]->var instanceof PhpParser\Node\Expr\Variable
                         && \is_string($second_arg->params[0]->var->name)
                     ) {
-                        $this->processColumnUpdates($bucket, $connection, $table_name, $second_arg->params[0]->var->name, $this->callbackStatements($second_arg));
+                        $this->processColumnUpdates(
+                            $bucket,
+                            $connection,
+                            $table_name,
+                            $second_arg->params[0]->var->name,
+                            $this->callbackStatements($second_arg),
+                            $seen_names,
+                            $additive,
+                        );
                     }
 
                     break;
@@ -1288,7 +1353,10 @@ final class SchemaAggregator
 
                 case 'rename':
                     // $table->rename('new_name') - renames the table itself
-                    $table_name = $this->moveTable($bucket, $connection, $table_name, $column_name);
+                    $seen = $seen_names === null
+                        ? $this->seenBy($connection, $column_name)
+                        : isset($seen_names[$column_name]);
+                    $table_name = $this->moveTable($bucket, $connection, $table_name, $column_name, $seen, $additive);
                     $table = $this->tableIn($bucket, $table_name) ?? $table;
 
                     break;
@@ -1575,7 +1643,14 @@ final class SchemaAggregator
         // Resolve type from the referenced model's primary key in the parsed schema, read on the model's own
         // connection: Laravel picks the column type from the model, wherever its table lives.
         // If the PK column is a string (uuid, ulid, etc.), the FK should also be string.
-        $model_connection = $instance->getConnectionName();
+        // A getConnectionName() override may resolve a tenant or read an uninitialized property on this
+        // constructorless instance: read it like the class load above (#1652), falling back to the default.
+        try {
+            $model_connection = $instance->getConnectionName();
+        } catch (\Throwable) {
+            $model_connection = null;
+        }
+
         $model_connection = \is_string($model_connection) ? self::normalizeConnection($model_connection) : null;
         $referenced_table = $this->findTable($model_connection === false ? null : $model_connection, $instance->getTable());
         $key_name = $this->asNonEmptyString($instance->getKeyName());
