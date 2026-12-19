@@ -1,0 +1,38 @@
+<?php
+
+namespace Illuminate\Testing;
+
+use Stringable;
+
+/**
+ * `__get()` and `__call()` (after macros) forward to the wrapped component, which the template mixin models;
+ * InteractsWithViews::component() binds the template from its class-string. Re-declaring the class drops
+ * Psalm's `sealAllMethods` / `sealAllProperties` defaults, which RedeclaredClassSealHandler restores so an
+ * unknown name stays reported.
+ *
+ * Known limitation: a component method returning `$this` (`withName()`, `withAttributes()`) is typed
+ * `TestComponent<TComponent>`, not the component (TestComponentFluentReturnKnownLimitation.phpt).
+ *
+ * @todo-by https://github.com/vimeo/psalm/issues/14133 expect TComponent from `$this`-returning mixin calls and promote TestComponentFluentReturnKnownLimitation.phpt to positive coverage
+ *
+ * @template TComponent of \Illuminate\View\Component = \Illuminate\View\Component
+ *
+ * @mixin TComponent
+ */
+class TestComponent implements Stringable
+{
+    /**
+     * The original component.
+     *
+     * @var TComponent
+     */
+    public $component;
+
+    /**
+     * Create a new test component instance.
+     *
+     * @param  TComponent  $component
+     * @param  \Illuminate\View\View  $view
+     */
+    public function __construct($component, $view) {}
+}
