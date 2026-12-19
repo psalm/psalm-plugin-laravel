@@ -1,10 +1,10 @@
 <?xml version="1.0"?>
 <!-- Every non-default plugin setting in one config, so all fixtures that need one share a single
      Psalm run. Settings only add opt-in findings or flip the dynamic-where default, which
-     fixtures outside this config must not see. The shared macro autoloader only registers
-     boot-time macros and relation resolvers. -->
+     fixtures outside this config must not see. The autoloader only registers the relation resolvers
+     that UndefinedModelRelationResolverTest.phpt needs. -->
 <psalm
-    autoloader="./macro-fixtures.php"
+    autoloader="./relation-resolver-fixtures.php"
     disableSuppressAll="true"
     ensureArrayStringOffsetsExist="true"
     errorLevel="1"

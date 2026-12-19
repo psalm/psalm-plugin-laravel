@@ -7,9 +7,16 @@ use App\Models\BaseCollectionCustomer;
 use App\Models\Customer;
 use App\Models\Vehicle;
 
+/** Declares its own `$relationResolvers` slot, so Laravel never consults the map `Model` registrations land in. */
+final class RedeclaringResolverCustomer extends Customer
+{
+    /** @var array<string, array<string, \Closure>> */
+    protected static $relationResolvers = [];
+}
+
 /**
  * Relations registered with `Model::resolveRelationUsing()` while the app boots are defined
- * (see macro-fixtures.php), so the rule stays silent for them. Laravel looks the name up with its exact
+ * (see relation-resolver-fixtures.php), so the rule stays silent for them. Laravel looks the name up with its exact
  * case, on the registering class and its subclasses. See
  * https://github.com/psalm/psalm-plugin-laravel/issues/2487
  */
@@ -38,10 +45,14 @@ Vehicle::with('activeVehicles');
 // The resolver registry is case-sensitive.
 Customer::with('ActiveVehicles');
 
+// A model that redeclares the registry reads its own empty slot, not the one the registrations went to.
+RedeclaringResolverCustomer::with('activeVehicles');
+
 // A subclass registration does not reach an unrelated model.
 Vehicle::with('vipVehicles');
 ?>
 --EXPECTF--
 UndefinedModelRelation on line %d: Relation 'activeVehicles' is not defined on App\Models\Vehicle.
 UndefinedModelRelation on line %d: Relation 'ActiveVehicles' is not defined on App\Models\Customer.
+UndefinedModelRelation on line %d: Relation 'activeVehicles' is not defined on RedeclaringResolverCustomer.
 UndefinedModelRelation on line %d: Relation 'vipVehicles' is not defined on App\Models\Vehicle.

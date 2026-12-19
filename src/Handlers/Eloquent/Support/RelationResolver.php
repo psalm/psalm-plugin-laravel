@@ -78,11 +78,16 @@ final class RelationResolver
      * Whether `Model::resolveRelationUsing()` registered this relation for the model, as `relationResolver()` looks
      * it up at runtime: the exact-case name, on the model's own class or an ancestor (`Model` included). With
      * `$orDescendant`, a registration on a subclass counts too, for a receiver that only bounds the runtime class.
+     * A model that redeclares `$relationResolvers` has a registry of its own, which the map read here does not describe.
      *
      * @param class-string $modelFqcn
      */
     public static function resolverRegistered(Codebase $codebase, string $modelFqcn, string $relationName, bool $orDescendant): bool
     {
+        if (!self::sharesModelRegistry($codebase, $modelFqcn)) {
+            return false;
+        }
+
         self::$resolverNames ??= self::readResolverNames();
 
         foreach (self::$resolverNames as $registered => $names) {
@@ -95,6 +100,19 @@ final class RelationResolver
         }
 
         return false;
+    }
+
+    /**
+     * A model whose storage is unknown is not proven to share Model's registry.
+     *
+     * @psalm-mutation-free
+     */
+    private static function sharesModelRegistry(Codebase $codebase, string $modelFqcn): bool
+    {
+        $declaring = ClassLineage::storage($codebase, $modelFqcn)->declaring_property_ids['relationResolvers'] ?? null;
+
+        return $declaring !== null
+            && $declaring === (ClassLineage::storage($codebase, Model::class)->declaring_property_ids['relationResolvers'] ?? null);
     }
 
     /** @return array<class-string, array<string, true>> */

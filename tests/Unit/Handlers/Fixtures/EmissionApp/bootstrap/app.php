@@ -38,8 +38,16 @@ $app->booted(static fn() => Request::macro('validateWithBag', static fn(string $
 // UndefinedModelRelationDefaults: resolvers registered while the plugin boots the app. Registering one loads the
 // model, and Psalm only runs autoload.php after plugin init, so a minimal loader for the namespace comes first.
 \spl_autoload_register(static function (string $class): void {
-    if (\str_starts_with($class, 'RelationDefaultsFixture\\')) {
-        require_once __DIR__ . '/../app/UndefinedModelRelationDefaults/' . \str_replace('\\', '/', \substr($class, 24)) . '.php';
+    $prefix = 'RelationDefaultsFixture\\';
+
+    if (!\str_starts_with($class, $prefix)) {
+        return;
+    }
+
+    $file = __DIR__ . '/../app/UndefinedModelRelationDefaults/' . \str_replace('\\', '/', \substr($class, \strlen($prefix))) . '.php';
+
+    if (\is_file($file)) {
+        require_once $file;
     }
 });
 ResolverParentModel::resolveRelationUsing('parentResolver', static fn(ResolverParentModel $model) => $model->hasMany(RelatedModel::class));
