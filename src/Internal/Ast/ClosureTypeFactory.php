@@ -6,6 +6,7 @@ namespace Psalm\LaravelPlugin\Internal\Ast;
 
 use PhpParser\Comment\Doc;
 use PhpParser\Error as PhpParserError;
+use PhpParser\ErrorHandler\Collecting;
 use PhpParser\Node;
 use PhpParser\NodeTraverser;
 use PhpParser\ParserFactory;
@@ -14,6 +15,7 @@ use Psalm\DocComment;
 use Psalm\Exception\DocblockParseException;
 use Psalm\Exception\TypeParseTreeException;
 use Psalm\Internal\Analyzer\CommentAnalyzer;
+use Psalm\Internal\PhpVisitor\SimpleNameResolver;
 use Psalm\Internal\Type\TypeParser;
 use Psalm\Internal\Type\TypeTokenizer;
 use Psalm\Storage\FunctionLikeParameter;
@@ -139,6 +141,12 @@ final class ClosureTypeFactory
             return null;
         }
 
+        // Names resolved as Psalm's own scan resolves them (`resolvedName` attributes), so the relation parser
+        // reads `Vehicle::class` in a resolver closure the way it reads it in a method body.
+        $resolver = new NodeTraverser();
+        $resolver->addVisitor(new SimpleNameResolver(new Collecting()));
+        $ast = $resolver->traverse($ast);
+
         $visitor = new ClosureDocblockIndexVisitor();
         $traverser = new NodeTraverser();
         $traverser->addVisitor($visitor);
@@ -159,9 +167,30 @@ final class ClosureTypeFactory
      */
     private static function recoverFromSource(\ReflectionFunctionAbstract $reflection, callable $indexer): ?array
     {
+        $entry = self::locate($reflection, $indexer);
+        if ($entry === null) {
+            return null;
+        }
+
+        [$doc, $aliases, $node] = $entry;
+        $docblock = $doc instanceof Doc ? self::extractDocblock($doc, $aliases) : null;
+
+        return ['docblock' => $docblock, 'node' => $node];
+    }
+
+    /**
+     * The one closure node starting at the reflected line, with its docblock and aliases; null when the source
+     * is unreadable, the line holds no closure or several, or the reflection is no anonymous closure (a
+     * first-class callable `Foo::bar(...)` reflects its method's line, which may hold an unrelated closure).
+     *
+     * @param callable(string): ?array<int, list<array{0: ?Doc, 1: Aliases, 2: Node\Expr\Closure|Node\Expr\ArrowFunction}>> $indexer
+     * @return array{0: ?Doc, 1: Aliases, 2: Node\Expr\Closure|Node\Expr\ArrowFunction}|null
+     */
+    public static function locate(\ReflectionFunctionAbstract $reflection, callable $indexer): ?array
+    {
         $filePath = $reflection->getFileName();
         $line = $reflection->getStartLine();
-        if (!\is_string($filePath) || !\is_int($line)) {
+        if (!\is_string($filePath) || !\is_int($line) || !$reflection instanceof \ReflectionFunction || !$reflection->isAnonymous()) {
             return null;
         }
 
@@ -187,10 +216,16 @@ final class ClosureTypeFactory
             return null;
         }
 
-        [$doc, $aliases, $node] = $matches[0];
-        $docblock = $doc instanceof Doc ? self::extractDocblock($doc, $aliases) : null;
+        return $matches[0];
+    }
 
-        return ['docblock' => $docblock, 'node' => $node];
+    /**
+     * The closure's declared return: its docblock `@return`, else its native return type.
+     */
+    public static function declaredReturn(\ReflectionFunctionAbstract $reflection, ?Doc $doc, Aliases $aliases): ?Union
+    {
+        return ($doc instanceof Doc ? self::extractDocblock($doc, $aliases)['return'] ?? null : null)
+            ?? self::reflectionTypeToUnion($reflection->getReturnType());
     }
 
     /**

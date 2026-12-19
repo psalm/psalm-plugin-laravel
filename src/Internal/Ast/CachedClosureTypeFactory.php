@@ -59,6 +59,16 @@ final class CachedClosureTypeFactory
     }
 
     /**
+     * Memoized counterpart of {@see ClosureTypeFactory::locate()}.
+     *
+     * @return array{0: ?Doc, 1: Aliases, 2: Node\Expr\Closure|Node\Expr\ArrowFunction}|null
+     */
+    public static function locate(\ReflectionFunctionAbstract $reflection): ?array
+    {
+        return ClosureTypeFactory::locate($reflection, self::indexFile(...));
+    }
+
+    /**
      * Reset the cache. Tests rely on this for isolation between runs;
      * production code calls it indirectly via
      * {@see \Psalm\LaravelPlugin\Handlers\Magic\MacroRegistry::reset()}.

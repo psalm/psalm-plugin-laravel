@@ -594,10 +594,19 @@ final class UndefinedModelRelationHandler implements AfterCodebasePopulatedInter
             }
 
             if (!RelationResolver::relationMethodExists($codebase, $current, $name)) {
-                // No method to follow into: the closure behind a resolver is not typed, so the walk stops here.
+                // A resolver relation is defined; its walk goes on only into the related model its closure proves.
                 // Checked first, as the descendant scan below is uncached.
                 if (RelationResolver::resolverRegistered($codebase, $current, $name, $receiverMayBeDescendant)) {
-                    return;
+                    // The registry key is exact: a segment trimmed (or stripped of an alias) to it names another key.
+                    $related = $index === $lastIndex || $name !== $segment
+                        ? null
+                        : RelationResolver::resolverRelation($codebase, $current, $name)['relatedModel'] ?? null;
+                    $current = $related === null ? null : self::concreteModel($codebase, $related);
+                    if ($current === null) {
+                        return;
+                    }
+
+                    continue;
                 }
 
                 if ($receiverMayBeDescendant && RelationResolver::relationMethodExistsOnDescendant($codebase, $current, $name)) {

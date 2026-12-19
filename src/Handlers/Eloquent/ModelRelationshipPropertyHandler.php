@@ -13,9 +13,12 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Psalm\Codebase;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AccessorInfo;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\RelationInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\PropertyExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\PropertyTypeProviderEvent;
@@ -194,6 +197,12 @@ final class ModelRelationshipPropertyHandler
             }
         }
 
+        // Tier 4: no method, a `resolveRelationUsing()` closure that proves its related model (relationExists()).
+        $resolved = self::resolverRelation($codebase, $fq_classlike_name, $property_name);
+        if ($resolved !== null && $resolved['relatedModel'] !== null) {
+            return self::buildPropertyType($codebase, $resolved['relationClass'], new Union([new TNamedObject($resolved['relatedModel'])]));
+        }
+
         return Type::getMixed();
     }
 
@@ -365,10 +374,45 @@ final class ModelRelationshipPropertyHandler
                 self::$relationExistsCache[$key] = true;
                 return true;
             }
+        } elseif (self::resolverRelation($codebase, $fq_classlike_name, $property_name) !== null) {
+            // No method, so no return type: resolvePropertyType() skips straight to the resolver tier.
+            self::$methodReturnTypeCache[$key] = null;
+            self::$relationExistsCache[$key] = true;
+            return true;
         }
 
         self::$relationExistsCache[$key] = false;
         return false;
+    }
+
+    /**
+     * The `resolveRelationUsing()` relation `getAttribute()` reaches for this name: an attribute (column, cast,
+     * get accessor) wins over `isRelation()`, so a known one of the same name declines.
+     *
+     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     */
+    private static function resolverRelation(Codebase $codebase, string $fq_classlike_name, string $property_name): ?array
+    {
+        $resolved = RelationResolver::resolverRelation($codebase, $fq_classlike_name, $property_name);
+        // `getAttribute()` returns null for a falsy key before it looks at relations.
+        if ($resolved === null || $property_name === '' || $property_name === '0') {
+            return null;
+        }
+
+        /** @var class-string<Model> $fq_classlike_name */
+        $metadata = ModelMetadataRegistry::for($fq_classlike_name);
+        if (
+            $metadata instanceof ModelMetadata
+            && (
+                isset($metadata->casts()[$property_name])
+                || $metadata->accessor($property_name) instanceof AccessorInfo
+                || $metadata->schema()->has($property_name)
+            )
+        ) {
+            return null;
+        }
+
+        return $resolved;
     }
 
     /**

@@ -593,8 +593,10 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
      * Returns true only for methods that Psalm can't resolve via its normal
      * @mixin chain — either Query\Builder methods unreachable through the double
      * mixin hop, or scope methods defined on the model.
+     *
+     * @internal
      */
-    private static function isUnresolvedBuilderMethod(Codebase $codebase, string $modelClass, string $methodName): bool
+    public static function isUnresolvedBuilderMethod(Codebase $codebase, string $modelClass, string $methodName): bool
     {
         $key = $modelClass . '::' . $methodName;
 

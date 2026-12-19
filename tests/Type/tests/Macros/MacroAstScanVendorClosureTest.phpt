@@ -82,6 +82,13 @@ function test_ast_scan_rejects_non_positive_int(): string
 {
     return (new MacroFixtureBag())->astDocblockReturnTest(0);
 }
+
+function test_ast_scan_finds_arrow_function_closed_on_next_line(): string
+{
+    $_ = (new MacroFixtureBag())->astNextLineArrowFnTest();
+    /** @psalm-check-type-exact $_ = 'next' */
+    return $_;
+}
 ?>
 --EXPECTF--
 InvalidArgument on line %d: Argument 1 of astDocblockParamOnlyTest expects int<1, max>, but -1 provided

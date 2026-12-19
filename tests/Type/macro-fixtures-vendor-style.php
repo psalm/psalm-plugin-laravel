@@ -29,6 +29,8 @@ declare(strict_types=1);
 use Illuminate\Support\Collection;
 use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag;
 
+require_once __DIR__ . '/layout-macro-fixtures.php';
+
 /**
  * @param positive-int $count
  * @return non-empty-string

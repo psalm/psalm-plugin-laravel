@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Psalm\Codebase;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\Storage\ClassLikeStorage;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
@@ -34,6 +35,8 @@ use Psalm\Type\Union;
  *
  *  - {@see resolverRegistered()} — "did the booted app register this name with `Model::resolveRelationUsing()`?".
  *    Such a relation has no method, so existence is read from Laravel's own `$relationResolvers` registry.
+ *    {@see resolverRelation()} answers what that closure provably builds, for the property, method, factory and
+ *    dotted-path consumers alike.
  *
  *  - {@see isRelationMethod()} — "is this method a relation?", type-aware. The
  *    factory forwarders need it because their answer silences an issue Psalm
@@ -58,20 +61,239 @@ final class RelationResolver
     private static array $isRelationCache = [];
 
     /**
-     * Relation names registered with `Model::resolveRelationUsing()`, keyed by the registering class. Read lazily:
-     * Psalm runs the config's `autoloader` file after plugin init, and that file can register resolvers too.
-     * Closures are not kept.
+     * Closures registered with `Model::resolveRelationUsing()`: relation name (exact case) => lowercase registering
+     * class => [registering class, closure]. Read lazily: Psalm runs the config's `autoloader` file after plugin init,
+     * and that file can register resolvers too.
      *
-     * @var ?array<class-string, array<string, true>>
+     * @var ?array<string, array<lowercase-string, array{class-string, \Closure}>>
      */
-    private static ?array $resolverNames = null;
+    private static ?array $resolvers = null;
+
+    /** @var array<string, ?array{0: array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}, 1: ?Union}> keyed by "model::name" */
+    private static array $resolverRelationCache = [];
+
+    /** @var array<lowercase-string, list<ClassLikeStorage>> analysed proper descendants, keyed by lowercase model */
+    private static array $descendantsCache = [];
+
+    /** Methods a model must keep from Laravel's `Model` for `__call()` to reach a resolver. */
+    private const INSTANCE_DISPATCH = ['__call', 'relationresolver'];
+
+    /** What `__callStatic()` consults before it builds the instance: a `#[Scope]` method goes to the builder. */
+    private const STATIC_DISPATCH = ['__callstatic', 'isscopemethodwithattribute'];
 
     public static function reset(): void
     {
-        self::$resolverNames = null;
+        self::$resolvers = null;
+        self::$resolverRelationCache = [];
+        self::$descendantsCache = [];
         self::$methodExistsCache = [];
         self::$relatedModelCache = [];
         self::$isRelationCache = [];
+    }
+
+    /**
+     * The relation Laravel builds for `$name` on an instance of `$modelFqcn` through a `resolveRelationUsing()`
+     * closure: no real or `@method` method of that name (PHP and `isRelation()` dispatch those first), the model
+     * shares Model's registry and keeps Laravel's `__call()` / `relationResolver()`, the closure registered on the
+     * model or its nearest ancestor (`relationResolver()` walks `get_parent_class()`, exact-case key) provably builds
+     * one relation ({@see RelationMethodParser::parseResolver()}), and no subclass a non-final receiver may be
+     * registers the name again. Null when any of that is not proven. A registration on a subclass only never types
+     * a parent receiver.
+     *
+     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     */
+    public static function resolverRelation(Codebase $codebase, string $modelFqcn, string $name): ?array
+    {
+        return self::resolverEntry($codebase, $modelFqcn, $name)[0] ?? null;
+    }
+
+    /**
+     * The return the closure behind {@see resolverRelation()} declares, when the relation rests on that declaration
+     * alone (the body proves nothing): the call returns it as declared, its declaring model included.
+     */
+    public static function resolverDeclaredReturn(Codebase $codebase, string $modelFqcn, string $name): ?Union
+    {
+        return self::resolverEntry($codebase, $modelFqcn, $name)[1] ?? null;
+    }
+
+    /** Whether anything is registered with `resolveRelationUsing()` at all: callers skip name derivation when not. */
+    public static function hasResolvers(): bool
+    {
+        self::$resolvers ??= self::readResolvers();
+
+        return self::$resolvers !== [];
+    }
+
+    /**
+     * Whether a static call on the model reaches `__call()` the way Laravel's `__callStatic()` does: neither it nor
+     * the `#[Scope]` predicate it asks first is overridden.
+     *
+     * @psalm-capabilities read-props
+     */
+    public static function forwardsStaticCalls(Codebase $codebase, string $modelFqcn): bool
+    {
+        $model = ClassLineage::storage($codebase, $modelFqcn);
+
+        return $model instanceof ClassLikeStorage && self::keepsModelMethods($codebase, $model, self::STATIC_DISPATCH);
+    }
+
+    /**
+     * @return ?array{0: array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}, 1: ?Union}
+     */
+    private static function resolverEntry(Codebase $codebase, string $modelFqcn, string $name): ?array
+    {
+        self::$resolvers ??= self::readResolvers();
+        // The common case, a name no closure is registered under, costs one isset.
+        $registrations = self::$resolvers[$name] ?? null;
+        if ($registrations === null) {
+            return null;
+        }
+
+        // The language server reloads a model's storage without resetting the plugin.
+        $key = $modelFqcn . '::' . $name;
+        if (!$codebase->server_mode && \array_key_exists($key, self::$resolverRelationCache)) {
+            return self::$resolverRelationCache[$key];
+        }
+
+        try {
+            $entry = self::findResolverRelation($codebase, $modelFqcn, $name, $registrations);
+        } catch (\Throwable $throwable) {
+            // Property, method, factory and walk providers all land here, and Psalm invokes them without a safety net.
+            $codebase->progress->debug("Laravel plugin: resolver relation {$key} failed: {$throwable->getMessage()}\n");
+
+            return null;
+        }
+
+        if (!$codebase->server_mode) {
+            self::$resolverRelationCache[$key] = $entry;
+        }
+
+        return $entry;
+    }
+
+    /**
+     * @param array<lowercase-string, array{class-string, \Closure}> $registrations
+     * @return ?array{0: array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}, 1: ?Union}
+     */
+    private static function findResolverRelation(Codebase $codebase, string $modelFqcn, string $name, array $registrations): ?array
+    {
+        $model = ClassLineage::storage($codebase, $modelFqcn);
+        $lcName = \strtolower($name);
+        if (
+            !$model instanceof ClassLikeStorage
+            || self::declaresMethod($codebase, $model, $lcName)
+            || !self::sharesModelRegistry($codebase, $model, typing: true)
+            || !self::keepsModelMethods($codebase, $model, self::INSTANCE_DISPATCH)
+        ) {
+            return null;
+        }
+
+        $resolver = null;
+        for ($class = $model; $class instanceof ClassLikeStorage; $class = $class->parent_class === null ? null : ClassLineage::storage($codebase, $class->parent_class)) {
+            $resolver = $registrations[\strtolower($class->name)][1] ?? null;
+            if ($resolver !== null) {
+                break;
+            }
+        }
+
+        if ($resolver === null) {
+            return null;
+        }
+
+        // A non-final receiver may be any analysed subclass at runtime: one that registers the name again, declares
+        // a method of the name, or dispatches differently would not run this closure.
+        if (!$model->final) {
+            foreach (self::descendants($codebase, $model) as $descendant) {
+                if (
+                    isset($registrations[\strtolower($descendant->name)])
+                    || self::declaresMethod($codebase, $descendant, $lcName)
+                    || !self::sharesModelRegistry($codebase, $descendant, typing: true)
+                    || !self::keepsModelMethods($codebase, $descendant, [...self::INSTANCE_DISPATCH, ...self::STATIC_DISPATCH])
+                ) {
+                    return null;
+                }
+            }
+        }
+
+        return RelationMethodParser::parseResolver($codebase, $resolver, $model->name);
+    }
+
+    /**
+     * A real method or a `@method` (own, inherited, `static`, or on an implemented interface) of the name: PHP and
+     * `isRelation()` dispatch a real one first, and Psalm answers a pseudo one after the providers, so a resolver
+     * type would override it.
+     *
+     * @param lowercase-string $lcName
+     * @psalm-mutation-free
+     */
+    private static function declaresMethod(Codebase $codebase, ClassLikeStorage $storage, string $lcName): bool
+    {
+        if (
+            isset($storage->declaring_method_ids[$lcName])
+            || isset($storage->pseudo_methods[$lcName])
+            || isset($storage->declaring_pseudo_method_ids[$lcName])
+            || isset($storage->pseudo_static_methods[$lcName])
+            || isset($storage->declaring_pseudo_static_method_ids[$lcName])
+        ) {
+            return true;
+        }
+
+        foreach ($storage->class_implements as $interface => $_) {
+            $interfaceStorage = ClassLineage::storage($codebase, $interface);
+            if (isset($interfaceStorage->pseudo_methods[$lcName]) || isset($interfaceStorage->pseudo_static_methods[$lcName])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether each of the model's methods is the one Laravel's `Model` has (or both lack it): an override may
+     * dispatch a call differently.
+     *
+     * @param list<lowercase-string> $lcMethods
+     * @psalm-mutation-free
+     */
+    private static function keepsModelMethods(Codebase $codebase, ClassLikeStorage $model, array $lcMethods): bool
+    {
+        $base = ClassLineage::storage($codebase, Model::class);
+        foreach ($lcMethods as $lcMethod) {
+            $own = $model->declaring_method_ids[$lcMethod] ?? null;
+            $laravel = $base->declaring_method_ids[$lcMethod] ?? null;
+            if (($own === null ? null : (string) $own) !== ($laravel === null ? null : (string) $laravel)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The analysed classes below the model, through each storage's own ancestry. Scanned once per model, and only
+     * for a name something is registered under.
+     *
+     * @return list<ClassLikeStorage>
+     */
+    private static function descendants(Codebase $codebase, ClassLikeStorage $model): array
+    {
+        $modelLc = \strtolower($model->name);
+        if (!$codebase->server_mode && isset(self::$descendantsCache[$modelLc])) {
+            return self::$descendantsCache[$modelLc];
+        }
+
+        $descendants = [];
+        foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
+            if (isset($storage->parent_classes[$modelLc])) {
+                $descendants[] = $storage;
+            }
+        }
+
+        if (!$codebase->server_mode) {
+            self::$descendantsCache[$modelLc] = $descendants;
+        }
+
+        return $descendants;
     }
 
     /**
@@ -84,17 +306,15 @@ final class RelationResolver
      */
     public static function resolverRegistered(Codebase $codebase, string $modelFqcn, string $relationName, bool $orDescendant): bool
     {
-        if (!self::sharesModelRegistry($codebase, $modelFqcn)) {
+        $model = ClassLineage::storage($codebase, $modelFqcn);
+        if (!$model instanceof ClassLikeStorage || !self::sharesModelRegistry($codebase, $model, typing: false)) {
             return false;
         }
 
-        self::$resolverNames ??= self::readResolverNames();
+        self::$resolvers ??= self::readResolvers();
 
-        foreach (self::$resolverNames as $registered => $names) {
-            if (
-                isset($names[$relationName])
-                && (ClassLineage::isA($codebase, $modelFqcn, $registered) || $orDescendant && ClassLineage::isA($codebase, $registered, $modelFqcn))
-            ) {
+        foreach (self::$resolvers[$relationName] ?? [] as [$registered]) {
+            if (ClassLineage::isA($codebase, $modelFqcn, $registered) || $orDescendant && ClassLineage::isA($codebase, $registered, $modelFqcn)) {
                 return true;
             }
         }
@@ -103,30 +323,38 @@ final class RelationResolver
     }
 
     /**
-     * A model whose storage is unknown is not proven to share Model's registry.
+     * Whether the model reads the static slot registrations land in: a redeclared property is its own. For typing,
+     * a class that uses `HasRelationships` again declines too: its declaring id still names the trait, but the trait's
+     * static property may be per using class (it is on PHP 8.5, not on 8.2; the appearing id differs). Existence (#2496)
+     * keeps the declaring id only, so a registration in that slot is not reported.
      *
      * @psalm-mutation-free
      */
-    private static function sharesModelRegistry(Codebase $codebase, string $modelFqcn): bool
+    private static function sharesModelRegistry(Codebase $codebase, ClassLikeStorage $model, bool $typing): bool
     {
-        $declaring = ClassLineage::storage($codebase, $modelFqcn)->declaring_property_ids['relationResolvers'] ?? null;
+        $base = ClassLineage::storage($codebase, Model::class);
+        $declaring = $model->declaring_property_ids['relationResolvers'] ?? null;
 
         return $declaring !== null
-            && $declaring === (ClassLineage::storage($codebase, Model::class)->declaring_property_ids['relationResolvers'] ?? null);
+            && $declaring === ($base->declaring_property_ids['relationResolvers'] ?? null)
+            && (!$typing || ($model->appearing_property_ids['relationResolvers'] ?? null) === ($base->appearing_property_ids['relationResolvers'] ?? null));
     }
 
-    /** @return array<class-string, array<string, true>> */
-    private static function readResolverNames(): array
+    /** @return array<string, array<lowercase-string, array{class-string, \Closure}>> */
+    private static function readResolvers(): array
     {
-        /** @var array<class-string, array<string, mixed>> $registry */
+        // `resolveRelationUsing()` takes a native `Closure`, and `array_replace_recursive()` never descends into one.
+        /** @var array<class-string, array<array-key, \Closure>> $registry */
         $registry = (new \ReflectionProperty(Model::class, 'relationResolvers'))->getValue();
-        $names = [];
+        $byName = [];
 
         foreach ($registry as $class => $resolvers) {
-            $names[$class] = \array_fill_keys(\array_keys($resolvers), true);
+            foreach ($resolvers as $name => $resolver) {
+                $byName[(string) $name][\strtolower($class)] = [$class, $resolver];
+            }
         }
 
-        return $names;
+        return $byName;
     }
 
     /**

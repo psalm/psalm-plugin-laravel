@@ -5,14 +5,8 @@
 
 use App\Models\BaseCollectionCustomer;
 use App\Models\Customer;
+use App\Models\OwnRegistryModel;
 use App\Models\Vehicle;
-
-/** Declares its own `$relationResolvers` slot, so Laravel never consults the map `Model` registrations land in. */
-final class RedeclaringResolverCustomer extends Customer
-{
-    /** @var array<string, array<string, \Closure>> */
-    protected static $relationResolvers = [];
-}
 
 /**
  * Relations registered with `Model::resolveRelationUsing()` while the app boots are defined
@@ -25,7 +19,7 @@ final class RedeclaringResolverCustomer extends Customer
 Customer::with('activeVehicles');
 Customer::query()->whereHas('activeVehicles');
 
-// The walk of a dotted path stops after a resolver segment: the closure's related model is not typed.
+// The walk of a dotted path goes on into the related model the closure builds.
 Customer::with('activeVehicles.anything');
 
 function resolver_relation_on_instance(Customer $customer): void
@@ -45,14 +39,16 @@ Vehicle::with('activeVehicles');
 // The resolver registry is case-sensitive.
 Customer::with('ActiveVehicles');
 
-// A model that redeclares the registry reads its own empty slot, not the one the registrations went to.
-RedeclaringResolverCustomer::with('activeVehicles');
+// A model that redeclares the registry reads its own empty slot, not the one the registrations went to
+// (`everyModelVehicles` is registered on Model).
+OwnRegistryModel::with('everyModelVehicles');
 
 // A subclass registration does not reach an unrelated model.
 Vehicle::with('vipVehicles');
 ?>
 --EXPECTF--
+UndefinedModelRelation on line %d: Relation 'anything' is not defined on App\Models\Vehicle.
 UndefinedModelRelation on line %d: Relation 'activeVehicles' is not defined on App\Models\Vehicle.
 UndefinedModelRelation on line %d: Relation 'ActiveVehicles' is not defined on App\Models\Customer.
-UndefinedModelRelation on line %d: Relation 'activeVehicles' is not defined on RedeclaringResolverCustomer.
+UndefinedModelRelation on line %d: Relation 'everyModelVehicles' is not defined on App\Models\OwnRegistryModel.
 UndefinedModelRelation on line %d: Relation 'vipVehicles' is not defined on App\Models\Vehicle.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,11 +23,17 @@ use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
+use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
 use Psalm\LaravelPlugin\Handlers\Magic\ReturnTypeResolver;
 use Psalm\LaravelPlugin\Internal\Ast\BodyReturnCollectorVisitor;
+use Psalm\LaravelPlugin\Internal\Ast\CachedClosureTypeFactory;
 use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
-use Psalm\Storage\MethodStorage;
+use Psalm\LaravelPlugin\Internal\Ast\ClosureTypeFactory;
+use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\Storage\ClassLikeStorage;
+use Psalm\Type\Atomic\TGenericObject;
+use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TMixed;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
@@ -229,9 +236,9 @@ final class RelationMethodParser
 
         $methodStorage = $context['methodStorage'];
         $result = null;
-        if ($topLevel instanceof \PhpParser\Node\Expr && !self::isNullExit($topLevel)) {
+        if ($topLevel instanceof PhpParser\Node\Expr && !self::isNullExit($topLevel)) {
             // Fail fast for the common non-relation method before walking the whole body.
-            $result = self::parseReturn($codebase, $topLevel, $methodStorage, $scopeClass, $parentClass, $receiverClass);
+            $result = self::parseReturn($codebase, $topLevel, $methodStorage->return_type, $methodStorage->signature_return_type, $scopeClass, $parentClass, $receiverClass);
             if ($result === null) {
                 return null;
             }
@@ -257,7 +264,7 @@ final class RelationMethodParser
                 continue;
             }
 
-            $parsed = self::parseReturn($codebase, $expr, $methodStorage, $scopeClass, $parentClass, $receiverClass);
+            $parsed = self::parseReturn($codebase, $expr, $methodStorage->return_type, $methodStorage->signature_return_type, $scopeClass, $parentClass, $receiverClass);
             if ($parsed === null || ($result !== null && self::withoutPivotShape($parsed) !== self::withoutPivotShape($result))) {
                 return null;
             }
@@ -321,7 +328,8 @@ final class RelationMethodParser
     private static function parseReturn(
         Codebase $codebase,
         PhpParser\Node\Expr $expr,
-        MethodStorage $methodStorage,
+        ?Union $docblockReturn,
+        ?Union $nativeReturn,
         string $scopeClass,
         ?string $parentClass,
         string $receiverClass,
@@ -333,17 +341,279 @@ final class RelationMethodParser
         if ($parsed !== null) {
             $parsed = self::collectPivotColumns($codebase, $parsed, $expr, $scopeClass, $parentClass, $receiverClass);
 
-            return self::applyDirectChain($codebase, $parsed, $chain, $methodStorage->return_type, $methodStorage->signature_return_type);
+            return self::applyDirectChain($codebase, $parsed, $chain, $docblockReturn, $nativeReturn);
         }
 
         return self::parseDelegation(
             $codebase,
             $expr,
-            $methodStorage->return_type ?? $methodStorage->signature_return_type,
+            $docblockReturn ?? $nativeReturn,
             $scopeClass,
             $parentClass,
             $receiverClass,
         );
+    }
+
+    /**
+     * The relation a `Model::resolveRelationUsing()` closure builds when Laravel's `__call()` runs it as
+     * `$resolver($this)` on an instance of `$receiverClass`, with the return the closure declares when the relation
+     * rests on that declaration alone. The closure's first parameter must be declared with a type the receiver
+     * satisfies. Its body, an arrow function or a lone `return`, must call one relation factory directly on that
+     * parameter (both arms of a `?:` the same one, the condition leaving the parameter alone), else the closure
+     * must declare exactly one Laravel relation class. `self` binds to the class the closure was written in; a
+     * closure that names `static` declines, as its called class may be another one. Every model the relation names
+     * must be a scanned model. Null declines.
+     *
+     * @return ?array{0: array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}, 1: ?Union}
+     */
+    public static function parseResolver(Codebase $codebase, \Closure $resolver, string $receiverClass): ?array
+    {
+        $reflection = new \ReflectionFunction($resolver);
+        $scopeClass = $reflection->getClosureScopeClass()?->getName();
+        $parentClass = $scopeClass === null ? null : self::resolveParentClass($codebase, $scopeClass);
+        $param = $reflection->getParameters()[0] ?? null;
+        if (
+            $param === null
+            || $param->isVariadic()
+            || $reflection->getNumberOfRequiredParameters() > 1
+            || !self::acceptsModel($codebase, $param->getType(), $receiverClass, $scopeClass, $parentClass)
+        ) {
+            return null;
+        }
+
+        $source = CachedClosureTypeFactory::locate($reflection);
+        $receiverVar = $source[2]->params[0]->var ?? null;
+        if ($source === null || !$receiverVar instanceof PhpParser\Node\Expr\Variable || !\is_string($receiverVar->name)) {
+            return null;
+        }
+
+        [$doc, $aliases, $node] = $source;
+        $declared = ClosureTypeFactory::declaredReturn($reflection, $doc, $aliases);
+        $usesStatic = (new PhpParser\NodeFinder())->findFirst(
+            $node instanceof PhpParser\Node\Expr\ArrowFunction ? [$node->expr] : $node->stmts,
+            static fn(PhpParser\Node $inner): bool => $inner instanceof PhpParser\Node\Name && $inner->toLowerString() === 'static',
+        );
+        if ($usesStatic instanceof PhpParser\Node || ($declared instanceof Union && !self::usableDeclaration($declared, null))) {
+            return null;
+        }
+
+        $declared = $declared instanceof Union ? TypeExpander::expandUnion($codebase, $declared, $scopeClass, $scopeClass, $parentClass) : null;
+
+        // A longer body may reassign the parameter before it builds the relation.
+        $lone = $node instanceof PhpParser\Node\Expr\Closure && \count($node->stmts) === 1 ? $node->stmts[0] : null;
+        $body = $node instanceof PhpParser\Node\Expr\ArrowFunction ? $node->expr : ($lone instanceof PhpParser\Node\Stmt\Return_ ? $lone->expr : null);
+        $returns = $body instanceof PhpParser\Node\Expr ? [$body] : [];
+
+        $result = null;
+        while (($expr = \array_shift($returns)) !== null) {
+            if ($expr instanceof PhpParser\Node\Expr\Ternary && $expr->if instanceof PhpParser\Node\Expr) {
+                if (!self::onlyReads($expr->cond, $receiverVar->name)) {
+                    $result = null;
+                    break;
+                }
+
+                \array_push($returns, $expr->if, $expr->else);
+                continue;
+            }
+
+            $pivotModel = null;
+            $accessor = null;
+            $chain = [];
+            $parsed = self::findRelationCallInExpr($expr, $scopeClass, $parentClass, $pivotModel, $accessor, $chain, $receiverVar->name);
+            $parsed = $parsed === null ? null : self::applyDirectChain(
+                $codebase,
+                self::collectPivotColumns($codebase, $parsed, $expr, $scopeClass, $parentClass, $receiverClass),
+                $chain,
+                $declared,
+                null,
+            );
+            if ($parsed === null || ($result !== null && self::withoutPivotShape($parsed) !== self::withoutPivotShape($result))) {
+                $result = null;
+                break;
+            }
+
+            $result = $result === null || $parsed === $result ? $parsed : self::mergePivotShapes($result, $parsed);
+        }
+
+        if ($result !== null) {
+            return self::namesScannedModels($codebase, $result) ? [$result, null] : null;
+        }
+
+        // A body that proves nothing leaves the closure's declared return, a contract like a declared method's: the
+        // call returns it as declared, declaring model included, since the body may build the relation on another
+        // object.
+        $result = self::declaredRelation($declared);
+
+        return $result !== null && $declared instanceof Union && self::usableDeclaration($declared, $codebase) && self::namesScannedModels($codebase, $result)
+            ? [$result, $declared]
+            : null;
+    }
+
+    /**
+     * Whether a declared return names no `static` / `$this` (whose called class may differ from the class the closure
+     * was written in), generic arguments included. With `$codebase`, for the declared tier that returns the
+     * declaration itself, also whether it holds only scanned named objects and literal strings (the pivot accessor).
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function usableDeclaration(Union $type, ?Codebase $codebase): bool
+    {
+        foreach ($type->getAtomicTypes() as $atomic) {
+            if (
+                $atomic instanceof TNamedObject && ($atomic->is_static || \strtolower($atomic->value) === 'static')
+                || $codebase instanceof Codebase && ($atomic instanceof TNamedObject && $atomic->extra_types === []
+                    ? !ClassLineage::storage($codebase, $atomic->value) instanceof ClassLikeStorage
+                    : !$atomic instanceof TLiteralString)
+            ) {
+                return false;
+            }
+
+            foreach ($atomic instanceof TGenericObject ? $atomic->type_params : [] as $param) {
+                if (!self::usableDeclaration($param, $codebase)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether a `?:` condition provably leaves the closure's parameter `$var` alone: it only reads variables,
+     * properties, array keys, constants and scalars, combines them without assigning, and calls methods that are not
+     * handed the bare parameter (by reference, possibly). Any function call, assignment, `new`, closure, nested `?:`
+     * or variable variable is not proven.
+     */
+    private static function onlyReads(?PhpParser\Node $node, string $var): bool
+    {
+        $call = $node instanceof PhpParser\Node\Expr\MethodCall || $node instanceof PhpParser\Node\Expr\NullsafeMethodCall || $node instanceof PhpParser\Node\Expr\StaticCall;
+        if ($call && ($node->isFirstClassCallable() || \array_filter(
+            $node->getArgs(),
+            static fn(PhpParser\Node\Arg $arg): bool => $arg->value instanceof PhpParser\Node\Expr\Variable && $arg->value->name === $var
+                || !self::onlyReads($arg->value, $var),
+        ) !== [])) {
+            return false;
+        }
+
+        return match (true) {
+            !$node instanceof PhpParser\Node,
+            $node instanceof PhpParser\Node\Name,
+            $node instanceof PhpParser\Node\Identifier,
+            $node instanceof PhpParser\Node\Expr\ConstFetch,
+            $node instanceof PhpParser\Node\Scalar && !$node instanceof PhpParser\Node\Scalar\InterpolatedString => true,
+            $node instanceof PhpParser\Node\Expr\Variable => \is_string($node->name),
+            $node instanceof PhpParser\Node\Expr\PropertyFetch,
+            $node instanceof PhpParser\Node\Expr\NullsafePropertyFetch,
+            $node instanceof PhpParser\Node\Expr\MethodCall,
+            $node instanceof PhpParser\Node\Expr\NullsafeMethodCall => self::onlyReads($node->var, $var) && self::onlyReads($node->name, $var),
+            $node instanceof PhpParser\Node\Expr\StaticPropertyFetch,
+            $node instanceof PhpParser\Node\Expr\ClassConstFetch,
+            $node instanceof PhpParser\Node\Expr\StaticCall => self::onlyReads($node->class, $var) && self::onlyReads($node->name, $var),
+            $node instanceof PhpParser\Node\Expr\ArrayDimFetch => self::onlyReads($node->var, $var) && self::onlyReads($node->dim, $var),
+            $node instanceof PhpParser\Node\Expr\BinaryOp => self::onlyReads($node->left, $var) && self::onlyReads($node->right, $var),
+            $node instanceof PhpParser\Node\Expr\BooleanNot,
+            $node instanceof PhpParser\Node\Expr\UnaryMinus,
+            $node instanceof PhpParser\Node\Expr\UnaryPlus,
+            $node instanceof PhpParser\Node\Expr\Cast,
+            $node instanceof PhpParser\Node\Expr\Empty_ => self::onlyReads($node->expr, $var),
+            $node instanceof PhpParser\Node\Expr\Isset_ => \array_filter($node->vars, static fn(PhpParser\Node\Expr $read): bool => !self::onlyReads($read, $var)) === [],
+            $node instanceof PhpParser\Node\Expr\Instanceof_ => self::onlyReads($node->expr, $var) && self::onlyReads($node->class, $var),
+            default => false,
+        };
+    }
+
+    /**
+     * Whether the related model (and a through relation's intermediate, a `->using()` pivot) is known and scanned: a
+     * class named only at runtime proves nothing, and `self::class` written in a service provider is no model.
+     *
+     * @param array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool} $parsed
+     * @psalm-mutation-free
+     */
+    private static function namesScannedModels(Codebase $codebase, array $parsed): bool
+    {
+        $through = $parsed['relationClass'] === HasOneThrough::class || $parsed['relationClass'] === HasManyThrough::class;
+        if ($parsed['relatedModel'] === null || ($through && $parsed['intermediateModel'] === null)) {
+            return false;
+        }
+
+        foreach ([$parsed['relatedModel'], $parsed['intermediateModel'], $parsed['pivotModel']] as $class) {
+            if ($class !== null && !ClassLineage::isA($codebase, $class, Model::class)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The relation a closure declares to return (already expanded): exactly one of Laravel's relation classes. The
+     * declaring slot is not read: Laravel passes the receiver, which the caller binds.
+     *
+     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @psalm-pure
+     */
+    private static function declaredRelation(?Union $declared): ?array
+    {
+        $atomic = $declared?->isSingleAtomic() === true ? $declared->getSingleAtomic() : null;
+        $relationClass = $atomic instanceof TNamedObject ? \array_search(\strtolower($atomic->value), \array_map(\strtolower(...), self::FACTORY_TO_RELATION), true) : false;
+        if (!$atomic instanceof TNamedObject || $relationClass === false) {
+            return null;
+        }
+
+        $relationClass = self::FACTORY_TO_RELATION[$relationClass];
+        $params = $atomic instanceof TGenericObject ? $atomic->type_params : [];
+        $through = $relationClass === HasOneThrough::class || $relationClass === HasManyThrough::class;
+        $pivotAware = \is_a($relationClass, BelongsToMany::class, true);
+        $accessor = $pivotAware && ($params[3] ?? null)?->isSingleStringLiteral() ? $params[3]->getSingleStringLiteral()->value : null;
+
+        return [
+            'relationClass' => $relationClass,
+            'relatedModel' => self::singleNamedClass($params[0] ?? null),
+            'intermediateModel' => $through ? self::singleNamedClass($params[1] ?? null) : null,
+            'pivotModel' => $pivotAware ? self::singleNamedClass($params[2] ?? null) : null,
+            'accessor' => $accessor,
+            'pivotColumns' => [],
+            'pivotTable' => null,
+            'pivotVisible' => false,
+            'nullable' => false,
+        ];
+    }
+
+    /** @psalm-pure */
+    private static function singleNamedClass(?Union $type): ?string
+    {
+        $atomic = $type?->isSingleAtomic() === true ? $type->getSingleAtomic() : null;
+
+        return $atomic instanceof TNamedObject && !$atomic->extra_types && !$atomic instanceof TGenericObject ? $atomic->value : null;
+    }
+
+    /**
+     * Whether Laravel can pass an instance of `$receiverClass` to a parameter of this declared type: `mixed` /
+     * `object`, or one class the receiver is (`self` / `parent` name the closure's scope class / its parent).
+     * Anything else may be a TypeError at runtime; an untyped parameter declines too (as in Larastan), the closure
+     * then states nothing about the model it serves.
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function acceptsModel(Codebase $codebase, ?\ReflectionType $type, string $receiverClass, ?string $scopeClass, ?string $parentClass): bool
+    {
+        if (!$type instanceof \ReflectionNamedType) {
+            return false;
+        }
+
+        $name = $type->getName();
+        if ($type->isBuiltin()) {
+            return $name === 'mixed' || $name === 'object';
+        }
+
+        $name = match (\strtolower($name)) {
+            'self' => $scopeClass,
+            'parent' => $parentClass,
+            default => $name,
+        };
+
+        /** @var ?class-string $name a non-builtin named type is a class name */
+        return $name !== null && ClassLineage::isA($codebase, $receiverClass, $name);
     }
 
     /**
@@ -357,7 +627,7 @@ final class RelationMethodParser
         Codebase $codebase,
         array $parsed,
         PhpParser\Node\Expr $expr,
-        string $scopeClass,
+        ?string $scopeClass,
         ?string $parentClass,
         string $receiverClass,
     ): array {
@@ -739,15 +1009,17 @@ final class RelationMethodParser
      * @param ?string $pivotModel out-parameter: FQCN captured from `->using(...)` if found
      * @param ?string $accessor   out-parameter: literal string captured from `->as(...)` if found
      * @param list<lowercase-string> $chain out-parameter: names of the calls above the factory, outermost first
+     * @param ?string $receiverVar the variable the factory must be called on (a resolver closure's model parameter)
      * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
      */
     private static function findRelationCallInExpr(
         PhpParser\Node\Expr $expr,
-        string $declaringClass,
+        ?string $declaringClass,
         ?string $parentClass,
         ?string &$pivotModel,
         ?string &$accessor,
         array &$chain,
+        ?string $receiverVar = null,
     ): ?array {
         if (!$expr instanceof PhpParser\Node\Expr\MethodCall) {
             return null;
@@ -763,6 +1035,10 @@ final class RelationMethodParser
         $relationClass = self::FACTORY_TO_RELATION[$lowerName] ?? null;
 
         if ($relationClass !== null) {
+            if ($receiverVar !== null && (!$expr->var instanceof PhpParser\Node\Expr\Variable || $expr->var->name !== $receiverVar)) {
+                return null;
+            }
+
             return [
                 'relationClass' => $relationClass,
                 'relatedModel' => self::extractClassStringArg($expr, $lowerName, 0, 'related', $declaringClass, $parentClass),
@@ -794,7 +1070,7 @@ final class RelationMethodParser
 
         // Not a relationship call — try the inner expression (unwrap chain).
         // e.g. for $this->belongsTo(X::class)->withDefault(), $expr->var is $this->belongsTo(X::class)
-        return self::findRelationCallInExpr($expr->var, $declaringClass, $parentClass, $pivotModel, $accessor, $chain);
+        return self::findRelationCallInExpr($expr->var, $declaringClass, $parentClass, $pivotModel, $accessor, $chain, $receiverVar);
     }
 
     /**
@@ -804,7 +1080,7 @@ final class RelationMethodParser
      * method, so named (`->using(class: P::class)`) and positional (`->using(P::class)`)
      * forms are both honored.
      */
-    private static function firstClassStringArg(PhpParser\Node\Expr\MethodCall $call, string $declaringClass, ?string $parentClass): ?string
+    private static function firstClassStringArg(PhpParser\Node\Expr\MethodCall $call, ?string $declaringClass, ?string $parentClass): ?string
     {
         $first = $call->args[0] ?? null;
         if (!$first instanceof PhpParser\Node\Arg) {
@@ -857,7 +1133,7 @@ final class RelationMethodParser
         string $lowerMethodName,
         int $positionalIndex,
         string $paramName,
-        string $declaringClass,
+        ?string $declaringClass,
         ?string $parentClass,
     ): ?string {
         // morphTo() doesn't take a class-string<Model> as first arg — the related type is polymorphic
@@ -883,7 +1159,7 @@ final class RelationMethodParser
         if (
             !isset($args[$positionalIndex])
             || !$args[$positionalIndex] instanceof PhpParser\Node\Arg
-            || $args[$positionalIndex]->name instanceof \PhpParser\Node\Identifier
+            || $args[$positionalIndex]->name instanceof PhpParser\Node\Identifier
         ) {
             return null;
         }
@@ -916,7 +1192,7 @@ final class RelationMethodParser
      *   semantically thin. Filtering Model out here would break faithfulness to the
      *   user's source.
      */
-    private static function resolveClassConstFetch(PhpParser\Node\Expr $expr, string $declaringClass, ?string $parentClass): ?string
+    private static function resolveClassConstFetch(PhpParser\Node\Expr $expr, ?string $declaringClass, ?string $parentClass): ?string
     {
         if (
             !$expr instanceof PhpParser\Node\Expr\ClassConstFetch

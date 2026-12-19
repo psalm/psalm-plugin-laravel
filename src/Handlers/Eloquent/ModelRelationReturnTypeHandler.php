@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
@@ -15,6 +16,7 @@ use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
+use PhpParser\Node\Name;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\MethodAnalyzer;
@@ -22,6 +24,7 @@ use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Storage\MethodStorage;
@@ -173,7 +176,7 @@ final class ModelRelationReturnTypeHandler
             $bindingClass,
             $methodName,
             $bindingIsStatic,
-        );
+        ) ?? self::resolverType($source->getCodebase(), $event, $bindingClass, $bindingIsStatic);
 
         // A declared pivot shape is the user's contract, and Psalm keeps it for callers on its own (#1944).
         return $type instanceof Union && self::declaresPivotShape($source->getCodebase(), $declaringClass, $methodName) ? null : $type;
@@ -282,6 +285,59 @@ final class ModelRelationReturnTypeHandler
             : new TNamedObject($bindingClass);
 
         return new Union([new TGenericObject(MorphTo::class, [$related, new Union([$bindingType])])]);
+    }
+
+    /**
+     * A call that reaches `Model::__call()` / `__callStatic()` runs the `resolveRelationUsing()` closure registered
+     * under the spelled name (exact case) with the receiver: its relation, bound to the receiver like a declared
+     * relation method's. Psalm asks this provider on the magic path before reporting the method missing, so no
+     * existence provider is needed (one would make `methodExists()` true case-insensitively for every caller).
+     */
+    private static function resolverType(Codebase $codebase, MethodReturnTypeProviderEvent $event, string $bindingClass, bool $bindingIsStatic): ?Union
+    {
+        $stmt = $event->getStmt();
+        if (!$stmt->name instanceof Identifier) {
+            return null;
+        }
+
+        try {
+            // A name nothing is registered under (every call on a model without resolvers) stops at one isset.
+            $parsed = RelationResolver::resolverRelation($codebase, $bindingClass, $stmt->name->name);
+            // `Customer::rel()` reaches `__call()` through `__callStatic()`; an override of that may not. Only a named
+            // class: `parent::` / `self::` / `static::` / `$class::` name the lexical or a bound class, not the object
+            // Laravel passes. A builder method or scope of the name (the `@mixin Builder<static>` or a forward) keeps
+            // the builder answer, although `__call()` runs the resolver first.
+            $lcName = $event->getMethodNameLowercase();
+            if (
+                $parsed === null
+                || ($stmt instanceof StaticCall && (
+                    !$stmt->class instanceof Name
+                    || \in_array($stmt->class->toLowerString(), ['parent', 'self', 'static'], true)
+                    || !RelationResolver::forwardsStaticCalls($codebase, $bindingClass)
+                ))
+                || $codebase->methodExists(Builder::class . '::' . $lcName, use_method_existence_provider: false, is_used: false, with_pseudo: true)
+                || ModelMethodHandler::isUnresolvedBuilderMethod($codebase, $bindingClass, $lcName)
+            ) {
+                return null;
+            }
+
+            // A relation only the closure's declaration proves is that declaration, declaring model included.
+            $declared = RelationResolver::resolverDeclaredReturn($codebase, $bindingClass, $stmt->name->name);
+            if ($declared instanceof Union) {
+                return $declared;
+            }
+
+            $related = self::resolveRelatedModelType($parsed);
+
+            return $related instanceof Union
+                ? self::buildRelationType($codebase, $parsed['relationClass'], $related, $parsed['intermediateModel'], $parsed, $bindingClass, $bindingIsStatic)
+                : null;
+        } catch (\Throwable $throwable) {
+            // Same safety net as relationType(): Psalm invokes this provider without one.
+            $codebase->progress->debug("Laravel plugin: resolver return-type provider failed for {$bindingClass}::{$stmt->name->name}: {$throwable->getMessage()}\n");
+
+            return null;
+        }
     }
 
     /** @psalm-capabilities read-props */

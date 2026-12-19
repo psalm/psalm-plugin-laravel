@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
 use Psalm\Codebase;
@@ -73,9 +74,19 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
         }
 
         $model = self::model($codebase, $receivers);
-        if ($model === null
-            || !MagicCallSlot::isFree($codebase, $storage, $name, Factory::class)
-            || !RelationResolver::isRelationMethod($codebase, $model, \str_replace('_', '', \substr($name, 3)))
+        if ($model === null || !MagicCallSlot::isFree($codebase, $storage, $name, Factory::class)) {
+            return null;
+        }
+
+        // Without a relation method, the model's `__call()` runs the resolver registered under the exact name Laravel
+        // derives from the spelled one. `Str::camel()` throws on invalid UTF-8 (a Latin-1 source file).
+        if (
+            !RelationResolver::isRelationMethod($codebase, $model, \str_replace('_', '', \substr($name, 3)))
+            && (
+                !RelationResolver::hasResolvers()
+                || !\mb_check_encoding($suffix = \substr($stmt->name->name, 3), 'UTF-8')
+                || RelationResolver::resolverRelation($codebase, $model, Str::camel($suffix)) === null
+            )
         ) {
             return null;
         }

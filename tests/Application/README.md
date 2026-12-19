@@ -117,6 +117,11 @@ These models test specific Psalm plugin features (PK types, traits) and are not 
 | `Shop`              | Non-generic relationship resolution testing (#497)                    |
 | `InheritedBuilderModel` / `InheritedBuilderChild` | Non-final base with generic `InheritedModelBuilder` (via `newEloquentBuilder()`), SoftDeletes, and a legacy scope; the final child inherits the builder (so one builder maps to two models), overrides the scope with an extra optional parameter, and alone declares `scopeChildOnly()` (#1620) |
 | `IdeHelperAnnotatedModel` | Final child of `InheritedBuilderModel` carrying the `@mixin \Eloquent` that laravel-ide-helper `models --write` generates; builder calls must resolve as on a model without an own mixin (#2297) |
+| `ResolverHostModel` / `MagicCallModel` | Non-final base whose final child overrides `__call()`: `resolveRelationUsing()` relations are typed on neither (#2498) |
+| `OwnRegistryModel` / `TraitRegistryModel` | Keep a `$relationResolvers` slot of their own (redeclared; `HasRelationships` used again): see no `Model` registration (#2498) |
+| `ScopePredicateModel` | Overrides the `#[Scope]` test `__callStatic()` asks first: static resolver calls are not typed (#2498) |
+| `PseudoMethodModel` | `@method`, `@method static` and interface `@method` names shared with resolvers; registers closures written in its own scope (#2498) |
+| `RelationOverridingCustomer` | `Customer` child declaring a relation under a `Customer` resolver's name (#2498) |
 | `AbstractAttributeBuilderModel` / `AttributeInheritedBuilderChild` | Abstract base carrying `#[UseEloquentBuilder(AttributeInheritedBuilder::class)]`; the final child declares nothing and inherits the builder through the class hierarchy, as Laravel's `resolveClassAttribute()` does (#2109) |
 
 ### Contributing
