@@ -94,10 +94,11 @@ final class BladeConfigTest extends TestCase
     {
         $config = PluginConfig::fromXml(new \SimpleXMLElement(
             '<pluginClass><blade><plainTextView name="emails.welcome-text" />'
-            . '<plainTextView name="prompts/*" /><plainTextView name="emails.*-text" /></blade></pluginClass>',
+            . '<plainTextView name="prompts/*" /><plainTextView name="emails.*-text" />'
+            . "<plainTextView name=\"pkg::notices.*\"> \n\t </plainTextView></blade></pluginClass>",
         ));
 
-        $this->assertSame(['emails.welcome-text', 'prompts/*', 'emails.*-text'], $config->bladePlainTextViews);
+        $this->assertSame(['emails.welcome-text', 'prompts/*', 'emails.*-text', 'pkg::notices.*'], $config->bladePlainTextViews);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -129,6 +130,23 @@ final class BladeConfigTest extends TestCase
                 "<plainTextView> requires a non-empty 'name' attribute, e.g. <plainTextView name=\"prompts.*\" />.",
             ];
         }
+
+        yield 'multiple namespace separators' => [
+            '<blade><plainTextView name="pkg::*::unexpected" /></blade>',
+            "<plainTextView>: invalid name 'pkg::*::unexpected'. A view name has at most one '::' namespace separator.",
+        ];
+
+        foreach (['<nested />', '<other:nested />', 'unexpected text', '<![CDATA[unexpected text]]>'] as $content) {
+            yield "selector contains {$content}" => [
+                '<blade xmlns:other="urn:other"><plainTextView name="prompts.*">' . $content . '</plainTextView></blade>',
+                '<plainTextView> does not accept child elements or text.',
+            ];
+        }
+
+        yield 'namespaced Blade attribute' => [
+            '<blade xmlns:other="urn:other" other:cacheDir="tmp/shadows" />',
+            "<blade>: unknown attribute 'cacheDir'. Supported attributes: value, cacheDir.",
+        ];
 
         yield 'selector in a later blade element' => [
             '<blade /><blade><plainTextView name="prompts.*" /></blade>',

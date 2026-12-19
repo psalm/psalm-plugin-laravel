@@ -16,8 +16,6 @@ use Psalm\Config;
  */
 final readonly class PluginConfig
 {
-    private const BLADE_ATTRIBUTES = ['value', 'cacheDir'];
-
     /**
      * @param list<string> $configDirectories
      * @param list<string> $bladePlainTextViews
@@ -307,19 +305,16 @@ final readonly class PluginConfig
         $plainTextViews = [];
         $first = true;
 
-        // Rejected like an unknown `--plugin-option` key, so a typo or a dropped attribute never silently does nothing.
         // Only the first element supplies settings, but a typo on a repeat must not slip through either.
         /** @psalm-var \SimpleXMLElement $element */
         foreach ($config->blade as $element) {
-            foreach ($element->attributes() ?? [] as $name => $_) {
-                if (!\in_array($name, self::BLADE_ATTRIBUTES, true)) {
-                    $supported = \implode(', ', self::BLADE_ATTRIBUTES);
+            // XPath includes nodes that SimpleXML's children() and attributes() skip in other namespaces.
+            $unknownBladeAttribute = $element->xpath('./@*[name() != "value" and name() != "cacheDir"]')[0] ?? null;
 
-                    throw new \InvalidArgumentException("<blade>: unknown attribute '{$name}'. Supported attributes: {$supported}.");
-                }
+            if ($unknownBladeAttribute !== null) {
+                throw new \InvalidArgumentException("<blade>: unknown attribute '{$unknownBladeAttribute->getName()}'. Supported attributes: value, cacheDir.");
             }
 
-            // XPath includes nodes that SimpleXML's children() and attributes() skip in other namespaces.
             $children = $element->xpath('./*');
             foreach (\is_array($children) ? $children : [] as $child) {
                 if (!isset($child->xpath('self::*[name() = "plainTextView" and namespace-uri() = namespace-uri(..)]')[0])) {
@@ -338,10 +333,19 @@ final readonly class PluginConfig
 
                 $name = (string) ($child['name'] ?? '');
 
+                // Laravel's normalization would silently truncate a second namespace separator and everything after it.
+                if (\substr_count($name, '::') > 1) {
+                    throw new \InvalidArgumentException("<plainTextView>: invalid name '{$name}'. A view name has at most one '::' namespace separator.");
+                }
+
                 if ($name === '' || $name !== \trim($name)) {
                     throw new \InvalidArgumentException(
                         "<plainTextView> requires a non-empty 'name' attribute, e.g. <plainTextView name=\"prompts.*\" />.",
                     );
+                }
+
+                if (isset($child->xpath('./*')[0]) || \trim((string) $child) !== '') {
+                    throw new \InvalidArgumentException('<plainTextView> does not accept child elements or text.');
                 }
 
                 $plainTextViews[] = $name;
