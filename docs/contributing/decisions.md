@@ -851,6 +851,25 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Pinned by:** `RedirectResponseDynamicWithTest`, `RedirectResponseDynamicWithDeclineTest`, `RedirectResponseDynamicWithKnownLimitation`.
 
+### `JsonResource::collection()` is typed by a return type provider, not a stub
+
+**Decision:** `JsonResourceCollectionHandler` answers `UserResource::collection($x)` with `AnonymousResourceCollection<UserResource>`, the called class. The stub `AnonymousResourceCollection` carries only the `@template-covariant TResource of JsonResource = JsonResource` (a phantom: nothing in the stub binds it).
+
+**Why a handler:** a stub re-declaration of `JsonResource` makes the class non-user-defined, and Psalm then skips every inheritance check on all its subclasses (`MethodSignatureMismatch`, `ImplementedReturnTypeMismatch`, `PropertyNotSetInConstructor`). Psalm asks the declaring class's provider with the called class, so one registration on `JsonResource` covers every subclass that inherits `collection()`; an override is never answered, so a hand-built `new AnonymousResourceCollection($r, static::class)` or a narrower `@return` docblock stays clean. The answer is a plain generic, never `&static`. `parent::collection()` yields the called class, as at runtime (`static::class`).
+
+**Rejected (probed):**
+- A `JsonResource` stub with `@return AnonymousResourceCollection<static>`: loses the subclass checks above.
+- `@var class-string<TResource> $collects`: a covariant template on a writable property is a write hole.
+- A constructor stub: bare `extends AnonymousResourceCollection` subclasses report `MissingConstructor`, and a plain-string `$collects` binds the default.
+- An invariant template: rejects `static::collection()` returns in a subclass.
+
+**Known gaps:**
+- `AnonymousResourceCollection` is still re-declared, so its subclasses lose the stubbed-parent checks (an unset `public string $label;` is not reported).
+- A `class-string<T>` receiver (`T of UserResource`) answers with the bound `UserResource`, not `T`.
+- `new AnonymousResourceCollection($r, UserResource::class)` infers the template default, `JsonResource`.
+
+Pinned by `JsonResourceCollectionTest.phpt` and `JsonResourceCollectionKnownLimitation.phpt`.
+
 ## Taint and Issue Emission
 
 ### Taint annotations: high confidence only

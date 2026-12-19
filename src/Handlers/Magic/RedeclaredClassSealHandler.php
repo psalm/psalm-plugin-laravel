@@ -25,7 +25,6 @@ final class RedeclaredClassSealHandler implements AfterCodebasePopulatedInterfac
     private const METHOD_SEALED_CLASSES = [
         'Illuminate\Http\RedirectResponse',
         'Illuminate\Http\Resources\Json\AnonymousResourceCollection',
-        'Illuminate\Http\Resources\Json\JsonResource',
         'Illuminate\Process\Factory',
         'Illuminate\Testing\TestComponent',
         'Laravel\Ai\Tools\Request',
@@ -34,7 +33,6 @@ final class RedeclaredClassSealHandler implements AfterCodebasePopulatedInterfac
     /** Only classes whose `__get` fails for an unknown name, or that the config sealed before a stub re-declared them. */
     private const PROPERTY_SEALED_CLASSES = [
         'Illuminate\Http\Resources\Json\AnonymousResourceCollection',
-        'Illuminate\Http\Resources\Json\JsonResource',
         'Illuminate\Testing\TestComponent',
     ];
 

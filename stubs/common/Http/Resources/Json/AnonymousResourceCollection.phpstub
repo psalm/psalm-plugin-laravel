@@ -3,11 +3,11 @@
 namespace Illuminate\Http\Resources\Json;
 
 /**
- * TResource is a phantom carried by JsonResource::collection() and `@extends`. Covariant, because an invariant
+ * TResource is a phantom bound by JsonResourceCollectionHandler and `@extends`. Covariant, because an invariant
  * one rejects `static::collection()` returns; the default keeps bare subclasses free of MissingTemplateParam.
  * Neither $collects (writable property under a covariant template) nor the constructor (a stub constructor makes
- * bare subclasses report MissingConstructor) is typed with it. A `collection()` override building the collection
- * itself infers the default (JsonResourceCollectionKnownLimitation.phpt).
+ * bare subclasses report MissingConstructor) is typed with it. Re-declaring the class means Psalm skips its
+ * inheritance checks on subclasses (JsonResourceCollectionKnownLimitation.phpt).
  *
  * @template-covariant TResource of JsonResource = JsonResource
  */
