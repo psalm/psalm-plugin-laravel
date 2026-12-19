@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797719828899,
+  "lastUpdate": 1797720740921,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21480,6 +21480,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 30.94,
             "range": "± 0.15",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 998,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d782ddcec54e6c67501355f97c65d74aeec20a31",
+          "message": "Keep what compiled Blade templates name in the manifest, instead of tokenizing them on every run (#2510)\n\n* Keep what the shadow tokens name in the Blade manifest\n\nThe boot tokenized every shadow on each run, warm ones included, for the class names, component tags, slots and views it names: 0.8 s on an app with 2,500 templates, in the main process before the analysis starts. The manifest now records them when it writes a shadow.\n\n* Validate the manifest's token facts without a mixed loop\n\nPsalm counted the loop variable as mixed, which put the plugin's type coverage under its 100% minimum.",
+          "timestamp": "2026-12-19T23:45:29+01:00",
+          "tree_id": "b5eb873284783e5aec0ffeef9bb10727ce5665f6",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/d782ddcec54e6c67501355f97c65d74aeec20a31"
+        },
+        "date": 1797720738762,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.62,
+            "range": "± 0.04",
             "unit": "s"
           },
           {
