@@ -8,6 +8,7 @@ use Illuminate\Foundation\Providers\FoundationServiceProvider;
 use Illuminate\Validation\ValidationException;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
@@ -355,6 +356,16 @@ final class MacroHandler implements AfterCodebasePopulatedInterface
 
         if (!isset($storage->pseudo_static_methods[$methodName])) {
             $storage->pseudo_static_methods[$methodName] = self::buildMethodStorage($def, isStatic: true);
+
+            // Psalm reaches the return-type provider of the class declaring a static pseudo-method only through
+            // this id, e.g. `parent::validate([...])` from a `Request` descendant. The owner is a scanned ancestor
+            // here, so its storage exists and receives the same pseudo-method.
+            if (isset($storage->parent_classes[\strtolower($def->declaringClass)])) {
+                $storage->declaring_pseudo_static_method_ids[$methodName] ??= new MethodIdentifier(
+                    $def->declaringClass,
+                    $methodName,
+                );
+            }
         }
     }
 

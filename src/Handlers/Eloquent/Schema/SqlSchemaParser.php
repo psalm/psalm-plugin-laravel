@@ -25,14 +25,29 @@ final readonly class SqlSchemaParser
      */
     private const NON_COLUMN_KEYWORDS = [
         'PRIMARY',
-        'KEY',
         'CONSTRAINT',
         'UNIQUE',
-        'INDEX',
         'CHECK',
-        'EXCLUDE',
         'FOREIGN',
     ];
+
+    /**
+     * Keywords that start an index/exclusion constraint but can also be an unquoted column name:
+     * PostgreSQL does not reserve KEY, INDEX and EXCLUDE, so pg_dump leaves such columns unquoted.
+     * The line is a constraint when the rest is `[name] [USING method] (` and the parenthesis does
+     * not open a numeric type modifier (as in `key varchar(255)`).
+     *
+     * @var list<string>
+     */
+    private const AMBIGUOUS_KEYWORDS = ['KEY', 'INDEX', 'EXCLUDE'];
+
+    /**
+     * Backticked or double-quoted (doubled quote escapes) or bare identifier. No `.`, so a
+     * schema-qualified type such as `public.geometry(Point,4326)` stays a column type.
+     */
+    private const IDENTIFIER = '`(?:[^`]|``)*`|"(?:[^"]|"")*"|[\w$\x80-\xff]+';
+
+    private const INDEX_DEFINITION_TAIL = '/^(?:(?:' . self::IDENTIFIER . ')\s*)?(?:USING\s+(?:' . self::IDENTIFIER . ')\s*)?\((?!\s*\d+\s*[,)])/i';
 
     /**
      * Parse a SQL schema dump and add discovered tables to the aggregator.
@@ -219,7 +234,16 @@ final readonly class SqlSchemaParser
         // PostgreSQL unquoted: column_name type_info ...,
         if (\preg_match('/^(\w+)\s+(.+?),?\s*$/', $line, $match)) {
             // Skip constraint/index lines that start with SQL keywords
-            if (\in_array(\strtoupper($match[1]), self::NON_COLUMN_KEYWORDS, true)) {
+            $keyword = \strtoupper($match[1]);
+
+            if (\in_array($keyword, self::NON_COLUMN_KEYWORDS, true)) {
+                return null;
+            }
+
+            if (
+                \in_array($keyword, self::AMBIGUOUS_KEYWORDS, true)
+                && \preg_match(self::INDEX_DEFINITION_TAIL, $match[2]) === 1
+            ) {
                 return null;
             }
 
