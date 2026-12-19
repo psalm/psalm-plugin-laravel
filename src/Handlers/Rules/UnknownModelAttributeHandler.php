@@ -836,8 +836,10 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     private static function sourceModelDefault(string $declaring, PropertyStorage $property, Codebase $codebase): ?string
     {
         $key = \strtolower($declaring);
+        // The language server reloads edited files without a plugin reset, so a memo could go stale there.
+        $memoize = !$codebase->server_mode;
 
-        if (\array_key_exists($key, self::$sourceModelDefaults)) {
+        if ($memoize && \array_key_exists($key, self::$sourceModelDefaults)) {
             return self::$sourceModelDefaults[$key];
         }
 
@@ -857,13 +859,19 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         );
         $default = $item instanceof PropertyItem ? $item->default : null;
 
-        return self::$sourceModelDefaults[$key] = match (true) {
+        $named = match (true) {
             $default instanceof String_ && $default->value !== '' => $default->value,
             $default instanceof ClassConstFetch && $default->class instanceof Name
                 && $default->name instanceof Identifier && $default->name->toLowerString() === 'class'
                 => self::resolveClassName($default->class, $declaring),
             default => null,
         };
+
+        if ($memoize) {
+            self::$sourceModelDefaults[$key] = $named;
+        }
+
+        return $named;
     }
 
     /**
