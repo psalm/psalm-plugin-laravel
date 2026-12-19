@@ -73,7 +73,7 @@ class Arr
      * @template TValue
      *
      * @param  array<TKey, TValue>  $array
-     * @param  array|string  $keys
+     * @param  array|string|int  $keys
      * @return array<TKey, TValue>
      */
     public static function only($array, $keys)
@@ -92,12 +92,13 @@ class Arr
     }
 
     /**
-     * `TKey` is unbounded: the input is an `iterable`, and a generator may yield any key.
+     * Laravel declares `iterable`, but before 13.22.0 the body hands the input to `array_all()` unchecked, so a
+     * Traversable throws a TypeError. The array-only stub is right for those releases; `stubs/13.22.0/` widens it.
      *
-     * @template TKey
+     * @template TKey of array-key
      * @template TValue
      *
-     * @param  iterable<TKey, TValue>  $array
+     * @param  array<TKey, TValue>  $array
      * @param  (callable(TValue, TKey): bool)  $callback
      * @return bool
      */
@@ -106,12 +107,13 @@ class Arr
     }
 
     /**
-     * `TKey` is unbounded: the input is an `iterable`, and a generator may yield any key.
+     * Laravel declares `iterable`, but before 13.22.0 the body hands the input to `array_all()` unchecked, so a
+     * Traversable throws a TypeError. The array-only stub is right for those releases; `stubs/13.22.0/` widens it.
      *
-     * @template TKey
+     * @template TKey of array-key
      * @template TValue
      *
-     * @param  iterable<TKey, TValue>  $array
+     * @param  array<TKey, TValue>  $array
      * @param  (callable(TValue, TKey): bool)  $callback
      * @return bool
      */

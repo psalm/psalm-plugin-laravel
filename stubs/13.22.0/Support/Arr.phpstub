@@ -1,0 +1,34 @@
+<?php
+
+namespace Illuminate\Support;
+
+/**
+ * Laravel 13.22.0 made `every()` and `some()` accept any `iterable` (a `foreach` branch for a Traversable); earlier
+ * releases pass the input straight to `array_all()` / `array_any()`, which throw a TypeError for one, so the
+ * `common` stub takes an array only. A generator may yield any key, hence the unbounded `TKey`. Only these
+ * methods are declared: the rest of `Arr` merges from `common` and reflection.
+ */
+class Arr
+{
+    use Traits\Macroable;
+
+    /**
+     * @template TKey
+     * @template TValue
+     *
+     * @param  iterable<TKey, TValue>  $array
+     * @param  (callable(TValue, TKey): bool)  $callback
+     * @return bool
+     */
+    public static function every($array, callable $callback) {}
+
+    /**
+     * @template TKey
+     * @template TValue
+     *
+     * @param  iterable<TKey, TValue>  $array
+     * @param  (callable(TValue, TKey): bool)  $callback
+     * @return bool
+     */
+    public static function some($array, callable $callback) {}
+}
