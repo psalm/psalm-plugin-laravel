@@ -93,8 +93,7 @@ function string_selector(RuleCollection $rules): void
     /** @psalm-check-type-exact $_generic = Collection<array-key, FixedGenericRules> */
 }
 
-/** @param callable(Rule, int): int $callable */
-function callback_selector_keys(RuleCollection $rules, string $field, callable $callable): void
+function callback_selector_keys(RuleCollection $rules, string $field): void
 {
     // Keys follow groupBy('column'): an int, a bool or an int-backed enum is an int key; PHP casts a numeric
     // string key to int, so any string (and a Stringable or string-backed enum) is an array key.
@@ -118,10 +117,42 @@ function callback_selector_keys(RuleCollection $rules, string $field, callable $
 
     $_field = $rules->groupBy($field);
     /** @psalm-check-type-exact $_field = Collection<array-key, RuleCollection> */
+}
 
-    // Only a Closure proves a callback: a `callable` may be a string, which useAsCallable() reads as a path.
-    $_callable = $rules->groupBy($callable);
-    /** @psalm-check-type-exact $_callable = Collection<array-key, RuleCollection> */
+final class PrivateSelector
+{
+    public static function grouped(RuleCollection $rules): void
+    {
+        self::groupByCallable($rules, [self::class, 'select']);
+    }
+
+    /**
+     * A `callable` may be an array callable private to the caller (`select()`): `useAsCallable()` checks it from the
+     * collection's scope and groups by its two elements, so the handler declines and the stub answers.
+     *
+     * @param callable(Rule, int): int $callable
+     */
+    private static function groupByCallable(RuleCollection $rules, callable $callable): void
+    {
+        $_callable = $rules->groupBy($callable);
+        /** @psalm-check-type-exact $_callable = RuleCollection|Collection<array-key, Collection<array-key, mixed>> */
+    }
+
+    private static function select(Rule $rule, int $_key): int
+    {
+        return $rule->n;
+    }
+}
+
+/**
+ * Type arguments on a class without templates are ignored (TooManyTemplateParams): it is still grouped as one.
+ *
+ * @param RuleCollection<int, Rule> $rules
+ */
+function over_annotated_receiver(RuleCollection $rules): void
+{
+    $_grouped = $rules->groupBy('type');
+    /** @psalm-check-type-exact $_grouped = Collection<array-key, RuleCollection> */
 }
 
 function preserve_keys(RuleCollection $rules, StringKeyedRules $keyed, bool $flag): void
@@ -177,3 +208,4 @@ function nested_selectors(RuleCollection $rules, CollectionGroupingCollection $i
 }
 ?>
 --EXPECTF--
+TooManyTemplateParams on line %d: App\Sandbox\GroupByTemplateLessCollection\RuleCollection<int, App\Sandbox\GroupByTemplateLessCollection\Rule> has too many template params, expecting 0

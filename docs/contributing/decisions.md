@@ -429,8 +429,9 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 
 **Declines** (a non-array call keeps the stub's result, an array call gets the fallback):
 - Lists Laravel calls as one callback (`useAsCallable()`): `[Foo::class, 'm']`, `[$obj, 'm']`, `[closure, 'call']`, a callable last pair of a longer list (`array_shift()` hands it over whole), and any target that may name a class.
+- A lone `callable`-typed selector on a template-less receiver: it may be an array callable private to the caller, which `useAsCallable()` (checked from the collection's scope) groups by as a two-element list. Inside a literal list such an element keys its level by `array-key`.
 - Arrays that are not literal lists: `list<string>`, keyed or optional-key shapes, `[]`, elements that are neither strings nor callables.
-- Receivers: an override of `groupBy`, `newInstance`, `useAsCallable` or `valueRetriever` (for two or more selectors also `__get`, `map`, `toBase`, and `contains` on Eloquent, whose `map()` calls it), a trait alias under one of those names, a `map` property, a template list other than `<TKey, TValue>` in order, intersections, template-bound receivers, unions with a declined branch, `@mixin` owners, and `$this` narrowed by `@psalm-if-this-is` inside another class.
+- Receivers: an override of `groupBy`, `newInstance`, `useAsCallable` or `valueRetriever` (for two or more selectors also `__get`, `map`, `toBase`, and on Eloquent `contains` and `all`, which its `map()` and `toBase()` call), a trait alias under one of those names, a `map` property, a template list other than `<TKey, TValue>` in order, intersections, template-bound receivers, unions with a declined branch, `@mixin` owners, and `$this` narrowed by `@psalm-if-this-is` inside another class.
 
 **Accepted limitations:**
 - A template-less Eloquent result chained into a closure method (`->each()`) reports the `InvalidTemplateParam` that base Eloquent receivers already report (#1229): `Eloquent\Collection<K, CollectionGroupingCollection>` breaks the `TModel of Model` bound.

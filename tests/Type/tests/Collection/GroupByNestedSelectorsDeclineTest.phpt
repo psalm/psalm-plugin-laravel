@@ -100,6 +100,16 @@ final class OwnContains extends EloquentCollection
     }
 }
 
+/** @extends EloquentCollection<int, CollectionGroupingModel> */
+final class OwnAll extends EloquentCollection
+{
+    #[\Override]
+    public function all()
+    {
+        return parent::all();
+    }
+}
+
 /** @extends Collection<int, Rule> */
 final class AliasedMap extends Collection
 {
@@ -252,6 +262,7 @@ function overrides(
     OwnMap $map,
     OwnToBase $toBase,
     OwnContains $contains,
+    OwnAll $all,
     OwnMagicGet $magicGet,
     AliasedMap $aliasedMap,
     MapProperty $mapProperty,
@@ -274,7 +285,7 @@ function overrides(
     $_mapNested = $map->groupBy(['type', 'n']);
     /** @psalm-check-type-exact $_mapNested = Collection<array-key, Collection<array-key, mixed>> */
 
-    // Eloquent's nested map() decides `toBase()` through contains().
+    // Eloquent's nested map() decides `toBase()` through contains(), and `toBase()` reads all().
     $_toBaseSingle = $toBase->groupBy('foreign_id');
     /** @psalm-check-type-exact $_toBaseSingle = EloquentCollection<int, OwnToBase> */
 
@@ -283,6 +294,9 @@ function overrides(
 
     $_containsNested = $contains->groupBy(['foreign_id', 'active']);
     /** @psalm-check-type-exact $_containsNested = Collection<array-key, Collection<array-key, mixed>> */
+
+    $_allNested = $all->groupBy(['foreign_id', 'active']);
+    /** @psalm-check-type-exact $_allNested = Collection<array-key, Collection<array-key, mixed>> */
 
     // `$result->map->groupBy()` runs `__get()` and `map()`: an override, a `map` property or an alias of `map` changes it.
     $_magicGetNested = $magicGet->groupBy(['type', 'n']);

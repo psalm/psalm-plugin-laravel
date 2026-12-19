@@ -77,7 +77,13 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
             // stub types a single-level groupBy() on a subclass without templates: drop `$templateLess` for that shape
             $storage = ClassLineage::storage($codebase, $class);
             $templateLess = $storage instanceof ClassLikeStorage && ($storage->template_types ?? []) === [];
-            if ($selectors !== null || $templateLess) {
+            // A lone `callable` may be an array callable private to the caller's scope: `useAsCallable()` checks it from
+            // the collection's scope and groups by its two elements instead.
+            $callable = \array_filter(
+                $arg->getAtomicTypes(),
+                static fn(Type\Atomic $atomic): bool => $atomic instanceof TCallable,
+            );
+            if ($selectors !== null || ($templateLess && $callable === [])) {
                 return self::nestedGroups($event, $selectors ?? [$arg], $class, $templateLess, $lhs, $args);
             }
         }
@@ -408,9 +414,9 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
                     return false;
                 }
 
-                // Eloquent's `map()` picks `toBase()` through `contains()`.
+                // Eloquent's `map()` picks `toBase()` through `contains()`, and `toBase()` copies the items through `all()`.
                 if (ClassLineage::isA($codebase, $atomic->value, EloquentCollection::class)) {
-                    $names[] = 'contains';
+                    \array_push($names, 'contains', 'all');
                 }
             }
 
