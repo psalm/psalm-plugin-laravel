@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797682310776,
+  "lastUpdate": 1797682607410,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21135,6 +21135,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ba7ac0dd1c25e8a4eb73764d33383cb4bbe551f2",
+          "message": "chore: replace issue templates with issue forms (#2467)\n\nThe crash report URL now prefills the form's context field instead of body.",
+          "timestamp": "2026-12-19T13:12:29+01:00",
+          "tree_id": "2b10aaed6ad6faa9c69bf735eaae94a3b0c67b09",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/ba7ac0dd1c25e8a4eb73764d33383cb4bbe551f2"
+        },
+        "date": 1797682605690,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.84,
+            "range": "± 0.26",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 996,
             "unit": "MB"
           }
         ]
