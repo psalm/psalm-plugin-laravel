@@ -6,19 +6,25 @@ namespace Psalm\LaravelPlugin\Handlers\Collections;
 
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelPropertyHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
+use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\LaravelPlugin\Internal\GenericReceiver;
 use Psalm\LaravelPlugin\Internal\LateStatic;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
+use Psalm\Storage\ClassLikeStorage;
 use Psalm\Type;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TClosure;
 use Psalm\Type\Atomic\TGenericObject;
+use Psalm\Type\Atomic\TKeyedArray;
+use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TString;
 use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
@@ -62,6 +68,19 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
         $lhs = $stmt instanceof \PhpParser\Node\Expr\MethodCall
             ? $source->getNodeTypeProvider()->getType($stmt->var)
             : null;
+        if ($method === 'groupby') {
+            $codebase = $source->getCodebase();
+            $selectors = self::selectorList($arg, $codebase);
+            // A subclass without templates (`@extends Collection<int, Rule>`) resolves the stub's `static<K, static<..>>`
+            // to itself, so its groups would read as items.
+            // @todo-by https://github.com/vimeo/psalm/issues/13988 once `static<...>` is projected through `@extends`, the
+            // stub types a single-level groupBy() on a subclass without templates: drop `$templateLess` for that shape
+            $templateLess = $templates === null && (ClassLineage::storage($codebase, $class)->template_types ?? []) === [];
+            if ($selectors !== null || $templateLess) {
+                return self::nestedGroups($event, $selectors ?? [$arg], $class, $templateLess, $lhs, $args);
+            }
+        }
+
         if ($arg->isSingleStringLiteral()) {
             // The result is rebuilt as `<class><key, value>`, which only fits a receiver whose own templates are
             // (TKey, TValue): an intersection or a subclass with a different template list would get a type it does
@@ -116,6 +135,190 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
     }
 
     /**
+     * One level per selector, as Laravel builds them: `newInstance()` (`new static` before 13.x), then
+     * `$result->map->groupBy($rest)`. Eloquent's `map()` returns `toBase()` for a collection of non-models, so only
+     * its two innermost levels keep the receiver class. A subclass without templates cannot carry the nesting: its
+     * levels are the family base class, and only the innermost groups are the subclass.
+     *
+     * @param non-empty-list<Union> $selectors
+     * @param list<\PhpParser\Node\Arg> $args
+     */
+    private static function nestedGroups(
+        MethodReturnTypeProviderEvent $event,
+        array $selectors,
+        string $class,
+        bool $templateLess,
+        ?Union $lhs,
+        array $args,
+    ): ?Union {
+        $source = $event->getSource();
+        $codebase = $source->getCodebase();
+        $depth = \count($selectors);
+        $dispatched = ['groupby', 'newinstance', 'useascallable', 'valueretriever'];
+        if ($depth > 1) {
+            // `$result->map->groupBy($rest)`: the proxy from `__get()`, then `map()`, which on Eloquent calls `toBase()`.
+            \array_push($dispatched, '__get', 'map', 'tobase');
+        }
+        // The levels are built from the dispatched class, so the receiver must name it: `$this` narrowed by
+        // `@psalm-if-this-is` inside a subclass dispatches the subclass, a `@mixin` owner the mixin class.
+        $named = \array_filter(
+            $lhs?->getAtomicTypes() ?? [],
+            static fn(Type\Atomic $atomic): bool => $atomic instanceof TNamedObject && \strcasecmp($atomic->value, $class) === 0,
+        );
+        if ($named === [] || !self::keepsBaseTemplateLayout($lhs, $codebase, $dispatched)) {
+            return null;
+        }
+
+        $templates = $event->getTemplateTypeParameters();
+        if ($templateLess) {
+            $key = ClassLineage::projectedTemplate($codebase, new TNamedObject($class), Collection::class, 'TKey');
+            $value = ClassLineage::projectedTemplate($codebase, new TNamedObject($class), Collection::class, 'TValue');
+        } else {
+            $key = $templates[0] ?? null;
+            $value = $templates[1] ?? null;
+        }
+
+        if (!$key instanceof Union || !$value instanceof Union) {
+            return null;
+        }
+
+        $model = ModelPropertyResolver::resolveExactlyOneModelClass([$key, $value], 1, $lhs, $codebase);
+        $keys = [];
+        foreach ($selectors as $selector) {
+            $groupKey = self::groupKey($selector, $model, $codebase);
+            if (!$groupKey instanceof Union) {
+                return null;
+            }
+
+            $keys[] = $groupKey;
+        }
+
+        $preserveArg = ArgUtil::byNameOrPosition($args, 1, 'preservekeys');
+        $preserve = $preserveArg instanceof \PhpParser\Node\Arg ? $source->getNodeTypeProvider()->getType($preserveArg->value) : null;
+        $leafKey = !($preserve instanceof Union) || $preserve->isFalse() ? Type::getInt()
+            : ($preserve->isTrue() ? $key : Type::combineUnionTypes($key, Type::getInt()));
+
+        $isStatic = !LateStatic::isPlainReceiver($event, $class);
+        $eloquent = ClassLineage::isA($codebase, $class, EloquentCollection::class);
+        $base = $eloquent ? EloquentCollection::class : Collection::class;
+        if (!$templateLess) {
+            $leaf = GenericReceiver::rebuild(GenericReceiver::of($event, $class), $class, [$leafKey, $value])
+                ->setIsStatic($isStatic, $isStatic);
+        } elseif ($codebase->isTypeContainedByType($leafKey, $key)) {
+            $leaf = (new TNamedObject($class))->setIsStatic($isStatic, $isStatic);
+        } else {
+            // Unless `preserveKeys` is `true`, the groups are renumbered, which the subclass's fixed TKey does not admit.
+            $leaf = new TGenericObject($base, [$leafKey, $value]);
+        }
+
+        $result = new Union([$leaf]);
+        $innermost = $depth - 1;
+        foreach (\array_reverse($keys, true) as $level => $groupKey) {
+            $levelClass = $eloquent && $level < $innermost ? Collection::class : ($templateLess ? $base : $class);
+            $static = $isStatic && $levelClass === $class;
+            $result = new Union([(new TGenericObject($levelClass, [$groupKey, $result], is_static: $static))->setIsStatic($static, $static)]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * The selectors of a literal list (`['type', fn (Rule $r): int => $r->n]`), or null for any other argument.
+     * A list Laravel would call as one callback is not one: `useAsCallable()` sees `[Foo::class, 'k']` as a callable,
+     * and as `array_shift()` consumes the list, the same holds for its last two elements (`['n', Foo::class, 'k']`).
+     *
+     * @return non-empty-list<Union>|null
+     * @psalm-mutation-free
+     */
+    private static function selectorList(Union $arg, Codebase $codebase): ?array
+    {
+        $list = $arg->isSingleAtomic() ? $arg->getSingleAtomic() : null;
+        if (!$list instanceof TKeyedArray || !$list->is_list || $list->fallback_params !== null) {
+            return null;
+        }
+
+        $selectors = [];
+        foreach ($list->properties as $selector) {
+            if ($selector->possibly_undefined) {
+                return null;
+            }
+
+            $selectors[] = $selector;
+        }
+
+        $count = \count($selectors);
+        if ($count > 1 && self::mayBeCallable($selectors[$count - 2], $selectors[$count - 1], $codebase)) {
+            return null;
+        }
+
+        return $selectors;
+    }
+
+    /**
+     * Whether `[$target, $method]` may pass `is_callable()`: the method must be a string, and the target an object or a
+     * class name. A literal is a column unless it names a known class, a namespaced one Psalm did not scan, or a
+     * late-static keyword; a closure is callable only with a method of `Closure`.
+     *
+     * @psalm-mutation-free
+     */
+    private static function mayBeCallable(Union $target, Union $method, Codebase $codebase): bool
+    {
+        $names = \array_filter($method->getAtomicTypes(), static fn(Type\Atomic $atomic): bool => $atomic instanceof TString);
+        if ($names === []) {
+            return false;
+        }
+
+        foreach ($target->getAtomicTypes() as $atomic) {
+            if ($atomic instanceof TClosure) {
+                foreach ($names as $name) {
+                    if (!$name instanceof TLiteralString || \str_contains($name->value, '::')
+                        || \method_exists(\Closure::class, $name->value) || \strcasecmp($name->value, 'getCurrent') === 0) {
+                        return true;
+                    }
+                }
+
+                continue;
+            }
+
+            if (!$atomic instanceof TLiteralString || \str_contains($atomic->value, '\\')
+                || \in_array(\strtolower($atomic->value), ['self', 'parent', 'static'], true)
+                || ClassLineage::storage($codebase, $atomic->value) instanceof ClassLikeStorage) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The key of one selector's level, by the rule `groupBy('column')` uses: `int` when GroupKeyTypeResolver proves
+     * the grouped value (a model column, a callback's return) is one, else `array-key`. A string is never a string
+     * key, since PHP casts a numeric one to int. Null for a selector that is neither a path nor a callback.
+     *
+     * @param class-string<\Illuminate\Database\Eloquent\Model>|null $model
+     */
+    private static function groupKey(Union $selector, ?string $model, Codebase $codebase): ?Union
+    {
+        if ($selector->isSingleStringLiteral()) {
+            $value = $model === null ? null
+                : ModelPropertyHandler::resolveColumnType($codebase, $model, $selector->getSingleStringLiteral()->value);
+        } else {
+            $returns = [];
+            foreach ($selector->getAtomicTypes() as $atomic) {
+                if ($atomic instanceof TClosure || $atomic instanceof TCallable) {
+                    $returns[] = $atomic->return_type ?? Type::getMixed();
+                } elseif (!$atomic instanceof TString) {
+                    return null;
+                }
+            }
+
+            $value = $returns === [] || \count($returns) !== \count($selector->getAtomicTypes()) ? null : Type::combineUnionTypeArray($returns, $codebase);
+        }
+
+        return GroupKeyTypeResolver::resolve($value, $codebase) ?? Type::getArrayKey();
+    }
+
+    /**
      * @psalm-pure
      */
     private static function returnsMixed(Union $arg): bool
@@ -166,9 +369,13 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
      * positionally against the subclass's own templates and the `array-key` can land on a non-key slot; see
      * Issue2005KeyByForeignTemplateListKnownLimitation.phpt.
      *
+     * `$dispatched` lists the methods the answered shape runs through at runtime: a subclass must inherit each from
+     * Laravel's collections (`newInstance()` exists from 13.x only, so a class without it passes).
+     *
+     * @param list<lowercase-string> $dispatched
      * @psalm-capabilities read-props
      */
-    private static function keepsBaseTemplateLayout(?Union $lhs, \Psalm\Codebase $codebase): bool
+    private static function keepsBaseTemplateLayout(?Union $lhs, Codebase $codebase, array $dispatched = []): bool
     {
         if (!$lhs instanceof Union) {
             return false;
@@ -187,6 +394,15 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
                 $storage = $codebase->classlike_storage_provider->get($atomic->value);
             } catch (\InvalidArgumentException|UnpopulatedClasslikeException) {
                 return false;
+            }
+
+            foreach ($dispatched as $name) {
+                $declaring = $storage->declaring_method_ids[$name] ?? null;
+                if ($declaring === null ? $name !== 'newinstance'
+                    : !self::isBaseCollection($declaring->fq_class_name)
+                        && \strcasecmp($declaring->fq_class_name, \Illuminate\Support\Traits\EnumeratesValues::class) !== 0) {
+                    return false;
+                }
             }
 
             $own = \array_keys($storage->template_types ?? []);

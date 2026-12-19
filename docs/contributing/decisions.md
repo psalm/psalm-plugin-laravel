@@ -413,7 +413,34 @@ Both are Psalm-side defects. The stub does not work around them: a per-shape wor
 
 ### `groupBy()`/`keyBy()` with a `mixed`-returning callback is answered by a handler, not the stub
 
-Laravel casts group/key values to array keys at runtime, but the stub's `TGroupKey`/`TNewKey` conditional keeps `mixed` in the outer key (`array-key|mixed`), so the next `static<TKey, ...>` call reports `InvalidTemplateParam` (#1884). Rewriting those conditionals did not help (two attempts, probed dead end); `CollectionGroupByKeyByHandler` answers `array-key` for callbacks whose return type contains `mixed` and declines for every typed callback.
+Laravel casts group/key values to array keys at runtime, but the stub's `TGroupKey`/`TNewKey` conditional keeps `mixed` in the outer key (`array-key|mixed`), so the next `static<TKey, ...>` call reports `InvalidTemplateParam` (#1884). Rewriting those conditionals did not help (two attempts, probed dead end); `CollectionGroupByKeyByHandler` answers `array-key` for callbacks whose return type contains `mixed` and declines for every other typed callback on a generic receiver (template-less receivers and selector lists: next entry).
+
+### `groupBy()` on template-less collections and selector lists: a stub fallback plus handler-built levels
+
+**Decision:** the stub's `groupBy()` types every array selector as `Support\Collection<array-key, Support\Collection<array-key, mixed>>`, and `CollectionGroupByKeyByHandler` builds the exact result, one level per selector, for a literal selector list and for any selector on a subclass without templates of its own (`@extends Collection<int, Rule>`). Laravel builds the result and every group with `newInstance()` (`new static` before 13.x) and nests a list through `$result->map->groupBy($rest)`. No conditional return can count a list, and Psalm resolves `static<K, static<...>>` on a template-less class to the class itself, so its groups read as items (vimeo/psalm#13988). A template-less collection gets its family base class outside (`Support\Collection` or `Eloquent\Collection`) and itself as the groups: `RuleCollection->groupBy('type')` is `Support\Collection<array-key, RuleCollection>`.
+
+**Why the fallback holds:** every level Laravel builds is the receiver class, a `toBase()` result or an empty Eloquent result, all `Support\Collection` instances keyed by array keys, and any array selector produces at least one grouping level.
+
+**Per-level rules:**
+- Class: a Support-family receiver keeps its own class on every level (generic) or gets `Support\Collection` (template-less). Eloquent's `map()` returns `toBase()` for a collection of non-models, so only the two innermost levels keep the Eloquent class and every outer level is `Support\Collection`.
+- Template-less groups: the innermost groups are the subclass only when their keys fit its fixed `TKey`. Unless `preserveKeys` is `true` the groups are renumbered, so `@extends Collection<string, Rule>` gets `Support\Collection<int, Rule>` groups.
+- Keys: each level keys like `groupBy('column')` through `GroupKeyTypeResolver`: `int` when the column or callback value is proven an int, a bool or an int-backed enum, `array-key` otherwise, so `groupBy(['foreign_id'])` equals `groupBy('foreign_id')`. The leaf key follows `preserveKeys` (`int`, `TKey`, or both for a dynamic flag).
+- A level whose class is the dispatched class keeps `&static` when the receiver may be late static; `*` arguments pass through `GenericReceiver::rebuild()`.
+
+**Declines** (a non-array call keeps the stub's result, an array call gets the fallback):
+- Lists Laravel calls as one callback (`useAsCallable()`): `[Foo::class, 'm']`, `[$obj, 'm']`, `[closure, 'call']`, a callable last pair of a longer list (`array_shift()` hands it over whole), and any target that may name a class.
+- Arrays that are not literal lists: `list<string>`, keyed or optional-key shapes, `[]`, elements that are neither strings nor callables.
+- Receivers: an override of `groupBy`, `newInstance`, `useAsCallable` or `valueRetriever` (plus `__get`, `map` and `toBase` for two or more selectors), a template list other than `<TKey, TValue>` in order, intersections, template-bound receivers, unions with a declined branch, `@mixin` owners, and `$this` narrowed by `@psalm-if-this-is` inside another class.
+
+**Accepted limitations:**
+- A template-less Eloquent result chained into a closure method (`->each()`) reports the `InvalidTemplateParam` that base Eloquent receivers already report (#1229): `Eloquent\Collection<K, CollectionGroupingCollection>` breaks the `TModel of Model` bound.
+- Overrides are read from the receiver's static class, so a runtime subclass instance with its own `map()` is not seen. Constructor and `offsetSet()` overrides are not gated, as for every `static` return in the stubs.
+- A callback returning `string` or `Stringable` keys a handled level by `array-key`, since PHP casts a numeric string key to int. Single-level calls on generic receivers keep the stub's `string`.
+
+**Dead ends (probed on Psalm 7.45):**
+- The intersection `RuleCollection&Support\Collection<array-key, RuleCollection>`, which would keep the custom methods on the result. Psalm intersects the two `TValue` projections (`Rule` and `RuleCollection`) into `never`: the `foreach` body is unreachable, `first()` is `null`, and `map(fn (RuleCollection $r) => ...)` reports `InvalidArgument`, in either member order. The Eloquent form adds `InvalidTemplateParam`. Type arguments on a template-less class (`RuleCollection<array-key, RuleCollection>`) are ignored with `TooManyTemplateParams`.
+- The family base as the outer class in the stub: every generic subclass loses its own class on the result, and the template-less Eloquent result is still a plain `Support\Collection` without column keys.
+- Delegating to Psalm through a fake call of the base method: Psalm analyses the arguments again and reports every argument issue twice.
 
 ### `filter()`/`reject()`/`where()` narrow TValue from a class-typed closure parameter (#1912)
 

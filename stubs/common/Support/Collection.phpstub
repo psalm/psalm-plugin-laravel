@@ -400,16 +400,22 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * Group an associative array by a field or using a callback.
      *
+     * An array selector nests one level per element (`$result->map->groupBy($rest)`) unless it is one callable, and
+     * Eloquent's outer levels go through `toBase()`: no conditional can count the levels, but each one is a Support
+     * collection keyed by array keys. CollectionGroupByKeyByHandler answers the exact nesting of a literal list.
+     *
      * @template TGroupKey of array-key|\UnitEnum|\Stringable
      *
      * @param  (callable(TValue, TKey): TGroupKey)|array|string  $groupBy
      * @param  bool  $preserveKeys
-     * @return static<
-     *  ($groupBy is (array|string)
-     *      ? array-key
-     *      : (TGroupKey is \UnitEnum ? array-key : (TGroupKey is \Stringable ? string : TGroupKey))),
-     *  static<($preserveKeys is true ? TKey : int), ($groupBy is array ? mixed : TValue)>
-     * >
+     * @return ($groupBy is array
+     *  ? \Illuminate\Support\Collection<array-key, \Illuminate\Support\Collection<array-key, mixed>>
+     *  : static<
+     *      ($groupBy is string
+     *          ? array-key
+     *          : (TGroupKey is \UnitEnum ? array-key : (TGroupKey is \Stringable ? string : TGroupKey))),
+     *      static<($preserveKeys is true ? TKey : int), TValue>
+     *  >)
      */
     public function groupBy($groupBy, $preserveKeys = false) {}
 
