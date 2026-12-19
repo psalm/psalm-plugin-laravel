@@ -253,6 +253,15 @@ final class EmissionAppTest extends TestCase
     }
 
     #[Test]
+    public function get_original_is_typed_from_the_attribute_and_stays_mixed_when_not_provable(): void
+    {
+        // PossiblyNullArgument: an encrypted (mixed) read must not become `mixed|null`.
+        $failures = $this->scenarioFindings('UnknownModelAttributeKey', 'CheckType', 'PossiblyNullArgument', 'MixedArgument');
+
+        $this->assertSame([], $this->messages($failures), 'A @psalm-check-type-exact failed, or a read type became mixed|null.');
+    }
+
+    #[Test]
     public function undefined_model_relation_reports_invalid_default_relations_and_accepts_inherited_and_trait_methods(): void
     {
         $messages = $this->messages($this->scenarioFindings('UndefinedModelRelationDefaults', 'UndefinedModelRelation'));

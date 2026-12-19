@@ -348,13 +348,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         if (
             $keyMethod === null
                 ? self::declaresUserlandMethod($modelClass, null, $fillMethods, self::TRUSTED_MODEL_DECLARERS, $codebase)
-                : self::declaresUserlandMethod(
-                    $modelClass,
-                    $lowerMethod,
-                    [...$fillMethods, $lowerMethod, ...$keyMethod[2]],
-                    [...self::TRUSTED_MODEL_DECLARERS, HasAttributes::class],
-                    $codebase,
-                )
+                : self::overridesAttributeKeyMethod($modelClass, $lowerMethod, $fillMethods, $codebase)
         ) {
             return null;
         }
@@ -435,6 +429,27 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         }
 
         return null;
+    }
+
+    /**
+     * Does a class outside Laravel's `Model` / `HasAttributes` declare an attribute-name method, or a
+     * hook it runs through, so the model may serve or rename names? `$alsoScanned` joins the scan.
+     *
+     * @param class-string<Model>    $modelClass
+     * @param lowercase-string       $lowerMethod a key of {@see self::ATTRIBUTE_KEY_METHODS}
+     * @param list<lowercase-string> $alsoScanned
+     *
+     * @psalm-capabilities read-props
+     */
+    public static function overridesAttributeKeyMethod(string $modelClass, string $lowerMethod, array $alsoScanned, Codebase $codebase): bool
+    {
+        return self::declaresUserlandMethod(
+            $modelClass,
+            $lowerMethod,
+            [...$alsoScanned, $lowerMethod, ...self::ATTRIBUTE_KEY_METHODS[$lowerMethod][2]],
+            [...self::TRUSTED_MODEL_DECLARERS, HasAttributes::class],
+            $codebase,
+        );
     }
 
     /**

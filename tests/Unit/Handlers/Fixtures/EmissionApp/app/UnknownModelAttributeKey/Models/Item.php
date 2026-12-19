@@ -21,7 +21,7 @@ class Item extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['created_at' => 'immutable_datetime'];
+        return ['created_at' => 'immutable_datetime', 'email' => 'encrypted'];
     }
 
     /** @return Attribute<string, string> */
