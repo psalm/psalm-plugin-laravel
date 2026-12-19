@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse as BaseRedirectResponse;
  * Class declaration mirrors Laravel's source. Psalm resets inheritance
  * metadata when a stub re-declares the class, so the `extends` clause must
  * be repeated verbatim or callers typed on the Symfony parent break.
+ * stubs/13.37.0 restates the header with `implements Responsable`.
  */
 class RedirectResponse extends BaseRedirectResponse
 {

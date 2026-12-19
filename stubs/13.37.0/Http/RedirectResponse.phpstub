@@ -1,0 +1,15 @@
+<?php
+
+namespace Illuminate\Http;
+
+use Illuminate\Contracts\Support\Responsable;
+use Symfony\Component\HttpFoundation\RedirectResponse as BaseRedirectResponse;
+
+/**
+ * Laravel 13.37 made the class implement Responsable (laravel/framework#62036); no 12.x release does.
+ * A stub re-declaration resets the implemented interfaces, so the header is restated here; the methods
+ * merge from the common stub.
+ */
+class RedirectResponse extends BaseRedirectResponse implements Responsable
+{
+}
