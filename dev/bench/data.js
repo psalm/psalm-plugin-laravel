@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797707587044,
+  "lastUpdate": 1797713186191,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21410,6 +21410,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 40.76,
             "range": "± 0.21",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8f4eaadfe4ba6f924e1babbb744bb2dfdc21d9fb",
+          "message": "Keep array types through `Arr::except()`, `Arr::only()` and siblings, and type `Arr::every()`, `Arr::some()` and `Arr::sole()` callbacks (#2499)\n\n* feat(stubs): keep key and value types in Arr::except(), only() and siblings\n\n- Add generic `Arr::except()`, `only()` and `whereNotNull()` stubs so subset helpers keep the input's key and value types (`whereNotNull()` is bare on every 12.x release)\n- Type the callback params of `Arr::every()` and `Arr::some()` from the input; `TKey` is unbounded because the input is an `iterable`\n- Add `stubs/12.46.0` with generic `Arr::exceptValues()` and `onlyValues()`\n- Pin the dot-key `Arr::except()` gap in `ArrExceptDotKeyKnownLimitation.phpt`\n\n* feat(stubs): type the callback and result of Arr::sole()\n\n- Declare `sole()` generically: the callback gets the value and key types and returns bool, the result is the value type\n- Laravel declares the callback as returning `array`, which rejects every bool closure; tracked with `@todo-by` on laravel/framework#63054\n\n* feat(handlers): keep sealed array shapes through Arr::except(), only() and *Values()\n\n- Add `ArrSubsetHandler`: literal keys remove or keep exactly those shape keys; non-literal keys and `exceptValues()`/`onlyValues()` keep the shape with every key optional\n- Decline to the generic stub for subclass calls, unpacked args, unsealed or union shapes, float/bool keys and dotted `except()` keys that are not shape keys\n- Make `ArrKeyLookup::asSealedKeyedArray()` public to share the sealed-shape gate with `ArrGetHandler`\n\n* test(stubs): pin Arr::every() closure mismatch and named-args param types\n\n- Report `InvalidScalarArgument` for a typed closure whose param differs from the input value type, as `ArrMapTest` pins for `map()`\n- Assert the value type inside the named-args closure so that test is red on the bare Laravel signature\n\n* fix(handlers): decline Arr::except() shape narrowing where forget() walks dot keys\n\n- Decline `except()` for any dotted literal key and for keys that may be dotted while a shape value may hold an array or `ArrayAccess` object\n- Answer only for a static call written with the class name on `Arr`, and only when the installed Laravel declares the method\n- Handle `[]` keys, int keys for `only()`, and keep a list a list while its keys are still `0..k-1`\n\n* fix(stubs): take arrays only in Arr::every() and some() before Laravel 13.22.0\n\n- Before 13.22.0 the body passes the input to `array_all()`/`array_any()`, so a Generator throws a TypeError; the common stub takes `array<TKey, TValue>`\n- Add `stubs/13.22.0` with the `iterable<TKey, TValue>` form and unbounded `TKey`\n- Widen `Arr::only()` `$keys` to `array|string|int`, matching its `(array) $keys` body",
+          "timestamp": "2026-12-19T21:43:04+01:00",
+          "tree_id": "3eddb264dd77e3a1b91862e59f1c489c03b245bd",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8f4eaadfe4ba6f924e1babbb744bb2dfdc21d9fb"
+        },
+        "date": 1797713184957,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 27.82,
+            "range": "± 0.48",
             "unit": "s"
           },
           {
