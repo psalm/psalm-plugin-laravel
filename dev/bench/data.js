@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797705973608,
+  "lastUpdate": 1797707587044,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21375,6 +21375,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 31.93,
             "range": "± 0.25",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f43797251f7c62fe3904212909a4f0025f75082a",
+          "message": "Accept `CarbonInterval` and closures in `retry()`, `throw_if()` and `throw_unless()` (#2492)\n\n* fix(stubs): accept CarbonInterval and closures in retry(), throw_if() and throw_unless()\n\n- throw_if()/throw_unless() accept a Closure `$exception` (Laravel 12.34+), via stubs/12.34.0.\n- retry() accepts a CarbonInterval, or a closure returning one, as the sleep duration (Laravel 12.55+), via stubs/12.55.0.\n\nFixes #2485\n\n* fix(stubs): propagate closure purity in throw_if() and throw_unless()\n\n- A mutation-free caller passing an impure closure now reports ImpureFunctionCall; Laravel runs the closure before throwing.\n- Build the closure-return union fixture so both members survive; document the unchecked forwarded-parameter gap.\n\nRefs #2485\n\n* docs: note closure purity limits of throw_if()\n\nRefs #2485",
+          "timestamp": "2026-12-19T20:08:53+01:00",
+          "tree_id": "3161e69967a8a1ea4d34e80a91394e577b725d9f",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/f43797251f7c62fe3904212909a4f0025f75082a"
+        },
+        "date": 1797707585407,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 40.76,
+            "range": "± 0.21",
             "unit": "s"
           },
           {
