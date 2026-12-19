@@ -737,7 +737,7 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Accepted gap:** a variable typed as bare `\Closure` reports `MixedArgumentTypeCoercion` (an error only at errorLevel 1, info above), as `retry()`'s closure parameter already did.
 
-**Purity:** the closure is `\Closure[_]`, so a `@psalm-mutation-free` caller inherits the closure's effects: Laravel runs it before throwing, and a write to a captured object stays observable after a catch.
+**Purity:** the closure is `\Closure[_]`, so a `@psalm-mutation-free` caller inherits the closure's effects: Laravel runs it before throwing, and a write to a captured object stays observable after a catch. Two over-approximations are accepted: a first-class reference (`$throw = throw_if(...)`) gets the template's upper bound, so calling it from a mutation-free caller reports `ImpureFunctionCall` even with the default exception, and purity is charged per call, not per branch, so `throw_if(false, $mutatingClosure)` or `throw_unless(true, $mutatingClosure)` reports although the closure never runs.
 
 **Accepted gap:** closure parameters are not checked against the forwarded `...$parameters` (arity, types, named arguments): `throw_if($f, fn (string $m) => ...)` with no parameters passes Psalm but is an `ArgumentCountError` at runtime. Laravel's `TParams` form catches only the one-parameter type case; a full check needs call-site information.
 
