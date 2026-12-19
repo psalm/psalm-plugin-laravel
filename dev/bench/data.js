@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797700878086,
+  "lastUpdate": 1797705973608,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21340,6 +21340,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 42.54,
             "range": "± 0.29",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fe099d1a9380e73dfee4003e9e4e2024e1e49912",
+          "message": "Report unknown attribute keys in `BelongsToMany::forceCreate()` and `forceCreateQuietly()` (#2491)\n\n* fix(rules): check BelongsToMany::forceCreate() keys in UnknownModelAttribute\n\nLaravel 13.39 declares forceCreate() and forceCreateQuietly() on BelongsToMany;\nthe rule now checks their first argument like create(). Older releases forward\nthem to the builder through __call, which the called-method gate still declines.\n\nFixes #2486\n\n* fix(rules): require Laravel to declare a creation method before UnknownModelAttribute checks it\n\nThe called-method gate trusts Psalm's declaring class, which a user stub can supply.\nCheck the method natively on every receiver, so a stubbed relation macro runs\nthrough __call() unchecked, and make the BelongsToMany version notes exact.",
+          "timestamp": "2026-12-19T19:42:29+01:00",
+          "tree_id": "0c5331cde18cf2efc6e703879aeb858d290083b2",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/fe099d1a9380e73dfee4003e9e4e2024e1e49912"
+        },
+        "date": 1797705972225,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.93,
+            "range": "± 0.25",
             "unit": "s"
           },
           {
