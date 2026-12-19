@@ -6,18 +6,26 @@ namespace Psalm\LaravelPlugin\Handlers\Rules;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\GuardsAttributes;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
+use PhpParser\Node;
 use PhpParser\Node\Arg;
+use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Expr\ArrowFunction;
+use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\PropertyItem;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\Exception\UnpopulatedClasslikeException;
@@ -32,7 +40,12 @@ use Psalm\LaravelPlugin\Issues\UnknownModelAttribute;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\StatementsSource;
+use Psalm\Storage\PropertyStorage;
+use Psalm\Type\Atomic\TFloat;
+use Psalm\Type\Atomic\TInt;
+use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
 
 /**
@@ -49,9 +62,67 @@ use Psalm\Type\Union;
  * ({@see self::CREATION_RECEIVERS}) rather than {@see self::MASS_ASSIGNMENT_METHODS}: only calls that go
  * through `fill()` qualify, and `Builder::update()` / `HasMany::update()` are query-builder writes that
  * bypass it (the keys are raw column names), so they stay out.
+ *
+ * Model factories ({@see self::FACTORY_METHODS}) are a creation receiver too, projecting `TModel`. A factory
+ * builds the model with `new $model($attributes)` under `Model::unguarded()`, so `$fillable` never bounds
+ * the keys: a typo is persisted or fails at SQL time. `Model::factory([...])` and `XFactory::new([...])`
+ * are their static entry points.
  */
 final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInterface
 {
+    /** One map. */
+    private const SHAPE_MAP = 0;
+
+    /** A list of maps. */
+    private const SHAPE_LIST = 1;
+
+    /** Every argument is a map. */
+    private const SHAPE_MAPS = 2;
+
+    /** Every argument is a list of maps. */
+    private const SHAPE_LISTS = 3;
+
+    /** One literal attribute name. */
+    private const SHAPE_KEY = 4;
+
+    /**
+     * Factory methods => [parameter carrying the attribute data, its shape]. `raw()` builds no model (its
+     * array is often a request payload); `has*()` / `for()` carry related-model and pivot data.
+     *
+     * @var array<lowercase-string, array{string, self::SHAPE_*}>
+     */
+    private const FACTORY_METHODS = [
+        'make' => ['attributes', self::SHAPE_MAP],
+        'makeone' => ['attributes', self::SHAPE_MAP],
+        'create' => ['attributes', self::SHAPE_MAP],
+        'createone' => ['attributes', self::SHAPE_MAP],
+        'createquietly' => ['attributes', self::SHAPE_MAP],
+        'createonequietly' => ['attributes', self::SHAPE_MAP],
+        'lazy' => ['attributes', self::SHAPE_MAP],
+        'insert' => ['attributes', self::SHAPE_MAP],
+        'new' => ['attributes', self::SHAPE_MAP],
+        'state' => ['state', self::SHAPE_MAP],
+        'prependstate' => ['state', self::SHAPE_MAP],
+        'createmany' => ['records', self::SHAPE_LIST],
+        'createmanyquietly' => ['records', self::SHAPE_LIST],
+        'makemany' => ['records', self::SHAPE_LIST],
+        'sequence' => ['sequence', self::SHAPE_MAPS],
+        'foreachsequence' => ['sequence', self::SHAPE_MAPS],
+        'crossjoinsequence' => ['sequence', self::SHAPE_LISTS],
+        'set' => ['key', self::SHAPE_KEY],
+    ];
+
+    /**
+     * Factory methods whose data Laravel never calls as a closure: `lazy()` / `insert()` take a native
+     * `array`, and `crossJoinSequence()` combines its inner items with `array_merge()`.
+     *
+     * @var array<lowercase-string, true>
+     */
+    private const ARRAY_ONLY_FACTORY_METHODS = ['lazy' => true, 'insert' => true, 'crossjoinsequence' => true];
+
+    /** Laravel 13 only, so named by string: `::class` on an absent class fails self-analysis on 12.x. */
+    private const USE_MODEL_ATTRIBUTE = 'Illuminate\Database\Eloquent\Factories\Attributes\UseModel';
+
     /**
      * Mass-assignment methods taking the attribute map as the first arg (`$attributes`). The
      * `Quietly` twins (events off) and `updateOrFail` (throws) share the shape; `make()` is
@@ -105,8 +176,11 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * rename keys like an override of a listed method, so hooks join the override scan only.
      * BelongsToMany declares only `create*`; its `make`/`forceCreate` reach the Builder through
      * `__call`, so they are not listed. Its second argument is pivot data and is never inspected.
+     * Factory `configure()` and after-callbacks are not hooks: they are routinely overridden. A factory
+     * `__construct` that does not forward `$states` drops them, `forEachSequence()` runs through `count()`,
+     * and `store()` runs between make and save.
      *
-     * @var array<class-string, array{string, array<lowercase-string, bool>, list<lowercase-string>}>
+     * @var array<class-string, array{string, array<lowercase-string, mixed>, list<lowercase-string>}>
      */
     private const CREATION_RECEIVERS = [
         Builder::class => ['TModel', self::MAP_CREATION_METHODS, ['newmodelinstance']],
@@ -120,10 +194,18 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             ['create' => false, 'createquietly' => false, 'createmany' => true, 'createmanyquietly' => true],
             [],
         ],
+        Factory::class => [
+            'TModel',
+            self::FACTORY_METHODS,
+            [
+                '__construct', 'count', 'newinstance', 'makeinstance', 'getrawattributes', 'getexpandedattributes',
+                'expandattributes', 'newmodel', 'modelname', 'store',
+            ],
+        ],
     ];
 
     /**
-     * The only framework classes that declare a scanned builder/relation method (verified against
+     * The only framework classes that declare a scanned builder/relation/factory method (verified against
      * laravel/framework). The check is by exact declaring class, not an `Illuminate\` namespace prefix: a
      * userland class can live in that namespace. A future framework redeclaration outside this list only
      * costs a false negative.
@@ -136,6 +218,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         MorphOneOrMany::class,
         MorphMany::class,
         BelongsToMany::class,
+        Factory::class,
     ];
 
     /**
@@ -150,6 +233,18 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
     /** @var list<class-string> */
     private const TRUSTED_MODEL_DECLARERS = [Model::class, GuardsAttributes::class];
+
+    /**
+     * Class a factory's `$model` default names in source, per lowercase declaring class (null: unreadable).
+     *
+     * @var array<lowercase-string, ?string>
+     */
+    private static array $sourceModelDefaults = [];
+
+    public static function reset(): void
+    {
+        self::$sourceModelDefaults = [];
+    }
 
     /** @inheritDoc */
     #[\Override]
@@ -169,25 +264,22 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         }
 
         $lowerMethod = \strtolower($expr->name->name);
-        $isListMethod = isset(self::LIST_CREATION_METHODS[$lowerMethod]);
 
-        if (
-            !isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod])
-            && !isset(self::MAP_CREATION_METHODS[$lowerMethod])
-            && !$isListMethod
-        ) {
-            return null;
+        if ($lowerMethod === 'factory' && $expr instanceof StaticCall) {
+            $maps = self::modelFactoryState($expr, $event->getStatementsSource());
+        } else {
+            // A builder/relation method shares its name's shape with the factory method of that name.
+            $shape = self::FACTORY_METHODS[$lowerMethod] ?? match (true) {
+                isset(self::LIST_CREATION_METHODS[$lowerMethod]) => ['records', self::SHAPE_LIST],
+                isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod]),
+                isset(self::MAP_CREATION_METHODS[$lowerMethod]) => ['attributes', self::SHAPE_MAP],
+                default => null,
+            };
+
+            $maps = $shape === null ? [] : self::attributeMaps($expr->args, $shape[0], $shape[1]);
         }
 
-        // The attribute map (or, for the `*Many` list methods, the records list) is the first positional
-        // argument, or the argument named `attributes` / `records` wherever it sits (`create(joining: [...],
-        // attributes: [...])`). Bail on a first-class callable, argument unpacking, or a non-literal array
-        // — none expose enumerable literal keys.
-        $arg = self::dataArgument($expr->args, $isListMethod ? 'records' : 'attributes');
-
-        $array = $arg?->value;
-
-        if (!$array instanceof Array_) {
+        if ($maps === []) {
             return null;
         }
 
@@ -195,29 +287,29 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         // the final replayed schema no longer knows about, so the rule would false-positive on code that
         // was correct when it ran (#1251). Skip a file we recognise as a migration, before the costlier
         // receiver/registry work.
-        if (self::isMigrationFile($event->getStatementsSource()->getFilePath())) {
+        $source = $event->getStatementsSource();
+
+        if (self::isMigrationFile($source->getFilePath())) {
             return null;
         }
 
         $codebase = $event->getCodebase();
 
-        if ($expr instanceof StaticCall) {
-            // Static calls only ever target a Model; `Model::make()` is ModelMakeHandler's.
-            $modelClass = isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod])
-                ? self::staticReceiverModel($expr, $event->getStatementsSource(), $codebase)
-                : null;
-            $resolved = $modelClass === null ? null : [$modelClass, $modelClass];
-        } else {
-            $resolved = self::instanceReceiver($expr, $lowerMethod, $event, $codebase);
-        }
+        $resolved = $expr instanceof StaticCall
+            ? self::staticReceiver($expr, $lowerMethod, $source, $codebase)
+            : self::typeReceiver($source->getNodeTypeProvider()->getType($expr->var), $lowerMethod, $codebase);
 
         if ($resolved === null) {
             return null;
         }
 
-        [$modelClass, $receiverClass] = $resolved;
+        [$modelClass, $receiverClass, $isFactory] = $resolved;
 
-        if (self::declaresUserlandMethod($modelClass, null, self::MODEL_FILL_METHODS, self::TRUSTED_MODEL_DECLARERS, $codebase)) {
+        // Only a factory hands the keys to the constructor (`new $model($attributes)`); the other paths
+        // construct the model empty and fill() it.
+        $fillMethods = $isFactory ? [...self::MODEL_FILL_METHODS, '__construct'] : self::MODEL_FILL_METHODS;
+
+        if (self::declaresUserlandMethod($modelClass, null, $fillMethods, self::TRUSTED_MODEL_DECLARERS, $codebase)) {
             return null;
         }
 
@@ -247,49 +339,144 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         $receiverName = self::shortClassName($receiverClass);
         $modelName = self::shortClassName($modelClass);
 
-        // A list method checks each literal map in the list; non-literal items carry no keys. Only a pure
-        // keyless list is checked: a spread or an explicit outer key can merge or overwrite records, so
-        // which maps are really used is not statically known.
-        /** @var list<Array_> $maps */
-        $maps = [];
-
-        if ($isListMethod) {
-            foreach ($array->items as $item) {
-                if ($item->unpack || $item->key !== null) {
-                    return null;
-                }
-
-                if ($item->value instanceof Array_) {
-                    $maps[] = $item->value;
-                }
-            }
-        } else {
-            $maps[] = $array;
-        }
+        // Positional (list-style) and dynamic keys carry no property name and are dropped. A duplicated
+        // unknown key is reported at each of its occurrences, at the key node.
+        $keys = [];
 
         foreach ($maps as $map) {
-            foreach ($map->items as $item) {
-                // Positional (list-style) and dynamic keys carry no property name and are dropped. A
-                // duplicated unknown key is reported at each of its occurrences, at the key node.
-                $key = $item->key;
-
-                if (!$key instanceof String_ || self::unknownKeys($allowedKeys, [$key->value]) === []) {
+            if ($map instanceof ArrowFunction) {
+                // Only a factory calls a state closure for its map, and not for every method.
+                if (!$isFactory || isset(self::ARRAY_ONLY_FACTORY_METHODS[$lowerMethod]) || !$map->expr instanceof Array_) {
                     continue;
                 }
 
-                IssueBuffer::accepts(
-                    new UnknownModelAttribute(
-                        "{$receiverName}::{$expr->name->name}() is assigned an unknown attribute '{$key->value}'. "
-                        . "It matches no column, cast, accessor, relation, \$appends entry, or @property "
-                        . "of {$modelName} — check for a typo.",
-                        new CodeLocation($event->getStatementsSource(), $key),
-                    ),
-                    $event->getStatementsSource()->getSuppressedIssues(),
-                );
+                $map = $map->expr;
+            }
+
+            if ($map instanceof String_) {
+                $keys[] = $map;
+            } elseif ($map instanceof Array_) {
+                foreach ($map->items as $item) {
+                    if ($item->key instanceof String_) {
+                        $keys[] = $item->key;
+                    }
+                }
             }
         }
 
+        foreach ($keys as $key) {
+            if (self::unknownKeys($allowedKeys, [$key->value]) === []) {
+                continue;
+            }
+
+            IssueBuffer::accepts(
+                new UnknownModelAttribute(
+                    "{$receiverName}::{$expr->name->name}() is assigned an unknown attribute '{$key->value}'. "
+                    . "It matches no column, cast, accessor, relation, \$appends entry, or @property "
+                    . "of {$modelName} — check for a typo.",
+                    new CodeLocation($source, $key),
+                ),
+                $source->getSuppressedIssues(),
+            );
+        }
+
         return null;
+    }
+
+    /**
+     * The attribute data a call passes, per its shape: literal maps, an arrow function returning one
+     * (a factory state closure), or the literal `set()` key. Non-literal data carries no keys and is
+     * skipped. Empty when nothing is provable: no such argument, a first-class callable, unpacking, a
+     * named variadic argument, or a list with a spread or an explicit outer key (records may be merged
+     * or overwritten, so which maps are used is not statically known).
+     *
+     * @param array<array-key, \PhpParser\Node> $args
+     * @param self::SHAPE_*                     $shape
+     *
+     * @return list<Expr>
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function attributeMaps(array $args, string $paramName, int $shape): array
+    {
+        if ($shape === self::SHAPE_MAPS || $shape === self::SHAPE_LISTS) {
+            $values = [];
+
+            foreach ($args as $arg) {
+                if (!$arg instanceof Arg || $arg->unpack || $arg->name instanceof Identifier) {
+                    return [];
+                }
+
+                $values[] = $arg->value;
+            }
+        } else {
+            $value = self::dataArgument($args, $paramName)?->value;
+
+            if ($shape === self::SHAPE_KEY || !$value instanceof Expr) {
+                return $value instanceof String_ ? [$value] : [];
+            }
+
+            $values = [$value];
+        }
+
+        if ($shape !== self::SHAPE_LIST && $shape !== self::SHAPE_LISTS) {
+            return \array_values(\array_filter($values, self::isMap(...)));
+        }
+
+        $maps = [];
+
+        foreach ($values as $list) {
+            foreach ($list instanceof Array_ ? $list->items : [] as $item) {
+                if ($item->unpack || $item->key !== null) {
+                    return [];
+                }
+
+                if (self::isMap($item->value)) {
+                    $maps[] = $item->value;
+                }
+            }
+        }
+
+        return $maps;
+    }
+
+    /**
+     * The state map `Model::factory($count, $state)` applies. Laravel uses `$count` as the state when it
+     * is callable or an array, else `$state`; a string `$count` may be callable, so `$state` counts only
+     * beside an absent or int/float/null `$count`.
+     *
+     * @return list<Expr>
+     */
+    private static function modelFactoryState(StaticCall $expr, StatementsSource $source): array
+    {
+        $count = self::dataArgument($expr->args, 'count');
+
+        if ($count instanceof Arg && self::isMap($count->value)) {
+            return [$count->value];
+        }
+
+        $state = self::dataArgument($expr->args, 'state', 1);
+
+        if (!$state instanceof Arg || !self::isMap($state->value)) {
+            return [];
+        }
+
+        if ($count instanceof Arg) {
+            // An unknown type (no atomics) declines like a string or callable one.
+            foreach ($source->getNodeTypeProvider()->getType($count->value)?->getAtomicTypes() ?? [null] as $atomic) {
+                if (!$atomic instanceof TInt && !$atomic instanceof TFloat && !$atomic instanceof TNull) {
+                    return [];
+                }
+            }
+        }
+
+        return [$state->value];
+    }
+
+    /** @psalm-mutation-free */
+    private static function isMap(Expr $value): bool
+    {
+        return $value instanceof Array_ || ($value instanceof ArrowFunction && $value->expr instanceof Array_);
     }
 
     /**
@@ -409,38 +596,58 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     }
 
     /**
-     * Resolve the model FQCN named on the left of a static call, or null when the receiver is not a
-     * (resolvable) Eloquent model. Mirrors {@see UndefinedModelRelationHandler::resolveClassName()}: `self`
-     * and `static` are special class names Psalm's name resolver does not rewrite to an FQCN, so they
-     * must be resolved against the enclosing class explicitly, or the idiomatic `static::create([...])`
-     * inside a model method silently bypasses this rule.
+     * Resolve a static call to [model, receiver class named in the message, factory path], or null when
+     * the class is not a (resolvable) Eloquent model or factory. `self` and `static` are resolved against
+     * the enclosing class ({@see self::resolveClassName()}), or the idiomatic `static::create([...])` inside
+     * a model method silently bypasses this rule.
      *
-     * @return class-string<Model>|null
+     * @return array{class-string<Model>, string, bool}|null
      */
-    private static function staticReceiverModel(StaticCall $expr, StatementsSource $source, Codebase $codebase): ?string
+    private static function staticReceiver(StaticCall $expr, string $lowerMethod, StatementsSource $source, Codebase $codebase): ?array
     {
-        if (!$expr->class instanceof Name) {
+        $className = $expr->class instanceof Name ? self::resolveClassName($expr->class, $source->getFQCLN()) : null;
+
+        if ($className === null) {
             return null;
         }
 
-        $className = self::resolveClassName($expr->class, $source);
+        if ($lowerMethod === 'new') {
+            $modelClass = ClassLineage::isA($codebase, $className, Factory::class)
+                ? self::creationReceiverModel(new TNamedObject($className), $lowerMethod, $codebase)
+                : null;
 
-        if ($className === null || !self::isModelSubclass($className, $codebase)) {
+            return $modelClass === null ? null : [$modelClass, $className, true];
+        }
+
+        if (!self::isModelSubclass($className, $codebase)) {
             return null;
         }
 
-        return $className;
+        // Other static calls only ever target a Model; `Model::make()` is ModelMakeHandler's.
+        if ($lowerMethod !== 'factory') {
+            return isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod]) ? [$className, $className, false] : null;
+        }
+
+        // `Model::factory()` applies its map through `state()` on the factory it returns, which must be
+        // a factory of this very model, reached through HasFactory's own `factory()`.
+        if (self::declaresUserlandMethod($className, 'factory', ['factory'], [HasFactory::class], $codebase)) {
+            return null;
+        }
+
+        $resolved = self::typeReceiver($source->getNodeTypeProvider()->getType($expr), 'state', $codebase);
+
+        return $resolved !== null && $resolved[0] === $className ? [$className, $className, true] : null;
     }
 
     /**
      * Resolve a `Name` class reference to an FQCN. `self` / `static` resolve to the enclosing class;
      * `parent` is not resolved. Mirrors {@see UndefinedModelRelationHandler::resolveClassName()}.
      */
-    private static function resolveClassName(Name $class, StatementsSource $source): ?string
+    private static function resolveClassName(Name $class, ?string $enclosingClass): ?string
     {
         if ($class->isSpecialClassName()) {
             return match ($class->toLowerString()) {
-                'self', 'static' => $source->getFQCLN(),
+                'self', 'static' => $enclosingClass,
                 default => null,
             };
         }
@@ -453,28 +660,22 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     }
 
     /**
-     * The argument carrying the attribute map / records list: a named argument matching `$paramName`
-     * wherever it sits, else the first positional argument. Null when there is none, it is unpacked, or
-     * the call is a first-class callable.
+     * The argument for parameter `$paramName` at `$position`: positional at that index, or named wherever
+     * it sits (`create(joining: [...], attributes: [...])`). Null when there is none, or on unpacking or a
+     * first-class callable before it.
      *
      * @param array<array-key, \PhpParser\Node> $args
      *
      * @psalm-capabilities read-props
      */
-    private static function dataArgument(array $args, string $paramName): ?Arg
+    private static function dataArgument(array $args, string $paramName, int $position = 0): ?Arg
     {
-        $first = $args[0] ?? null;
+        foreach ($args as $index => $arg) {
+            if (!$arg instanceof Arg || $arg->unpack) {
+                return null;
+            }
 
-        if (!$first instanceof Arg) {
-            return null;
-        }
-
-        if (!$first->name instanceof Identifier) {
-            return $first->unpack ? null : $first;
-        }
-
-        foreach ($args as $arg) {
-            if ($arg instanceof Arg && !$arg->unpack && $arg->name?->name === $paramName) {
+            if ($arg->name instanceof Identifier ? $arg->name->name === $paramName : $index === $position) {
                 return $arg;
             }
         }
@@ -483,25 +684,24 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     }
 
     /**
-     * Resolve the model an instance call fills plus the receiver class to name in the message, or null
-     * when the receiver is not unambiguously one Eloquent model. Every atomic of the type must be that
-     * same model (the original Model path) or a Builder/relation projecting to that same model; a union
-     * mixing in `null`, another type, a different model, or a Model with a Builder/relation is skipped
-     * to avoid a false positive. Mirrors {@see ImplicitQueryBuilderCallHandler}.
+     * Resolve the model a call on a receiver of this type fills, the receiver class to name in the
+     * message, and whether it is a factory; null when the receiver is not unambiguously one Eloquent
+     * model. Every atomic of the type must be that same model (the original Model path) or a receiver of
+     * one kind (Builder/relation, or factory) projecting to that same model; a union mixing in `null`,
+     * another type, a different model, or receivers of different kinds is skipped to avoid a false
+     * positive. Mirrors {@see ImplicitQueryBuilderCallHandler}.
      *
-     * @return array{class-string<Model>, string}|null
+     * @return array{class-string<Model>, string, bool}|null
      */
-    private static function instanceReceiver(MethodCall $expr, string $lowerMethod, AfterExpressionAnalysisEvent $event, Codebase $codebase): ?array
+    private static function typeReceiver(?Union $receiverType, string $lowerMethod, Codebase $codebase): ?array
     {
-        $receiverType = $event->getStatementsSource()->getNodeTypeProvider()->getType($expr->var);
-
         if (!$receiverType instanceof Union) {
             return null;
         }
 
         $modelClass = null;
         $receiverClass = '';
-        $isModelReceiver = null;
+        $receiverKind = null;
 
         foreach ($receiverType->getAtomicTypes() as $atomicType) {
             if (!$atomicType instanceof TNamedObject) {
@@ -509,37 +709,36 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             }
 
             if (self::isModelSubclass($atomicType->value, $codebase)) {
-                $isModel = true;
+                $kind = 'model';
                 $candidate = isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod]) ? $atomicType->value : null;
             } else {
-                $isModel = false;
+                $kind = ClassLineage::isA($codebase, $atomicType->value, Factory::class) ? 'factory' : 'creation';
                 $candidate = self::creationReceiverModel($atomicType, $lowerMethod, $codebase);
             }
 
             if (
                 $candidate === null
-                || ($isModelReceiver !== null && $isModelReceiver !== $isModel)
+                || ($receiverKind !== null && $receiverKind !== $kind)
                 || ($modelClass !== null && $modelClass !== $candidate)
             ) {
                 return null;
             }
 
             $modelClass = $candidate;
-            $isModelReceiver = $isModel;
+            $receiverKind = $kind;
             $receiverClass = $receiverClass === '' ? $atomicType->value : $receiverClass;
         }
 
-        return [$modelClass, $receiverClass];
+        return [$modelClass, $receiverClass, $receiverKind === 'factory'];
     }
 
     /**
-     * The model a Builder/relation receiver fills through `$lowerMethod`, projected from the receiver's
-     * `TModel` / `TRelatedModel` ({@see CREATION_RECEIVERS}). Null (decline) when the method is not on
-     * that receiver's allowlist, the receiver is an intersection, or the template does not project to
-     * exactly one concrete Model subclass (unresolved template, `Model` itself, union, no `@extends`).
+     * The model a Builder/relation/factory receiver fills through `$lowerMethod`, projected from the
+     * receiver's `TModel` / `TRelatedModel` ({@see CREATION_RECEIVERS}). Null (decline) when the method is
+     * not on that receiver's allowlist, the receiver is an intersection, or the template does not project
+     * to exactly one concrete Model subclass (unresolved template, `Model` itself, union, no `@extends`).
      *
      * @return class-string<Model>|null
-     * @psalm-capabilities read-props
      */
     private static function creationReceiverModel(TNamedObject $atomic, string $lowerMethod, Codebase $codebase): ?string
     {
@@ -550,6 +749,12 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         foreach (self::CREATION_RECEIVERS as $ancestor => [$template, $methods, $hooks]) {
             if (!isset($methods[$lowerMethod]) || !ClassLineage::isA($codebase, $atomic->value, $ancestor)) {
                 continue;
+            }
+
+            // A method only the plugin's stub declares (`makeMany()` on Laravel 12) runs through
+            // `Factory::__call()` (macros) at runtime.
+            if ($ancestor === Factory::class && !\method_exists(Factory::class, $lowerMethod)) {
+                return null;
             }
 
             /** @var list<lowercase-string> $scanned the allowlist keys and hooks are lowercase literals */
@@ -572,10 +777,120 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             $modelClass = ModelPropertyResolver::extractExactlyOneModelFromUnion($projected, $codebase);
 
             // The unbound `Model` is what a generic bound degrades to, never a model whose columns exist.
-            return $modelClass === Model::class ? null : $modelClass;
+            if ($modelClass === null || $modelClass === Model::class) {
+                return null;
+            }
+
+            return $ancestor === Factory::class && self::factoryNamesOtherModel($atomic->value, $modelClass, $codebase)
+                ? null
+                : $modelClass;
         }
 
         return null;
+    }
+
+    /**
+     * Does the first source Laravel's `modelName()` reads fail to prove `$modelClass`? That source is the
+     * factory's own `#[UseModel]`, else a `$model` default declared below Laravel's `Factory`; with neither,
+     * the `TModel` binding is trusted. Only a literal class name proves it: a constant argument is not
+     * resolved in storage, and a declared `class-string<X>` type bounds the default without naming it.
+     */
+    private static function factoryNamesOtherModel(string $factoryClass, string $modelClass, Codebase $codebase): bool
+    {
+        $storage = ClassLineage::storage($codebase, $factoryClass);
+
+        foreach ($storage->attributes ?? [] as $attribute) {
+            if (\strcasecmp($attribute->fq_class_name, self::USE_MODEL_ATTRIBUTE) === 0) {
+                $argType = $attribute->args[0]->type ?? null;
+
+                return !$argType instanceof Union || !self::namesModel($argType, $modelClass, $codebase);
+            }
+        }
+
+        // Laravel's own `$model` is null; a subclass's default lives on the class that declares it.
+        $declaring = $storage->declaring_property_ids['model'] ?? Factory::class;
+        $property = \strcasecmp($declaring, Factory::class) === 0
+            ? null
+            : ClassLineage::storage($codebase, $declaring)->properties['model'] ?? null;
+
+        if ($property === null || !$property->has_default) {
+            return false;
+        }
+
+        // Psalm records the default in `suggested_type` only for a property with no declared type, so a
+        // docblocked one (Laravel 8's `/** @var string */ protected $model = User::class;`) is read from source.
+        if ($property->suggested_type instanceof Union) {
+            return !self::namesModel($property->suggested_type, $modelClass, $codebase);
+        }
+
+        $named = self::sourceModelDefault($declaring, $property, $codebase);
+
+        return $named === null || \strcasecmp(ClassLineage::canonicalName($codebase, $named), $modelClass) !== 0;
+    }
+
+    /**
+     * The class a `$model` default names in source: `X::class` (`self::class` is the declaring class) or a
+     * non-empty quoted name; null for anything else or an unreadable file. Memoized: each factory call site
+     * would otherwise re-read the file.
+     */
+    private static function sourceModelDefault(string $declaring, PropertyStorage $property, Codebase $codebase): ?string
+    {
+        $key = \strtolower($declaring);
+        // The language server reloads edited files without a plugin reset, so a memo could go stale there.
+        $memoize = !$codebase->server_mode;
+
+        if ($memoize && \array_key_exists($key, self::$sourceModelDefaults)) {
+            return self::$sourceModelDefaults[$key];
+        }
+
+        $location = $property->location;
+
+        try {
+            $stmts = $location instanceof CodeLocation ? $codebase->getStatementsForFile($location->file_path) : [];
+        } catch (\InvalidArgumentException|\UnexpectedValueException) {
+            $stmts = [];
+        }
+
+        // Psalm locates a property at its name, so the start offset picks the declaring class's item.
+        $item = (new NodeFinder())->findFirst(
+            $stmts,
+            static fn(Node $node): bool => $node instanceof PropertyItem
+                && $node->name->getStartFilePos() === $location?->raw_file_start,
+        );
+        $default = $item instanceof PropertyItem ? $item->default : null;
+
+        $named = match (true) {
+            $default instanceof String_ && $default->value !== '' => $default->value,
+            $default instanceof ClassConstFetch && $default->class instanceof Name
+                && $default->name instanceof Identifier && $default->name->toLowerString() === 'class'
+                => self::resolveClassName($default->class, $declaring),
+            default => null,
+        };
+
+        if ($memoize) {
+            self::$sourceModelDefaults[$key] = $named;
+        }
+
+        return $named;
+    }
+
+    /**
+     * Is every atomic a literal class name (`Post::class` or a quoted `'App\Models\Post'`) of `$modelClass`?
+     *
+     * @psalm-mutation-free
+     */
+    private static function namesModel(Union $type, string $modelClass, Codebase $codebase): bool
+    {
+        foreach ($type->getAtomicTypes() as $atomic) {
+            if (
+                !$atomic instanceof TLiteralString
+                || \strcasecmp(ClassLineage::canonicalName($codebase, $atomic->value), $modelClass) !== 0
+            ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
