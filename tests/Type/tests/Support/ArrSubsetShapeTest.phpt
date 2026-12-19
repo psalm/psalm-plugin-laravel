@@ -193,12 +193,143 @@ function test_generic_array_keeps_the_stub_answer(array $data): void
     /** @psalm-check-type-exact $_rest = array<string, int> */
 }
 
+/** @param array{'a.b': int, name: string} $data */
+function test_except_present_dotted_key_declines(array $data): void
+{
+    $_rest = Arr::except($data, 'a.b');
+    /** @psalm-check-type-exact $_rest = array<'a.b'|'name', int|string> */
+}
+
+/** @param array{'a.b'?: int, name: string} $data */
+function test_except_optional_dotted_key_declines(array $data): void
+{
+    $_rest = Arr::except($data, 'a.b');
+    /** @psalm-check-type-exact $_rest = array<'a.b'|'name', int|string> */
+}
+
+/** @param array{'a.b': int, drop: string} $data */
+function test_except_repeated_dotted_key_declines(array $data): void
+{
+    $_rest = Arr::except($data, ['a.b', 'a.b', 'drop']);
+    /** @psalm-check-type-exact $_rest = array<'a.b'|'drop', int|string> */
+}
+
+/** @param array{a: array{b: int}, c: int} $data */
+function test_except_string_keys_decline_when_a_value_may_be_an_array(array $data, string $key): void
+{
+    $_rest = Arr::except($data, $key);
+    /** @psalm-check-type-exact $_rest = array<'a'|'c', array{b: int}|int> */
+}
+
+/** @param array{a: array{b: int}, c: int} $data */
+function test_except_string_keys_array_decline_when_a_value_may_be_an_array(array $data, array $keys): void
+{
+    /** @var list<non-empty-string> $keys */
+    $_rest = Arr::except($data, $keys);
+    /** @psalm-check-type-exact $_rest = array<'a'|'c', array{b: int}|int> */
+}
+
+/** @param array{a: int, b: string|null} $data */
+function test_except_string_keys_keep_the_shape_when_values_are_scalars(array $data, string $key): void
+{
+    $_rest = Arr::except($data, $key);
+    /** @psalm-check-type-exact $_rest = array{a?: int, b?: null|string} */
+}
+
+/** @param array{a: array{b: int}, c: int} $data */
+function test_except_keys_without_a_dot_keep_the_shape_with_array_values(array $data, int $key): void
+{
+    $_rest = Arr::except($data, $key);
+    /** @psalm-check-type-exact $_rest = array{a?: array{b: int}, c?: int} */
+}
+
+/**
+ * @param array{a: array{b: int}, c: int} $data
+ * @param 'a'|'c' $key
+ */
+function test_except_literal_union_without_a_dot_keeps_the_shape(array $data, string $key): void
+{
+    $_rest = Arr::except($data, $key);
+    /** @psalm-check-type-exact $_rest = array{a?: array{b: int}, c?: int} */
+}
+
+/** @param array{a: array{b: int}, c: int} $data */
+function test_only_string_keys_keep_the_shape_with_array_values(array $data, string $key): void
+{
+    $_kept = Arr::only($data, $key);
+    /** @psalm-check-type-exact $_kept = array{a?: array{b: int}, c?: int} */
+}
+
+/** @param array{string, string, string} $list */
+function test_only_int_key(array $list): void
+{
+    $_kept = Arr::only($list, 0);
+    /** @psalm-check-type-exact $_kept = array{string} */
+}
+
+/** @param array{age: int, name: string} $data */
+function test_empty_key_list(array $data): void
+{
+    $_kept = Arr::only($data, []);
+    /** @psalm-check-type-exact $_kept = array<never, never> */
+    $_rest = Arr::except($data, []);
+    /** @psalm-check-type-exact $_rest = array{age: int, name: string} */
+}
+
+/** @param array{string, string, string} $list */
+function test_only_list_prefix_stays_a_list(array $list): void
+{
+    $_kept = Arr::only($list, [0, 1]);
+    /** @psalm-check-type-exact $_kept = list{string, string} */
+}
+
+/** @param array{string, string, string} $list */
+function test_except_list_tail_stays_a_list(array $list): void
+{
+    $_rest = Arr::except($list, 2);
+    /** @psalm-check-type-exact $_rest = list{string, string} */
+}
+
+/** @param array{string, string, string} $list */
+function test_only_list_gap_is_not_a_list(array $list): void
+{
+    $_kept = Arr::only($list, [0, 2]);
+    /** @psalm-check-type-exact $_kept = array{0: string, 2: string} */
+}
+
 final class ArrSubsetShapeSubclass extends Arr {}
 
 /** @param array{age: int, name: string} $data */
 function test_subclass_call_declines(array $data): void
 {
     $_rest = ArrSubsetShapeSubclass::except($data, 'age');
+    /** @psalm-check-type-exact $_rest = array<'age'|'name', int|string> */
+}
+
+final class ArrSubsetShapeChild extends Arr
+{
+    /** @param array{age: int, name: string} $data */
+    public static function viaParent(array $data): void
+    {
+        $_rest = parent::except($data, 'age');
+        /** @psalm-check-type-exact $_rest = array<'age'|'name', int|string> */
+    }
+}
+
+/**
+ * @param array{age: int, name: string} $data
+ * @param class-string<Arr> $class
+ */
+function test_class_string_call_declines(array $data, string $class): void
+{
+    $_rest = $class::except($data, 'age');
+    /** @psalm-check-type-exact $_rest = array<'age'|'name', int|string> */
+}
+
+/** @param array{age: int, name: string} $data */
+function test_instance_call_declines(array $data, Arr $arr): void
+{
+    $_rest = $arr->except($data, 'age');
     /** @psalm-check-type-exact $_rest = array<'age'|'name', int|string> */
 }
 --EXPECTF--
