@@ -20,6 +20,16 @@ use Psalm\CodeLocation\Raw;
  */
 final class ShadowTarget
 {
+    /** What a component tag's attribute merge and strip compile to (see ShadowIssueRelocator::isGeneratedAttributesCheck()) */
+    public const COMPILED_ATTRIBUTES_CHECK = 'isset($attributes) && $attributes instanceof Illuminate\View\ComponentAttributeBag';
+
+    /**
+     * Whether the template itself writes {@see self::COMPILED_ATTRIBUTES_CHECK}, as Blade rewrites it. Looked
+     * for once here, with $attributesFromTag only: the relocator asks for each issue on that check, and the
+     * search reads the whole template.
+     */
+    public readonly bool $templateWritesAttributesCheck;
+
     /**
      * @param string $templateSource   the template's bytes, which a `Raw` location indexes into
      * @param string $templateName     the display name Psalm's reporters print for the template
@@ -41,7 +51,10 @@ final class ShadowTarget
         public readonly bool $isComponentView,
         private readonly string $markerPrefix,
         public readonly bool $attributesFromTag = false,
-    ) {}
+    ) {
+        $this->templateWritesAttributesCheck = $attributesFromTag
+            && TemplateSnippetMatcher::occursInWithRawTextRewrites(self::COMPILED_ATTRIBUTES_CHECK, $templateSource, $markerPrefix);
+    }
 
     public function markerPrefix(): string
     {
