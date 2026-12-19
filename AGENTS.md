@@ -73,6 +73,40 @@ Gotchas:
 - Worktrees: run `composer install` inside the worktree; never symlink `vendor/` from the primary checkout. Write and Edit tools must target worktree-absolute paths, never the primary root.
 - Commits follow Conventional Commits. The subject describes the change, not the issue it closes; issue ref is required in the PR body and optional in the commit message body.
 
+### Pull request descriptions
+
+The title is the release-note line: the user-visible change, imperative, symbols in backticks, no issue number.
+
+The body is as short as possible: what changes for plugin users, shown with code.
+
+````markdown
+After `Arr::pull()`, a sealed array shape loses its remaining keys.
+
+**Before**
+```php
+/** @var array{name: string, age: int} $data */
+Arr::pull($data, 'name');
+$data; // array<array-key, mixed>
+```
+
+**After**
+```php
+$data; // array{age: int}
+```
+
+Fixes #2345
+````
+
+- One sentence naming the change as a user sees it (false positive, missed issue, wrong inferred type, crash, new check), not the implementation.
+- **Before**: code from a type test of the PR that fails on the base branch (hard rule 5), trimmed to the lines that matter. Trailing comments carry what the base branch reports on that line: the issue name (`// UndefinedMagicPropertyFetch`), or the inferred type. Copy them from the base branch's actual output, never invent them.
+- **After**: only the lines whose result changes, with the new result (`// no issue`, `// TaintedSql`, the new type).
+- Several fixes in one PR: a `###` heading per fix, each with its own sentence and Before/After pair.
+- No code example fits (CI, docs, performance, boot): one plain sentence. Numbers only when they are the change.
+- Reviewer notes, one line each, only for what the diff does not show: a behavior change users must act on, a known limitation and its `*KnownLimitation.phpt`, the upstream issue a workaround waits for.
+- Leave out background, implementation walkthroughs, lists of handled edge cases, test lists, checklists, and measurements that are not the point.
+- End with `Fixes #123` for each issue the branch fully fixes, otherwise `Refs #123`.
+- After a rebase or a scope change, recheck the title and the Before block against the current base.
+
 ## Hard rules
 
 Each rule exists because violating it shipped a bug. The pointer holds the full story.
@@ -140,5 +174,5 @@ Regression phpts use minimal abstracted fixtures (house style), but reduce towar
     - When Rector strips a `@var` needed for type coverage, use `@psalm-var` (Rector ignores `@psalm-` prefixed annotations).
     - Unit test method names are exempt from camelCase.
 - Comments state the non-obvious WHY that a reader cannot get from the code, keep them concise (written for senior engineers).
-- PR bodies and docs use short engineering bullets over prose.
+- Docs use short engineering bullets over prose. PR bodies follow "Pull request descriptions" above.
 - "I do not understand why X is needed" from a reviewer or user is a request to investigate whether X is still needed, not to defend it.
