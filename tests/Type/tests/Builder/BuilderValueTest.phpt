@@ -4,6 +4,7 @@
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Mechanic;
+use App\Models\NativePropertyModel;
 use App\Models\Supplier;
 use App\Models\ValueOverridingModel;
 use App\Models\Vehicle;
@@ -189,9 +190,20 @@ function test_value_with_expression_declines(): void
 
 function test_value_with_native_public_property_name_declines(): void
 {
-    // `$result->exists` is Model::$exists, not an attribute
-    $_value = Customer::query()->value('exists');
-    /** @psalm-check-type-exact $_value = mixed */
+    // `$result->exists` is Model::$exists and `$result->tag` the declared public property, though both also
+    // have an `@property` attribute source
+    $_exists = NativePropertyModel::query()->value('exists');
+    /** @psalm-check-type-exact $_exists = mixed */
+
+    $_tag = NativePropertyModel::query()->value('tag');
+    /** @psalm-check-type-exact $_tag = mixed */
+}
+
+function test_value_with_protected_property_name_reads_the_attribute(): void
+{
+    // a protected property is out of scope for the builder, so `__get()` serves the attribute
+    $_secret = NativePropertyModel::query()->value('secret');
+    /** @psalm-check-type-exact $_secret = string|null */
 }
 
 function test_value_with_unknown_column_declines(): void

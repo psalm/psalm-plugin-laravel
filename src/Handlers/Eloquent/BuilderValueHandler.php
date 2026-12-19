@@ -166,11 +166,18 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
 
             $modelType = $storage->template_extended_params[Builder::class]['TModel'] ?? null;
             $own = $modelType?->isSingleAtomic() === true ? $modelType->getSingleAtomic() : null;
+
+            // An intermediate generic ancestor keeps its own template here (`@extends VehicleBuilder<T>`): follow
+            // the called class's binding of it until a template of the called class, or a concrete type, remains.
+            for ($hops = 0; $own instanceof TTemplateParam && \strtolower($own->defining_class) !== \strtolower($storage->name); ++$hops) {
+                $bound = $hops < 8 ? $storage->template_extended_params[$own->defining_class][$own->param_name] ?? null : null;
+                $own = $bound?->isSingleAtomic() === true ? $bound->getSingleAtomic() : null;
+                $modelType = $bound;
+            }
+
             if ($own instanceof TTemplateParam) {
                 $index = \array_search($own->param_name, \array_keys($storage->template_types ?? []), true);
-                $modelType = \strtolower($own->defining_class) === \strtolower($storage->name) && $index !== false
-                    ? $templateParams[$index] ?? null
-                    : null;
+                $modelType = $index !== false ? $templateParams[$index] ?? null : null;
             }
         }
 

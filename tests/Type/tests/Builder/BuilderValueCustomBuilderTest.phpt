@@ -4,7 +4,9 @@
 use App\Builders\FixedModelGenericBuilder;
 use App\Builders\InvoiceBuilder;
 use App\Builders\InvoiceDeepBuilder;
+use App\Builders\ReorderedChildBuilder;
 use App\Builders\ReorderedTemplateBuilder;
+use App\Builders\SubVehicleBuilder;
 use App\Builders\VehicleBuilder;
 use App\Models\AbstractValueOverridingModel;
 use App\Models\Customer;
@@ -73,6 +75,22 @@ function test_value_on_builder_with_the_model_in_a_later_template_slot(Reordered
 function test_value_on_generic_builder_with_a_fixed_model(FixedModelGenericBuilder $builder): void
 {
     // `@extends Builder<Customer>`: the own template argument is not the model
+    $_value = $builder->valueOrFail('id');
+    /** @psalm-check-type-exact $_value = string */
+}
+
+// --- Two generic levels: the model template is reached through the intermediate ancestor ---
+
+/** @param SubVehicleBuilder<Vehicle> $builder */
+function test_value_on_two_level_generic_chain(SubVehicleBuilder $builder): void
+{
+    $_value = $builder->valueOrFail('make');
+    /** @psalm-check-type-exact $_value = string */
+}
+
+/** @param ReorderedChildBuilder<ValueOverridingModel, Customer> $builder */
+function test_value_on_two_level_chain_with_the_model_in_a_later_slot(ReorderedChildBuilder $builder): void
+{
     $_value = $builder->valueOrFail('id');
     /** @psalm-check-type-exact $_value = string */
 }
