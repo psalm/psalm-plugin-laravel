@@ -339,3 +339,10 @@ Builder::macro('latestFirst', function (string $column): Builder {
         return $this->orderBy($column, 'desc');
     },
 );
+
+// A boot-time Fluent macro: Laravel's `Fluent::__call()` serves a macro first, so the macro keeps its own return
+// type on the class and on subclasses (Support/FluentDynamicCallTest.phpt).
+\Illuminate\Support\Fluent::macro(
+    'fixtureFluentMacro',
+    static fn(string $label): int => \strlen($label),
+);

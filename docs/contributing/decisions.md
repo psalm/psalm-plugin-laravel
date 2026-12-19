@@ -777,6 +777,32 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - Disclosed gap: producer internals like `Factory::viewInstance()` are protected, so a producer subclass inheriting the mapped method but overriding the construction still narrows to the stock concrete. Accepted (matches the Cache manager precedent). A substitute implementation yields a false negative (a stock-only method resolves though the substitute lacks it), plus a false positive (a substitute-only method flagged undefined) when the stock concrete is not Macroable. The View concrete's `__call` masks the false positive; a non-Macroable producer such as PasswordBroker would exhibit it. Standard apps return the stock concrete, and a call site that hits the gap can suppress locally.
 - Excluded: driver-variant surfaces (Auth guards, Hash, Queue, Broadcast, Redis, Filesystem) where the concrete depends on runtime config.
 
+### `Fluent` dynamic setters come from a stub, not a provider
+
+**Decision (`Fluent`):** `stubs/common/Support/Fluent.phpstub` re-declares `Fluent` with `__call` only, so Psalm analyses `$fluent->anything(5)` as a call of `__call()` and its `@return $this`. No plugin code runs on the call.
+
+**Mechanism (`Fluent`):**
+- A stub re-declaration is not user-defined, so `sealAllMethods` does not seal it (`ClassLikeStorage::hasSealedMethods()`). Psalm then expands `$this` itself: generics (`Fluent<string, int>`), `&static`, intersections, templates and first-class callables keep their shape, and an inferred `Fluent<'a', 1>` widens to `Fluent<'a'|'b', 'x'|1>` after `->b('x')`, as after `set('b', 'x')`.
+- The same rule unseals magic properties: `$fluent->name` and `$request->fluent()->name` are read through Laravel's `__get()` as `TValue|null` instead of reporting `UndefinedMagicPropertyFetch`. Runtime `__get()` / `__set()` accept any key.
+- The stub carries no seal tag. `Populator::inheritMethodsFromParent()` copies a non-null parent seal onto every child, over the child's own, so an explicit unseal on the base would unseal `ColumnDefinition`, `IndexDefinition` and every `@method`-tagged user subclass.
+- `$parameters` is `array{0?: ?TValue, ...<array-key, mixed>}`: the first argument is the value, none stores `true`, further arguments are ignored. Laravel documents `array{0: ?TValue}` on 12.x (and 13.x before 13.17, below the supported floor), which rejects `->flag()`; 13.17+ has `array{0?: ?TValue}`, which still rejects an extra argument.
+- Macros and `@method` tags win: Psalm resolves pseudo-methods before `__call`. A class with an explicit or inherited seal, or a `__call` of its own, is reported as before.
+
+**Known gaps (`Fluent`):**
+- Psalm keeps one seal flag for `__call` and `__callStatic`, so a static `Fluent::undeclared()` is `mixed` and no longer reported.
+- A wrong value names `Fluent::__call` in the `InvalidArgument` message, with an `offset 0 expects ...` line under it.
+- A macro registered after boot is typed as the receiver instead of its own return.
+- A zero-argument setter stores `true` and a named argument (`->flag(value: 'x')`) lands in the `mixed` tail of the shape, so both bypass the `TValue` check: `Fluent<string, int>` stays as typed.
+- A user override of a `Fluent` method gets no `MethodSignatureMismatch` / `MoreSpecificImplementedParamType`: Psalm skips those checks against a stubbed parent (`MethodComparator`), as for every stubbed Laravel class.
+- `new $prototype` with a `Fluent`-typed `$prototype` no longer reports `UnsafeInstantiation`: Psalm skips that check for a class that is not user-defined (`NewAnalyzer`), so a subclass with a required constructor argument can still fail at runtime.
+
+**Rejected for `Fluent` (probed on Psalm 7.45):**
+1. A return-type + params provider pair answering the receiver (the `RedirectResponse` shape). It freezes an inferred `Fluent<'a', 1>` after `->b('x')`, so the next `->get('b')` reports a false `InvalidArgument: ... expects 'a', but 'b' provided`; its `mixed` param loses the `TValue` check; a first-class callable gets no provider and stays reported; and it runs on every method call of `Fluent` and its descendants.
+2. `@psalm-no-seal-methods` on the stub, or a post-populate `sealed_methods = false` on `Fluent`. The Populator copies the value onto every child (a tagged child then accepts `->undeclared()`), and in the language server every rescanned child inherits it again.
+3. Unsealing without the stub, leaving Laravel's `__call` docblock in charge: on 12.x (and 13.x before 13.17) `$f->flag()` reports `InvalidArgument ... expects array{0: int|null}, but array<never, never> provided`, and on 13.17+ `$f->x(1, 2)` reports the extra key.
+
+**Pinned by:** `FluentDynamicCallTest`, `FluentDynamicCallSealedTest`, `FluentDynamicCallKnownLimitation`.
+
 ## Taint and Issue Emission
 
 ### Taint annotations: high confidence only
