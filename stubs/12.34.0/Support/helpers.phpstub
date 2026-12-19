@@ -25,7 +25,7 @@
  * @template TException of \Throwable
  *
  * @param  TCondition  $condition
- * @param  TException|class-string<TException>|string|\Closure(mixed...): (TException|class-string<TException>|string)  $exception
+ * @param  TException|class-string<TException>|string|\Closure[_](mixed...): (TException|class-string<TException>|string)  $exception
  * @param  mixed  ...$parameters
  * @return (TCondition is \SimpleXMLElement ? TCondition : (TCondition is empty ? TCondition : never))
  * @psalm-assert empty $condition
@@ -40,7 +40,7 @@ function throw_if($condition, $exception = 'RuntimeException', ...$parameters) {
  * @template TException of \Throwable
  *
  * @param  TCondition  $condition
- * @param  TException|class-string<TException>|string|\Closure(mixed...): (TException|class-string<TException>|string)  $exception
+ * @param  TException|class-string<TException>|string|\Closure[_](mixed...): (TException|class-string<TException>|string)  $exception
  * @param  mixed  ...$parameters
  * @return (TCondition is empty ? never : TCondition)
  * @psalm-assert !empty $condition

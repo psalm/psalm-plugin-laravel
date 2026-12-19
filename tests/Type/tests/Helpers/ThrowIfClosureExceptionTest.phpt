@@ -68,7 +68,7 @@ function throw_if_closure_returns_never(bool $failed): void
 
 function throw_if_closure_returns_union(bool $failed): void
 {
-    throw_if($failed, fn (): RuntimeException|LogicException => new LogicException('x'));
+    throw_if($failed, fn (bool $logic): RuntimeException|LogicException => $logic ? new LogicException('x') : new RuntimeException('x'), $failed);
 }
 
 function throw_if_static_closure(bool $failed): void
@@ -111,6 +111,45 @@ function throw_if_class_string_with_parameters(bool $failed): void
 function throw_if_throwable_instance(bool $failed): void
 {
     throw_if($failed, new RuntimeException('x'));
+}
+
+final class ThrowIfCounter
+{
+    public int $count = 0;
+}
+
+// The closure runs before Laravel throws, so its effects count: a mutation-free caller may pass a pure
+// closure but not one that writes a captured object.
+/** @psalm-mutation-free */
+function throw_if_mutation_free_with_pure_closure(bool $failed): void
+{
+    throw_if($failed, static fn (): RuntimeException => new RuntimeException('x'));
+}
+
+/** @psalm-mutation-free */
+function throw_unless_mutation_free_with_pure_closure(bool $ok): void
+{
+    throw_unless($ok, static fn (): RuntimeException => new RuntimeException('x'));
+}
+
+/** @psalm-mutation-free */
+function throw_if_mutation_free_with_impure_closure(bool $failed, ThrowIfCounter $counter): void
+{
+    throw_if($failed, function () use ($counter): RuntimeException {
+        $counter->count++;
+
+        return new RuntimeException('x');
+    });
+}
+
+/** @psalm-mutation-free */
+function throw_unless_mutation_free_with_impure_closure(bool $ok, ThrowIfCounter $counter): void
+{
+    throw_unless($ok, function () use ($counter): RuntimeException {
+        $counter->count++;
+
+        return new RuntimeException('x');
+    });
 }
 
 // The closure result still feeds the common conditional return: a certainly-true condition is `never`.
@@ -157,6 +196,8 @@ function throw_if_array_exception(bool $failed): void
 }
 ?>
 --EXPECTF--
+ImpureFunctionCall on line %d: The context is read-props but function call on throw_if requires read-props|write-props
+ImpureFunctionCall on line %d: The context is read-props but function call on throw_unless requires read-props|write-props
 InvalidArgument on line %d: Argument 2 of throw_if expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but Closure[pure]():1 provided
 InvalidArgument on line %d: Argument 2 of throw_if expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but Closure[pure]():stdClass provided
 InvalidArgument on line %d: Argument 2 of throw_unless expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but Closure[pure]():1 provided

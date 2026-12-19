@@ -737,6 +737,10 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Accepted gap:** a variable typed as bare `\Closure` reports `MixedArgumentTypeCoercion` (an error only at errorLevel 1, info above), as `retry()`'s closure parameter already did.
 
+**Purity:** the closure is `\Closure[_]`, so a `@psalm-mutation-free` caller inherits the closure's effects: Laravel runs it before throwing, and a write to a captured object stays observable after a catch.
+
+**Accepted gap:** closure parameters are not checked against the forwarded `...$parameters` (arity, types, named arguments): `throw_if($f, fn (string $m) => ...)` with no parameters passes Psalm but is an `ArgumentCountError` at runtime. Laravel's `TParams` form catches only the one-parameter type case; a full check needs call-site information.
+
 ### Closure-parameter typing in `Eloquent\Builder` where-family stubs
 
 **Decision:** The `\Closure(self<TModel>): mixed` arm on `Builder::where`, `firstWhere`, `whereNot`, `orWhereNot` is intentionally non-`static`. Users subclassing `Builder` and writing `$this->where(static fn (self $q) => ...)` should type the closure parameter as base `\Illuminate\Database\Eloquent\Builder`, not `self`.
