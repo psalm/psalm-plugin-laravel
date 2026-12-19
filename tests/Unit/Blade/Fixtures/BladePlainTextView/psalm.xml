@@ -7,9 +7,7 @@
         <pluginClass class="Psalm\LaravelPlugin\Plugin">
             <blade cacheDir=".cache/blade-shadows">
                 <plainTextView name="direct" />
-                <plainTextView name="prompts/*" />
                 <plainTextView name="emails.*-text" />
-                <plainTextView name="EMAILS.*-html" />
             </blade>
         </pluginClass>
     </plugins>

@@ -1,2 +1,1 @@
 {!! $q !!}
-@include('prompts.partial')

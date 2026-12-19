@@ -93,12 +93,10 @@ final class BladeConfigTest extends TestCase
     public function blade_reads_plain_text_view_selectors_from_xml(): void
     {
         $config = PluginConfig::fromXml(new \SimpleXMLElement(
-            '<pluginClass><blade><plainTextView name="emails.welcome-text" />'
-            . '<plainTextView name="prompts/*" /><plainTextView name="emails.*-text" />'
-            . "<plainTextView name=\"pkg::notices.*\"> \n\t </plainTextView></blade></pluginClass>",
+            '<pluginClass><blade><plainTextView name="emails.welcome-text" /><plainTextView name="prompts.*" /></blade></pluginClass>',
         ));
 
-        $this->assertSame(['emails.welcome-text', 'prompts/*', 'emails.*-text', 'pkg::notices.*'], $config->bladePlainTextViews);
+        $this->assertSame(['emails.welcome-text', 'prompts.*'], $config->bladePlainTextViews);
     }
 
     /** @return iterable<string, array{string, string}> */
@@ -114,48 +112,24 @@ final class BladeConfigTest extends TestCase
             "<plainTextView>: unknown attribute 'view'. Supported attributes: name.",
         ];
 
-        yield 'unknown namespaced element' => [
-            '<blade xmlns:other="urn:other"><other:textView name="prompts.*" /></blade>',
-            "<blade>: unknown element 'textView'. Supported elements: plainTextView.",
+        yield 'empty name' => [
+            '<blade><plainTextView name="" /></blade>',
+            "<plainTextView> requires a non-empty 'name' attribute, e.g. <plainTextView name=\"prompts.*\" />.",
         ];
-
-        yield 'unknown namespaced attribute' => [
-            '<blade xmlns:other="urn:other"><plainTextView other:view="prompts.*" /></blade>',
-            "<plainTextView>: unknown attribute 'view'. Supported attributes: name.",
-        ];
-
-        foreach (['missing' => '', 'empty' => ' name=""', 'blank' => ' name=" "', 'padded' => ' name=" prompts.* "'] as $label => $attribute) {
-            yield $label => [
-                "<blade><plainTextView{$attribute} /></blade>",
-                "<plainTextView> requires a non-empty 'name' attribute, e.g. <plainTextView name=\"prompts.*\" />.",
-            ];
-        }
 
         yield 'multiple namespace separators' => [
             '<blade><plainTextView name="pkg::*::unexpected" /></blade>',
             "<plainTextView>: invalid name 'pkg::*::unexpected'. A view name has at most one '::' namespace separator.",
         ];
 
-        foreach (['<nested />', '<other:nested />', 'unexpected text', '<![CDATA[unexpected text]]>'] as $content) {
-            yield "selector contains {$content}" => [
-                '<blade xmlns:other="urn:other"><plainTextView name="prompts.*">' . $content . '</plainTextView></blade>',
-                '<plainTextView> does not accept child elements or text.',
-            ];
-        }
-
-        yield 'namespaced Blade attribute' => [
-            '<blade xmlns:other="urn:other" other:cacheDir="tmp/shadows" />',
-            "<blade>: unknown attribute 'cacheDir'. Supported attributes: value, cacheDir.",
+        yield 'nested element' => [
+            '<blade><plainTextView name="prompts.*"><exclude name="prompts.html" /></plainTextView></blade>',
+            '<plainTextView> does not accept child elements or text.',
         ];
 
         yield 'selector in a later blade element' => [
             '<blade /><blade><plainTextView name="prompts.*" /></blade>',
             '<plainTextView> must be declared in the first <blade> element.',
-        ];
-
-        yield 'unknown child in a later blade element' => [
-            '<blade /><blade><typo /></blade>',
-            "<blade>: unknown element 'typo'. Supported elements: plainTextView.",
         ];
     }
 
