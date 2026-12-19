@@ -6,12 +6,12 @@ namespace KnownAttributeFixture\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use KnownAttributeFixture\Factories\OwnFactoryPostFactory;
+use KnownAttributeFixture\Factories\OwnFactoryArticleFactory;
 
 /** Declares its own `factory()`, so where its arguments go is not Laravel's rule. */
-final class OwnFactoryPost extends Model
+final class OwnFactoryArticle extends Model
 {
-    /** @use HasFactory<OwnFactoryPostFactory> */
+    /** @use HasFactory<OwnFactoryArticleFactory> */
     use HasFactory;
 
     protected $table = 'posts';
@@ -23,8 +23,8 @@ final class OwnFactoryPost extends Model
      * @param mixed $count
      * @param mixed $state
      */
-    public static function factory($count = null, $state = []): OwnFactoryPostFactory
+    public static function factory($count = null, $state = []): OwnFactoryArticleFactory
     {
-        return OwnFactoryPostFactory::new();
+        return OwnFactoryArticleFactory::new();
     }
 }

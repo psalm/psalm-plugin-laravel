@@ -83,33 +83,33 @@ final class EmissionAppTest extends TestCase
         'typo_this_relation' => ['HasMany::create', 'Post'],
         'typo_this_builder' => ['PostBuilder::create', 'Post'],
         // Model factories: every key reaches `new $model($attributes)` under Model::unguarded().
-        'typo_factory_create' => ['FactoryPostFactory::create', 'FactoryPost'],
-        'typo_factory_make' => ['FactoryPostFactory::make', 'FactoryPost'],
-        'typo_factory_create_quietly' => ['FactoryPostFactory::createQuietly', 'FactoryPost'],
-        'typo_factory_create_one' => ['FactoryPostFactory::createOne', 'FactoryPost'],
-        'typo_factory_create_one_quietly' => ['FactoryPostFactory::createOneQuietly', 'FactoryPost'],
-        'typo_factory_make_one' => ['FactoryPostFactory::makeOne', 'FactoryPost'],
-        'typo_factory_lazy' => ['FactoryPostFactory::lazy', 'FactoryPost'],
-        'typo_factory_create_many' => ['FactoryPostFactory::createMany', 'FactoryPost'],
-        'typo_factory_create_many_quietly' => ['FactoryPostFactory::createManyQuietly', 'FactoryPost'],
-        'typo_factory_state' => ['FactoryPostFactory::state', 'FactoryPost'],
-        'typo_factory_state_fn' => ['FactoryPostFactory::state', 'FactoryPost'],
-        'typo_factory_prepend_state' => ['FactoryPostFactory::prependState', 'FactoryPost'],
-        'typo_factory_set' => ['FactoryPostFactory::set', 'FactoryPost'],
-        'typo_factory_sequence' => ['FactoryPostFactory::sequence', 'FactoryPost'],
-        'typo_factory_sequence_fn' => ['FactoryPostFactory::sequence', 'FactoryPost'],
-        'typo_factory_each_sequence' => ['FactoryPostFactory::forEachSequence', 'FactoryPost'],
-        'typo_factory_cross_join' => ['FactoryPostFactory::crossJoinSequence', 'FactoryPost'],
-        'typo_factory_new' => ['FactoryPostFactory::new', 'FactoryPost'],
-        'typo_factory_static_new' => ['FactoryPostFactory::new', 'FactoryPost'],
-        'typo_factory_this_state' => ['FactoryPostFactory::state', 'FactoryPost'],
-        'typo_factory_model_state' => ['FactoryPost::factory', 'FactoryPost'],
-        'typo_factory_model_count_state' => ['FactoryPost::factory', 'FactoryPost'],
-        'typo_factory_model_named_state' => ['FactoryPost::factory', 'FactoryPost'],
-        'typo_factory_union_counts' => ['FactoryPostFactory::create', 'FactoryPost'],
-        'typo_factory_base' => ['Factory::make', 'FactoryPost'],
-        'typo_factory_use_model_wins' => ['UseModelWinsFactory::create', 'FactoryPost'],
-        'typo_factory_docblock_model' => ['DocblockModelFactory::create', 'FactoryPost'],
+        'typo_factory_create' => ['ArticleFactory::create', 'Article'],
+        'typo_factory_make' => ['ArticleFactory::make', 'Article'],
+        'typo_factory_create_quietly' => ['ArticleFactory::createQuietly', 'Article'],
+        'typo_factory_create_one' => ['ArticleFactory::createOne', 'Article'],
+        'typo_factory_create_one_quietly' => ['ArticleFactory::createOneQuietly', 'Article'],
+        'typo_factory_make_one' => ['ArticleFactory::makeOne', 'Article'],
+        'typo_factory_lazy' => ['ArticleFactory::lazy', 'Article'],
+        'typo_factory_create_many' => ['ArticleFactory::createMany', 'Article'],
+        'typo_factory_create_many_quietly' => ['ArticleFactory::createManyQuietly', 'Article'],
+        'typo_factory_state' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_state_fn' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_prepend_state' => ['ArticleFactory::prependState', 'Article'],
+        'typo_factory_set' => ['ArticleFactory::set', 'Article'],
+        'typo_factory_sequence' => ['ArticleFactory::sequence', 'Article'],
+        'typo_factory_sequence_fn' => ['ArticleFactory::sequence', 'Article'],
+        'typo_factory_each_sequence' => ['ArticleFactory::forEachSequence', 'Article'],
+        'typo_factory_cross_join' => ['ArticleFactory::crossJoinSequence', 'Article'],
+        'typo_factory_new' => ['ArticleFactory::new', 'Article'],
+        'typo_factory_static_new' => ['ArticleFactory::new', 'Article'],
+        'typo_factory_this_state' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_model_state' => ['Article::factory', 'Article'],
+        'typo_factory_model_count_state' => ['Article::factory', 'Article'],
+        'typo_factory_model_named_state' => ['Article::factory', 'Article'],
+        'typo_factory_union_counts' => ['ArticleFactory::create', 'Article'],
+        'typo_factory_base' => ['Factory::make', 'Article'],
+        'typo_factory_use_model_wins' => ['UseModelWinsFactory::create', 'Article'],
+        'typo_factory_docblock_model' => ['DocblockModelFactory::create', 'Article'],
         'typo_ctor_model_create' => ['ConstructedPost::create', 'ConstructedPost'],
     ];
 
@@ -173,11 +173,11 @@ final class EmissionAppTest extends TestCase
         // Factory::insert() and Factory::makeMany() are absent from older supported Laravel releases, where
         // the call runs through Factory::__call() and is declined.
         if (\method_exists(Factory::class, 'insert')) {
-            $expected['typo_factory_insert'] = ['FactoryPostFactory::insert', 'FactoryPost'];
+            $expected['typo_factory_insert'] = ['ArticleFactory::insert', 'Article'];
         }
 
         if (\method_exists(Factory::class, 'makeMany')) {
-            $expected['typo_factory_make_many_fn'] = ['FactoryPostFactory::makeMany', 'FactoryPost'];
+            $expected['typo_factory_make_many_fn'] = ['ArticleFactory::makeMany', 'Article'];
         }
 
         foreach ($expected as $key => [$prefix, $model]) {

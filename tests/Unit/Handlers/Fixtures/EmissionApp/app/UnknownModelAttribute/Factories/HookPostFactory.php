@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace KnownAttributeFixture\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\Article;
 
 /**
  * Overrides the `newModel()` hook every creation method builds the model through.
  *
- * @extends Factory<FactoryPost>
+ * @extends Factory<Article>
  */
 final class HookPostFactory extends Factory
 {
-    protected $model = FactoryPost::class;
+    protected $model = Article::class;
 
     #[\Override]
     public function definition(): array

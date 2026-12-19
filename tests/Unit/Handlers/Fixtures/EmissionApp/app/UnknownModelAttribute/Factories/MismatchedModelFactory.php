@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace KnownAttributeFixture\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\Article;
 use KnownAttributeFixture\Models\KnownThing;
 
 /**
  * `modelName()` reads `$model` before `@extends`, so this factory builds a KnownThing at runtime.
  *
- * @extends Factory<FactoryPost>
+ * @extends Factory<Article>
  */
 final class MismatchedModelFactory extends Factory
 {

@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace KnownAttributeFixture\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\Article;
 
-/** @extends Factory<FactoryPost> */
-class FactoryPostFactory extends Factory
+/** @extends Factory<Article> */
+class ArticleFactory extends Factory
 {
-    protected $model = FactoryPost::class;
+    protected $model = Article::class;
 
     /** `definition()` maps are not checked. */
     #[\Override]

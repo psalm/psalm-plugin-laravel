@@ -7,17 +7,17 @@ namespace KnownAttributeFixture\Models;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use KnownAttributeFixture\Factories\FactoryPostFactory;
+use KnownAttributeFixture\Factories\ArticleFactory;
 
 /**
  * A `posts` model built through a factory (#699 factory paths).
  *
  * @property string|null $silent_property
  */
-#[UseFactory(FactoryPostFactory::class)]
-class FactoryPost extends Model
+#[UseFactory(ArticleFactory::class)]
+class Article extends Model
 {
-    /** @use HasFactory<FactoryPostFactory> */
+    /** @use HasFactory<ArticleFactory> */
     use HasFactory;
 
     protected $table = 'posts';

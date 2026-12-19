@@ -6,13 +6,13 @@ namespace KnownAttributeFixture\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
-use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\Article;
 use KnownAttributeFixture\Models\KnownThing;
 
 /**
  * A `class-string<Model>` annotation only bounds `$model`; its default builds a KnownThing at runtime.
  *
- * @extends Factory<FactoryPost>
+ * @extends Factory<Article>
  */
 final class AnnotatedModelFactory extends Factory
 {

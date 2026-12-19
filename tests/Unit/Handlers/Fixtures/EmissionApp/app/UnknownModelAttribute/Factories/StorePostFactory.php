@@ -6,20 +6,20 @@ namespace KnownAttributeFixture\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Collection;
-use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\Article;
 
 /**
  * Overrides `store()`, which runs between make and save.
  *
- * @extends Factory<FactoryPost>
+ * @extends Factory<Article>
  */
 final class StorePostFactory extends Factory
 {
-    /** @param Collection<int, FactoryPost> $results */
+    /** @param Collection<int, Article> $results */
     #[\Override]
     protected function store(Collection $results)
     {
-        $results->each(static function (FactoryPost $post): void {
+        $results->each(static function (Article $post): void {
             unset($post->headline);
         });
 

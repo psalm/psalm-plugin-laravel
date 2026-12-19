@@ -6,13 +6,13 @@ namespace KnownAttributeFixture\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Attributes\UseModel;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\Article;
 use KnownAttributeFixture\Models\KnownThing;
 
 /**
  * `modelName()` reads `#[UseModel]` before `@extends`, so this factory builds a KnownThing at runtime.
  *
- * @extends Factory<FactoryPost>
+ * @extends Factory<Article>
  */
 #[UseModel(KnownThing::class)]
 final class UseModelFactory extends Factory

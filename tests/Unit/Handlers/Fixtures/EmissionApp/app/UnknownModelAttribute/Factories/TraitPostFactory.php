@@ -6,14 +6,14 @@ namespace KnownAttributeFixture\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use KnownAttributeFixture\Factories\Concerns\MapsFactoryKeys;
-use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\Article;
 
-/** @extends Factory<FactoryPost> */
+/** @extends Factory<Article> */
 final class TraitPostFactory extends Factory
 {
     use MapsFactoryKeys;
 
-    protected $model = FactoryPost::class;
+    protected $model = Article::class;
 
     #[\Override]
     public function definition(): array

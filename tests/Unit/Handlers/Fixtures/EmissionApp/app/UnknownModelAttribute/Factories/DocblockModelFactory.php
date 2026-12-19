@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace KnownAttributeFixture\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
-use KnownAttributeFixture\Models\FactoryPost;
+use KnownAttributeFixture\Models\Article;
 
 /**
  * Laravel 8's `make:factory` stub shape: a docblocked `$model` naming the bound model.
  *
- * @extends Factory<FactoryPost>
+ * @extends Factory<Article>
  */
 final class DocblockModelFactory extends Factory
 {
     /** @var string */
-    protected $model = FactoryPost::class;
+    protected $model = Article::class;
 
     #[\Override]
     public function definition(): array
