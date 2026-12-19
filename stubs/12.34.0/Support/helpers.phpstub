@@ -1,0 +1,49 @@
+<?php
+
+/**
+ * Laravel 12.34+ resolves a `\Closure` `$exception` of throw_if() / throw_unless() by calling it
+ * with `...$parameters` before the usual Throwable / class-string / message handling.
+ *
+ * Both functions repeat the whole `stubs/common` declaration (a re-declared free function
+ * replaces the earlier one, annotations included), changing only the `$exception` type.
+ */
+
+/**
+ * Throw the given exception if the given condition is true.
+ *
+ * An object is truthy, so `throw_if` never returns for it and `throw_unless`
+ * passes it through, except an empty `SimpleXMLElement`, which PHP casts to
+ * `false`: for it `throw_if` may return. A zero `GMP` / `BcMath\Number` is an
+ * accepted gap (see {@see blank()}): the call resolves to `never`.
+ *
+ * Certainly-truthy scalars (`true`, `non-empty-array`, `non-falsy-string`,
+ * `positive-int`, `negative-int`) make `throw_if` `never`: a plain partial-match
+ * conditional would instead keep the `TCondition` branch and report
+ * `InvalidReturnType` for a `never` function.
+ *
+ * @template TCondition
+ * @template TException of \Throwable
+ *
+ * @param  TCondition  $condition
+ * @param  TException|class-string<TException>|string|\Closure(mixed...): (TException|class-string<TException>|string)  $exception
+ * @param  mixed  ...$parameters
+ * @return (TCondition is \SimpleXMLElement ? TCondition : (TCondition is empty ? TCondition : never))
+ * @psalm-assert empty $condition
+ * @psalm-mutation-free
+ */
+function throw_if($condition, $exception = 'RuntimeException', ...$parameters) {}
+
+/**
+ * Throw the given exception unless the given condition is true.
+ *
+ * @template TCondition
+ * @template TException of \Throwable
+ *
+ * @param  TCondition  $condition
+ * @param  TException|class-string<TException>|string|\Closure(mixed...): (TException|class-string<TException>|string)  $exception
+ * @param  mixed  ...$parameters
+ * @return (TCondition is empty ? never : TCondition)
+ * @psalm-assert !empty $condition
+ * @psalm-mutation-free
+ */
+function throw_unless($condition, $exception = 'RuntimeException', ...$parameters) {}

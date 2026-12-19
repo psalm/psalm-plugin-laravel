@@ -727,6 +727,16 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - The plugin does not model Laravel's conditional `@return` (`''` vs `non-empty-string`): the wrong types are an upstream docblock bug, and `[null]` renders `''`, so the upstream `non-empty-string` is unsound for nullable items. Fix it in laravel/framework, not here.
 - A top-level `null` `$array` stays rejected.
 
+### `throw_if()`/`throw_unless()` take a `\Closure(mixed...)` exception; `retry()` takes a `CarbonInterval` (#2485)
+
+**Decision:** `stubs/12.34.0/Support/helpers.phpstub` widens `$exception` of `throw_if()` / `throw_unless()` with `\Closure(mixed...): (TException|class-string<TException>|string)`; `stubs/12.55.0/Support/helpers.phpstub` widens `retry()`'s `$sleepMilliseconds` to `int|CarbonInterval|\Closure(int, \Throwable): (int|CarbonInterval)`. Each version dir repeats the whole common declaration, because a re-declared free function replaces the earlier one (hard rule 4). `common` stays correct for the older lines, where a closure or interval would fatal.
+
+**Rejected:**
+- Laravel's own `@template TParams` form (`\Closure(TParams): ...` plus `TParams ...$parameters`): it covers exactly one forwarded parameter, so `fn (string $m, int $c)` with `'msg', 1` reports `InvalidScalarArgument`. `mixed...` accepts any arity and keeps the return check, at the cost of an untyped closure parameter inferring `mixed`.
+- A bare `\Closure` in the union: it would accept every closure and drop the return check (`fn (): int` must stay rejected).
+
+**Accepted gap:** a variable typed as bare `\Closure` reports `MixedArgumentTypeCoercion` (an error only at errorLevel 1, info above), as `retry()`'s closure parameter already did.
+
 ### Closure-parameter typing in `Eloquent\Builder` where-family stubs
 
 **Decision:** The `\Closure(self<TModel>): mixed` arm on `Builder::where`, `firstWhere`, `whereNot`, `orWhereNot` is intentionally non-`static`. Users subclassing `Builder` and writing `$this->where(static fn (self $q) => ...)` should type the closure parameter as base `\Illuminate\Database\Eloquent\Builder`, not `self`.
