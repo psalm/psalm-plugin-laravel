@@ -6,7 +6,7 @@ nav_order: 11
 
 # UnknownModelAttribute
 
-Emitted when an array passed to an Eloquent mass-assignment method, or to a creation method on a query builder or relation, names a key that is not a known attribute of the model being filled. This catches typos such as `User::create(['nmae' => $name])` and `$user->roles()->create(['nmae' => $name])`.
+Emitted when an array passed to an Eloquent mass-assignment method, to a creation method on a query builder or relation, or to a model factory names a key that is not a known attribute of the model being filled. This catches typos such as `User::create(['nmae' => $name])`, `$user->roles()->create(['nmae' => $name])`, and `User::factory()->create(['nmae' => $name])`.
 
 ## Why this is a problem
 
@@ -34,6 +34,23 @@ Creation calls on a builder or relation are checked against the model they fill,
 | `BelongsToMany`, `MorphToMany` | `create()`, `createQuietly()`, `createMany()`, `createManyQuietly()` | `TRelatedModel` |
 
 For the `*Many()` methods every literal array in the literal list is checked. For `BelongsToMany` only the first argument is checked: the second (`$joining` / `$joinings`) is pivot data, not model attributes. `update()` on a builder or relation is not checked: it is a query-builder write that bypasses `fill()`, so its keys are plain column names.
+
+Model factories are checked against their `TModel` (`@extends Factory<User>`, or the model a bare factory's `$model` property names). A factory builds the model with `new $model($attributes)` while the model is unguarded, so `$fillable` never filters the keys: a typo is written as an attribute, `make()` returns a model carrying it, and `create()` fails at the database with an unknown-column error.
+
+| Call | Checked argument |
+| --- | --- |
+| `make()`, `makeOne()`, `create()`, `createOne()`, `createQuietly()`, `createOneQuietly()`, `lazy()`, `insert()` | the attribute array |
+| `makeMany()`, `createMany()`, `createManyQuietly()` | every array in the literal list |
+| `state()`, `prependState()` | the state array |
+| `sequence()`, `forEachSequence()` | every argument |
+| `crossJoinSequence()` | every array in each argument's list |
+| `set('key', $value)` | the literal key |
+| `UserFactory::new([...])` (also `static::new()` inside the factory) | the attribute array |
+| `User::factory([...])`, `User::factory(3, [...])` | the state array |
+
+In a factory, every array position above also accepts an arrow function returning a literal array (`state(fn (array $attributes) => ['name' => 'x'])`). A closure with a statement body is not inspected.
+
+Not checked: `raw()` (it returns an array, often a request payload with keys such as `password_confirmation`), `has()` / `hasAttached()` / `for()` and the magic `hasPosts()` / `forUser()` methods (related-model and pivot data), and `new Sequence([...])` objects.
 
 Keys are matched case insensitively and ignoring separators, so `fullName`, `full_name`, and `fullname` all resolve to the same attribute. A JSON path key such as `options->theme` is validated by its base column `options`, the column Laravel writes the nested value into.
 
@@ -63,13 +80,19 @@ The rule is on by default and reported at error levels 1 to 4 (like Psalm's `Und
 
 - **No column schema.** When migrations are disabled, or a model's table is not parsed, the column set is unknown, so the rule skips that model entirely rather than flag valid columns. With the default `columnFallback="migrations"` the columns come from your migration files.
 - **Non-literal arrays.** A variable array, a spread (`[...$attributes]`), or a dynamic key carries no statically known key names, so it is never inspected.
-- **Ambiguous receivers.** A static call on a non-model class, or an instance call whose receiver is not exactly one Eloquent model, is skipped. For a builder or relation, the receiver type must name exactly one concrete model: an unresolved template (`Builder<TModel>` in generic code, `$this` inside a generic custom builder), `Builder<Model>`, a union of different models, a union with `null`, an intersection type, or a custom builder that extends `Builder` without `@extends Builder<Post>` is skipped.
+- **Ambiguous receivers.** A static call on a non-model class, or an instance call whose receiver is not exactly one Eloquent model, is skipped. For a builder, relation, or factory, the receiver type must name exactly one concrete model: an unresolved template (`Builder<TModel>` or `Factory<TModel>` in generic code, `$this` inside a generic custom builder), `Builder<Model>` / `Factory<Model>`, a union of different models, a union with `null`, an intersection type, or a custom builder that extends `Builder` without `@extends Builder<Post>` is skipped. A union of one factory at different counts (`$many ? User::factory(3) : User::factory()`) is still checked.
+- **`User::factory()` arguments.** Laravel uses the first argument as the state when it is an array or callable, and the second otherwise. A literal first array is checked; the second array is checked only when the first argument is absent or typed as an int, float, or null. A first argument of another type (an array variable, a string that may be callable) skips the call. The call is also skipped when the model overrides `factory()`, or when the returned factory builds a different model.
 - **Userland creation overrides.** When a class other than Laravel's own builder/relation classes, in the builder or relation's hierarchy, declares any creation method of that receiver kind (for example a custom builder overriding `create()`), the rule skips all of them: the override may map keys before delegating, and Laravel's `createQuietly()` / `createManyQuietly()` go through it. The override is detected by the exact framework class that declares the method, not by namespace. The delegated hooks count as well: a builder overriding `newModelInstance()`, or a `HasOne` / `HasMany` / `MorphOne` / `MorphMany` subclass overriding `setForeignAttributesForCreate()`.
+- **Userland factory overrides.** A factory whose hierarchy (a parent factory or a trait) declares any checked factory method outside Laravel's `Factory`, or one of the hooks that turn the arrays into a model (`newModel()`, `modelName()`, `newInstance()`, `makeInstance()`, `getRawAttributes()`, `getExpandedAttributes()`, `expandAttributes()`), is skipped for every factory call. Overriding `configure()` or registering `afterMaking()` / `afterCreating()` callbacks does not skip it.
 - **Unprovable record lists.** A `*Many()` list containing a spread or an explicit outer key is skipped entirely, because records may be merged or overwritten.
-- **Models that customize mass assignment.** When a model's hierarchy (parent classes and traits, such as a custom-fields package trait) redeclares `fill()`, `forceFill()`, `newInstance()`, `isFillable()`, or `fillableFromArray()` outside Laravel's `Model` / `GuardsAttributes`, the model can accept keys that are no column, so it is skipped on every path: static, instance, builder, and relation calls.
+- **Models that customize mass assignment.** When a model's hierarchy (parent classes and traits, such as a custom-fields package trait) redeclares `fill()`, `forceFill()`, `newInstance()`, `isFillable()`, or `fillableFromArray()` outside Laravel's `Model` / `GuardsAttributes`, the model can accept keys that are no column, so it is skipped on every path: static, instance, builder, relation, and factory calls. For factory calls a `__construct()` override counts too, because factories pass the attributes to the constructor.
 - **Migration files.** A mass-assignment call inside a migration file is skipped (a file counts as a migration when its name carries the migrator's `YYYY_MM_DD_HHMMSS_` prefix or it sits in a `migrations` directory). The plugin replays every migration into one final schema, so a column a later migration drops is absent from it, and a migration that legitimately wrote that column when it ran would be wrongly flagged against the final state.
 
 ## Known limitation
 
 - Relations inherited from a parent class or a trait are not part of a model's own recognized set, so a key naming such an inherited relation may be flagged. Declare it with a `@property` annotation on the model to resolve this.
 - A model that widens mass assignment only through `setAttribute()` (a `__set`-style override that accepts extra keys) is not detected and is still checked against its recognized attributes. Suppress the issue at that call site.
+- The array a factory's `definition()` returns is not checked.
+- An `afterMaking()` callback (for example registered in `configure()`) that removes a virtual key before the model is saved is not modeled, so that key is still flagged. Suppress the issue at that call site, or declare the key with a `@property` annotation.
+- A factory shared through `#[UseFactory]` by a model other than its `TModel`, with no `$model` property, is checked against its `TModel`.
+- A receiver typed as a base factory (`Factory<User>`) is checked through Laravel's own methods, even when the object at runtime is a subclass that overrides one of them. The same holds for builders and relations.
