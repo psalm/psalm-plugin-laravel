@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797700074265,
+  "lastUpdate": 1797700878086,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21305,6 +21305,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 43.76,
             "range": "± 0.71",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "04b70120ffe3f70fee44a2a99f5f69e0b6c0c6a2",
+          "message": "Report unknown attribute keys in model factory calls with `UnknownModelAttribute` (#2482)\n\n* feat(rules): check model factory attribute keys with UnknownModelAttribute\n\n- Treat Factory as a creation receiver projecting TModel: create/make/createOne/makeOne/*Quietly/lazy/insert maps, createMany/makeMany lists, state/prependState, sequence/forEachSequence, crossJoinSequence, set() keys\n- Check static entry points XFactory::new([...]) and Model::factory($count, $state), following Laravel's count-or-state argument rule\n- Accept arrow functions returning a literal array at factory map positions only\n- Decline on userland overrides of factory methods or model-building hooks, and on model __construct overrides on the factory path\n- Document factory coverage, silence guards and limitations\n\n* fix(rules): decline factories whose runtime model or callable handling differs\n\n- Skip a factory whose own #[UseModel] or $model default names a class other than its TModel\n- Scan factory __construct, count() and store() overrides; require the called method to exist on Laravel's Factory at runtime\n- Check arrow-function maps only where Laravel calls a callable (not lazy/insert/crossJoinSequence items)\n- Cover model factory() overrides, inherited factories, variadic spread/named arguments in the fixture\n\n* fix(rules): follow modelName() order and gate makeMany on its runtime presence\n\n- Compare only a factory's own #[UseModel] when present, else its $model default; accept quoted class names and ignore a class-string<Model> annotation\n- Expect the makeMany() finding only where Factory::makeMany() exists (absent on Laravel 12.27)\n- Pin the store() hook, quoted-name mismatches, #[UseModel] precedence and the class-string<Model> bound in the fixture\n\n* fix(rules): require a factory's first model source to name TModel\n\n- Decline unless the own #[UseModel] argument, else a userland $model default, is a literal class name of TModel\n- A constant attribute argument or a default behind a @var annotation is unreadable and declines\n\n* fix(rules): read a docblocked factory $model default from source\n\n- Psalm infers no suggested_type for a docblocked property (Laravel 8's /** @var string */ stub), so read the default from the AST: X::class (self::class) or a quoted name, memoized per declaring class and reset per invocation\n- Pin the Laravel 8 stub shape as a positive; an annotated default naming another model stays silent\n\n* fix(rules): skip the factory $model default memo in server mode\n\n- The language server reloads edited files without a plugin reset, so a memoized default could go stale\n\n* test: rename the factory fixture model to Article\n\n- `FactoryPost::factory()` read as a doubled word; the fixture model is now `Article` with `ArticleFactory`.",
+          "timestamp": "2026-12-19T18:16:57+01:00",
+          "tree_id": "42997c8950917087b59755632514045e2ec6d845",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/04b70120ffe3f70fee44a2a99f5f69e0b6c0c6a2"
+        },
+        "date": 1797700876343,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 42.54,
+            "range": "± 0.29",
             "unit": "s"
           },
           {
