@@ -203,26 +203,23 @@ final class BladeBootstrapper
         $this->registrar->queueClassLikesForScanning([...PreludeBuilder::ambientClassNames(), ...$composerClasses]);
 
         // #1505: a vendor directive can compile a class name into a string literal, invisible to
-        // Psalm's scanner and the ambient queue above. Read off DISK, not the fresh compile
-        // result, so a warm-manifest run (which skips ShadowCompiler) is covered too. The same
-        // tokens feed the class-component scan (#1804).
-        $collector = new ClassLiteralCollector();
+        // Psalm's scanner and the ambient queue above. Taken from the manifest, which read them off
+        // the shadow's tokens when it wrote the shadow, so a warm-manifest run (which skips
+        // ShadowCompiler) is covered too. The same tokens feed the class-component scan (#1804).
         $literalCandidates = [];
 
         foreach ($shadows as $shadowPath) {
-            $shadowSource = @\file_get_contents($shadowPath);
+            $tokenFacts = $manifest->tokenFactsFor($shadowPath);
 
-            if ($shadowSource === false) {
+            if ($tokenFacts === null) {
                 continue;
             }
 
-            $tokens = \token_get_all($shadowSource);
+            [$classLiterals, $tagClasses, $slotNames, $viewNames] = $tokenFacts;
 
-            foreach ($collector->collectFromTokens($tokens) as $candidate) {
+            foreach ($classLiterals as $candidate) {
                 $literalCandidates[$candidate] = true;
             }
-
-            [$tagClasses, $slotNames, $viewNames] = ComponentTagCollector::collect($tokens);
 
             foreach ($tagClasses as $tagClass) {
                 $this->tagRenderedClasses[$tagClass] = true;
