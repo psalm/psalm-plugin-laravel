@@ -367,7 +367,9 @@ public static function __callStatic($method, $parameters)
 public function __call($method, $parameters)
 {
     // 1. increment/decrement family (increment, decrement, incrementQuietly, etc.)
-    // 2. Relation resolvers (registered via Model::resolveRelationUsing())
+    // 2. Relation resolvers (registered via Model::resolveRelationUsing()):
+    //    `$this->relationResolver(static::class, $method)`, exact-case name, walking
+    //    get_parent_class(); returns `$resolver($this)` and drops the arguments
     // 3. through{Relation} helper: e.g., $user->throughCars() resolves to
     //    $user->through('cars') returning a PendingHasThroughRelationship
     // 4. Forward to newQuery() → Eloquent\Builder
@@ -378,6 +380,8 @@ public function __call($method, $parameters)
 
 Note: Model::__call does NOT check scopes. Scopes are resolved by Eloquent\Builder::__call
 after the call is forwarded there.
+
+**Step 2 in the plugin:** a relation registered with `resolveRelationUsing()` has no method. `RelationResolver::resolverRelation()` reads Laravel's `$relationResolvers` map lazily and parses the registered closure with `RelationMethodParser::parseResolver()`. Its one answer types the property (`ModelRelationshipPropertyHandler`, after the declared-method tiers), the call (`ModelRelationReturnTypeHandler`, on Psalm's `__call` / `__callStatic` path, keyed by the spelled name), `has{Rel}()` / `for{Rel}()` (`FactoryRelationMethodProvider`) and the dotted-path walk (`UndefinedModelRelationHandler`). Gates and accepted gaps: decisions.md, "`resolveRelationUsing()` relations are typed from the registered closure".
 
 **Call chain:**
 ```

@@ -298,6 +298,50 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 
 **Callback consumers:** `RelationCallbackParamsHandler` keeps using the AST-only `relationType()` helper for relation objects passed to eager-load callbacks. It explicitly declines `MorphTo` before eager resolution, so removing raw MorphTo reconstruction does not change callback relation typing.
 
+#### `resolveRelationUsing()` relations are typed from the registered closure (#2498)
+
+**Decision:** a relation registered with `Model::resolveRelationUsing()` is typed like a declared relation method of the same kind: the property (`Collection<int, Related>`, the custom collection, `Related|null`), the call (`HasMany<Related, Receiver>`, 4-slot pivots, `&static` for `$this`), the factory `has{Rel}()` / `for{Rel}()` and the dotted eager-load walk. Always on, no flag, like `MacroRegistry`.
+
+**Mechanism:**
+- `RelationResolver::resolverRelation()` reads `Model::$relationResolvers` lazily (Psalm runs the config `autoloader` after plugin init), by exact name, cached per model and name, reset per invocation. The language server (`server_mode`) reloads storage without a reset, so there nothing is cached. A name nothing is registered under costs one `isset`; the factory derives no name while nothing is registered.
+- `RelationMethodParser::parseResolver()` finds the closure with `CachedClosureTypeFactory::locate()` (one parse per file, names resolved by Psalm's `SimpleNameResolver`; anonymous closures only, the one closure starting on the reflected line, as for macros) and returns the shape `parse()` returns for a method, so the existing type builders serve every consumer.
+- The call is answered by the per-model return-type provider, which Psalm asks on the `__call` / `__callStatic` path before pseudo-methods and the seal. The spelled name keeps Laravel's exact case.
+
+**Gates (each one falls back to today's behavior):**
+- Dispatch: no real method and no `@method` of the name (own, inherited, `@method static`, or on an implemented interface: Psalm answers those after the providers). The model shares `Model`'s registry: both the declaring and the appearing property id match, so a model that uses `HasRelationships` again (the trait's static property is per using class on PHP 8.5, shared on 8.2) is not typed. #2496's existence check keeps the declaring id only. Its `__call()` and `relationResolver()` are Laravel's. A static call counts only through a named class (`Customer::rel()`, not `parent::` / `self::` / `static::` / `$class::`, whose class is not the object Laravel passes), with Laravel's `__callStatic()` and the `isScopeMethodWithAttribute()` test it runs first. The nearest registration on the model or an ancestor wins.
+- Subclasses: a non-final receiver may be any analysed subclass at runtime. It declines when one registers the name again, declares a method of the name, keeps its own registry, or overrides one of the dispatch methods above. One scan per model, only for registered names.
+- Closure: the first parameter is declared, and the receiver satisfies it (`Model`, `object`, `mixed`, `self` / `parent` of the closure's scope class, a class the receiver is). An untyped one declines, as in Larastan. A closure that names `static` (body or declared return) declines: its called class may not be its scope class.
+- Body: an arrow function or exactly one `return`, since a longer body may reassign the parameter. The relation factory is called on that parameter; chains follow the method rules; both arms of a `?:` must agree. The condition may only read: variables, property, static property and array reads, constants, scalars, non-assigning operators, `!`, casts, `isset` / `empty`, `instanceof`, and method calls not handed the bare parameter. Any function call, assignment, `new`, closure or nested `?:` declines. Closure path only: method bodies parse as before.
+- Declared return: when the body proves nothing, a declared return that is exactly one relation class, expanded with `self` bound to the closure's scope class. The call returns it as declared, declaring model included (the body may build the relation on another model); every class it names must be scanned. With a body proof, the declaration only has to admit the relation (`?HasMany` does).
+- Proof: the related model (and a through relation's intermediate, a `using()` pivot) is a scanned model. No bounded `Model` fallback: unknown closures stay `mixed`.
+- Property: an `@property`, cast, accessor or schema column of the name wins (`getAttribute()` reads attributes before `isRelation()`), and a falsy name (`'0'`) gets nothing. The resolver tier runs after the declared-method tiers.
+- Call: a builder method or scope of the name keeps the builder answer.
+- Walk: a dotted segment continues past a resolver only when it is the exact registry key (not trimmed, no alias).
+
+**Why no storage writes, no existence or params provider:** Psalm keys pseudo-methods and existence providers by lowercase name (`AtomicMethodCallAnalyzer`, `Methods::methodExists()`), so `ActiveVehicles()` and `with('ActiveVehicles')` would pass where Laravel's exact-key lookup fails. Storage writes also need propagation to descendants and per-pass revocation (#1945). On the `__call` path Psalm checks arguments through `checkMagicCallArgs()` without a params provider, and Laravel drops them.
+
+**Dead ends:**
+- Pseudo members injected at population (the `MacroHandler` shape): the case leak above, and a pseudo property would bypass the attribute precedence.
+- Running the closure at analysis time: executes user code (real closures run queries) and proves one branch.
+- Psalm analysis of the closure body: scan storage keeps no inferred closure return, and the closure's file may never be analysed (vendor, `autoloader` file).
+
+**Accepted gaps:**
+- A model that overrides `__get()` or `getAttribute()`, as for declared relations.
+- A resolver named like a builder method or scope (`RelationResolverKnownLimitation.phpt`), a closure delegating to a declared relation without a declared return, and a first-class callable `$m->rel(...)` (Psalm reads only declared and `@method` methods there).
+- A parent-typed receiver of a subclass-only registration: existence only (#2496).
+- `parent::rel()`, `self::rel()`, `static::rel()` and `$class::rel()` stay untyped.
+- `Customer::rel()` inside an instance method of a subclass binds `Customer` as the declaring model, although PHP forwards `$this` (the subclass) to `__call()`. The answer is a covariant supertype, so only precision is lost.
+- The closure locator matches by start line. Reflection starts a closure whose `static` sits on its own line at the `fn` / `function` line, so another closure starting there can be read instead. Macro typing shares this on base.
+- Chain links the parser cannot classify (relation macros, unknown methods) are accepted, as for relation methods. A macro that returns something other than the relation is not modeled.
+- A subclass Psalm never scans (an unreferenced vendor class) is not seen by the subclass gate. A subclass overriding `__callStatic()` or `isScopeMethodWithAttribute()` declines instance and property typing too (over-declines, safe).
+- A closure that starts on the same line as another closure declines.
+- A docblock written right before the closure argument is not read: php-parser attaches it to the `Arg` node, and Psalm's own scanner ignores it too. A docblock on the registering statement types the closure.
+- Under the language server, `ModelRelationshipPropertyHandler`'s own caches stay stale after `reloadFiles()`, as they do for declared relations.
+- Registrations that neither the plugin's boot nor the `autoloader` file run, including ones behind runtime guards such as a database check.
+- Psalm's result cache does not track the registering file, as for macros.
+
+**Pinned by:** `RelationResolverTypesTest`, `RelationResolverDeclineTest`, `RelationResolverKnownLimitation`, `UndefinedModelRelationResolverTest`; start-line matching of a next-line arrow function by `MacroAstScanVendorClosureTest`.
+
 #### Dynamic `where{Column}()` takes a variadic `mixed` (#2067)
 
 **Decision:** `Model::whereTitle($v)`, `$model->whereTitle($v)` and `$relation->whereTitle($v)` take a variadic `mixed`, like `where()`'s `$value` and Larastan's `DynamicWhereParameterReflection`. Variadic because a multi-segment call takes one argument per segment while a single-segment call ignores extras. Only the column segments are validated (`@property`, then the complete migration schema); the argument is never checked against the column type.
