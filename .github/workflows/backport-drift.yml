@@ -1,0 +1,56 @@
+name: Backport drift
+
+# 3.x (Psalm 6) receives backports by merging a whole 4.x release tag into it (`Merge 4.x (vX.Y.Z) into 3.x`).
+# The Psalm 6/7 API differences make that merge manual, so this workflow only detects the drift and keeps one
+# rolling issue, "3.x is behind 4.x", current: it lists the unmerged 4.x releases and closes itself once the
+# newest tag is an ancestor of 3.x. The weekly run also covers a release tag created by a token whose pushes
+# do not trigger workflows.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+  push:
+    tags: ["v4.*"]
+  # Dry run: prints the issue it would write to the step summary, writes nothing.
+  pull_request:
+    paths:
+      - ".github/workflows/backport-drift.yml"
+      - "bin/ci/backport-drift.sh"
+
+permissions: {}
+
+# Never cancel a run mid-write; a queued run sees the state the previous one left.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: Compare 3.x with the newest 4.x tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # clone with all branches and tags
+      issues: write # create, update, comment on and close the rolling issue
+    steps:
+      - name: Harden the runner (Block all outbound calls except allowlist)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Update the drift issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Pull requests (including forks, which only get a read token) never write.
+          DRY_RUN: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+        run: bin/ci/backport-drift.sh
