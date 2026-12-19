@@ -400,7 +400,10 @@ jobs:
           ini-values: memory_limit=-1
           coverage: none
 
+      # continue-on-error: a failed download leaves `out` empty, which the next step
+      # reports as "unavailable" instead of the job dying without a comment.
       - name: Download all per-app JSON
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: delta-*
@@ -409,6 +412,11 @@ jobs:
 
       # Build markdown to a FILE, post with `gh api -F body=@file`, so app-derived
       # text never transits a shell var, GITHUB_OUTPUT, or heredoc — no injection.
+      #
+      # Hardening, as in vimeo/psalm's perf-comment.yml: app-derived text gets a
+      # zero width space after every `@` (no pings from `@param` or package names),
+      # invalid UTF-8 is dropped, and a comment over 60000 bytes (GitHub's limit is
+      # 65536) or without any per-app artifact becomes a constant text with a run link.
       - name: Build + post sticky comment
         env:
           GH_TOKEN: ${{ github.token }}
@@ -423,20 +431,40 @@ jobs:
           FLAGS: ${{ needs.prepare.outputs.flags }}
         run: |
           MARKER='<!-- psalm-delta-report -->'
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          ZWSP=$(printf '\342\200\213')
 
-          {
-            printf '%s\n' "$MARKER"
-            php bin/ci/delta-report.php out "$BASE_LABEL" "$HEAD_LABEL" \
-              --apps="$APPS" --base-sha="$BASE_SHA" --head-sha="$HEAD_SHA" \
-              --details --selection="$SELECTION" --flags="$FLAGS" \
-              --run-url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" \
-              || echo "Delta failed to produce a report. Check the workflow logs."
-          } > comment.md
-          # Quoted heredoc: literal backticks for the inline code span, no expansion.
-          cat >> comment.md <<'FOOTER'
+          if [ -z "$(find out -type f -print -quit 2>/dev/null)" ]; then
+            # No app uploaded anything (every delta job failed or was cancelled early).
+            {
+              printf '%s\n' "$MARKER"
+              # shellcheck disable=SC2016
+              printf 'Psalm delta report unavailable for `%s`, see the [workflow run](%s).\n' "${HEAD_SHA:0:12}" "$RUN_URL"
+            } > comment.md
+          else
+            {
+              printf '%s\n' "$MARKER"
+              {
+                php bin/ci/delta-report.php out "$BASE_LABEL" "$HEAD_LABEL" \
+                  --apps="$APPS" --base-sha="$BASE_SHA" --head-sha="$HEAD_SHA" \
+                  --details --selection="$SELECTION" --flags="$FLAGS" \
+                  --run-url="$RUN_URL" \
+                  || echo "Delta failed to produce a report. Check the workflow logs."
+              } | iconv -f UTF-8 -t UTF-8 -c | sed "s/@/@${ZWSP}/g"
+            } > comment.md
+            # Quoted heredoc: literal backticks for the inline code span, no expansion.
+            cat >> comment.md <<'FOOTER'
 
           <sub>Informational only — never fails the PR. Pick apps with `/psalm-delta <group|app> ...`, add `--find-dead-code`-style flags (`/psalm-delta help` lists both). Reproduce locally: `bash bin/ci/delta.sh --apps "<group|app|--flag> ..." <pr-branch>`.</sub>
           FOOTER
+            if [ "$(wc -c < comment.md)" -gt 60000 ]; then
+              {
+                printf '%s\n' "$MARKER"
+                # shellcheck disable=SC2016
+                printf 'Psalm delta report for `%s` is too large for a comment, see the [workflow run](%s).\n' "${HEAD_SHA:0:12}" "$RUN_URL"
+              } > comment.md
+            fi
+          fi
 
           # Sticky: edit existing delta comment if present, else create.
           EXISTING=$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate \
