@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/psalm/psalm-plugin-laravel/blob/4.x/docs/README.md#troubleshooting
+    about: Known setup problems, such as Composer platform conflicts.
+  - name: Questions and ideas
+    url: https://github.com/psalm/psalm-plugin-laravel/discussions/new
+    about: Ask how to use the plugin, or float an idea before filing a feature request.

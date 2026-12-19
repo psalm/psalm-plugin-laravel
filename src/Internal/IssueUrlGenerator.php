@@ -12,8 +12,10 @@ final class IssueUrlGenerator
 {
     public static function generate(\Throwable $throwable, PluginConfig $pluginConfig): string
     {
+        // `context` is the id of the "Additional context" textarea in .github/ISSUE_TEMPLATE/bug_report.yml:
+        // issue forms ignore a `body` query parameter and prefill fields by id.
         return \sprintf(
-            'https://github.com/psalm/psalm-plugin-laravel/issues/new?template=bug_report.md&title=%s&body=%s',
+            'https://github.com/psalm/psalm-plugin-laravel/issues/new?template=bug_report.yml&title=%s&context=%s',
             \urlencode('Plugin initialization error: ' . self::sanitizeTitle($throwable->getMessage())),
             \urlencode(self::buildBody($throwable, $pluginConfig)),
         );

@@ -333,9 +333,9 @@ final class IssueUrlGeneratorTest extends TestCase
         $params = [];
         \parse_str($query, $params);
 
-        $this->assertArrayHasKey('body', $params);
-        $this->assertIsString($params['body']);
+        $this->assertArrayHasKey('context', $params);
+        $this->assertIsString($params['context']);
 
-        return $params['body'];
+        return $params['context'];
     }
 }
