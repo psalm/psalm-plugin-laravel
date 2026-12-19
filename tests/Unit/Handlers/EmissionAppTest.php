@@ -92,7 +92,6 @@ final class EmissionAppTest extends TestCase
         'typo_factory_lazy' => ['FactoryPostFactory::lazy', 'FactoryPost'],
         'typo_factory_create_many' => ['FactoryPostFactory::createMany', 'FactoryPost'],
         'typo_factory_create_many_quietly' => ['FactoryPostFactory::createManyQuietly', 'FactoryPost'],
-        'typo_factory_make_many_fn' => ['FactoryPostFactory::makeMany', 'FactoryPost'],
         'typo_factory_state' => ['FactoryPostFactory::state', 'FactoryPost'],
         'typo_factory_state_fn' => ['FactoryPostFactory::state', 'FactoryPost'],
         'typo_factory_prepend_state' => ['FactoryPostFactory::prependState', 'FactoryPost'],
@@ -109,6 +108,8 @@ final class EmissionAppTest extends TestCase
         'typo_factory_model_named_state' => ['FactoryPost::factory', 'FactoryPost'],
         'typo_factory_union_counts' => ['FactoryPostFactory::create', 'FactoryPost'],
         'typo_factory_base' => ['Factory::make', 'FactoryPost'],
+        'typo_factory_use_model_wins' => ['UseModelWinsFactory::create', 'FactoryPost'],
+        'typo_factory_annotated_model' => ['AnnotatedModelFactory::create', 'FactoryPost'],
         'typo_ctor_model_create' => ['ConstructedPost::create', 'ConstructedPost'],
     ];
 
@@ -169,9 +170,14 @@ final class EmissionAppTest extends TestCase
         // receiver::method() and the model the message must carry.
         $expected = self::EXPECTED_CREATION_PATH_FINDINGS;
 
-        // Factory::insert() is absent from older supported Laravel releases, where the call is declined.
+        // Factory::insert() and Factory::makeMany() are absent from older supported Laravel releases, where
+        // the call runs through Factory::__call() and is declined.
         if (\method_exists(Factory::class, 'insert')) {
             $expected['typo_factory_insert'] = ['FactoryPostFactory::insert', 'FactoryPost'];
+        }
+
+        if (\method_exists(Factory::class, 'makeMany')) {
+            $expected['typo_factory_make_many_fn'] = ['FactoryPostFactory::makeMany', 'FactoryPost'];
         }
 
         foreach ($expected as $key => [$prefix, $model]) {

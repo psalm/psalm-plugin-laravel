@@ -6,13 +6,18 @@ namespace KnownAttributeFixture;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
+use KnownAttributeFixture\Factories\AnnotatedModelFactory;
 use KnownAttributeFixture\Factories\ChildOfOverridingPostFactory;
 use KnownAttributeFixture\Factories\FactoryPostFactory;
 use KnownAttributeFixture\Factories\HookPostFactory;
 use KnownAttributeFixture\Factories\MismatchedModelFactory;
 use KnownAttributeFixture\Factories\OverridingPostFactory;
+use KnownAttributeFixture\Factories\QuotedModelFactory;
+use KnownAttributeFixture\Factories\QuotedUseModelFactory;
+use KnownAttributeFixture\Factories\StorePostFactory;
 use KnownAttributeFixture\Factories\TraitPostFactory;
 use KnownAttributeFixture\Factories\UseModelFactory;
+use KnownAttributeFixture\Factories\UseModelWinsFactory;
 use KnownAttributeFixture\Models\ChildFactoryPost;
 use KnownAttributeFixture\Models\ConstructedPost;
 use KnownAttributeFixture\Models\FactoryPost;
@@ -93,6 +98,13 @@ function factory_base_receiver(Factory $factory): void
     $factory->make(['typo_factory_base' => 1]);
 }
 
+/** `modelName()` takes the own `#[UseModel]` and ignores `$model`; `class-string<Model>` is the bound. */
+function factory_runtime_model_matches(): void
+{
+    UseModelWinsFactory::new()->create(['typo_factory_use_model_wins' => 1]);
+    AnnotatedModelFactory::new()->create(['typo_factory_annotated_model' => 1]);
+}
+
 /** Negative control for the constructor scan: the plain Model path still checks the model. */
 function constructed_model_create_still_flagged(): void
 {
@@ -140,6 +152,14 @@ function silent_factory_runtime_model_differs(): void
 {
     MismatchedModelFactory::new()->create(['silent_model_property_mismatch' => 1]);
     UseModelFactory::new()->create(['silent_use_model_mismatch' => 1]);
+    QuotedModelFactory::new()->create(['silent_quoted_model_mismatch' => 1]);
+    QuotedUseModelFactory::new()->create(['silent_quoted_use_model_mismatch' => 1]);
+}
+
+/** `store()` runs between make and save. */
+function silent_factory_store_override(): void
+{
+    StorePostFactory::new()->create(['silent_store_override' => 1]);
 }
 
 function silent_model_factory_not_for_this_model(): void

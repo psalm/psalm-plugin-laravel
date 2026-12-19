@@ -39,7 +39,7 @@ use Psalm\StatementsSource;
 use Psalm\Type\Atomic\TClassString;
 use Psalm\Type\Atomic\TFloat;
 use Psalm\Type\Atomic\TInt;
-use Psalm\Type\Atomic\TLiteralClassString;
+use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Atomic\TTemplateParamClass;
@@ -776,41 +776,51 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     }
 
     /**
-     * Does the factory name a model other than `$modelClass` where Laravel's `modelName()` looks before
-     * `@extends`: its own `#[UseModel]` or its `$model` default? Nothing readable trusts `@extends`.
+     * Does the factory name a model other than `$modelClass` where Laravel's `modelName()` looks first: its
+     * own `#[UseModel]`, else its `$model` default? Nothing readable trusts the `TModel` binding.
      *
      * @psalm-capabilities read-props
      */
     private static function factoryNamesOtherModel(string $factoryClass, string $modelClass, Codebase $codebase): bool
     {
         $storage = ClassLineage::storage($codebase, $factoryClass);
-        $types = [];
+        $types = null;
 
+        // `modelName()` takes the factory's own `#[UseModel]` and then ignores `$model`.
         foreach ($storage->attributes ?? [] as $attribute) {
-            $argType = $attribute->args[0]->type ?? null;
+            if (\strcasecmp($attribute->fq_class_name, self::USE_MODEL_ATTRIBUTE) === 0) {
+                $types = [$attribute->args[0]->type ?? null];
 
-            if ($argType instanceof Union && \strcasecmp($attribute->fq_class_name, self::USE_MODEL_ATTRIBUTE) === 0) {
-                $types[] = $argType;
+                break;
             }
         }
 
-        // Laravel's own `$model` is null; a subclass's default lives on the class that declares it.
-        $declaring = $storage->declaring_property_ids['model'] ?? Factory::class;
-        $property = \strcasecmp($declaring, Factory::class) === 0
-            ? null
-            : ClassLineage::storage($codebase, $declaring)->properties['model'] ?? null;
+        if ($types === null) {
+            // Laravel's own `$model` is null; a subclass's default lives on the class that declares it.
+            $declaring = $storage->declaring_property_ids['model'] ?? Factory::class;
+            $property = \strcasecmp($declaring, Factory::class) === 0
+                ? null
+                : ClassLineage::storage($codebase, $declaring)->properties['model'] ?? null;
+            $types = [$property?->suggested_type, $property?->type];
+        }
 
-        foreach ([...$types, $property?->suggested_type, $property?->type] as $type) {
-            foreach ($type?->getAtomicTypes() ?? [] as $atomic) {
+        foreach ($types as $type) {
+            foreach ($type instanceof Union ? $type->getAtomicTypes() : [] as $atomic) {
                 $named = match (true) {
-                    $atomic instanceof TLiteralClassString => $atomic->value,
+                    // A quoted class name too (`'App\Models\Post'`).
+                    $atomic instanceof TLiteralString => $atomic->value,
                     // The inherited `class-string<TModel>` names the template's bound, not a model.
                     $atomic instanceof TTemplateParamClass => null,
                     $atomic instanceof TClassString => $atomic->as_type?->value,
                     default => null,
                 };
 
-                if ($named !== null && \strcasecmp(ClassLineage::canonicalName($codebase, $named), $modelClass) !== 0) {
+                // A `class-string<Model>` annotation is the generic bound too.
+                if ($named === null || $named === Model::class) {
+                    continue;
+                }
+
+                if (\strcasecmp(ClassLineage::canonicalName($codebase, $named), $modelClass) !== 0) {
                     return true;
                 }
             }
