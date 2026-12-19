@@ -190,6 +190,33 @@ final class MigrationCacheTest extends TestCase
     }
 
     #[Test]
+    public function a_payload_whose_property_type_changed_falls_back_to_compute(): void
+    {
+        $cache = new MigrationCache($this->cacheDir);
+        $cache->remember([], [], static fn(): SchemaAggregator => new SchemaAggregator());
+
+        $files = \glob($this->cacheDir . '/psalm_laravel_migrations_*.cache');
+        $this->assertNotFalse($files);
+        $this->assertNotEmpty($files);
+
+        // A typed property holding the wrong type makes unserialize() throw a TypeError.
+        $payload = \str_replace('s:6:"tables";a:0:{}', 's:6:"tables";i:1;', \serialize(new SchemaAggregator()));
+        foreach ($files as $file) {
+            \file_put_contents($file, $payload);
+        }
+
+        $callCount = 0;
+        $cache->remember([], [], static function () use (&$callCount): SchemaAggregator {
+            $callCount++;
+
+            return new SchemaAggregator();
+        });
+
+        $this->assertSame(1, $callCount);
+        $this->assertStringContainsString('corrupt or incompatible', $cache->getReadFailureReason() ?? '');
+    }
+
+    #[Test]
     public function old_cache_files_are_cleaned_up(): void
     {
         $cache = new MigrationCache($this->cacheDir);

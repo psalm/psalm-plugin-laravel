@@ -161,10 +161,15 @@ final class MigrationCache
         }
 
         // Restrict allowed classes to prevent deserialization of unexpected types,
-        // and suppress warnings on corrupted/incompatible data
-        $data = @\unserialize($contents, [
-            'allowed_classes' => [SchemaAggregator::class, SchemaTable::class, SchemaColumn::class, SchemaColumnDefault::class],
-        ]);
+        // and suppress warnings on corrupted/incompatible data. A payload whose shape no longer matches a typed
+        // property throws instead of warning: treat it as incompatible too.
+        try {
+            $data = @\unserialize($contents, [
+                'allowed_classes' => [SchemaAggregator::class, SchemaTable::class, SchemaColumn::class, SchemaColumnDefault::class],
+            ]);
+        } catch (\Throwable) {
+            $data = false;
+        }
 
         // Older plugin builds stored a bare table map.
         if (\is_array($data)) {

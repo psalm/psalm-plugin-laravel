@@ -98,10 +98,13 @@ final class SchemaAggregator
      * empty while a copy exists: a name reads its own copy, else the default's; the default its own; then
      * the union of the remaining copies.
      *
+     * $name takes an int because a model's getTable() returns an int `$table` as is, despite its docblock.
+     *
      * @psalm-mutation-free
      */
-    public function findTable(string|false|null $connection, string $name): ?SchemaTable
+    public function findTable(string|false|null $connection, int|string $name): ?SchemaTable
     {
+        $name = (string) $name;
         $connection = \is_string($connection) ? self::normalizeConnection($connection) : $connection;
 
         if ($connection !== false) {
@@ -865,6 +868,13 @@ final class SchemaAggregator
             return;
         }
 
+        // A removal: copies hit without proof keep their columns. Decided before the column names resolve,
+        // since resolving a class constant autoloads its class.
+        $buckets = $this->targets($connection, $table_name)[0];
+        if ($buckets === []) {
+            return;
+        }
+
         $columns_arg = $call->args[1]->value;
         $column_names = [];
 
@@ -876,8 +886,7 @@ final class SchemaAggregator
             $column_names[] = $this->resolveStringArgument($columns_arg);
         }
 
-        // A removal: copies hit without proof keep their columns.
-        foreach ($this->targets($connection, $table_name)[0] as $bucket) {
+        foreach ($buckets as $bucket) {
             $table = $this->tableIn($bucket, $table_name);
 
             foreach ($column_names as $column_name) {
@@ -1646,6 +1655,10 @@ final class SchemaAggregator
         // Resolve type from the referenced model's primary key in the parsed schema, read on the model's own
         // connection: Laravel picks the column type from the model, wherever its table lives.
         // If the PK column is a string (uuid, ulid, etc.), the FK should also be string.
+        // The table and key are read first, so a getConnectionName() with side effects cannot change them.
+        $table_name = $instance->getTable();
+        $key_name = $this->asNonEmptyString($instance->getKeyName());
+
         // A getConnectionName() override may resolve a tenant or read an uninitialized property on this
         // constructorless instance: read it like the class load above (#1652), falling back to the default.
         try {
@@ -1655,8 +1668,7 @@ final class SchemaAggregator
         }
 
         $model_connection = \is_string($model_connection) ? self::normalizeConnection($model_connection) : null;
-        $referenced_table = $this->findTable($model_connection === false ? null : $model_connection, $instance->getTable());
-        $key_name = $this->asNonEmptyString($instance->getKeyName());
+        $referenced_table = $this->findTable($model_connection === false ? null : $model_connection, $table_name);
         $pk_column = $key_name !== null
             ? $referenced_table->columns[$key_name] ?? null
             : null;
