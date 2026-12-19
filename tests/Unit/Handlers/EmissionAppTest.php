@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers;
 
+use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -81,6 +82,35 @@ final class EmissionAppTest extends TestCase
         'typo_stock_control' => ['Tag::create', 'Tag'],
         'typo_this_relation' => ['HasMany::create', 'Post'],
         'typo_this_builder' => ['PostBuilder::create', 'Post'],
+        // Model factories: every key reaches `new $model($attributes)` under Model::unguarded().
+        'typo_factory_create' => ['ArticleFactory::create', 'Article'],
+        'typo_factory_make' => ['ArticleFactory::make', 'Article'],
+        'typo_factory_create_quietly' => ['ArticleFactory::createQuietly', 'Article'],
+        'typo_factory_create_one' => ['ArticleFactory::createOne', 'Article'],
+        'typo_factory_create_one_quietly' => ['ArticleFactory::createOneQuietly', 'Article'],
+        'typo_factory_make_one' => ['ArticleFactory::makeOne', 'Article'],
+        'typo_factory_lazy' => ['ArticleFactory::lazy', 'Article'],
+        'typo_factory_create_many' => ['ArticleFactory::createMany', 'Article'],
+        'typo_factory_create_many_quietly' => ['ArticleFactory::createManyQuietly', 'Article'],
+        'typo_factory_state' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_state_fn' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_prepend_state' => ['ArticleFactory::prependState', 'Article'],
+        'typo_factory_set' => ['ArticleFactory::set', 'Article'],
+        'typo_factory_sequence' => ['ArticleFactory::sequence', 'Article'],
+        'typo_factory_sequence_fn' => ['ArticleFactory::sequence', 'Article'],
+        'typo_factory_each_sequence' => ['ArticleFactory::forEachSequence', 'Article'],
+        'typo_factory_cross_join' => ['ArticleFactory::crossJoinSequence', 'Article'],
+        'typo_factory_new' => ['ArticleFactory::new', 'Article'],
+        'typo_factory_static_new' => ['ArticleFactory::new', 'Article'],
+        'typo_factory_this_state' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_model_state' => ['Article::factory', 'Article'],
+        'typo_factory_model_count_state' => ['Article::factory', 'Article'],
+        'typo_factory_model_named_state' => ['Article::factory', 'Article'],
+        'typo_factory_union_counts' => ['ArticleFactory::create', 'Article'],
+        'typo_factory_base' => ['Factory::make', 'Article'],
+        'typo_factory_use_model_wins' => ['UseModelWinsFactory::create', 'Article'],
+        'typo_factory_docblock_model' => ['DocblockModelFactory::create', 'Article'],
+        'typo_ctor_model_create' => ['ConstructedPost::create', 'ConstructedPost'],
     ];
 
     /**
@@ -138,7 +168,19 @@ final class EmissionAppTest extends TestCase
 
         // #1679: creation calls on builder and relation receivers. Each `typo_*` key names the
         // receiver::method() and the model the message must carry.
-        foreach (self::EXPECTED_CREATION_PATH_FINDINGS as $key => [$prefix, $model]) {
+        $expected = self::EXPECTED_CREATION_PATH_FINDINGS;
+
+        // Factory::insert() and Factory::makeMany() are absent from older supported Laravel releases, where
+        // the call runs through Factory::__call() and is declined.
+        if (\method_exists(Factory::class, 'insert')) {
+            $expected['typo_factory_insert'] = ['ArticleFactory::insert', 'Article'];
+        }
+
+        if (\method_exists(Factory::class, 'makeMany')) {
+            $expected['typo_factory_make_many_fn'] = ['ArticleFactory::makeMany', 'Article'];
+        }
+
+        foreach ($expected as $key => [$prefix, $model]) {
             $this->assertMatchesRegularExpression(
                 '/^' . \preg_quote($prefix, '/') . '\(\) is assigned an unknown attribute \'' . \preg_quote($key, '/') . '\'\..* of ' . $model . ' — check for a typo\.$/m',
                 $joined,
@@ -151,7 +193,7 @@ final class EmissionAppTest extends TestCase
         $this->assertStringNotContainsString("'custom_fields'", $joined, 'A model with a trait-widened guard must not be flagged.');
         $this->assertStringNotContainsString("'silent_", $joined, 'A declined receiver/method must not be flagged.');
 
-        $this->assertCount(3 + \count(self::EXPECTED_CREATION_PATH_FINDINGS), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
+        $this->assertCount(3 + \count($expected), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
         // Experimental mode enforces the rule, so every finding is an error rather than the default info.
         $this->assertSame(\array_fill(0, \count($findings), 'error'), \array_column($findings, 'severity'));
     }
