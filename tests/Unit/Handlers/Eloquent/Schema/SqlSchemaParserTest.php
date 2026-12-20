@@ -1078,14 +1078,32 @@ final class SqlSchemaParserTest extends TestCase
         $tables = $this->parse(<<<'SQL'
             /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO,ANSI' */;
             SET @sql_mode = '';
+            /*!50003 SET @saved_sql_mode = @@SESSION.sql_mode, sql_mode = 'STRICT_TRANS_TABLES' */;
+            /*!50003 SET sql_mode = @SAVED_SQL_MODE */;
             CREATE TABLE "inventory" ("C:\" VARCHAR(255) DEFAULT NULL);
-            CREATE TABLE "warehouse" ("id" INT NOT NULL);
+            /*!40101 SET sql_mode = @old_sql_mode */;
+            CREATE TABLE "warehouse" ("id" INT NOT NULL, note TEXT DEFAULT "say \"hello");
             SQL)->tables;
 
         $this->assertSame(
             [['inventory', 'warehouse'], ['C:\\']],
             [\array_keys($tables), \array_keys($tables['inventory']->columns ?? [])],
         );
+    }
+
+    #[Test]
+    public function it_ignores_non_session_sql_mode_assignments(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            SET GLOBAL sql_mode = 'NO_BACKSLASH_ESCAPES';
+            SET @@GLOBAL.sql_mode = 'NO_BACKSLASH_ESCAPES';
+            SET PERSIST max_connections = 150, sql_mode = 'NO_BACKSLASH_ESCAPES';
+            SET PERSIST_ONLY sql_mode = 'NO_BACKSLASH_ESCAPES';
+            CREATE TABLE notes (body VARCHAR(128) DEFAULT 'it\'s fine');
+            CREATE TABLE invoices (id INT);
+            SQL)->tables;
+
+        $this->assertSame(['notes', 'invoices'], \array_keys($tables));
     }
 
     #[Test]
@@ -1134,7 +1152,7 @@ final class SqlSchemaParserTest extends TestCase
         $columns = $this->parse(<<<'SQL'
             SET SESSION sql_mode = 'ANSI_QUOTES';
             CREATE TABLE flags (enabled TINYINT(1), other INT, original TINYINT(1));
-            ALTER TABLE flags MODIFY COLUMN enabled TINYINT(1) AFTER`other`,
+            ALTER TABLE flags MODIFY COLUMN enabled TINYINT(1)AFTER`other`,
                 CHANGE COLUMN original renamed TINYINT(1) FIRST,
                 ADD COLUMN fresh TINYINT(1) AFTER"renamed";
             SQL)->tables['flags']->columns;

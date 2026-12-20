@@ -102,12 +102,13 @@ final class SqlSchemaParser
 
     /**
      * @return \Generator<int, array{string, int}>
-     * @psalm-pure
+     * @psalm-capabilities read-props|write-this-props|write-refs
      */
     private static function statements(string $sql): \Generator
     {
         $postgres = \preg_match('/^-- PostgreSQL database dump\r?$/m', $sql) === 1;
         $dialect = $postgres ? self::POSTGRES : self::MYSQL;
+        $savedModes = [];
         $delimiter = ';';
         $statement = '';
         $start = 0;
@@ -129,7 +130,7 @@ final class SqlSchemaParser
                         ? $match[0][1] + \strlen($match[0][0])
                         : $length;
                 } elseif (!$postgres && \preg_match('/^\s*SET\b\s*(\S.*)$/isD', $statement, $match)) {
-                    $dialect = self::mysqlMode($match[1], $dialect);
+                    $dialect = self::mysqlMode($match[1], $dialect, $savedModes);
                 }
 
                 $start = $i;
@@ -194,17 +195,42 @@ final class SqlSchemaParser
         return false;
     }
 
-    /** @psalm-pure */
-    private static function mysqlMode(string $assignments, int $dialect): int
+    /**
+     * @param array<string, int> $savedModes
+     * @psalm-capabilities read-props|write-this-props|write-refs
+     */
+    private static function mysqlMode(string $assignments, int $dialect, array &$savedModes): int
     {
         $mode = $dialect;
+        $session = true;
         foreach (self::splitColumnDefinitions($assignments, $dialect) as $assignment) {
-            if (!\preg_match('/^(?:(?:SESSION|LOCAL|GLOBAL)\s+|@@(?:(?:SESSION|LOCAL|GLOBAL)\s*\.\s*)?)?sql_mode\s*=\s*(.+)$/isD', $assignment, $match)) {
+            if (\preg_match('/^(?:(SESSION|LOCAL)|GLOBAL|PERSIST(?:_ONLY)?)\s+/i', $assignment, $scope)) {
+                $session = isset($scope[1]);
+                $assignment = \substr($assignment, \strlen($scope[0]));
+            }
+
+            if (\preg_match('/^(@[\w.$\x80-\xff]+)\s*:?=\s*(.+)$/isD', $assignment, $match)) {
+                $name = \strtolower($match[1]);
+                if (\preg_match('/^@@(?:(?:SESSION|LOCAL)\s*\.\s*)?sql_mode$/iD', $match[2])) {
+                    $savedModes[$name] = $mode;
+                } else {
+                    unset($savedModes[$name]);
+                }
+                continue;
+            }
+
+            if (!\preg_match('/^(?:(@@)(?:(?:SESSION|LOCAL)\s*\.\s*)?)?sql_mode\s*=\s*(.+)$/isD', $assignment, $match)
+                || (!$session && $match[1] === '')) {
+                continue;
+            }
+
+            $value = $match[2];
+            if ($value[0] === '@') {
+                $mode = $savedModes[\strtolower($value)] ?? self::MYSQL;
                 continue;
             }
 
             $mode = self::MYSQL;
-            $value = $match[1];
             if (($value[0] !== "'" && ($value[0] !== '"' || ($dialect & self::MYSQL_ANSI_QUOTES) !== 0))
                 || self::quotedEnd($value, 0, $dialect) !== \strlen($value)) {
                 continue;
@@ -507,10 +533,22 @@ final class SqlSchemaParser
         }
 
         if ($alter && $dialect !== self::POSTGRES) {
-            $definition = self::beforeModifier($definition, '(?:FIRST|AFTER(?![\w$\x80-\xff])\s*(?:' . self::IDENTIFIER . '))\s*\z', $dialect);
+            $definition = self::beforePlacement($definition, $dialect);
         }
 
         return $this->buildColumn($this->normalizeIdentifier($match[1], $dialect), $definition, $dialect);
+    }
+
+    /** @psalm-pure */
+    private static function beforePlacement(string $definition, int $dialect): string
+    {
+        foreach (self::topLevelOffsets($definition, 0, 'FfAa', $dialect) as $offset) {
+            if (\preg_match('/\G(?<![\w$\x80-\xff])(?:FIRST|AFTER(?![\w$\x80-\xff])\s*(?:' . self::IDENTIFIER . '))\s*\z/i', $definition, $match, 0, $offset)) {
+                return \substr($definition, 0, $offset);
+            }
+        }
+
+        return $definition;
     }
 
     /**
