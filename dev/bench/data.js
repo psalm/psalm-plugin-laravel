@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797763718581,
+  "lastUpdate": 1797764881951,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21620,6 +21620,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 29.6,
             "range": "± 0.36",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 998,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d7d34f28f9b372fbbb6e515f2bbbee51329432b3",
+          "message": "Respect trait visibility adaptations for Eloquent scopes and defer real model methods to Psalm (#2521)\n\n* fix(eloquent): honor declared scope visibility #2516\n\nLet Psalm decide whether a declared method is accessible, so trait\nadaptations agree with Laravel before deciding to forward a scope.\n\n* fix(eloquent): honor scope aliases and model methods #2516\n\nLaravel reflects the invoked scope name, while accessible model\nmethods take precedence over the builder forwarding providers.\n\n* fix(eloquent): skip overridden scope methods #2516\n\nA child override without the scope attribute must not inherit the\nparent signature or prevent dispatch to a legacy scope.",
+          "timestamp": "2026-12-20T12:03:56+01:00",
+          "tree_id": "7e8b3a81eab5386e6ff71842a9b52cddaad886b8",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/d7d34f28f9b372fbbb6e515f2bbbee51329432b3"
+        },
+        "date": 1797764880411,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 41.12,
+            "range": "± 0.34",
             "unit": "s"
           },
           {
