@@ -891,7 +891,7 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 **Rules (anything else declines to Laravel's declared type):**
 - Type arguments are dropped (`R<int>` gives `R`): the elements are `new static($item)`, or the items as they are, so the receiver's arguments never reach them. An instance typed by a template gives the template's bound for the same reason, since the template may stand for `R<int>`.
 - `static::`, `self::` and `parent::` answer only while `$this` is the class itself: after `$this instanceof Child`, Psalm dispatches `static::` on `Child`, whose own `collection()` or `newCollection()` decides.
-- A receiver atomic must name exactly one class: `get_class($x)` and a template bound by a union (`class-string<T>`'s `as_type` keeps only its first class, so the bound comes from the template map) decline.
+- Every receiver atomic must name the same one class, the one Psalm asks about: a union `A|B`, `get_class($x)`, a template bound by a union or an intersection (`class-string<T>`'s `as_type` keeps only its first class, so the bound comes from the template map), and a `class-string<T>` narrowed by `is_a()` away from its bound decline. `static::class` held in a variable keeps `&static`.
 
 **Why a handler:** a stub re-declaration of `JsonResource` makes the class non-user-defined, and Psalm then skips the inheritance checks of its subclasses against it: `MethodSignatureMismatch` (`toJson(int $options = 0): string`), `ImplementedReturnTypeMismatch` (`@return string` on `toArray()`), `PropertyNotSetInConstructor`.
 
@@ -912,6 +912,7 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - `new AnonymousResourceCollection($r, UserResource::class)` infers the template default, `JsonResource`.
 - A descendant of the receiver's class that overrides `collection()` or `newCollection()` is not seen: `$resource::collection()` on a `Base` that is at runtime a `Sub` with its own `newCollection()` is still `AnonymousResourceCollection<Base>`, as Psalm assumes for any overridden method.
 - An instance typed by a template gives the bound class, not the template.
+- A receiver of several classes (`UserResource|PostResource`) keeps Laravel's type.
 
 Pinned by `JsonResourceCollectionTest.phpt`, `JsonResourceCollectionDispatchTest.phpt`, `JsonResourceCollectionSoundnessTest.phpt`, `JsonResourceCollectionJsonApiTest.phpt` and `JsonResourceCollectionKnownLimitation.phpt`.
 

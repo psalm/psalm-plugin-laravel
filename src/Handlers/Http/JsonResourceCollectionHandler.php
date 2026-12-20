@@ -131,9 +131,8 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
     }
 
     /**
-     * The resource types `collection()` wraps, or null to keep Laravel's type. `$called` is the class Psalm asks
-     * about; null (a first-class callable, whose one closure serves the whole receiver) needs every receiver atomic
-     * to name the same class.
+     * The resource types `collection()` wraps, or null to keep Laravel's type. Every receiver atomic must name the
+     * same class, which must be `$called`, the class Psalm asks about (null for a first-class callable).
      *
      * The elements are `new static($item)` (or the items as they are), so a receiver's type arguments never reach
      * them: every answer is a plain class or a `class-string<T>` template.
@@ -180,37 +179,26 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
             return null;
         }
 
-        $classLc = $called === null ? null : \strtolower($codebase->classlikes->getUnAliasedName($called));
         $class = $called;
         $resources = [];
         foreach ($receiverType->getAtomicTypes() as $atomic) {
             $pair = self::receiverResource($codebase, $source, $atomic);
-            if ($pair === null) {
-                if ($called === null) {
-                    return null;
-                }
-
-                continue;
+            if ($pair === null || ($class !== null && !self::sameClass($codebase, $class, $pair[0]))) {
+                return null;
             }
 
-            $pairLc = \strtolower($codebase->classlikes->getUnAliasedName($pair[0]));
-            if ($classLc === null) {
-                $classLc = $pairLc;
-                $class = $pair[0];
-            } elseif ($pairLc !== $classLc) {
-                if ($called === null) {
-                    return null;
-                }
-
-                continue;
-            }
-
+            $class = $pair[0];
             $resources[] = $pair[1];
         }
 
-        return $resources !== [] && $class !== null && self::dispatch($codebase, $class, $class) === self::LARAVEL
-            ? $resources
-            : null;
+        return self::dispatch($codebase, $class, $class) === self::LARAVEL ? $resources : null;
+    }
+
+    /** @psalm-capabilities read-props */
+    private static function sameClass(Codebase $codebase, string $a, string $b): bool
+    {
+        return \strtolower($codebase->classlikes->getUnAliasedName($a))
+            === \strtolower($codebase->classlikes->getUnAliasedName($b));
     }
 
     /**
@@ -222,11 +210,12 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
     private static function receiverResource(Codebase $codebase, StatementsSource $source, Atomic $atomic): ?array
     {
         if ($atomic instanceof TTemplateParamClass) {
-            // `as_type` keeps only the first class of a union bound; the template map has all of it.
+            // `as_type` keeps only the first class of a union bound, and is narrowed by `is_a()`: the template map
+            // has the declared bound, and both must name the same class.
             $bound = $source->getTemplateTypeMap()[$atomic->param_name][$atomic->defining_class] ?? null;
             $class = self::plainClass($codebase, $bound);
 
-            return $class === null || $bound === null
+            return $class === null || $bound === null || !self::sameClass($codebase, $class, $atomic->as)
                 ? null
                 : [$class, new TTemplateParam($atomic->param_name, $bound, $atomic->defining_class)];
         }
@@ -236,7 +225,10 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
         }
 
         if ($atomic instanceof TClassString) {
-            return $atomic->as === 'object' ? null : [$atomic->as, new TNamedObject($atomic->as)];
+            // `static::class` keeps the late static marker on `as_type`.
+            return $atomic->as === 'object'
+                ? null
+                : [$atomic->as, new TNamedObject($atomic->as, $atomic->as_type->is_static ?? false)];
         }
 
         if ($atomic instanceof TTemplateParam) {
@@ -280,8 +272,7 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
      */
     private static function isUnnarrowedSelf(Codebase $codebase, Context $context, string $selfClass, ?string $called): bool
     {
-        $selfLc = \strtolower($codebase->classlikes->getUnAliasedName($selfClass));
-        if ($called !== null && \strtolower($codebase->classlikes->getUnAliasedName($called)) !== $selfLc) {
+        if ($called !== null && !self::sameClass($codebase, $called, $selfClass)) {
             return false;
         }
 
@@ -294,7 +285,7 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
 
         return $atomic instanceof TNamedObject
             && $atomic->extra_types === []
-            && \strtolower($codebase->classlikes->getUnAliasedName($atomic->value)) === $selfLc;
+            && self::sameClass($codebase, $atomic->value, $selfClass);
     }
 
     /**

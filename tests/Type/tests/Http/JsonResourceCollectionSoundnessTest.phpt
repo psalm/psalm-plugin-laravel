@@ -78,6 +78,62 @@ function unionBound(mixed $items, string $resourceClass): void
 {
     $_collection = $resourceClass::collection($items);
     /** @psalm-trace $_collection */
+    $collect = $resourceClass::collection(...);
+    $_fromCallable = $collect($items);
+    /** @psalm-trace $_fromCallable */
+}
+
+/**
+ * A `class-string<T>` narrowed to a subclass with its own newCollection() is no longer T's bound.
+ *
+ * @template T of BaseResource
+ * @param class-string<T> $resourceClass
+ */
+function narrowedTemplate(mixed $items, string $resourceClass): void
+{
+    if (\is_a($resourceClass, DelegatingChild::class, true)) {
+        $collect = $resourceClass::collection(...);
+        $_narrowed = $collect($items);
+        /** @psalm-trace $_narrowed */
+    }
+}
+
+interface Marker {}
+
+/** A receiver atomic that names no single class (a template bound by an intersection) blocks the whole answer. */
+class MarkedResource extends JsonResource
+{
+    /**
+     * @template T of MarkedResource&Marker
+     * @param class-string<T> $resourceClass
+     */
+    public function thisOrTemplate(bool $flag, mixed $items, string $resourceClass): void
+    {
+        $_mixed = ($flag ? $this : $resourceClass)::collection($items);
+        /** @psalm-trace $_mixed */
+    }
+}
+
+final class MarkedChild extends MarkedResource implements Marker {}
+
+final class MarkedDelegatingChild extends MarkedResource implements Marker
+{
+    protected static function newCollection($resource)
+    {
+        return OtherResource::collection($resource);
+    }
+}
+
+/** `static::class` held in a variable keeps the late static class. */
+class LateClassStringResource extends JsonResource
+{
+    /** @return AnonymousResourceCollection<static> */
+    public static function viaClassString(mixed $items): AnonymousResourceCollection
+    {
+        $resourceClass = static::class;
+
+        return $resourceClass::collection($items);
+    }
 }
 
 /** @template T */
@@ -97,3 +153,6 @@ function typeArguments(PayloadResource $intResource, PayloadResource $stringReso
 ?>
 --EXPECTF--
 Trace on line %d: $_collection: Illuminate\Http\Resources\Json\AnonymousResourceCollection
+Trace on line %d: $_fromCallable: Illuminate\Http\Resources\Json\AnonymousResourceCollection
+Trace on line %d: $_narrowed: Illuminate\Http\Resources\Json\AnonymousResourceCollection
+Trace on line %d: $_mixed: Illuminate\Http\Resources\Json\AnonymousResourceCollection

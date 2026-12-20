@@ -44,6 +44,13 @@ function instanceTemplate(mixed $items, UserResource $resource): void
     /** @psalm-check-type-exact $_collection = AnonymousResourceCollection<UserResource> */
 }
 
+/** A receiver of several classes keeps Laravel's type, even when each class alone would be answered. */
+function unionReceiver(mixed $items, UserResource|OtherResource $resource): void
+{
+    $_collection = $resource::collection($items);
+    /** @psalm-check-type-exact $_collection = AnonymousResourceCollection */
+}
+
 /** A hand-built collection binds nothing: the template default stands. */
 function constructed(mixed $items): void
 {
