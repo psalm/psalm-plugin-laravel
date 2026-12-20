@@ -27,6 +27,7 @@ final class SqlSchemaParser
     private const MYSQL = 0;
     private const POSTGRES = 1;
     private const MYSQL_NO_BACKSLASH_ESCAPES = 2;
+    private const MYSQL_ANSI_QUOTES = 4;
 
     /** @psalm-capabilities read-props */
     public function __construct()
@@ -123,15 +124,12 @@ final class SqlSchemaParser
                 yield [$statement, $dialect];
                 $i += \strlen($delimiter);
 
-                if ($postgres && \preg_match('/^\s*COPY\b/i', $statement) && self::beforeModifier($statement, 'FROM\s+stdin', $dialect) !== $statement) {
+                if ($postgres && self::isCopyFromStdin($statement)) {
                     $i = \preg_match('/^\\\\\.(?:\r?\n|\z)/m', $sql, $match, \PREG_OFFSET_CAPTURE, $i)
                         ? $match[0][1] + \strlen($match[0][0])
                         : $length;
-                } elseif (!$postgres && \preg_match('/^\s*SET\s+sql_mode\s*=\s*(.*)$/isD', $statement, $match)) {
-                    $modes = self::stringLiteral(\trim($match[1]), $dialect);
-                    $dialect = \preg_match('/(?:^|,)\s*NO_BACKSLASH_ESCAPES\s*(?:,|$)/iD', $modes ?? '')
-                        ? self::MYSQL_NO_BACKSLASH_ESCAPES
-                        : self::MYSQL;
+                } elseif (!$postgres && \preg_match('/^\s*SET\b\s*(\S.*)$/isD', $statement, $match)) {
+                    $dialect = self::mysqlMode($match[1], $dialect);
                 }
 
                 $start = $i;
@@ -182,6 +180,49 @@ final class SqlSchemaParser
     }
 
     /** @psalm-pure */
+    private static function isCopyFromStdin(string $statement): bool
+    {
+        if (!\preg_match('/^\s*COPY\b/i', $statement, $match)) {
+            return false;
+        }
+        foreach (self::topLevelOffsets($statement, \strlen($match[0]), 'Ff', self::POSTGRES) as $offset) {
+            if (\preg_match('/\G(?<![\w$\x80-\xff])FROM\s+stdin(?![\w$\x80-\xff])/i', $statement, $match, 0, $offset)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @psalm-pure */
+    private static function mysqlMode(string $assignments, int $dialect): int
+    {
+        $mode = $dialect;
+        foreach (self::splitColumnDefinitions($assignments, $dialect) as $assignment) {
+            if (!\preg_match('/^(?:(?:SESSION|LOCAL|GLOBAL)\s+|@@(?:(?:SESSION|LOCAL|GLOBAL)\s*\.\s*)?)?sql_mode\s*=\s*(.+)$/isD', $assignment, $match)) {
+                continue;
+            }
+
+            $mode = self::MYSQL;
+            $value = $match[1];
+            if (($value[0] !== "'" && ($value[0] !== '"' || ($dialect & self::MYSQL_ANSI_QUOTES) !== 0))
+                || self::quotedEnd($value, 0, $dialect) !== \strlen($value)) {
+                continue;
+            }
+
+            $modes = \substr($value, 1, -1);
+            if (\preg_match('/(?:^|,)\s*NO_BACKSLASH_ESCAPES\s*(?:,|\z)/i', $modes)) {
+                $mode |= self::MYSQL_NO_BACKSLASH_ESCAPES;
+            }
+            if (\preg_match('/(?:^|,)\s*ANSI(?:_QUOTES)?\s*(?:,|\z)/i', $modes)) {
+                $mode |= self::MYSQL_ANSI_QUOTES;
+            }
+        }
+
+        return $mode;
+    }
+
+    /** @psalm-pure */
     private static function quotedEnd(string $sql, int $offset, int $dialect): int
     {
         $quote = $sql[$offset];
@@ -214,8 +255,13 @@ final class SqlSchemaParser
     /** @psalm-pure */
     private static function backslashEscapes(string $sql, int $quote, int $dialect): bool
     {
-        return $dialect === self::MYSQL || ($dialect === self::POSTGRES && $sql[$quote] === "'" && $quote > 0
-            && \preg_match('/\G(?<![\w$\x80-\xff])E/i', $sql, $match, 0, $quote - 1) === 1);
+        if ($dialect === self::POSTGRES) {
+            return $sql[$quote] === "'" && $quote > 0
+                && \preg_match('/\G(?<![\w$\x80-\xff])E/i', $sql, $match, 0, $quote - 1) === 1;
+        }
+
+        return ($dialect & self::MYSQL_NO_BACKSLASH_ESCAPES) === 0
+            && ($sql[$quote] !== '"' || ($dialect & self::MYSQL_ANSI_QUOTES) === 0);
     }
 
     /**
@@ -461,7 +507,7 @@ final class SqlSchemaParser
         }
 
         if ($alter && $dialect !== self::POSTGRES) {
-            $definition = self::beforeModifier($definition, '(?:FIRST|AFTER\s+(?:' . self::IDENTIFIER . '))\s*\z', $dialect);
+            $definition = self::beforeModifier($definition, '(?:FIRST|AFTER(?![\w$\x80-\xff])\s*(?:' . self::IDENTIFIER . '))\s*\z', $dialect);
         }
 
         return $this->buildColumn($this->normalizeIdentifier($match[1], $dialect), $definition, $dialect);

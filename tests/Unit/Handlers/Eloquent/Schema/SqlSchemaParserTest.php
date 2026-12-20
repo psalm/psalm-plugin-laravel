@@ -1058,7 +1058,7 @@ final class SqlSchemaParserTest extends TestCase
         $tables = $this->parse(<<<'SQL'
             /*!50003 SET sql_mode = 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES' */;
             CREATE TABLE paths (single_path TEXT DEFAULT 'C:\', double_path TEXT DEFAULT "D:\", tail INT);
-            /*!50003 SET sql_mode = @saved_sql_mode */;
+            /*!50003 SET @@SESSION.sql_mode = @saved_sql_mode */;
             CREATE TABLE escaped (note TEXT DEFAULT 'it\'s', tail INT);
             SQL)->tables;
 
@@ -1073,12 +1073,28 @@ final class SqlSchemaParserTest extends TestCase
     }
 
     #[Test]
+    public function it_respects_ansi_quotes_from_mysqldump_mode_lists(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO,ANSI' */;
+            SET @sql_mode = '';
+            CREATE TABLE "inventory" ("C:\" VARCHAR(255) DEFAULT NULL);
+            CREATE TABLE "warehouse" ("id" INT NOT NULL);
+            SQL)->tables;
+
+        $this->assertSame(
+            [['inventory', 'warehouse'], ['C:\\']],
+            [\array_keys($tables), \array_keys($tables['inventory']->columns ?? [])],
+        );
+    }
+
+    #[Test]
     public function it_keeps_ddl_after_pg_copy_data(): void
     {
         $tables = $this->parse(<<<'SQL'
             -- PostgreSQL database dump
             CREATE TABLE public.notes (body text);
-            COPY public.notes (body) FROM stdin;
+            COPY public.notes(body)FROM STDIN;
             O'Reilly
             \.
             CREATE TABLE public.later (id integer);
@@ -1116,10 +1132,11 @@ final class SqlSchemaParserTest extends TestCase
     public function it_preserves_mysql_column_types_with_alter_placement(): void
     {
         $columns = $this->parse(<<<'SQL'
+            SET SESSION sql_mode = 'ANSI_QUOTES';
             CREATE TABLE flags (enabled TINYINT(1), other INT, original TINYINT(1));
-            ALTER TABLE flags MODIFY COLUMN enabled TINYINT(1) AFTER other,
+            ALTER TABLE flags MODIFY COLUMN enabled TINYINT(1) AFTER`other`,
                 CHANGE COLUMN original renamed TINYINT(1) FIRST,
-                ADD COLUMN fresh TINYINT(1) AFTER `renamed`;
+                ADD COLUMN fresh TINYINT(1) AFTER"renamed";
             SQL)->tables['flags']->columns;
 
         $this->assertSame(
