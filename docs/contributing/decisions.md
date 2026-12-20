@@ -175,6 +175,10 @@ Registration order is preserved (relationship > factory > accessor > column).
 
 ## Eloquent Model
 
+### SQL schema dump assumptions
+
+**Accepted gaps (#2512):** The parser treats all SQLite primary key columns as non-null, even when SQLite allows `NULL` (for example, in a non-`INTEGER` primary key in an ordinary rowid table). It treats `#` as a line comment unless the file has the `-- PostgreSQL database dump` header.
+
 ### Property resolution
 
 #### `@property` PHPDoc takes priority over plugin inference

@@ -766,6 +766,212 @@ final class SqlSchemaParserTest extends TestCase
         $this->assertArrayNotHasKey('name', $table->columns);
     }
 
+    #[Test]
+    public function it_ignores_commented_tables_and_commas_in_comments(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            CREATE TABLE users (
+              `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              `email` VARCHAR(255) NOT NULL
+            );
+            -- CREATE TABLE users (
+            --   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            --   `legacy_name` VARCHAR(255) NOT NULL
+            -- );
+            CREATE TABLE maps (
+              id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              map_name VARCHAR(64) NOT NULL,   -- e.g. body_regex, url_regex
+              pattern TEXT /* ignored, ignored */ NOT NULL,
+              ## old fields below
+              score INT DEFAULT NULL
+            );
+            #CREATE TABLE maps_generic (
+            #  id INT
+            #);
+            /* CREATE TABLE also_ignored (id INT); */
+            SQL);
+
+        $this->assertSame(['users', 'maps'], \array_keys($schema->tables));
+        $this->assertSame(['id', 'email'], \array_keys($schema->tables['users']->columns));
+        $this->assertSame(['id', 'map_name', 'pattern', 'score'], \array_keys($schema->tables['maps']->columns));
+    }
+
+    #[Test]
+    public function it_handles_pg_dump_operators_and_quoted_spans(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            -- PostgreSQL database dump
+            \restrict key
+
+            CREATE TABLE "app.schema"."users" (
+                data jsonb,
+                generated text GENERATED ALWAYS AS (data #>> '{name}') STORED,
+                "after"",)" integer,
+                note text DEFAULT $tag$; -- # /* , ) PRIMARY KEY NOT NULL$tag$,
+                CHECK ((data #>> '{name}') <> '')
+            );
+            CREATE INDEX users_name ON "app.schema"."users" ((data #>> '{name}'));
+            COMMENT ON TABLE "app.schema"."users" IS 'CREATE TABLE ignored (id int);';
+            CREATE TABLE public.last (id integer)
+            SQL);
+
+        $this->assertSame(['users', 'last'], \array_keys($schema->tables));
+        $columns = $schema->tables['users']->columns;
+        $this->assertSame(['data', 'generated', 'after",)', 'note'], \array_keys($columns));
+        $this->assertTrue($columns['note']->nullable);
+    }
+
+    #[Test]
+    public function it_preserves_mysql_executable_comments_but_skips_routine_bodies(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            CREATE TABLE x (`y` INT);
+            DELIMITER ;;
+            /*!50003 CREATE*/ /*!50020 DEFINER=`root`@`localhost`*/ /*!50003 PROCEDURE p()
+            BEGIN;
+              ALTER TABLE x DROP COLUMN y;
+              CREATE TABLE ignored (id int);
+            END */;;
+            DELIMITER $$
+            CREATE PROCEDURE q() BEGIN; ALTER TABLE x DROP COLUMN y; END$$
+            DELIMITER ;
+            /*!50001 CREATE TABLE v (id int) */;
+            /*M!100100 CREATE TABLE `s`.`w` (`a``,)` int) */;
+            SQL);
+
+        $this->assertSame(['x', 'v', 'w'], \array_keys($schema->tables));
+        $this->assertSame(['y'], \array_keys($schema->tables['x']->columns));
+        $this->assertSame(['id'], \array_keys($schema->tables['v']->columns));
+        $this->assertSame(['a`,)'], \array_keys($schema->tables['w']->columns));
+    }
+
+    #[Test]
+    public function it_infers_primary_key_nullability_without_reading_literal_keywords(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            CREATE TABLE users (
+              `id` INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+              `email` VARCHAR(255) NOT NULL
+            );
+            CREATE TABLE posts (
+              `id` BIGINT UNSIGNED AUTO_INCREMENT,
+              `title` VARCHAR(255) NOT NULL,
+              `locale` VARCHAR(10),
+              `note` TEXT DEFAULT 'it''s -- not null # /* ;' COMMENT 'not null or primary key',
+              CONSTRAINT `post_pk` PRIMARY KEY USING BTREE (`id` DESC, `locale`(5) ASC)
+            );
+            SQL)->tables;
+
+        $this->assertSame(SchemaColumn::TYPE_INT, $tables['users']->columns['id']->type);
+        $this->assertFalse($tables['users']->columns['id']->nullable);
+        $this->assertSame(SchemaColumn::TYPE_INT, $tables['posts']->columns['id']->type);
+        $this->assertFalse($tables['posts']->columns['id']->nullable);
+        $this->assertFalse($tables['posts']->columns['locale']->nullable);
+        $this->assertTrue($tables['posts']->columns['note']->nullable);
+        $this->assertSame("it's -- not null # /* ;", $tables['posts']->columns['note']->default->value ?? null);
+    }
+
+    #[Test]
+    public function it_applies_the_issues_add_and_drop_column_statements(): void
+    {
+        $columns = $this->parse(<<<'SQL'
+            CREATE TABLE users (
+              `id` INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+              `email` VARCHAR(255) NOT NULL
+            );
+            ALTER TABLE users ADD COLUMN `session_version` INT UNSIGNED NOT NULL DEFAULT 0;
+            ALTER TABLE users DROP COLUMN `email`;
+            SQL)->tables['users']->columns;
+
+        $this->assertSame(['id', 'session_version'], \array_keys($columns));
+        $this->assertFalse($columns['session_version']->nullable);
+        $this->assertSame(0, $columns['session_version']->default->value ?? null);
+    }
+
+    #[Test]
+    public function it_applies_mysql_actions_only_to_proven_tables_and_columns(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            ALTER TABLE unknown ADD COLUMN id INT;
+            CREATE TABLE `main`.`members` (
+                id INT, email VARCHAR(20), `key` INT, `index` INT, `partition` INT
+            );
+            ALTER TABLE `main`.`members`
+                ADD COLUMN(score DECIMAL(8,2), `label` TEXT, old INT),
+                ADD COLUMN IF NOT EXISTS email INT,
+                ADD INDEX idx_score (score),
+                ADD FULLTEXT KEY idx_label (label),
+                ADD CONSTRAINT contact UNIQUE (email),
+                DROP KEY idx_score,
+                DROP PARTITION p1,
+                DROP CONSTRAINT contact,
+                DROP COLUMN IF EXISTS old RESTRICT,
+                CHANGE COLUMN missing phantom VARCHAR(20),
+                MODIFY COLUMN missing INT,
+                MODIFY score BIGINT UNSIGNED NOT NULL DEFAULT 7,
+                CHANGE email address VARCHAR(40) NOT NULL,
+                RENAME INDEX idx_label TO label,
+                RENAME COLUMN label TO caption,
+                ENGINE=InnoDB;
+            ALTER TABLE members RENAME `archive`.`people`;
+            ALTER TABLE people DROP COLUMN `index` CASCADE;
+            SQL)->tables;
+
+        $this->assertSame(['people'], \array_keys($tables));
+        $columns = $tables['people']->columns;
+        $this->assertSame(['id', 'key', 'partition', 'score', 'address', 'caption'], \array_keys($columns));
+        $this->assertSame(SchemaColumn::TYPE_INT, $columns['score']->type);
+        $this->assertTrue($columns['score']->unsigned);
+        $this->assertFalse($columns['score']->nullable);
+        $this->assertSame(7, $columns['score']->default->value ?? null);
+        $this->assertSame(SchemaColumn::TYPE_STRING, $columns['address']->type);
+    }
+
+    #[Test]
+    public function it_tracks_primary_keys_across_files_and_schema_changes(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            CREATE TABLE public.members (id INT, code TEXT, title TEXT NOT NULL);
+            ALTER TABLE ONLY public.members ADD CONSTRAINT member_pk PRIMARY KEY (id, code);
+            SQL);
+
+        $this->parser->addToAggregator(<<<'SQL'
+            ALTER TABLE IF EXISTS ONLY "public"."members" *
+                ALTER COLUMN id DROP NOT NULL,
+                ALTER code SET DEFAULT 'active, new',
+                ALTER code SET DATA TYPE varchar(40) COLLATE "C" USING code::text,
+                ALTER code DROP NOT NULL,
+                ALTER title DROP NOT NULL,
+                ALTER unknown SET NOT NULL;
+            ALTER TABLE members RENAME code TO slug;
+            ALTER TABLE members RENAME TO people;
+            ALTER TABLE people CHANGE COLUMN id member_id BIGINT;
+            ALTER TABLE people MODIFY COLUMN member_id INT;
+            ALTER TABLE people ALTER slug DROP NOT NULL;
+            SQL, $schema);
+
+        $table = $schema->tables['people'];
+        $this->assertFalse($table->columns['member_id']->nullable);
+        $this->assertFalse($table->columns['slug']->nullable);
+        $this->assertSame('active, new', $table->columns['slug']->default->value ?? null);
+        $this->assertTrue($table->columns['title']->nullable);
+
+        $this->parser->addToAggregator(<<<'SQL'
+            ALTER TABLE people DROP COLUMN member_id, ADD COLUMN member_id TEXT;
+            ALTER TABLE people DROP PRIMARY KEY, ALTER title SET NOT NULL,
+                ALTER slug DROP DEFAULT, ALTER slug TYPE integer USING length(slug);
+            SQL, $schema);
+
+        $this->assertTrue($table->columns['member_id']->nullable);
+        $this->assertFalse($table->columns['title']->nullable);
+        $this->assertFalse($table->columns['slug']->nullable);
+        $this->assertNull($table->columns['slug']->default);
+        $this->assertSame(SchemaColumn::TYPE_INT, $table->columns['slug']->type);
+
+        $this->parser->addToAggregator('ALTER TABLE people ALTER slug DROP NOT NULL;', $schema);
+        $this->assertTrue($table->columns['slug']->nullable);
+    }
+
     // ──────────────────────────────────────────────────
     // Malformed SQL resilience
     // ──────────────────────────────────────────────────
@@ -792,7 +998,7 @@ final class SqlSchemaParserTest extends TestCase
         // First table is malformed (unclosed), second is valid
         $sql = <<<'SQL'
             CREATE TABLE `broken` (
-              `id` bigint unsigned NOT NULL
+              `id` bigint unsigned NOT NULL;
             CREATE TABLE `valid` (
               `id` bigint unsigned NOT NULL,
               `name` varchar(255) NOT NULL
