@@ -9,12 +9,11 @@ use Illuminate\Database\Eloquent\Model;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use Psalm\Codebase;
-use Psalm\Context;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
-use Psalm\Internal\Analyzer\MethodAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AttributeScopeInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ScopeInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
@@ -371,22 +370,20 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
 
     /**
      * Resolve the class a scope's `self` binds to — its composing (appearing) class on the queried
-     * model's hierarchy. Reconstructs the scope's {@see MethodIdentifier} from the registry's
-     * declaring MethodStorage cased name (`scopeXxx` for legacy, the bare name for `#[Scope]`) and
-     * asks Psalm for the appearing id, falling back to the queried model when unavailable. This is
-     * the exact resolution the pre-registry code performed via getAppearingMethodId($scopeMethodId).
+     * model's hierarchy. An attributed scope might be called by a trait alias, so only legacy
+     * scopes take the method name from the declaring storage (`scopeXxx`).
      *
      * @param class-string<Model> $modelClass
      * @psalm-mutation-free
      */
     private static function appearingScopeClass(Codebase $codebase, string $modelClass, ScopeInfo $scopeInfo): string
     {
-        $casedName = $scopeInfo->method->cased_name;
-        if ($casedName === null) {
+        $methodName = $scopeInfo instanceof AttributeScopeInfo ? $scopeInfo->name : $scopeInfo->method->cased_name;
+        if ($methodName === null) {
             return $modelClass;
         }
 
-        $scopeMethodId = new MethodIdentifier($modelClass, \strtolower($casedName));
+        $scopeMethodId = new MethodIdentifier($modelClass, \strtolower($methodName));
 
         return $codebase->methods->getAppearingMethodId($scopeMethodId)->fq_class_name ?? $modelClass;
     }
@@ -402,7 +399,7 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
      * builder for the instance and static call forms, and the Relation for a relation chain
      * (Relation::__call returns `$this` only when the forwarded result IS the wrapped query) —
      * the caller passes it as $fallback. This is forwarded-only: a DIRECT call ($this->scope($q))
-     * never runs callScope, so its callers decline before reaching here (see isDirectScopeCall).
+     * never runs callScope, so its callers decline before reaching here.
      *
      * Modeled exactly as PHP's `??`:
      *   - no explicit declared return, or `void`/`never`, or a non-null part that is entirely a
@@ -604,62 +601,6 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
             },
             $params,
         );
-    }
-
-    /**
-     * Whether a bare-name scope call dispatches to the model's real method (direct) rather
-     * than routing through Laravel's magic __call / __callStatic forwarding.
-     *
-     * PHP reaches __call / __callStatic ONLY when the named method does not exist under that
-     * name OR is inaccessible from the calling scope; an existing, accessible method is
-     * invoked directly with its real signature. This classifier mirrors that dispatch rule
-     * instead of guessing the call form from argument shapes:
-     *
-     *   direct  ⇔  the model really declares <methodName> (the BARE name, not scopeXxx)
-     *              AND that method is accessible from the caller ($context->self)
-     *
-     * Why it matters: scope-param stripping ({@see getScopeParams}: declared params minus the
-     * leading $query) models the *forwarded* forms, where Laravel injects $query at runtime.
-     * A direct call invokes the real method with its full, unstripped signature, so the two
-     * {@see ModelMethodHandler} providers (params + return type) must consult this together
-     * and decline for direct calls — applying the stripped signature there shifts every
-     * argument one position left (false InvalidArgument) and fabricates a Builder<TModel>
-     * return over the method's real one (issue #1034).
-     *
-     * Consequences, each a Laravel runtime truth (verified in Model::__call / Builder::__call
-     * and Model::callNamedScope, identical across 12/13):
-     *   - Legacy scopeXxx (bare name absent): the bare call has no real target, so Laravel
-     *     always forwards → not direct, stripped signature applies.
-     *   - public #[Scope]: accessible everywhere → always direct (PHP never reaches __call).
-     *   - protected/private #[Scope], caller inside the class hierarchy: accessible → direct
-     *     (the issue #1034 sibling form $this->scope($query, ...), now argument-shape
-     *     independent: non-variable args, nullable ?Builder, clone $query, variadic scopes
-     *     all classify correctly without special-casing).
-     *   - protected/private #[Scope], caller outside the hierarchy: inaccessible → forwarded.
-     *
-     * No caller context (Psalm resolving a method's OWN declaration passes a null context):
-     * the call cannot be proven to forward, so a real declared method is treated as direct.
-     * Declining there keeps the method's real signature for its body analysis instead of
-     * leaking the stripped (query-less) params into the declaration — which otherwise drops
-     * $query and raises UndefinedVariable inside a child overriding a parent #[Scope].
-     *
-     * @param class-string<Model> $modelClass
-     */
-    public static function isDirectScopeCall(
-        StatementsSource $source,
-        string $modelClass,
-        string $methodName,
-        ?Context $context,
-    ): bool {
-        $methodId = new MethodIdentifier($modelClass, \strtolower($methodName));
-
-        // Bare name is not a real method (legacy scopeXxx, or nothing): Laravel forwards.
-        if (!$source->getCodebase()->methodExists($methodId)) {
-            return false;
-        }
-
-        // With no caller scope (declaration analysis), keep the real signature.
-        return !$context instanceof Context || MethodAnalyzer::isMethodVisible($methodId, $context, $source);
     }
 
     /**

@@ -82,7 +82,7 @@ final class EloquentModelMethods
      *
      * Psalm stores attribute metadata on the *declaring* class's MethodStorage, so callers should pass
      * the declaring storage (via {@see self::appearingMethods()} or `getDeclaringMethodId()`), not the
-     * inheriting class's entry.
+     * inheriting class's entry. Pass the trait visibility adaptation when resolving a particular name.
      *
      * A private `#[Scope]` is never a usable scope on any supported Laravel (12-13): 12.59+ and 13.8+
      * reject it in Model::isScopeMethodWithAttribute (`! isPrivate() && ...`), and on 12.27-12.58 and
@@ -92,9 +92,9 @@ final class EloquentModelMethods
      *
      * @psalm-mutation-free
      */
-    public static function hasScopeAttribute(MethodStorage $methodStorage): bool
+    public static function hasScopeAttribute(MethodStorage $methodStorage, ?int $adaptedVisibility = null): bool
     {
-        if ($methodStorage->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
+        if (($adaptedVisibility ?? $methodStorage->visibility) === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
             return false;
         }
 

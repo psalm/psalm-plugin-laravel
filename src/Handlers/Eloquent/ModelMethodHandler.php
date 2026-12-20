@@ -12,8 +12,10 @@ use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
 use Psalm\Codebase;
+use Psalm\Context;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\Analyzer\MethodAnalyzer;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
@@ -354,6 +356,28 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
+     * An accessible real method keeps its signature instead of forwarding through __call or __callStatic.
+     *
+     * @param class-string<Model> $modelClass
+     * @internal Used by the implicit query builder call rule.
+     */
+    public static function isDirectMethodCall(
+        StatementsSource $source,
+        string $modelClass,
+        string $methodName,
+        ?Context $context,
+    ): bool {
+        $methodId = new MethodIdentifier($modelClass, \strtolower($methodName));
+
+        if (!$source->getCodebase()->methodExists($methodId, use_method_existence_provider: false)) {
+            return false;
+        }
+
+        // Without a caller (declaration analysis), keep the real signature.
+        return !$context instanceof Context || MethodAnalyzer::isMethodVisible($methodId, $context, $source);
+    }
+
+    /**
      * Provide method parameter definitions for methods confirmed by doesMethodExist.
      *
      * Psalm needs to know the parameter types for argument checking (checkMethodArgs).
@@ -385,7 +409,10 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
             return self::expandedGlobalScopeParams($codebase, $modelClass);
         }
 
-        if (!self::isUnresolvedBuilderMethod($codebase, $modelClass, $methodName)) {
+        /** @var class-string<Model> $modelClass */
+        if (!self::isUnresolvedBuilderMethod($codebase, $modelClass, $methodName)
+            || self::isDirectMethodCall($source, $modelClass, $methodName, $event->getContext())
+        ) {
             return null;
         }
 
@@ -412,22 +439,8 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         // isUnresolvedBuilderMethod() has already excluded real Eloquent\Builder methods
         // (those are invoked directly by PHP, not via __call), so every scope reaching
         // this point is a legitimate shadow of a Query\Builder-forwarded name.
-        /** @var class-string<Model> $modelClass */
         $scopeParams = BuilderScopeHandler::getScopeParams($codebase, $modelClass, $methodName);
         if ($scopeParams !== null) {
-            // A direct call ($this->otherScope($query, ...) inside the model, or any call to an
-            // accessible real scope method) invokes the real method, so its full declared
-            // signature — including the leading $query — applies. Only the magic-forwarded forms
-            // (Model::scope() via __callStatic, $builder->scope()) inject $query and need the
-            // stripped params. The classifier decides from PHP dispatch semantics, not argument
-            // shapes, and declines for direct calls so Psalm checks the real signature instead of
-            // shifting every argument left by one. A null context (Psalm resolving this method's
-            // own declaration) also declines, keeping $query in scope for an overriding child.
-            // See issue #1034.
-            if (BuilderScopeHandler::isDirectScopeCall($source, $modelClass, $methodName, $event->getContext())) {
-                return null;
-            }
-
             return $scopeParams;
         }
 
@@ -469,9 +482,11 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         $modelClass = $event->getFqClasslikeName();
         $methodName = $event->getMethodNameLowercase();
 
-        // Only handle methods confirmed by doesMethodExist — don't interfere with
-        // methods already resolved through the @mixin chain (where, get, first, etc.)
-        if (!self::isUnresolvedBuilderMethod($codebase, $modelClass, $methodName)) {
+        // Do not override real signatures or methods resolved through the @mixin chain.
+        /** @var class-string<Model> $modelClass */
+        if (!self::isUnresolvedBuilderMethod($codebase, $modelClass, $methodName)
+            || self::isDirectMethodCall($source, $modelClass, $methodName, $event->getContext())
+        ) {
             return null;
         }
 
@@ -486,18 +501,8 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         // is resolved via Builder's __call magic which may fail in a fake call context.
         // A non-null getScopeParams() result implies the method is a real scope — no
         // separate hasScopeMethod() guard needed (mirrors the params provider above).
-        /** @var class-string<Model> $modelClass */
         $scopeParams = BuilderScopeHandler::getScopeParams($codebase, $modelClass, $methodName);
         if ($scopeParams !== null) {
-            // Direct calls to the underlying method ($this->someScope($query, ...), or any call
-            // to an accessible real scope method) return whatever the method declares (often
-            // void), not Builder<Model> — decline and let Psalm use the real declared return
-            // type. The classifier shares the params provider's dispatch-truth verdict so the
-            // two decline together (issue #1034).
-            if (BuilderScopeHandler::isDirectScopeCall($source, $modelClass, $methodName, $event->getContext())) {
-                return null;
-            }
-
             // A value-returning scope surfaces its declared return via Laravel's `?? $this`
             // coalesce; a plain void/fluent scope keeps the builder type (issue #1053).
             $scopeFallback = new Union([self::builderType($builderClass, $calledClass, $codebase)]);

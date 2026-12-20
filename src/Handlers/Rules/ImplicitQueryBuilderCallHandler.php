@@ -57,7 +57,7 @@ use Psalm\Type\Union;
  *    and modern `#[Scope]` attribute methods. Detected by
  *    {@see BuilderScopeHandler::hasScopeMethod()}; a scope call that is actually a direct,
  *    accessible invocation passing the builder explicitly (scope composition like
- *    `$this->other($query, ...)`) is excluded via {@see BuilderScopeHandler::isDirectScopeCall()}
+ *    `$this->other($query, ...)`) is excluded via {@see ModelMethodHandler::isDirectMethodCall()}
  *    so legitimate direct calls are not flagged.
  *
  * A real method declared on the framework `Model` base (`save()`, `all()`, `with()`, `query()`,
@@ -268,7 +268,7 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
         // A real, accessible scope method passed the builder explicitly (scope composition such
         // as $this->other($query, ...)) is a direct call, not magic, and is left alone.
         if (BuilderScopeHandler::hasScopeMethod($codebase, $modelClass, $methodNameLower)) {
-            return !BuilderScopeHandler::isDirectScopeCall(
+            return !ModelMethodHandler::isDirectMethodCall(
                 $event->getStatementsSource(),
                 $modelClass,
                 $methodNameLower,

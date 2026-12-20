@@ -11,5 +11,6 @@ final class PrivatizedScopeModel extends Model
 {
     use HasPublicScope {
         published as private;
+        published as protected visible;
     }
 }

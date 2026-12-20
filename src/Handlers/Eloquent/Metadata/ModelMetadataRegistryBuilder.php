@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Concerns\AsPivot;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Psalm\Codebase;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\CastResolver;
@@ -792,7 +791,12 @@ final class ModelMetadataRegistryBuilder
         foreach (self::callableMethodClasses($storage, $provider) as $appearingClass) {
             foreach (EloquentModelMethods::appearingMethods($appearingClass, $provider) as $methodName => $methodStorage) {
                 self::classifyAccessorMethod($codebase, $methodStorage, $accessors, $mutators);
-                self::classifyScopeMethod($methodStorage, $appearingClass->trait_visibility_map[$methodName] ?? null, $scopes);
+                self::classifyScopeMethod(
+                    $methodStorage,
+                    $methodName,
+                    $appearingClass->trait_visibility_map[$methodName] ?? null,
+                    $scopes,
+                );
             }
         }
 
@@ -1015,8 +1019,12 @@ final class ModelMetadataRegistryBuilder
      *
      * @psalm-external-mutation-free
      */
-    private static function classifyScopeMethod(MethodStorage $methodStorage, ?int $adaptedVisibility, array &$scopes): void
-    {
+    private static function classifyScopeMethod(
+        MethodStorage $methodStorage,
+        string $appearingMethodName,
+        ?int $adaptedVisibility,
+        array &$scopes,
+    ): void {
         $casedName = $methodStorage->cased_name;
         if ($casedName === null) {
             return;
@@ -1029,9 +1037,9 @@ final class ModelMetadataRegistryBuilder
 
         $lowercaseName = \strtolower($casedName);
 
-        // Laravel rejects private #[Scope] methods even when only the trait adaptation makes them private.
-        if ($adaptedVisibility !== ClassLikeAnalyzer::VISIBILITY_PRIVATE && EloquentModelMethods::hasScopeAttribute($methodStorage)) {
-            $key = EloquentModelMethods::scopeKey($casedName);
+        // Laravel reflects the invoked name, so a trait alias may have different visibility from the original.
+        if (EloquentModelMethods::hasScopeAttribute($methodStorage, $adaptedVisibility)) {
+            $key = EloquentModelMethods::scopeKey($appearingMethodName);
             if ($key !== null) {
                 self::insertScope($scopes, new AttributeScopeInfo($key, self::scopeCallerParams($methodStorage), $methodStorage));
             }

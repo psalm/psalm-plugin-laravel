@@ -40,5 +40,13 @@ function test_privatized_trait_scope_is_not_a_scope(): void
     $_result = PrivatizedScopeModel::query()->published();
     /** @psalm-check-type-exact $_result = mixed */
 }
+
+function test_protected_alias_of_privatized_scope_is_forwarded(): void
+{
+    $_builder = PrivatizedScopeModel::query()->visible();
+    /** @psalm-check-type-exact $_builder = Builder<PrivatizedScopeModel> */
+    $_static = PrivatizedScopeModel::visible();
+    /** @psalm-check-type-exact $_static = Builder<PrivatizedScopeModel> */
+}
 ?>
 --EXPECTF--
