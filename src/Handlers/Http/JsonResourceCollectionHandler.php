@@ -37,10 +37,10 @@ use Psalm\Type\Union;
  * Not a `@return AnonymousResourceCollection<static>` stub: re-declaring `JsonResource` makes it non-user-defined, and
  * Psalm then skips the inheritance checks of all its subclasses. The provider is registered on `JsonResource` and
  * every descendant, since `parent::collection()` from a direct subclass only asks the caller's class. The resource is
- * the receiver as Psalm types it: `static`, `self`, `parent` forward the late static class, an expression receiver
- * keeps its type arguments and templates. A first-class callable gets no provider call, so its closure is retyped
- * after analysis. Everything declines to Laravel's own type unless both `collection()` and the late static class's
- * `newCollection()` are Laravel's. Rationale and known gaps: decisions.md.
+ * the one class the receiver names: `static`, `self`, `parent` forward the late static class (while `$this` is not
+ * narrowed to a subclass), `class-string<T>` keeps `T`, and type arguments are dropped. A first-class callable gets
+ * no provider call, so its closure is retyped after analysis. Everything declines to Laravel's own type unless both
+ * `collection()` and the late static class's `newCollection()` are Laravel's. Rationale and known gaps: decisions.md.
  *
  * @internal
  */
@@ -132,7 +132,11 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
 
     /**
      * The resource types `collection()` wraps, or null to keep Laravel's type. `$called` is the class Psalm asks
-     * about; null (a first-class callable) takes every receiver atomic.
+     * about; null (a first-class callable, whose one closure serves the whole receiver) needs every receiver atomic
+     * to name the same class.
+     *
+     * The elements are `new static($item)` (or the items as they are), so a receiver's type arguments never reach
+     * them: every answer is a plain class or a `class-string<T>` template.
      *
      * @return non-empty-list<Atomic>|null
      */
@@ -152,12 +156,15 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
                 if (
                     $selfClass === null
                     || $lookup === null
+                    || !self::isUnnarrowedSelf($codebase, $context, $selfClass, $called)
                     || self::dispatch($codebase, $lookup, $selfClass) !== self::LARAVEL
                 ) {
                     return null;
                 }
 
-                return [self::lateStatic($codebase, $selfClass)];
+                $storage = $codebase->classlike_storage_provider->get($selfClass);
+
+                return [new TNamedObject($storage->name, !$storage->final)];
             }
 
             $class = $called ?? ClassLikeAnalyzer::getFQCLNFromNameObject($stmt->class, $source->getAliases());
@@ -169,76 +176,125 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
 
         $receiver = $stmt instanceof StaticCall ? $stmt->class : $stmt->var;
         $receiverType = $source->getNodeTypeProvider()->getType($receiver);
-        $calledLc = $called === null ? null : \strtolower($codebase->classlikes->getUnAliasedName($called));
+        if (!$receiverType instanceof Union) {
+            return null;
+        }
 
+        $classLc = $called === null ? null : \strtolower($codebase->classlikes->getUnAliasedName($called));
+        $class = $called;
         $resources = [];
-        foreach ($receiverType?->getAtomicTypes() ?? [] as $atomic) {
-            foreach (self::receiverResources($atomic) as [$class, $resource]) {
-                if ($calledLc !== null && \strtolower($codebase->classlikes->getUnAliasedName($class)) !== $calledLc) {
-                    continue;
-                }
-
-                $dispatch = self::dispatch($codebase, $class, $class);
-                if ($dispatch === self::LARAVEL) {
-                    $resources[] = $resource;
-                } elseif ($called !== null || $dispatch === self::OWN_NEW_COLLECTION) {
-                    // A first-class callable shares one closure among every receiver that inherits Laravel's
-                    // collection(); one of them building its own collection leaves that closure as it is.
+        foreach ($receiverType->getAtomicTypes() as $atomic) {
+            $pair = self::receiverResource($codebase, $source, $atomic);
+            if ($pair === null) {
+                if ($called === null) {
                     return null;
                 }
+
+                continue;
             }
+
+            $pairLc = \strtolower($codebase->classlikes->getUnAliasedName($pair[0]));
+            if ($classLc === null) {
+                $classLc = $pairLc;
+                $class = $pair[0];
+            } elseif ($pairLc !== $classLc) {
+                if ($called === null) {
+                    return null;
+                }
+
+                continue;
+            }
+
+            $resources[] = $pair[1];
         }
 
-        if ($resources !== []) {
-            return $resources;
-        }
-
-        // The receiver names the class only through an intersection or a type Psalm resolved itself.
-        return $called !== null && self::dispatch($codebase, $called, $called) === self::LARAVEL
-            ? [new TNamedObject($codebase->classlike_storage_provider->get($called)->name)]
+        return $resources !== [] && $class !== null && self::dispatch($codebase, $class, $class) === self::LARAVEL
+            ? $resources
             : null;
     }
 
     /**
-     * The class each receiver atomic dispatches on, with the resource type it stands for.
+     * The one class a receiver atomic dispatches on, with the resource type it stands for; null when the atomic
+     * does not name exactly one class (`get_class()`, a template bound by several classes or by a generic one).
      *
-     * @return list<array{string, Atomic}>
-     * @psalm-pure
+     * @return array{string, Atomic}|null
      */
-    private static function receiverResources(Atomic $atomic): array
+    private static function receiverResource(Codebase $codebase, StatementsSource $source, Atomic $atomic): ?array
     {
         if ($atomic instanceof TTemplateParamClass) {
-            return [[$atomic->as, new TTemplateParam(
-                $atomic->param_name,
-                new Union([$atomic->as_type ?? new TNamedObject($atomic->as)]),
-                $atomic->defining_class,
-            )]];
+            // `as_type` keeps only the first class of a union bound; the template map has all of it.
+            $bound = $source->getTemplateTypeMap()[$atomic->param_name][$atomic->defining_class] ?? null;
+            $class = self::plainClass($codebase, $bound);
+
+            return $class === null || $bound === null
+                ? null
+                : [$class, new TTemplateParam($atomic->param_name, $bound, $atomic->defining_class)];
         }
 
         if ($atomic instanceof TLiteralClassString) {
-            return [[$atomic->value, new TNamedObject($atomic->value)]];
+            return [$atomic->value, new TNamedObject($atomic->value)];
         }
 
         if ($atomic instanceof TClassString) {
-            return $atomic->as === 'object' ? [] : [[$atomic->as, $atomic->as_type ?? new TNamedObject($atomic->as)]];
+            return $atomic->as === 'object' ? null : [$atomic->as, new TNamedObject($atomic->as)];
         }
 
         if ($atomic instanceof TTemplateParam) {
-            $pairs = [];
-            foreach ($atomic->as->getAtomicTypes() as $bound) {
-                if ($bound instanceof TNamedObject) {
-                    $pairs[] = [$bound->value, $atomic];
-                }
-            }
+            // The template may stand for a parameterized type the elements do not get: answer its bound class.
+            $class = self::plainClass($codebase, $atomic->as);
 
-            return $pairs;
+            return $class === null ? null : [$class, new TNamedObject($class)];
         }
 
         if ($atomic instanceof TNamedObject && !$atomic instanceof TClosure) {
-            return [[$atomic->value, $atomic]];
+            return [$atomic->value, new TNamedObject($atomic->value, $atomic->is_static)];
         }
 
-        return [];
+        return null;
+    }
+
+    /**
+     * The class a template bound names, when it is exactly one class without templates of its own.
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function plainClass(Codebase $codebase, ?Union $bound): ?string
+    {
+        $atomic = $bound instanceof Union && $bound->isSingleAtomic() ? $bound->getSingleAtomic() : null;
+        if (!$atomic instanceof TNamedObject || $atomic instanceof TGenericObject || $atomic->extra_types !== []) {
+            return null;
+        }
+
+        $provider = $codebase->classlike_storage_provider;
+
+        return $provider->has($atomic->value) && ($provider->get($atomic->value)->template_types ?? []) === []
+            ? $atomic->value
+            : null;
+    }
+
+    /**
+     * `static::`, `self::` and `parent::` forward the late static class, which is `self` only while Psalm has not
+     * narrowed `$this` to a subclass (`$this instanceof Child`, which Psalm also dispatches `static::` on).
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function isUnnarrowedSelf(Codebase $codebase, Context $context, string $selfClass, ?string $called): bool
+    {
+        $selfLc = \strtolower($codebase->classlikes->getUnAliasedName($selfClass));
+        if ($called !== null && \strtolower($codebase->classlikes->getUnAliasedName($called)) !== $selfLc) {
+            return false;
+        }
+
+        $thisType = $context->vars_in_scope['$this'] ?? null;
+        if ($thisType === null) {
+            return true;
+        }
+
+        $atomic = $thisType->isSingleAtomic() ? $thisType->getSingleAtomic() : null;
+
+        return $atomic instanceof TNamedObject
+            && $atomic->extra_types === []
+            && \strtolower($codebase->classlikes->getUnAliasedName($atomic->value)) === $selfLc;
     }
 
     /**
@@ -265,26 +321,6 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
             && \in_array(\strtolower($newCollection->fq_class_name), self::LARAVEL_NEW_COLLECTION, true)
             ? self::LARAVEL
             : self::OWN_NEW_COLLECTION;
-    }
-
-    /**
-     * The late static class as Psalm types `$this` in it: a generic class keeps its own templates.
-     *
-     * @psalm-capabilities read-props
-     */
-    private static function lateStatic(Codebase $codebase, string $selfClass): TNamedObject
-    {
-        $storage = $codebase->classlike_storage_provider->get($selfClass);
-        if ($storage->template_types === null || $storage->template_types === []) {
-            return new TNamedObject($storage->name, !$storage->final);
-        }
-
-        $params = [];
-        foreach ($storage->template_types as $name => $bounds) {
-            $params[] = new Union([new TTemplateParam($name, \reset($bounds), \array_key_first($bounds))]);
-        }
-
-        return new TGenericObject($storage->name, $params, false, !$storage->final);
     }
 
     /**

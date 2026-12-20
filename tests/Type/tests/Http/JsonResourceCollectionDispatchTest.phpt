@@ -81,7 +81,7 @@ function firstClassCallable(mixed $items, UserResource $resource): void
 class GenericResource extends JsonResource {}
 
 /**
- * A generic receiver keeps its type arguments.
+ * A generic receiver gives its class: the elements are `new static($item)`, without the receiver's type arguments.
  *
  * @param GenericResource<int> $resource
  * @param class-string<GenericResource<int>> $resourceClass
@@ -89,15 +89,15 @@ class GenericResource extends JsonResource {}
 function genericReceiver(mixed $items, GenericResource $resource, string $resourceClass): void
 {
     $_viaInstance = $resource::collection($items);
-    /** @psalm-check-type-exact $_viaInstance = AnonymousResourceCollection<GenericResource<int>> */
+    /** @psalm-check-type-exact $_viaInstance = AnonymousResourceCollection<GenericResource> */
     $_viaArrow = $resource->collection($items);
-    /** @psalm-check-type-exact $_viaArrow = AnonymousResourceCollection<GenericResource<int>> */
+    /** @psalm-check-type-exact $_viaArrow = AnonymousResourceCollection<GenericResource> */
     $_viaClassString = $resourceClass::collection($items);
-    /** @psalm-check-type-exact $_viaClassString = AnonymousResourceCollection<GenericResource<int>> */
+    /** @psalm-check-type-exact $_viaClassString = AnonymousResourceCollection<GenericResource> */
 }
 
 /**
- * A template receiver keeps the template.
+ * A class-string template receiver keeps the template.
  *
  * @template T of UserResource
  * @param class-string<T> $resourceClass
@@ -106,16 +106,6 @@ function genericReceiver(mixed $items, GenericResource $resource, string $resour
 function templateClassString(mixed $items, string $resourceClass): AnonymousResourceCollection
 {
     return $resourceClass::collection($items);
-}
-
-/**
- * @template T of UserResource
- * @param T $resource
- * @return AnonymousResourceCollection<T>
- */
-function templateInstance(mixed $items, UserResource $resource): AnonymousResourceCollection
-{
-    return $resource::collection($items);
 }
 
 /** A newCollection() that is not Laravel's own may build any collection: collection() keeps Laravel's type. */

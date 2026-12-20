@@ -31,6 +31,19 @@ function descendantOverride(mixed $items, BaseResource $resource): void
     /** @psalm-check-type-exact $_collection = AnonymousResourceCollection<BaseResource> */
 }
 
+/**
+ * An instance typed by a template gives the template's bound, not the template: an instance's template may stand
+ * for a parameterized type (`R<int>`), whose type arguments the `new static($item)` elements do not get.
+ *
+ * @template T of UserResource
+ * @param T $resource
+ */
+function instanceTemplate(mixed $items, UserResource $resource): void
+{
+    $_collection = $resource::collection($items);
+    /** @psalm-check-type-exact $_collection = AnonymousResourceCollection<UserResource> */
+}
+
 /** A hand-built collection binds nothing: the template default stands. */
 function constructed(mixed $items): void
 {

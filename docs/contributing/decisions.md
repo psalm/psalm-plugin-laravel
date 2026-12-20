@@ -853,14 +853,19 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 ### `JsonResource::collection()` is typed by a return type provider, not a stub
 
-**Decision:** `JsonResourceCollectionHandler` answers `collection()` with `AnonymousResourceCollection<R>`, where `R` is the receiver as Psalm types it: the named class for `UserResource::collection()`, the late static class for `static::`, `self::` and `parent::` (they forward it, so `C&static`, with a generic class's own templates, as Psalm types `$this`), and the receiver atomic itself for `$resource::` / `$resource->` / `$class::` (type arguments, `&static` and templates kept, `class-string<T>` gives `T`). The stub `AnonymousResourceCollection` carries only the `@template-covariant TResource of JsonResource = JsonResource` (a phantom: nothing in the stub binds it).
+**Decision:** `JsonResourceCollectionHandler` answers `collection()` with `AnonymousResourceCollection<R>`, where `R` is the one class the receiver names: the named class for `UserResource::collection()`, the late static class `C&static` for `static::`, `self::` and `parent::` (they forward it), the receiver's class for `$resource::` / `$resource->` / `$class::` (`&static` kept), and `T` for a `class-string<T>` whose bound is one class without templates. The stub `AnonymousResourceCollection` carries only the `@template-covariant TResource of JsonResource = JsonResource` (a phantom: nothing in the stub binds it).
+
+**Rules (anything else declines to Laravel's declared type):**
+- Type arguments are dropped (`R<int>` gives `R`): the elements are `new static($item)`, or the items as they are, so the receiver's arguments never reach them. An instance typed by a template gives the template's bound for the same reason, since the template may stand for `R<int>`.
+- `static::`, `self::` and `parent::` answer only while `$this` is the class itself: after `$this instanceof Child`, Psalm dispatches `static::` on `Child`, whose own `collection()` or `newCollection()` decides.
+- A receiver atomic must name exactly one class: `get_class($x)` and a template bound by a union (`class-string<T>`'s `as_type` keeps only its first class, so the bound comes from the template map) decline.
 
 **Why a handler:** a stub re-declaration of `JsonResource` makes the class non-user-defined, and Psalm then skips the inheritance checks of its subclasses against it: `MethodSignatureMismatch` (`toJson(int $options = 0): string`), `ImplementedReturnTypeMismatch` (`@return string` on `toArray()`), `PropertyNotSetInConstructor`.
 
 **Mechanism:**
 - The provider is registered on `JsonResource` and every descendant after population. `parent::collection()` from a direct subclass asks only the caller's class: its method id and the declaring one are both `JsonResource::collection`, so Psalm has no declaring-class fallback to take.
 - It answers only when the dispatched `collection()` is Laravel's (`JsonResource::collection`) and the late static class's `newCollection()` is Laravel's own (`JsonResource` or `JsonApiResource`, both `new …AnonymousResourceCollection($resource, static::class)`). An override of either keeps Laravel's declared type, so a hand-built collection or a narrower `@return` stays clean.
-- A first-class callable (`UserResource::collection(...)`) asks no provider: an `AfterExpressionAnalysis` hook rewrites the return type of the closures whose `callable_id` is `JsonResource::collection` (an override has its own id). It leaves them alone when any receiver that inherits Laravel's `collection()` has its own `newCollection()`.
+- A first-class callable (`UserResource::collection(...)`) asks no provider: an `AfterExpressionAnalysis` hook rewrites the return type of the closures whose `callable_id` is `JsonResource::collection` (an override has its own id). One closure serves the whole receiver, so it is rewritten only when every receiver atomic names the same class.
 
 **Rejected (probed):**
 - A `JsonResource` stub with `@return AnonymousResourceCollection<static>`: loses the subclass checks above.
@@ -873,9 +878,9 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - `AnonymousResourceCollection` is still re-declared, so its subclasses lose the stubbed-parent checks (an unset `public string $label;` is not reported).
 - `new AnonymousResourceCollection($r, UserResource::class)` infers the template default, `JsonResource`.
 - A descendant of the receiver's class that overrides `collection()` or `newCollection()` is not seen: `$resource::collection()` on a `Base` that is at runtime a `Sub` with its own `newCollection()` is still `AnonymousResourceCollection<Base>`, as Psalm assumes for any overridden method.
-- A first-class callable of a union receiver (`class-string<A>|class-string<B>`) returns the union of both collections from each closure.
+- An instance typed by a template gives the bound class, not the template.
 
-Pinned by `JsonResourceCollectionTest.phpt`, `JsonResourceCollectionDispatchTest.phpt`, `JsonResourceCollectionJsonApiTest.phpt` and `JsonResourceCollectionKnownLimitation.phpt`.
+Pinned by `JsonResourceCollectionTest.phpt`, `JsonResourceCollectionDispatchTest.phpt`, `JsonResourceCollectionSoundnessTest.phpt`, `JsonResourceCollectionJsonApiTest.phpt` and `JsonResourceCollectionKnownLimitation.phpt`.
 
 ## Taint and Issue Emission
 
