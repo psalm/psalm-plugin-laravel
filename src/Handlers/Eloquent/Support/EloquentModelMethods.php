@@ -49,7 +49,7 @@ final class EloquentModelMethods
      *
      * Mutation-free: only reads the storage graph and yields existing MethodStorage instances.
      *
-     * @return \Generator<lowercase-string, MethodStorage>
+     * @return \Generator[read-props]<lowercase-string, MethodStorage>
      *
      * @psalm-mutation-free
      */

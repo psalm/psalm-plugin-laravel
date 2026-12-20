@@ -12,6 +12,7 @@ use Psalm\Codebase;
 use Psalm\Context;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\Analyzer\MethodAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
@@ -645,7 +646,7 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
      * @param class-string<Model> $modelClass
      */
     public static function isDirectScopeCall(
-        Codebase $codebase,
+        StatementsSource $source,
         string $modelClass,
         string $methodName,
         ?Context $context,
@@ -653,78 +654,12 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
         $methodId = new MethodIdentifier($modelClass, \strtolower($methodName));
 
         // Bare name is not a real method (legacy scopeXxx, or nothing): Laravel forwards.
-        if (!$codebase->methodExists($methodId)) {
+        if (!$source->getCodebase()->methodExists($methodId)) {
             return false;
         }
 
-        // Real method, but no caller scope to test accessibility against (declaration
-        // analysis): cannot prove forwarding → treat as direct so the real signature wins.
-        if (!$context instanceof Context) {
-            return true;
-        }
-
-        return self::isMethodAccessibleFrom($codebase, $methodId, $context->self);
-    }
-
-    /**
-     * Whether $methodId is accessible from $callerClass under PHP's visibility rules.
-     *
-     * Public is reachable everywhere; from outside any class scope ($callerClass === null,
-     * e.g. a free function) only public is reachable. Protected is reachable from anywhere in
-     * the declaring class's inheritance chain (the declaring class, its subclasses, and its
-     * ancestors). Private is reachable only from the exact declaring class. Mirroring PHP's
-     * own dispatch lets an inaccessible method be classified as __call-forwarded.
-     *
-     * Visibility is read from the *declaring* class's storage, so an inherited or overridden
-     * scope is judged where it is actually declared.
-     *
-     * @psalm-mutation-free
-     */
-    private static function isMethodAccessibleFrom(
-        Codebase $codebase,
-        MethodIdentifier $methodId,
-        ?string $callerClass,
-    ): bool {
-        $declaringMethodId = $codebase->methods->getDeclaringMethodId($methodId) ?? $methodId;
-
-        try {
-            $visibility = $codebase->methods->getStorage($declaringMethodId)->visibility;
-        } catch (\UnexpectedValueException) {
-            // No storage to inspect — assume accessible (real signature is the safe default).
-            return true;
-        }
-
-        if ($visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
-            return true;
-        }
-
-        if ($callerClass === null) {
-            return false;
-        }
-
-        $callerClassLower = \strtolower($callerClass);
-        $declaringClassLower = \strtolower($declaringMethodId->fq_class_name);
-
-        if ($callerClassLower === $declaringClassLower) {
-            return true;
-        }
-
-        if ($visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
-            return false;
-        }
-
-        // Protected: accessible from anywhere in the declaring class's inheritance chain —
-        // a subclass calling an inherited scope, or a parent dispatching to a child override.
-        try {
-            return $codebase->classExtends($callerClassLower, $declaringClassLower)
-                || $codebase->classExtends($declaringClassLower, $callerClassLower);
-        } catch (\InvalidArgumentException|UnpopulatedClasslikeException) {
-            // classExtends (called with from_api: true) throws InvalidArgumentException on
-            // missing/aliased storage and UnpopulatedClasslikeException — a sibling
-            // LogicException, NOT an InvalidArgumentException — when storage exists but isn't
-            // populated yet. Both mean we can't prove the chain → treat as not in it (forwarded).
-            return false;
-        }
+        // With no caller scope (declaration analysis), keep the real signature.
+        return !$context instanceof Context || MethodAnalyzer::isMethodVisible($methodId, $context, $source);
     }
 
     /**

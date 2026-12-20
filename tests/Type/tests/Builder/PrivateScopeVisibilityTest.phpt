@@ -2,6 +2,7 @@
 <?php declare(strict_types=1);
 
 use App\Models\PrivateScopeModel;
+use App\Models\PrivatizedScopeModel;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -30,6 +31,13 @@ function test_private_attribute_scope_falls_through_to_legacy(): void
 function test_private_attribute_scope_alone_is_not_a_scope(): void
 {
     $_result = PrivateScopeModel::query()->archived();
+    /** @psalm-check-type-exact $_result = mixed */
+}
+
+/** A trait scope narrowed to private is also rejected by Laravel's reflection check. */
+function test_privatized_trait_scope_is_not_a_scope(): void
+{
+    $_result = PrivatizedScopeModel::query()->published();
     /** @psalm-check-type-exact $_result = mixed */
 }
 ?>

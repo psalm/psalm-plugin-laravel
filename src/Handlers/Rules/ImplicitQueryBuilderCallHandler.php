@@ -242,10 +242,7 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
             return false;
         }
 
-        // classExtends (from_api: true) throws InvalidArgumentException on missing/aliased storage
-        // and UnpopulatedClasslikeException (a sibling LogicException) when storage exists but is
-        // not populated yet. Either way the subclass link can't be proven → treat as not a model.
-        // Mirrors BuilderScopeHandler::isMethodAccessibleFrom; reached on a broad receiver set here.
+        // A missing or unpopulated class storage means the subclass link cannot be proven.
         try {
             return $codebase->classExtends($className, Model::class);
         } catch (\InvalidArgumentException|UnpopulatedClasslikeException) {
@@ -271,7 +268,12 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
         // A real, accessible scope method passed the builder explicitly (scope composition such
         // as $this->other($query, ...)) is a direct call, not magic, and is left alone.
         if (BuilderScopeHandler::hasScopeMethod($codebase, $modelClass, $methodNameLower)) {
-            return !BuilderScopeHandler::isDirectScopeCall($codebase, $modelClass, $methodNameLower, $event->getContext());
+            return !BuilderScopeHandler::isDirectScopeCall(
+                $event->getStatementsSource(),
+                $modelClass,
+                $methodNameLower,
+                $event->getContext(),
+            );
         }
 
         // A method genuinely declared on the model (or inherited from a non-Model ancestor or

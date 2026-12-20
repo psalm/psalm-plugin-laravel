@@ -331,50 +331,26 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
     /**
      * Magic methods forwarded via __callStatic are effectively public.
      *
-     * A method the model really declares as protected is left to Psalm, which then treats a call from outside
-     * the class as the `__callStatic` / `__call` forward PHP performs (a protected `#[Scope]` called statically
-     * is `Builder<Model>`, not `InvalidStaticInvocation`). Known gap: Psalm's first-class-callable path only
-     * consults `@method` pseudo-methods, so `$model->protectedScope(...)` from outside reports
-     * UndefinedMagicMethod (tests/Type/tests/FirstClassCallableForwardedModelCallKnownLimitation.phpt).
-     *
-     * Registered defensively per concrete Model class by {@see ModelRegistrationHandler}
-     * in case Psalm's visibility check is reached for fake-method-exists paths.
+     * Defer declared methods to Psalm's MethodAnalyzer::isMethodVisible(), which applies trait
+     * adaptations before deciding if an inaccessible call should be forwarded.
      */
     public static function isMethodVisible(MethodVisibilityProviderEvent $event): ?bool
     {
         $codebase = $event->getSource()->getCodebase();
+        /** @var class-string<Model> $modelClass */
         $modelClass = $event->getFqClasslikeName();
+        /** @var lowercase-string $methodName */
         $methodName = $event->getMethodNameLowercase();
 
-        return !self::declaresProtectedMethod($codebase, $modelClass, $methodName)
-            && self::isUnresolvedBuilderMethod($codebase, $modelClass, $methodName)
-            ? true
-            : null;
-    }
-
-    /**
-     * Whether the model's method is `protected` both where it is declared and after trait visibility
-     * adaptations (`use T { f as public; }`). Psalm's `MethodAnalyzer::isMethodVisible()` reads the declaring
-     * method's own visibility, so it forwards the outside call to `__callStatic` / `__call` only when the
-     * declaration itself is protected: an adaptation alone (`as protected` over a public trait method,
-     * `as private`, `as public`) does not change Psalm's answer, and handing such a method over would add an
-     * InaccessibleMethod to the base diagnostic. Unreadable storage counts as not declared.
-     *
-     * @psalm-capabilities read-props
-     */
-    private static function declaresProtectedMethod(Codebase $codebase, string $modelClass, string $methodName): bool
-    {
         try {
-            $lowerName = \strtolower($methodName);
-            /** @var class-string<Model> $modelClass */
-            $declaringId = $codebase->methods->getDeclaringMethodId(new MethodIdentifier($modelClass, $lowerName));
-
-            return $declaringId instanceof MethodIdentifier
-                && $codebase->methods->getStorage($declaringId)->visibility === ClassLikeAnalyzer::VISIBILITY_PROTECTED
-                && self::effectiveVisibility($codebase, $modelClass, $lowerName) === ClassLikeAnalyzer::VISIBILITY_PROTECTED;
+            if ($codebase->methods->getDeclaringMethodId(new MethodIdentifier($modelClass, $methodName)) instanceof MethodIdentifier) {
+                return null;
+            }
         } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
-            return false;
+            return null;
         }
+
+        return self::isUnresolvedBuilderMethod($codebase, $modelClass, $methodName) ? true : null;
     }
 
     /**
@@ -448,7 +424,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
             // shifting every argument left by one. A null context (Psalm resolving this method's
             // own declaration) also declines, keeping $query in scope for an overriding child.
             // See issue #1034.
-            if (BuilderScopeHandler::isDirectScopeCall($codebase, $modelClass, $methodName, $event->getContext())) {
+            if (BuilderScopeHandler::isDirectScopeCall($source, $modelClass, $methodName, $event->getContext())) {
                 return null;
             }
 
@@ -518,7 +494,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
             // void), not Builder<Model> — decline and let Psalm use the real declared return
             // type. The classifier shares the params provider's dispatch-truth verdict so the
             // two decline together (issue #1034).
-            if (BuilderScopeHandler::isDirectScopeCall($codebase, $modelClass, $methodName, $event->getContext())) {
+            if (BuilderScopeHandler::isDirectScopeCall($source, $modelClass, $methodName, $event->getContext())) {
                 return null;
             }
 
