@@ -808,7 +808,7 @@ final class SqlSchemaParserTest extends TestCase
                 generated text GENERATED ALWAYS AS (data #>> '{name}') STORED,
                 "after"",)" integer,
                 note text DEFAULT $tag$; -- # /* , ) PRIMARY KEY NOT NULL$tag$,
-                CHECK ((data #>> '{name}') <> '')
+                CHECK ((data #>> '{name}') ^@$str$a; -- text$str$)
             );
             CREATE INDEX users_name ON "app.schema"."users" ((data #>> '{name}'));
             COMMENT ON TABLE "app.schema"."users" IS 'CREATE TABLE ignored (id int);';
@@ -987,30 +987,34 @@ final class SqlSchemaParserTest extends TestCase
     }
 
     #[Test]
-    public function it_distinguishes_line_comments_from_double_minus_arithmetic(): void
+    public function it_preserves_tables_after_double_minus_and_unmarked_pg_arrays(): void
     {
-        $schema = $this->parse(<<<'SQL'
-            CREATE TABLE before_trigger (id INTEGER, val INTEGER DEFAULT (2--1));
-            CREATE TRIGGER with_comment AFTER UPDATE ON before_trigger BEGIN
-                UPDATE before_trigger SET id = 1; --don't split HERE
-                UPDATE before_trigger SET id = 2;
-            END;
-            CREATE TABLE after_trigger (id INTEGER);
+        $mysql = $this->parse(<<<'SQL'
+            CREATE TABLE scores (a INT, b INT, n INT GENERATED ALWAYS AS (a--b) STORED);
+            CREATE TABLE after_scores (id INT);
+            SQL);
+        $postgres = $this->parse(<<<'SQL'
+            CREATE TABLE samples (labels TEXT[] DEFAULT ARRAY[']', 'x']);
+            CREATE TABLE after_samples (id INT);
             SQL);
 
-        $this->assertSame(['before_trigger', 'after_trigger'], \array_keys($schema->tables));
-        $this->assertSame(['id', 'val'], \array_keys($schema->tables['before_trigger']->columns));
+        $this->assertSame(
+            [['scores', 'after_scores'], ['samples', 'after_samples']],
+            [\array_keys($mysql->tables), \array_keys($postgres->tables)],
+        );
     }
 
     #[Test]
-    public function it_handles_sqlite_bracket_quoted_table_and_column_names(): void
+    public function it_matches_pg_identifiers_after_folding_only_unquoted_names(): void
     {
-        $schema = $this->parse(<<<'SQL'
-            CREATE TABLE [demo;table] (a INTEGER, [column;,'#] TEXT, b INTEGER);
-            ALTER TABLE [demo;table] RENAME COLUMN [column;,'#] TO [renamed];
-            SQL);
+        $columns = $this->parse(<<<'SQL'
+            -- PostgreSQL database dump
+            CREATE TABLE public."Mixed" ("Tag" TEXT, Drop_Me INT, Keep_Me INT);
+            ALTER TABLE IF EXISTS public.mixed ADD COLUMN unintended TEXT;
+            ALTER TABLE public."Mixed" DROP COLUMN IF EXISTS tag, DROP COLUMN DROP_ME;
+            SQL)->tables['Mixed']->columns;
 
-        $this->assertSame(['a', 'b', 'renamed'], \array_keys($schema->tables['demo;table']->columns));
+        $this->assertSame(['Tag', 'keep_me'], \array_keys($columns));
     }
 
     #[Test]

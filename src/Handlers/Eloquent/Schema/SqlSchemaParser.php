@@ -58,7 +58,7 @@ final class SqlSchemaParser
      * Backticked or double-quoted (doubled quote escapes) or bare identifier. No `.`, so a
      * schema-qualified type such as `public.geometry(Point,4326)` stays a column type.
      */
-    private const IDENTIFIER = '`(?:[^`]|``)*`|"(?:[^"]|"")*"|\[[^\]]*\]|[\w$\x80-\xff]+';
+    private const IDENTIFIER = '`(?:[^`]|``)*`|"(?:[^"]|"")*"|[\w$\x80-\xff]+';
 
     private const INDEX_DEFINITION_TAIL = '/^(?:(?:' . self::IDENTIFIER . ')\s*)?(?:USING\s+(?:' . self::IDENTIFIER . ')\s*)?\((?!\s*\d+\s*[,)])/i';
 
@@ -85,10 +85,10 @@ final class SqlSchemaParser
                     $this->addPrimaryKey($table, $keys, $definition, $postgres);
                 }
 
-                $aggregator->setTable($this->unquoteIdentifier($match[1]), $table);
+                $aggregator->setTable($this->normalizeIdentifier($match[1], $postgres), $table);
                 $this->primaryKeys[$table] = $keys;
             } elseif (\preg_match('/^\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?' . self::QUALIFIED_NAME . '\s*\*?\s+(.+)$/isD', $statement, $match)) {
-                $name = self::existingName($aggregator->tables, $this->unquoteIdentifier($match[1]));
+                $name = self::existingName($aggregator->tables, $this->normalizeIdentifier($match[1], $postgres), $postgres);
                 if ($name !== null) {
                     $this->alterTable($aggregator, $name, $aggregator->tables[$name], $match[2], $postgres);
                 }
@@ -135,7 +135,7 @@ final class SqlSchemaParser
                 $i = $end;
                 continue;
             }
-            if ((!$postgres && $char === '#') || ($char === '-' && \preg_match($postgres ? '/\G--/' : '/\G--(?![0-9])/', $sql, $match, 0, $i))) {
+            if ((!$postgres && $char === '#') || ($char === '-' && \preg_match('/\G--(?=\s|\z)/', $sql, $match, 0, $i))) {
                 $end = $i + \strcspn($sql, "\r\n", $i);
             } elseif ($executable && $char === '*' && ($sql[$i + 1] ?? '') === '/') {
                 $end = $i + 2;
@@ -166,17 +166,12 @@ final class SqlSchemaParser
     {
         $quote = $sql[$offset];
         if ($quote === '$') {
-            if (!\preg_match('/(?<![\w$@\x80-\xff])\G\$(?:[a-z_\x80-\xff][\w\x80-\xff]*)?\$/i', $sql, $match, 0, $offset)) {
+            if ((!$postgres && $offset > 0 && $sql[$offset - 1] === '@') || !\preg_match('/(?<![\w$\x80-\xff])\G\$(?:[a-z_\x80-\xff][\w\x80-\xff]*)?\$/i', $sql, $match, 0, $offset)) {
                 return $offset;
             }
             $end = \strpos($sql, $match[0], $offset + \strlen($match[0]));
 
             return $end === false ? $offset : $end + \strlen($match[0]);
-        }
-        if ($quote === '[' && !$postgres) {
-            $end = \strpos($sql, ']', $offset + 1);
-
-            return $end === false ? \strlen($sql) + 1 : $end + 1;
         }
         if (!\in_array($quote, ["'", '"', '`'], true)) {
             return $offset;
@@ -216,9 +211,9 @@ final class SqlSchemaParser
                 $i = $end - 1;
             } elseif ($depth === 0 && \str_contains($chars, $sql[$i])) {
                 yield $i;
-            } elseif ($sql[$i] === '(' || ($postgres && $sql[$i] === '[')) {
+            } elseif ($sql[$i] === '(' || $sql[$i] === '[') {
                 $depth++;
-            } elseif ($depth > 0 && ($sql[$i] === ')' || ($postgres && $sql[$i] === ']'))) {
+            } elseif ($depth > 0 && ($sql[$i] === ')' || $sql[$i] === ']')) {
                 $depth--;
             }
         }
@@ -252,14 +247,13 @@ final class SqlSchemaParser
     }
 
     /** @psalm-pure */
-    private function unquoteIdentifier(string $name): string
+    private function normalizeIdentifier(string $name, bool $postgres): string
     {
         $quote = $name[0] ?? '';
 
         return match ($quote) {
             '`', '"' => \str_replace($quote . $quote, $quote, \substr($name, 1, -1)),
-            '[' => \substr($name, 1, -1),
-            default => $name,
+            default => $postgres ? \strtolower($name) : $name,
         };
     }
 
@@ -267,10 +261,13 @@ final class SqlSchemaParser
      * @param array<array-key, object> $entries
      * @psalm-pure
      */
-    private static function existingName(array $entries, string $requested): ?string
+    private static function existingName(array $entries, string $requested, bool $postgres): ?string
     {
         if (isset($entries[$requested])) {
             return $requested;
+        }
+        if ($postgres) {
+            return null;
         }
 
         $match = null;
@@ -299,7 +296,7 @@ final class SqlSchemaParser
 
         foreach (self::splitColumnDefinitions($body, $postgres) as $part) {
             if (\preg_match('/^(' . self::IDENTIFIER . ')(?:\s*\(\s*\d+\s*\))?(?:\s+(?:ASC|DESC))?$/iD', $part, $match)) {
-                $name = self::existingName($table->columns, $this->unquoteIdentifier($match[1]));
+                $name = self::existingName($table->columns, $this->normalizeIdentifier($match[1], $postgres), $postgres);
                 if ($name !== null) {
                     $keys[$name] = true;
                     $table->columns[$name]->nullable = false;
@@ -344,7 +341,7 @@ final class SqlSchemaParser
                 $keys = [];
             } elseif (\preg_match('/^RENAME\s+(?:(?:TO|AS)\s+)?' . self::QUALIFIED_NAME . '$/iD', $action, $match)) {
                 unset($aggregator->tables[$name]);
-                $name = $this->unquoteIdentifier($match[1]);
+                $name = $this->normalizeIdentifier($match[1], $postgres);
                 $aggregator->setTable($name, $table);
             } else {
                 $this->alterColumn($table, $keys, $action, $postgres);
@@ -367,7 +364,7 @@ final class SqlSchemaParser
         }
         $identifier = $match[4];
         $tail = $match[5] ?? '';
-        $name = self::existingName($table->columns, $this->unquoteIdentifier($identifier));
+        $name = self::existingName($table->columns, $this->normalizeIdentifier($identifier, $postgres), $postgres);
         if ($name === null) {
             return;
         }
@@ -383,7 +380,7 @@ final class SqlSchemaParser
         } elseif ($verb === 'ALTER') {
             $this->alterColumnAttributes($table->columns[$name], $tail, isset($keys[$name]), $postgres);
         } elseif ($verb === 'RENAME' && \preg_match('/^TO\s+(' . self::IDENTIFIER . ')$/iD', $tail, $match)) {
-            $new = $this->unquoteIdentifier($match[1]);
+            $new = $this->normalizeIdentifier($match[1], $postgres);
             $table->renameColumn($name, $new);
             if ($new !== $name && isset($keys[$name])) {
                 unset($keys[$name]);
@@ -442,7 +439,7 @@ final class SqlSchemaParser
             return null;
         }
 
-        return $this->buildColumn($this->unquoteIdentifier($match[1]), $definition, $postgres);
+        return $this->buildColumn($this->normalizeIdentifier($match[1], $postgres), $definition, $postgres);
     }
 
     /**
