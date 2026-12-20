@@ -16,10 +16,9 @@ use Psalm\Config;
  */
 final readonly class PluginConfig
 {
-    private const BLADE_ATTRIBUTES = ['value', 'cacheDir'];
-
     /**
      * @param list<string> $configDirectories
+     * @param list<string> $bladePlainTextViews
      * @param list<string> $deprecations
      *
      * @psalm-mutation-free
@@ -59,6 +58,7 @@ final readonly class PluginConfig
         public bool $bladeEnabled,
         /** Directory the compiled Blade shadow files live in. Absolute, or relative to the working directory. */
         public string $bladeCacheDir,
+        public array $bladePlainTextViews,
         public bool $experimental,
         public bool $failOnInternalError,
         /**
@@ -121,7 +121,7 @@ final readonly class PluginConfig
         $resolveDynamicWhereClauses = self::xmlBoolAttr($config?->resolveDynamicWhereClauses, 'resolveDynamicWhereClauses', true);
         $resolveConfigReturnTypes = self::xmlBoolAttr($config?->resolveConfigReturnTypes, 'resolveConfigReturnTypes', true);
         $configDirectories = self::xmlNameList($config, 'configDirectory');
-        $xmlBladeEnabled = self::xmlBladeEnabled($config);
+        [$xmlBladeEnabled, $bladePlainTextViews] = self::xmlBladeSettings($config);
         $deprecations = [];
         $cachePath = self::resolveCachePath($deprecations);
 
@@ -143,6 +143,7 @@ final readonly class PluginConfig
             cachePath: $cachePath,
             bladeEnabled: $overrides->bool('blade') ?? $xmlBladeEnabled,
             bladeCacheDir: self::resolveBladeCacheDir($config, $cachePath),
+            bladePlainTextViews: $bladePlainTextViews,
             experimental: $experimental,
             failOnInternalError: $overrides->bool('failOnInternalError') ?? $failOnInternalError,
             deprecations: $deprecations,
@@ -289,30 +290,71 @@ final readonly class PluginConfig
     /**
      * `<blade />` opts in by its presence, so its settings live on the same element without a
      * separate switch; `value="false"` turns a present element off without deleting it.
+     *
+     * @return array{bool, list<string>}
      */
-    private static function xmlBladeEnabled(?\SimpleXMLElement $config): bool
+    private static function xmlBladeSettings(?\SimpleXMLElement $config): array
     {
         $blade = $config?->blade;
 
         // A missing child still reads as an empty SimpleXMLElement proxy; isset() is what tells them apart.
         if (!$blade instanceof \SimpleXMLElement || !isset($config->blade)) {
-            return false;
+            return [false, []];
         }
 
-        // Rejected like an unknown `--plugin-option` key, so a typo or a dropped attribute never silently does nothing.
-        // Only the first element is read, but a typo on a repeat must not slip through either.
+        $plainTextViews = [];
+        $first = true;
+
+        // Only the first element supplies settings, but a typo on a repeat must not slip through either.
         /** @psalm-var \SimpleXMLElement $element */
         foreach ($config->blade as $element) {
-            foreach ($element->attributes() ?? [] as $name => $_) {
-                if (!\in_array($name, self::BLADE_ATTRIBUTES, true)) {
-                    $supported = \implode(', ', self::BLADE_ATTRIBUTES);
+            // XPath includes nodes that SimpleXML's children() and attributes() skip in other namespaces.
+            $unknownBladeAttribute = $element->xpath('./@*[name() != "value" and name() != "cacheDir"]')[0] ?? null;
 
-                    throw new \InvalidArgumentException("<blade>: unknown attribute '{$name}'. Supported attributes: {$supported}.");
-                }
+            if ($unknownBladeAttribute !== null) {
+                throw new \InvalidArgumentException("<blade>: unknown attribute '{$unknownBladeAttribute->getName()}'. Supported attributes: value, cacheDir.");
             }
+
+            $children = $element->xpath('./*');
+            foreach (\is_array($children) ? $children : [] as $child) {
+                if (!isset($child->xpath('self::*[name() = "plainTextView" and namespace-uri() = namespace-uri(..)]')[0])) {
+                    throw new \InvalidArgumentException("<blade>: unknown element '{$child->getName()}'. Supported elements: plainTextView.");
+                }
+
+                if (!$first) {
+                    throw new \InvalidArgumentException('<plainTextView> must be declared in the first <blade> element.');
+                }
+
+                $unknownAttribute = $child->xpath('./@*[name() != "name"]')[0] ?? null;
+
+                if ($unknownAttribute !== null) {
+                    throw new \InvalidArgumentException("<plainTextView>: unknown attribute '{$unknownAttribute->getName()}'. Supported attributes: name.");
+                }
+
+                $name = (string) ($child['name'] ?? '');
+
+                // Laravel's normalization would silently truncate a second namespace separator and everything after it.
+                if (\substr_count($name, '::') > 1) {
+                    throw new \InvalidArgumentException("<plainTextView>: invalid name '{$name}'. A view name has at most one '::' namespace separator.");
+                }
+
+                if ($name === '' || $name !== \trim($name)) {
+                    throw new \InvalidArgumentException(
+                        "<plainTextView> requires a non-empty 'name' attribute, e.g. <plainTextView name=\"prompts.*\" />.",
+                    );
+                }
+
+                if (isset($child->xpath('./*')[0]) || \trim((string) $child) !== '') {
+                    throw new \InvalidArgumentException('<plainTextView> does not accept child elements or text.');
+                }
+
+                $plainTextViews[] = $name;
+            }
+
+            $first = false;
         }
 
-        return self::xmlBoolAttr($blade, 'blade', true);
+        return [self::xmlBoolAttr($blade, 'blade', true), $plainTextViews];
     }
 
     /**

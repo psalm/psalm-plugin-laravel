@@ -100,6 +100,7 @@ final class IssueUrlGeneratorTest extends TestCase
             . '<findUnregisteredRouteNames value="true" />'
             . '<findOctaneIncompatibleBinding value="true" />'
             . '<findPromptInjection value="false" />'
+            . '<blade><plainTextView name="private-mail-template" /><plainTextView name="prompts.*" /></blade>'
             . '<failOnInternalError value="true" />'
             . '</pluginClass>',
         );
@@ -115,6 +116,9 @@ final class IssueUrlGeneratorTest extends TestCase
         $this->assertStringContainsString('- findUnregisteredRouteNames: true', $body);
         $this->assertStringContainsString('- findOctaneIncompatibleBinding: true', $body);
         $this->assertStringContainsString('- findPromptInjection: false', $body);
+        $this->assertStringContainsString("- bladePlainTextViews: 2\n", $body);
+        $this->assertStringNotContainsString('private-mail-template', $body);
+        $this->assertStringNotContainsString('prompts.*', $body);
         $this->assertStringContainsString('- failOnInternalError: true', $body);
     }
 
@@ -333,9 +337,9 @@ final class IssueUrlGeneratorTest extends TestCase
         $params = [];
         \parse_str($query, $params);
 
-        $this->assertArrayHasKey('body', $params);
-        $this->assertIsString($params['body']);
+        $this->assertArrayHasKey('context', $params);
+        $this->assertIsString($params['context']);
 
-        return $params['body'];
+        return $params['context'];
     }
 }

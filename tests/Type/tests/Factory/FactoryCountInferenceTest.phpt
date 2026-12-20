@@ -186,7 +186,7 @@ $_maybeInt = User::factory($maybeInt)->make();
 
 /** @var string $string */
 $string = '';
-/** @psalm-suppress InvalidArgument */
+/** @psalm-suppress ArgumentTypeCoercion */
 $_string = User::factory($string)->make();
 /** @psalm-check-type-exact $_string = User|Collection<int, User> */;
 

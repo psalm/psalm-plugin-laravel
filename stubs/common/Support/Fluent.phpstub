@@ -1,0 +1,49 @@
+<?php
+
+namespace Illuminate\Support;
+
+use ArrayAccess;
+use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Contracts\Support\Jsonable;
+use Illuminate\Support\Traits\Conditionable;
+use Illuminate\Support\Traits\InteractsWithData;
+use Illuminate\Support\Traits\Macroable;
+use IteratorAggregate;
+use JsonSerializable;
+
+/**
+ * Class declaration mirrors Laravel's source: a re-declaration resets the class's contracts.
+ *
+ * Re-declaring the class is what types `$fluent->anything(5)`. Psalm applies `sealAllMethods` only to
+ * user-defined classes and a stub re-declaration is not one, so an undeclared name is analysed as a call of
+ * `__call()` and gets its `$this`, with generics, `&static` and intersections expanded by Psalm.
+ *
+ * No seal tag here, on purpose: `Populator::inheritMethodsFromParent()` copies a non-null parent seal onto
+ * every child, over the child's own, so `@psalm-no-seal-methods` (or a post-populate `sealed_methods = false`)
+ * would unseal `ColumnDefinition`, `IndexDefinition` and every `@method`-tagged user subclass. The price is
+ * that a static `Fluent::undeclared()` is no longer reported: Psalm keeps one seal flag for `__call` and
+ * `__callStatic` (FluentDynamicCallKnownLimitation.phpt).
+ *
+ * @template TKey of array-key
+ * @template TValue
+ *
+ * @implements \Illuminate\Contracts\Support\Arrayable<TKey, TValue>
+ * @implements \ArrayAccess<TKey, TValue>
+ */
+class Fluent implements Arrayable, ArrayAccess, IteratorAggregate, Jsonable, JsonSerializable
+{
+    use Conditionable, InteractsWithData, Macroable {
+        __call as macroCall;
+    }
+
+    /**
+     * Sets the attribute named by the method to the first argument, `true` without one; further arguments
+     * are ignored. Laravel documents `array{0: ?TValue}` on 12.x (and 13.x before 13.17, below the supported
+     * floor), which rejects `->flag()`.
+     *
+     * @param  TKey  $method
+     * @param  array{0?: ?TValue, ...<array-key, mixed>}  $parameters
+     * @return $this
+     */
+    public function __call($method, $parameters) {}
+}

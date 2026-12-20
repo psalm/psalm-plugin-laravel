@@ -267,6 +267,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Handlers\Jobs\DispatchableHandler::reset();
         Handlers\Magic\MacroRegistry::reset();
         Handlers\Producers\ProducerReturnTypeHandler::reset();
+        Handlers\Rules\UnknownModelAttributeHandler::reset();
         Handlers\Rules\UnregisteredRouteNameHandler::reset();
         Handlers\Rules\NoEnvOutsideConfigHandler::reset();
         Handlers\Support\ConditionableCallbackParamsHandler::reset();
@@ -285,6 +286,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Blade\ComponentViewRegistry::reset();
         Blade\RuntimeHelperVisibility::reset();
         Blade\CompileFailureReporter::reset();
+        Blade\PlainTextViewHandler::reset();
         Blade\ShadowRegistry::reset();
         Blade\ViewReferenceRegistry::reset();
     }
@@ -441,6 +443,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // after Psalm populates its codebase (AfterCodebasePopulated event).
         require_once __DIR__ . '/Handlers/Eloquent/CastContractUserDefinedHandler.php';
         require_once __DIR__ . '/Handlers/Magic/RedeclaredClassSealHandler.php';
+        require_once __DIR__ . '/Handlers/Magic/FluentDescendantUnsealHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelRegistrationHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/CustomCollectionHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelRelationshipPropertyHandler.php';
@@ -452,6 +455,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Eloquent/FactoryModelBindingHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelPropertyAccessorHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelAttributeSubsetHandler.php';
+        require_once __DIR__ . '/Handlers/Eloquent/ModelOriginalAttributeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelToArrayShapeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderNativeStaticReturnTypeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderFluentReturnHandler.php';
@@ -466,6 +470,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
 
         $registration->registerHooksFromClass(Handlers\Eloquent\CastContractUserDefinedHandler::class);
         $registration->registerHooksFromClass(Handlers\Magic\RedeclaredClassSealHandler::class);
+        $registration->registerHooksFromClass(Handlers\Magic\FluentDescendantUnsealHandler::class);
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRegistrationHandler::class);
         // Laravel's container and Eloquent relationship dispatch are invisible to Psalm's syntax
         // walker. Register this after ModelRegistrationHandler so relation metadata is complete
@@ -507,6 +512,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // Serves `has{Relation}()` / `for{Relation}()` (Factory::__call) on `Factory` and, per class, on every
         // user factory subclass (providers dispatch on the receiver's exact class). See #2215.
         $registration->registerHooksFromClass(Handlers\Eloquent\FactoryRelationMethodProvider::class);
+        // Serves `with{Key}()` (RedirectResponse::__call) on `RedirectResponse` and every descendant, the same shape.
+        require_once __DIR__ . '/Handlers/Http/RedirectWithMethodProvider.php';
+        $registration->registerHooksFromClass(Handlers\Http\RedirectWithMethodProvider::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
         // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
@@ -606,6 +614,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $registration->registerHooksFromClass(Handlers\Support\ArrPluckHandler::class);
         require_once __DIR__ . '/Handlers/Support/ArrGetHandler.php';
         $registration->registerHooksFromClass(Handlers\Support\ArrGetHandler::class);
+        require_once __DIR__ . '/Handlers/Support/ArrSubsetHandler.php';
+        $registration->registerHooksFromClass(Handlers\Support\ArrSubsetHandler::class);
 
         require_once __DIR__ . '/Handlers/Console/CommandArgumentHandler.php';
         $registration->registerHooksFromClass(Handlers\Console\CommandArgumentHandler::class);
@@ -903,6 +913,12 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
                 require_once __DIR__ . '/Handlers/Views/ViewCallChain.php';
                 require_once __DIR__ . '/Blade/ViewTaintBridge.php';
                 $registration->registerHooksFromClass(Blade\ViewTaintBridge::class);
+
+                if ($pluginConfig->bladePlainTextViews !== []) {
+                    require_once __DIR__ . '/Blade/PlainTextViewHandler.php';
+                    Blade\PlainTextViewHandler::init($pluginConfig->bladePlainTextViews);
+                    $registration->registerHooksFromClass(Blade\PlainTextViewHandler::class);
+                }
             }
         }
 

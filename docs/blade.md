@@ -195,6 +195,15 @@ Wildcard listeners registered straight on the dispatcher (`Event::listen('compos
 
 A value a controller passes to `view()` carries its taint into the template, so `{!! $q !!}` reports `TaintedHtml` on the template line, with or without a `@var` declaration. The HTML context (attribute, script, markup) is not considered.
 
+### Plain-text templates
+
+Use [`<plainTextView>`](config.md#plaintextview) for views whose output is always text, such as a plain text email part or an LLM prompt.
+
+* `TaintedHtml` and `TaintedTextWithQuotes` do not report at the selected template's own output: `{!! !!}`, PHP `echo` and `<?=`, `print`, and `@json`. This includes closures and arrow functions in the template body. Named functions and classes declared in a template keep their checks.
+* Echoed secrets, explicit HTML sinks such as `response()->make()`, and all other taint checks still report. Output does not make the value safe for later use.
+* Partials, layouts and components do not inherit this setting. Select each text template that needs it separately. Selecting a partial does not exempt its parent.
+* **Never select a template that is ever rendered as HTML.** A wildcard such as `prompts.*` also selects new matching views, so use it only where every matching template is intended to render exclusively as text.
+
 ### Taint through view data
 
 ```php
@@ -253,7 +262,6 @@ A value given to a class component reaches the unescaped echoes of the component
 * **Component tags can fail to compile** when the standalone compile pass cannot resolve them. The template is skipped with a `BladeCompileError`.
 * **Multi-line constructs report on their opening line**: a multi-line `{{ }}`, directive argument list, `<x-...>` tag or heredoc.
 * **Dynamic view names** (`view($name)`) are not connected to a template.
-* **A loose `==`/`!=` in a template is not reported** (`LooseEqualityComparison`): Psalm checks that issue's reportability on the compiled file before any plugin sees it ([vimeo/psalm#17525](https://github.com/vimeo/psalm/issues/17525)).
 * **Concurrent runs sharing one `cacheDir`** are not isolated from each other. A run that prunes a deleted template's shadow can remove a file another run is about to scan, and when the plugin cannot fingerprint the compiler (it reports that once per run) a template whose compiled output changed is rebuilt onto the same shadow path, so overlapping runs can scan each other's bytes. Give each concurrent run its own `cacheDir`, or run them one after another.
 * **Templates inside `<projectFiles>`** are scanned a second time as raw PHP. Keep `resources/views` out of `<projectFiles>` (see [Enabling it](#enabling-it)); the plugin cannot take them out of Psalm's own file list, so a raw `<?php class X {} ?>` in a template reports `DuplicateClass` otherwise.
 * **Helper and constant visibility is captured once per boot.** A second application boot in the same process (a long-lived language server) sees no helper function or constant an earlier boot already declared. A file that only `define()`s constants, with no function in it, is never made visible to templates.

@@ -145,7 +145,7 @@ final readonly class ArrKeyLookup
      *
      * @psalm-pure
      */
-    private static function asSealedKeyedArray(?Union $type): ?TKeyedArray
+    public static function asSealedKeyedArray(?Union $type): ?TKeyedArray
     {
         if (!$type instanceof Union) {
             return null;

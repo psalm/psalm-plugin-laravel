@@ -34,9 +34,9 @@ Recommendations:
 | Vulnerability   | OWASP    | Examples                                                      |
 |-----------------|----------|---------------------------------------------------------------|
 | SQL Injection   | A03:2021 | `DB::statement()`, `DB::unprepared()`, raw query methods      |
-| Shell Injection | A03:2021 | `Process::run()`, `Process::command()`                        |
+| Shell Injection | A03:2021 | `run()`, `start()` and `command()` on the `Process` facade, on an injected `Process\Factory` and on `PendingProcess` |
 | XSS             | A03:2021 | `Response::make()` with unescaped content                     |
-| XSS (Blade templates) | A03:2021 | Opt-in with `<blade />`: unescaped `{!! $userInput !!}` output, view data and class-component properties. See [Blade coverage](blade.md#security-coverage) |
+| XSS (Blade templates) | A03:2021 | Opt-in with `<blade />`: unescaped `{!! $userInput !!}` output, view data and class component properties. [`<plainTextView>`](blade.md#plain-text-templates) exempts only the designated template's text output, not explicit HTML sinks. See [Blade coverage](blade.md#security-coverage) |
 | Unsafe reflection (CWE-470) | A03:2021 | Request input used as an Eloquent relation name (`with()`, `load()`, `loadMissing()`, `whereHas()`, `withCount()`, ...) or as a container class (`app()`, `make()`), reported as `TaintedCallable`. See [Relation names](#relation-names-cwe-470) |
 | Header Injection | A03:2021 | `Response::make()`, `response()`, and `new Response()` with user-controlled header values; mail sender/recipient addresses (`Mailable` `from()`, `to()`, `cc()`, `bcc()`, `replyTo()`; `MailMessage` `from()`, `cc()`, `bcc()`, `replyTo()`), reported only when the installed Laravel (below 12.60, or 13.x below 13.10) and symfony/mime (below 6.4.40, 7.4.12 or 8.0.12) both lack the CRLF address check from CVE-2026-45067 |
 | SSRF            | A10:2021 | `Http::get()`, `head()`, `post()`, `put()`, `patch()`, `delete()`, `send()` and `query()` (Laravel 13.19+) with user-controlled URLs, on the facade and on `PendingRequest` |
@@ -52,6 +52,8 @@ Recommendations:
 `UploadedFile::getClientOriginalExtension()` is deliberately not a `file` source: Symfony's `File::getName()` and `UploadedFile::getClientOriginalExtension()` yield a slash-, backslash-, and dot-free extension, which cannot form a traversal segment.
 
 `UploadedFile::clientExtension()` is deliberately not a taint source. The client chooses the MIME lookup key, but Symfony returns a value from the application's configured MIME registry. This avoids false positives for generated upload filenames; applications that populate that registry from untrusted data must model that boundary separately.
+
+Inline validation returns request input, so the arrays from `$request->validate([...])` and `$request->validateWithBag($bag, [...])` are taint sources on `Request`, `FormRequest` and every subclass of them. A rule that narrows a field to literals or integers (`in:a,b`, `integer`) clears that field's taint through its inferred type. Other rule escapes, such as `email` for headers, apply to later reads of the field on the same request (`$request->input('email')`), not to the returned array. Known gap: the source is lost once the array is assigned to a variable (`$data = $request->validate([...])`).
 
 Closure-returning helpers pass the closure's taint to their return value, so `echo DB::transaction(fn () => (string) $request->input('x'))` is reported like a direct echo of the input. Covered: `value()`, `rescue()`, `retry()`, `once()`, `with()` and `DB::transaction()` (also on a connection). `with()` passes on only the closure's result, never its first argument, because a supplied callback replaces that argument in the result. Not covered: `transform()`, and `Context::remember()`. The cache helpers (`Cache::remember()`, `rememberForever()`, `sear()`, `flexible()` and the same methods on a `Cache\Repository`) deliberately do not propagate: apps cache config values and decrypted secrets far more often than request input, and propagating flagged every read of such a cached value.
 

@@ -39,6 +39,8 @@ final class ColumnTypeMapper
             SchemaColumn::TYPE_STRING => Type::getString(),
             SchemaColumn::TYPE_FLOAT => Type::getFloat(),
             SchemaColumn::TYPE_BOOL => Type::getBool(),
+            // MySQL YEAR is ZEROFILL, so pdo_mysql returns a 4-digit string; the other grammars store integer.
+            SchemaColumn::TYPE_YEAR => new Union([new Type\Atomic\TInt(), new Type\Atomic\TNumericString()]),
             // MySQL SET is comma-separated at runtime (e.g. 'draft,published'), so the
             // literal-union here is an over-narrowing approximation — strictly better than
             // `mixed` for the common `in_array($model->status, [...])` check. Matches Larastan.

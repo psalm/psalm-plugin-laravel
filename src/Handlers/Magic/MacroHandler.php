@@ -8,6 +8,7 @@ use Illuminate\Foundation\Providers\FoundationServiceProvider;
 use Illuminate\Validation\ValidationException;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
@@ -86,9 +87,11 @@ use Psalm\Storage\MethodStorage;
  * methods, so the writes did not actually resolve `User::macroName()` calls;
  * (2) injecting pseudo-methods onto the host risks expanding native
  * `self`/`static` types in the macro signature against the host class instead
- * of the macro's defining class. Issue #648's relation-chain pattern is handled
- * by the `parent_classes` walk above — `$user->posts()->active()` resolves
- * because `Builder<User>` is the direct dispatch target.
+ * of the macro's defining class. Issue #648's relation-chain pattern needs no
+ * host write: `$user->posts()->active()` finds the Builder pseudo-method through
+ * the relation's `@mixin Builder` (Psalm's mixin lookup is transitive, so a
+ * `Query\Builder` macro is found too), after the relation's return type
+ * provider ({@see MethodForwardingHandler}) declines.
  *
  * TODO Strategy C / follow-up:
  * - **Docblock-aware closure types** (issue #899 idea #1): IMPLEMENTED for closures
@@ -133,7 +136,10 @@ use Psalm\Storage\MethodStorage;
  *   point but is NOT consulted on pseudo-method dispatch in Psalm 7 (read only
  *   by the real-method dispatch path — `ExistingAtomicMethodCallAnalyzer` and
  *   `NewAnalyzer`), so it cannot substitute for the `return_type`-driven
- *   narrowing path here.
+ *   narrowing path here. Through a relation, a bound macro declared to return
+ *   its host (or any `Query\Builder` macro) is typed as the receiver relation by
+ *   {@see MethodForwardingHandler::resolveMacroOnRelation()}; untyped ones stay
+ *   `mixed` there too (docs/contributing/laravel-magic-call-patterns.md §1).
  * - **Memory footprint**: each propagated macro materialises two `MethodStorage`
  *   instances on every descendant class (one per `pseudo_methods` array). Scales
  *   roughly as `descendants × macros × 2`. Acceptable for the foundation's typical
@@ -350,6 +356,16 @@ final class MacroHandler implements AfterCodebasePopulatedInterface
 
         if (!isset($storage->pseudo_static_methods[$methodName])) {
             $storage->pseudo_static_methods[$methodName] = self::buildMethodStorage($def, isStatic: true);
+
+            // Psalm reaches the return-type provider of the class declaring a static pseudo-method only through
+            // this id, e.g. `parent::validate([...])` from a `Request` descendant. The owner is a scanned ancestor
+            // here, so its storage exists and receives the same pseudo-method.
+            if (isset($storage->parent_classes[\strtolower($def->declaringClass)])) {
+                $storage->declaring_pseudo_static_method_ids[$methodName] ??= new MethodIdentifier(
+                    $def->declaringClass,
+                    $methodName,
+                );
+            }
         }
     }
 

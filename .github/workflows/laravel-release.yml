@@ -1,0 +1,76 @@
+name: Laravel release
+
+# Opens an issue when laravel/framework publishes a release on a supported major (12 and 13, read
+# from composer.json), so stub maintenance starts from the list of changed files instead of memory.
+# The first run only looks back 8 days, so the release backlog does not flood the tracker.
+# A pull request touching this workflow or its script runs the same logic as a dry run: it prints
+# the issues it would open to the job summary and holds no write permission.
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/laravel-release.yml'
+      - 'bin/ci/laravel-release-issue.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || 'issues' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dry-run:
+    name: Dry run (would-be issues)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Harden the runner (Block all outbound calls except allowlist)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Print the issues a real run would open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: '1'
+          # Wider than the scheduled window so the dry run has releases to show.
+          LOOKBACK_DAYS: '30'
+        run: bash bin/ci/laravel-release-issue.sh
+
+  open-issues:
+    name: Open issues for new releases
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # check out composer.json and the script
+      issues: write # create the release-review issues
+    steps:
+      - name: Harden the runner (Block all outbound calls except allowlist)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open an issue per new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash bin/ci/laravel-release-issue.sh

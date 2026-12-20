@@ -1027,9 +1027,9 @@ final class RelationCallbackParamsHandler implements
      * it infers from the params answer (and narrows a declared type to it) into the closure's storage, which outlives
      * the pass, and keeps it when a later pass supplies no closure type: a loop that widens the receiver to a union,
      * a trait body analyzed again for a consumer the handler declines.
-     * Fixed upstream by https://github.com/vimeo/psalm/pull/17428 (vimeo/psalm#17413), merged after Psalm 7.44.0.
+     * Psalm 7.45 fixed the trait case (vimeo/psalm#17413); a loop pass still keeps the earlier type.
      *
-     * @todo-by >v7.44.0 raise the vimeo/psalm floor to that release, then remove this restore and its beforeExpressionAnalysis() call
+     * @todo-by https://github.com/vimeo/psalm/issues/17655 raise the vimeo/psalm floor to the release with the fix, then remove this restore and its beforeExpressionAnalysis() call
      */
     private static function restoreClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): void
     {

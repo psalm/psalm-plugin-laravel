@@ -13,16 +13,15 @@ use Psalm\Codebase;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\FactoryCount;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\LaravelPlugin\Internal\MagicCallSlot;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
-use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Type;
 use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TNamedObject;
-use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -68,14 +67,14 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
         $class = $event->getFqClasslikeName();
         $codebase = $event->getSource()->getCodebase();
         $storage = $codebase->classlike_storage_provider->get($class);
-        $receivers = self::receivers($event->getSource()->getNodeTypeProvider()->getType($stmt->var), $class);
+        $receivers = MagicCallSlot::receivers($event->getSource()->getNodeTypeProvider()->getType($stmt->var), $class);
         if ($receivers === []) {
             return null;
         }
 
         $model = self::model($codebase, $receivers);
         if ($model === null
-            || !self::isForwarderSlot($codebase, $storage, $name)
+            || !MagicCallSlot::isFree($codebase, $storage, $name, Factory::class)
             || !RelationResolver::isRelationMethod($codebase, $model, \str_replace('_', '', \substr($name, 3)))
         ) {
             return null;
@@ -103,7 +102,7 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
         $codebase = $event->getStatementsSource()?->getCodebase();
         if (!self::isForwarderName($name)
             || !$codebase instanceof Codebase
-            || !self::isForwarderSlot($codebase, $codebase->classlike_storage_provider->get($event->getFqClasslikeName()), $name)
+            || !MagicCallSlot::isFree($codebase, $codebase->classlike_storage_provider->get($event->getFqClasslikeName()), $name, Factory::class)
         ) {
             return null;
         }
@@ -140,48 +139,6 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
     }
 
     /**
-     * No real method (an abstract class's unimplemented interface method included, as Psalm's `methodExists()`
-     * resolves it) or pseudo-method (own, trait or ancestor `@method`, boot macro) owns the name, and `__call` is
-     * Laravel's own. Psalm resolves pseudo-methods only after asking the providers, so the check is ours.
-     *
-     * @psalm-capabilities read-props
-     */
-    private static function isForwarderSlot(Codebase $codebase, ClassLikeStorage $storage, string $name): bool
-    {
-        return !isset($storage->declaring_method_ids[$name])
-            && (!$storage->abstract || !isset($storage->overridden_method_ids[$name]))
-            && !isset($storage->pseudo_methods[$name])
-            && FactoryCount::isFactoryMethod($codebase, $storage, '__call');
-    }
-
-    /**
-     * Every receiver atomic of the called class (Psalm asks once per union member and combines the answers).
-     *
-     * @return list<Atomic>
-     * @psalm-pure
-     */
-    private static function receivers(?Union $type, string $class): array
-    {
-        $matches = [];
-        foreach ($type?->getAtomicTypes() ?? [] as $atomic) {
-            $named = self::named($atomic);
-            if ($named instanceof TNamedObject && \strcasecmp($named->value, $class) === 0) {
-                $matches[] = $atomic;
-            }
-        }
-
-        return $matches;
-    }
-
-    /** @psalm-pure */
-    private static function named(Atomic $atomic): ?TNamedObject
-    {
-        $atomic = $atomic instanceof TTemplateParam && $atomic->as->isSingleAtomic() ? $atomic->as->getSingleAtomic() : $atomic;
-
-        return $atomic instanceof TNamedObject ? $atomic : null;
-    }
-
-    /**
      * The one model every receiver binds `TModel` to, or null (unbound, a template, a union, or a disagreement).
      *
      * @param non-empty-list<Atomic> $receivers
@@ -191,7 +148,7 @@ final class FactoryRelationMethodProvider implements AfterCodebasePopulatedInter
     {
         $model = null;
         foreach ($receivers as $atomic) {
-            $named = self::named($atomic);
+            $named = MagicCallSlot::named($atomic);
             $bound = $named instanceof TNamedObject ? ClassLineage::projectedTemplate($codebase, $named, Factory::class, 'TModel') : null;
             $single = $bound instanceof Union && $bound->isSingleAtomic() ? $bound->getSingleAtomic() : null;
             if (!$single instanceof TNamedObject

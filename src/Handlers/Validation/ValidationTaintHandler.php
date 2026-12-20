@@ -23,9 +23,9 @@ use Psalm\Type\TaintKind;
  * (keyed accessor, `ValidatedInput` accessor, magic property #1016, tracked
  * inline-validate variable) flows through that one path — no per-syntax branch.
  *
- *   1. addTaints sources the reads no stub source covers: `$req->validate()`
- *      (a `@method` pseudo-method) and `$req->email` (undeclared, rule
- *      guarantees presence), which FormRequestPropertyHandler's
+ *   1. addTaints sources the reads no stub source covers: the `@method`
+ *      pseudo-methods `$req->validate()` and `$req->validateWithBag()`, plus
+ *      `$req->email` (undeclared, rule guarantees presence), which FormRequestPropertyHandler's
  *      `doesPropertyExist()` claims before Psalm ever reaches
  *      `Request::__get`, so that stub's own source can't apply.
  *   2. removeTaints applies the rule's per-field escape (e.g. `email` → safe
@@ -62,8 +62,8 @@ final class ValidationTaintHandler implements
     private static array $addTaintsSourcedPropertyFetchIds = [];
 
     /**
-     * Source a validated read no stub source covers: the `validate()`
-     * pseudo-method, or an undeclared, presence-guaranteed property that
+     * Source a validated read no stub source covers: the `validate()` or
+     * `validateWithBag()` pseudo-method, or an undeclared, presence-guaranteed property that
      * FormRequestPropertyHandler's `doesPropertyExist()` claims before Psalm
      * gets to `Request::__get` (e.g. `$req->email`).
      */

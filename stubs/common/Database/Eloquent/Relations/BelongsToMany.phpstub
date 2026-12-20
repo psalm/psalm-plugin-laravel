@@ -50,8 +50,9 @@ class BelongsToMany extends Relation
      * - firstOrCreate(), createOrFirst(), updateOrCreate() and the single-id findOrNew() return a pivot-carrying
      *   model only when the row was already attached (or found through the relation), so the pivot is OPTIONAL:
      *   `object{pivot?: TPivotModel}`. An unguarded `->pivot->x` is reported; `?->`, `isset()` and `!== null` are clean.
-     * - save() / saveQuietly() return the very instance passed in, so they keep the caller's shape (they add no
-     *   pivot, and keep one the instance already had).
+     * - save() / saveQuietly() return the instance passed in without loading this relation's pivot: a pivot it already
+     *   carries is stale (from an earlier load, never the row just attached), so they return the plain related model,
+     *   as laravel/framework#63046 does.
      *
      * Caveat: after `->as('membership')` the runtime sets only `membership`, never `pivot`, but Psalm cannot
      * substitute TAccessor as a property name (vimeo/psalm#14196), so every shape here keeps the literal `pivot`
@@ -266,22 +267,20 @@ class BelongsToMany extends Relation
     /**
      * Attach a model instance to the parent model.
      *
-     * @template TModel of TRelatedModel
-     * @param  TModel  $model
+     * @param  TRelatedModel  $model
      * @param  array<string, mixed>  $pivotAttributes
      * @param  bool  $touch
-     * @return TModel
+     * @return TRelatedModel
      */
     public function save(\Illuminate\Database\Eloquent\Model $model, array $pivotAttributes = [], $touch = true) {}
 
     /**
      * Attach a model instance to the parent model without raising any events.
      *
-     * @template TModel of TRelatedModel
-     * @param  TModel  $model
+     * @param  TRelatedModel  $model
      * @param  array<string, mixed>  $pivotAttributes
      * @param  bool  $touch
-     * @return TModel
+     * @return TRelatedModel
      */
     public function saveQuietly(\Illuminate\Database\Eloquent\Model $model, array $pivotAttributes = [], $touch = true) {}
 

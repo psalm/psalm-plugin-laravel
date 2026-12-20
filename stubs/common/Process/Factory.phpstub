@@ -1,0 +1,21 @@
+<?php
+
+namespace Illuminate\Process;
+
+/**
+ * `__call()` serves a registered macro first, else forwards to `newPendingProcess()`, which the mixin
+ * models. Re-declaring the class drops Psalm's `sealAllMethods` default, which RedeclaredClassSealHandler
+ * restores so an unknown method stays reported.
+ *
+ * Known limitation: a PendingProcess method returning `$this` (`path()`, `timeout()`, `env()`) is typed
+ * `Factory`, not `PendingProcess`. Chains still resolve, because Factory forwards the next call again
+ * (ProcessFactoryFluentReturnKnownLimitation.phpt). A static-form call (`Factory::run()`) also resolves through
+ * the mixin, though at runtime Macroable's `__callStatic()` throws BadMethodCallException for it.
+ *
+ * @todo-by https://github.com/vimeo/psalm/issues/14133 expect `PendingProcess` from `$this`-returning mixin calls and promote ProcessFactoryFluentReturnKnownLimitation.phpt to positive coverage
+ *
+ * @mixin \Illuminate\Process\PendingProcess
+ */
+class Factory
+{
+}
