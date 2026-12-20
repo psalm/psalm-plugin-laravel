@@ -767,7 +767,8 @@ final class ModelMetadataRegistryBuilder
      * on* the iterated class (self-body + trait-hosted, never parent-inherited), so walking the chain
      * re-assembles the inherited set without a second, parallel method walk. The name-keyed maps
      * collapse the trait double-yields, and iterating self-before-ancestors makes the most-derived
-     * declaration win.
+     * declaration win. Scope classification also skips overridden methods: Laravel reflects the
+     * queried model's effective method before falling back to a legacy scope.
      *
      * Accessors and scopes share this single pass — every classifier reads only the same yielded
      * MethodStorage, so adding scope classification costs no extra traversal.
@@ -791,6 +792,10 @@ final class ModelMetadataRegistryBuilder
         foreach (self::callableMethodClasses($storage, $provider) as $appearingClass) {
             foreach (EloquentModelMethods::appearingMethods($appearingClass, $provider) as $methodName => $methodStorage) {
                 self::classifyAccessorMethod($codebase, $methodStorage, $accessors, $mutators);
+                if (($storage->appearing_method_ids[$methodName]->fq_class_name ?? null) !== $appearingClass->name) {
+                    continue;
+                }
+
                 self::classifyScopeMethod(
                     $methodStorage,
                     $methodName,
