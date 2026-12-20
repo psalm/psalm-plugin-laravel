@@ -6,8 +6,6 @@ namespace App\Http\Resources\Dispatch;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
 
-class UserResource extends JsonResource {}
-
 /** `parent::collection()` from a direct JsonResource subclass, in its own override and in a wrapper. */
 final class DirectOverride extends JsonResource
 {
@@ -27,7 +25,7 @@ final class DirectWrapper extends JsonResource
     }
 }
 
-/** `static::`, `self::`, `parent::` and `$this::` forward the late static class to collection(). */
+/** `static::`, `self::` and `parent::` forward the late static class to collection(). */
 class LateResource extends JsonResource
 {
     /** @return AnonymousResourceCollection<static> */
@@ -37,15 +35,9 @@ class LateResource extends JsonResource
     }
 
     /** @return AnonymousResourceCollection<static> */
-    public static function viaSelf(mixed $items): AnonymousResourceCollection
+    public function viaSelf(mixed $items): AnonymousResourceCollection
     {
         return self::collection($items);
-    }
-
-    /** @return AnonymousResourceCollection<static> */
-    public function viaThis(mixed $items): AnonymousResourceCollection
-    {
-        return $this::collection($items);
     }
 }
 
@@ -62,50 +54,8 @@ function lateStatic(mixed $items, LateChild $child): void
 {
     $_viaStatic = LateChild::viaStatic($items);
     /** @psalm-check-type-exact $_viaStatic = AnonymousResourceCollection<LateChild> */
-    $_viaThis = $child->viaThis($items);
-    /** @psalm-check-type-exact $_viaThis = AnonymousResourceCollection<LateChild> */
-}
-
-/** A first-class callable of collection() returns the collection of its receiver. */
-function firstClassCallable(mixed $items, UserResource $resource): void
-{
-    $fromClass = UserResource::collection(...);
-    $_fromClass = $fromClass($items);
-    /** @psalm-check-type-exact $_fromClass = AnonymousResourceCollection<UserResource> */
-    $fromInstance = $resource->collection(...);
-    $_fromInstance = $fromInstance($items);
-    /** @psalm-check-type-exact $_fromInstance = AnonymousResourceCollection<UserResource> */
-}
-
-/** @template T */
-class GenericResource extends JsonResource {}
-
-/**
- * A generic receiver gives its class: the elements are `new static($item)`, without the receiver's type arguments.
- *
- * @param GenericResource<int> $resource
- * @param class-string<GenericResource<int>> $resourceClass
- */
-function genericReceiver(mixed $items, GenericResource $resource, string $resourceClass): void
-{
-    $_viaInstance = $resource::collection($items);
-    /** @psalm-check-type-exact $_viaInstance = AnonymousResourceCollection<GenericResource> */
-    $_viaArrow = $resource->collection($items);
-    /** @psalm-check-type-exact $_viaArrow = AnonymousResourceCollection<GenericResource> */
-    $_viaClassString = $resourceClass::collection($items);
-    /** @psalm-check-type-exact $_viaClassString = AnonymousResourceCollection<GenericResource> */
-}
-
-/**
- * A class-string template receiver keeps the template.
- *
- * @template T of UserResource
- * @param class-string<T> $resourceClass
- * @return AnonymousResourceCollection<T>
- */
-function templateClassString(mixed $items, string $resourceClass): AnonymousResourceCollection
-{
-    return $resourceClass::collection($items);
+    $_viaSelf = $child->viaSelf($items);
+    /** @psalm-check-type-exact $_viaSelf = AnonymousResourceCollection<LateChild> */
 }
 
 /** A newCollection() that is not Laravel's own may build any collection: collection() keeps Laravel's type. */
@@ -117,9 +67,22 @@ class DelegatingResource extends JsonResource
     {
         return OtherResource::collection($resource);
     }
+
+    public static function viaStatic(mixed $items): void
+    {
+        $_viaStatic = static::collection($items);
+        /** @psalm-check-type-exact $_viaStatic = AnonymousResourceCollection */
+    }
 }
 
-final class DelegatingChild extends DelegatingResource {}
+final class DelegatingChild extends DelegatingResource
+{
+    public static function viaParent(mixed $items): void
+    {
+        $_viaParent = parent::collection($items);
+        /** @psalm-check-type-exact $_viaParent = AnonymousResourceCollection */
+    }
+}
 
 function delegatedNewCollection(mixed $items): void
 {
@@ -127,9 +90,6 @@ function delegatedNewCollection(mixed $items): void
     /** @psalm-check-type-exact $_delegating = AnonymousResourceCollection */
     $_delegatingChild = DelegatingChild::collection($items);
     /** @psalm-check-type-exact $_delegatingChild = AnonymousResourceCollection */
-    $fromCallable = DelegatingResource::collection(...);
-    $_fromCallable = $fromCallable($items);
-    /** @psalm-check-type-exact $_fromCallable = AnonymousResourceCollection */
 }
 ?>
 --EXPECTF--

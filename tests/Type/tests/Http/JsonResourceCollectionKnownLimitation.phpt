@@ -13,9 +13,17 @@ class UserResource extends JsonResource {}
 
 class OtherResource extends JsonResource {}
 
-class BaseResource extends JsonResource {}
+/** `static::collection()` in a non-final class is answered for the late static class `static`. */
+class BaseResource extends JsonResource
+{
+    /** @return AnonymousResourceCollection<static> */
+    public static function fromItems(mixed $items): AnonymousResourceCollection
+    {
+        return static::collection($items);
+    }
+}
 
-/** At runtime this subclass's collection() holds OtherResource. */
+/** At runtime its collection() holds OtherResource. */
 final class DelegatingSubResource extends BaseResource
 {
     protected static function newCollection($resource)
@@ -24,31 +32,18 @@ final class DelegatingSubResource extends BaseResource
     }
 }
 
-/** A receiver typed as the base class does not see a descendant's newCollection() or collection() override. */
-function descendantOverride(mixed $items, BaseResource $resource): void
+/** The answer in BaseResource checked BaseResource's newCollection(), not that of the subclass `static` becomes. */
+function lateStaticDescendant(mixed $items): void
 {
-    $_collection = $resource::collection($items);
-    /** @psalm-check-type-exact $_collection = AnonymousResourceCollection<BaseResource> */
+    $_collection = DelegatingSubResource::fromItems($items);
+    /** @psalm-check-type-exact $_collection = AnonymousResourceCollection<DelegatingSubResource> */
 }
 
-/**
- * An instance typed by a template gives the template's bound, not the template: an instance's template may stand
- * for a parameterized type (`R<int>`), whose type arguments the `new static($item)` elements do not get.
- *
- * @template T of UserResource
- * @param T $resource
- */
-function instanceTemplate(mixed $items, UserResource $resource): void
+/** TResource is the class collection() maps items into: Laravel tests only the first item, and keeps the rest as they are. */
+function heterogeneousItems(UserResource $user, OtherResource $other): void
 {
-    $_collection = $resource::collection($items);
+    $_collection = UserResource::collection([$user, $other]);
     /** @psalm-check-type-exact $_collection = AnonymousResourceCollection<UserResource> */
-}
-
-/** A receiver of several classes keeps Laravel's type, even when each class alone would be answered. */
-function unionReceiver(mixed $items, UserResource|OtherResource $resource): void
-{
-    $_collection = $resource::collection($items);
-    /** @psalm-check-type-exact $_collection = AnonymousResourceCollection */
 }
 
 /** A hand-built collection binds nothing: the template default stands. */

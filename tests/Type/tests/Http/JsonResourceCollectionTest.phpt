@@ -75,15 +75,16 @@ function wrongResource(mixed $posts): AnonymousResourceCollection
     return PostResource::collection($posts);
 }
 
-/** @param class-string<UserResource> $resourceClass */
-function inference(mixed $users, string $resourceClass, UserResource $resource): void
+\class_alias(UserResource::class, 'App\Http\Resources\LegacyUserResource');
+
+function inference(mixed $users): void
 {
     $_direct = UserResource::collection($users);
     /** @psalm-check-type-exact $_direct = AnonymousResourceCollection<UserResource> */
-    $_fromClassString = $resourceClass::collection($users);
-    /** @psalm-check-type-exact $_fromClassString = AnonymousResourceCollection<UserResource> */
-    $_fromInstance = $resource::collection($users);
-    /** @psalm-check-type-exact $_fromInstance = AnonymousResourceCollection<UserResource> */
+    $_inherited = ChildResource::collection($users);
+    /** @psalm-check-type-exact $_inherited = AnonymousResourceCollection<ChildResource> */
+    $_aliased = LegacyUserResource::collection($users);
+    /** @psalm-check-type-exact $_aliased = AnonymousResourceCollection<UserResource> */
     $_bare = JsonResource::collection($users);
     /** @psalm-check-type-exact $_bare = AnonymousResourceCollection<JsonResource> */
     $_hand = HandBuiltResource::collection($users);

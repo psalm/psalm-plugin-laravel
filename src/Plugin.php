@@ -515,8 +515,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // Serves `with{Key}()` (RedirectResponse::__call) on `RedirectResponse` and every descendant, the same shape.
         require_once __DIR__ . '/Handlers/Http/RedirectWithMethodProvider.php';
         $registration->registerHooksFromClass(Handlers\Http\RedirectWithMethodProvider::class);
-        // Types `JsonResource::collection()` as `AnonymousResourceCollection<Called>`; a stub re-declaration of
-        // `JsonResource` would disable Psalm's inheritance checks on every resource subclass.
+        // Types `UserResource::collection()` (and `static::` / `self::` / `parent::`) as
+        // `AnonymousResourceCollection<UserResource>`; a stub re-declaration of `JsonResource` would disable Psalm's
+        // inheritance checks on every resource subclass.
         require_once __DIR__ . '/Handlers/Http/JsonResourceCollectionHandler.php';
         $registration->registerHooksFromClass(Handlers\Http\JsonResourceCollectionHandler::class);
 
