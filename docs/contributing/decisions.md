@@ -175,6 +175,18 @@ Registration order is preserved (relationship > factory > accessor > column).
 
 ## Eloquent Model
 
+### SQL schema dump assumptions
+
+**Accepted gaps (#2512):**
+
+- The parser treats SQLite primary keys as non-null even where SQLite permits `NULL`.
+- SQLite `--comment` without whitespace after `--` is not recognized. SQLite `[ident]` is unsupported, so a `;`, quote or comment marker inside it is lexed as SQL.
+- Without the `-- PostgreSQL database dump` header, `#` starts a line comment and backslashes escape quotes, so SQLite strings ending in a backslash can be misread.
+- `ALTER TABLE` leaves ambiguous bare `ADD fulltext`/`ADD spatial` and `DROP key`/`DROP index`/`DROP partition` alone. Use `COLUMN` to disambiguate.
+- MySQL `ALTER TABLE` lookups fold ASCII case only.
+- Tables with the same name in different schemas share one entry, even for schema-qualified `ALTER TABLE`.
+- `ALTER TABLE` tracks primary keys sequentially. Column swaps, `MODIFY` before `DROP PRIMARY KEY`, dropping a PostgreSQL composite key member or named primary key constraint, and `PRIMARY KEY USING INDEX` are approximated.
+
 ### Property resolution
 
 #### `@property` PHPDoc takes priority over plugin inference
