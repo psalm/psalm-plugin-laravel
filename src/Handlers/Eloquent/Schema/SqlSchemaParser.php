@@ -528,6 +528,9 @@ final class SqlSchemaParser
         if (!$explicit && (
             \in_array($keyword, self::NON_COLUMN_KEYWORDS, true)
             || (\in_array($keyword, self::AMBIGUOUS_KEYWORDS, true) && \preg_match(self::INDEX_DEFINITION_TAIL, $definition))
+            || (\in_array($keyword, ['FULLTEXT', 'SPATIAL', 'VECTOR'], true)
+                && \preg_match('/^(?:KEY|INDEX)\b\s*(.*)$/isD', $definition, $index)
+                && \preg_match(self::INDEX_DEFINITION_TAIL, $index[1]))
         )) {
             return null;
         }
