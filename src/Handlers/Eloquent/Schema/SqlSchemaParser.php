@@ -24,6 +24,10 @@ final class SqlSchemaParser
      */
     private readonly \WeakMap $primaryKeys;
 
+    private const MYSQL = 0;
+    private const POSTGRES = 1;
+    private const MYSQL_NO_BACKSLASH_ESCAPES = 2;
+
     /** @psalm-capabilities read-props */
     public function __construct()
     {
@@ -58,7 +62,7 @@ final class SqlSchemaParser
      * Backticked or double-quoted (doubled quote escapes) or bare identifier. No `.`, so a
      * schema-qualified type such as `public.geometry(Point,4326)` stays a column type.
      */
-    private const IDENTIFIER = '`(?:[^`]|``)*`|"(?:[^"]|"")*"|[\w$\x80-\xff]+';
+    private const IDENTIFIER = '`(?:[^`]++|``)*+`|"(?:[^"]++|"")*+"|[\w$\x80-\xff]+';
 
     private const INDEX_DEFINITION_TAIL = '/^(?:(?:' . self::IDENTIFIER . ')\s*)?(?:USING\s+(?:' . self::IDENTIFIER . ')\s*)?\((?!\s*\d+\s*[,)])/i';
 
@@ -67,41 +71,42 @@ final class SqlSchemaParser
 
     public function addToAggregator(string $sql, SchemaAggregator $aggregator): void
     {
-        $postgres = \preg_match('/^-- PostgreSQL database dump\r?$/m', $sql) === 1;
-        foreach (self::statements($sql, $postgres) as $statement) {
+        foreach (self::statements($sql) as [$statement, $dialect]) {
             if (\preg_match('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?' . self::QUALIFIED_NAME . '\s*\(/i', $statement, $match)) {
-                $body = self::extractParenBody($statement, \strlen($match[0]), $postgres);
+                $body = self::extractParenBody($statement, \strlen($match[0]), $dialect);
                 if ($body === null) {
                     continue;
                 }
 
                 $table = new SchemaTable();
                 $keys = [];
-                $definitions = self::splitColumnDefinitions($body, $postgres);
+                $definitions = self::splitColumnDefinitions($body, $dialect);
                 foreach ($definitions as $definition) {
-                    $this->addColumn($table, $keys, $definition, $postgres);
+                    $this->addColumn($table, $keys, $definition, $dialect);
                 }
                 foreach ($definitions as $definition) {
-                    $this->addPrimaryKey($table, $keys, $definition, $postgres);
+                    $this->addPrimaryKey($table, $keys, $definition, $dialect);
                 }
 
-                $aggregator->setTable($this->normalizeIdentifier($match[1], $postgres), $table);
+                $aggregator->setTable($this->normalizeIdentifier($match[1], $dialect), $table);
                 $this->primaryKeys[$table] = $keys;
             } elseif (\preg_match('/^\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?' . self::QUALIFIED_NAME . '\s*\*?\s+(.+)$/isD', $statement, $match)) {
-                $name = self::existingName($aggregator->tables, $this->normalizeIdentifier($match[1], $postgres), $postgres);
+                $name = self::existingName($aggregator->tables, $this->normalizeIdentifier($match[1], $dialect), $dialect);
                 if ($name !== null) {
-                    $this->alterTable($aggregator, $name, $aggregator->tables[$name], $match[2], $postgres);
+                    $this->alterTable($aggregator, $name, $aggregator->tables[$name], $match[2], $dialect);
                 }
             }
         }
     }
 
     /**
-     * @return \Generator<int, string>
+     * @return \Generator<int, array{string, int}>
      * @psalm-pure
      */
-    private static function statements(string $sql, bool $postgres): \Generator
+    private static function statements(string $sql): \Generator
     {
+        $postgres = \preg_match('/^-- PostgreSQL database dump\r?$/m', $sql) === 1;
+        $dialect = $postgres ? self::POSTGRES : self::MYSQL;
         $delimiter = ';';
         $statement = '';
         $start = 0;
@@ -109,12 +114,27 @@ final class SqlSchemaParser
         $length = \strlen($sql);
         // Newer pg_dump versions bracket SQL with client-side commands, not SQL statements.
         $directive = $postgres ? '\\\\(?:un)?restrict[ \t]+\S+' : 'DELIMITER[ \t]+(\S+)';
+        $dashComment = $postgres ? '/\G--/' : '/\G--(?=\s|\z)/';
 
         for ($i = 0; $i < $length;) {
             $char = $sql[$i];
             if ($char === $delimiter[0] && \substr_compare($sql, $delimiter, $i, \strlen($delimiter)) === 0) {
-                yield $statement . \substr($sql, $start, $i - $start);
-                $start = $i += \strlen($delimiter);
+                $statement .= \substr($sql, $start, $i - $start);
+                yield [$statement, $dialect];
+                $i += \strlen($delimiter);
+
+                if ($postgres && \preg_match('/^\s*COPY\b/i', $statement) && self::beforeModifier($statement, 'FROM\s+stdin', $dialect) !== $statement) {
+                    $i = \preg_match('/^\\\\\.(?:\r?\n|\z)/m', $sql, $match, \PREG_OFFSET_CAPTURE, $i)
+                        ? $match[0][1] + \strlen($match[0][0])
+                        : $length;
+                } elseif (!$postgres && \preg_match('/^\s*SET\s+sql_mode\s*=\s*(.*)$/isD', $statement, $match)) {
+                    $modes = self::stringLiteral(\trim($match[1]), $dialect);
+                    $dialect = \preg_match('/(?:^|,)\s*NO_BACKSLASH_ESCAPES\s*(?:,|$)/iD', $modes ?? '')
+                        ? self::MYSQL_NO_BACKSLASH_ESCAPES
+                        : self::MYSQL;
+                }
+
+                $start = $i;
                 $statement = '';
                 continue;
             }
@@ -130,12 +150,12 @@ final class SqlSchemaParser
                 continue;
             }
 
-            $end = self::quotedEnd($sql, $i, $postgres);
+            $end = self::quotedEnd($sql, $i, $dialect);
             if ($end > $i) {
                 $i = $end;
                 continue;
             }
-            if ((!$postgres && $char === '#') || ($char === '-' && \preg_match('/\G--(?=\s|\z)/', $sql, $match, 0, $i))) {
+            if ((!$postgres && $char === '#') || ($char === '-' && \preg_match($dashComment, $sql, $match, 0, $i))) {
                 $end = $i + \strcspn($sql, "\r\n", $i);
             } elseif ($executable && $char === '*' && ($sql[$i + 1] ?? '') === '/') {
                 $end = $i + 2;
@@ -158,26 +178,26 @@ final class SqlSchemaParser
             $i = $end;
         }
 
-        yield $statement . \substr($sql, $start);
+        yield [$statement . \substr($sql, $start), $dialect];
     }
 
     /** @psalm-pure */
-    private static function quotedEnd(string $sql, int $offset, bool $postgres): int
+    private static function quotedEnd(string $sql, int $offset, int $dialect): int
     {
         $quote = $sql[$offset];
         if ($quote === '$') {
-            if ((!$postgres && $offset > 0 && $sql[$offset - 1] === '@') || !\preg_match('/(?<![\w$\x80-\xff])\G\$(?:[a-z_\x80-\xff][\w\x80-\xff]*)?\$/i', $sql, $match, 0, $offset)) {
+            if (($dialect !== self::POSTGRES && $offset > 0 && $sql[$offset - 1] === '@') || !\preg_match('/(?<![\w$\x80-\xff])\G\$(?:[a-z_\x80-\xff][\w\x80-\xff]*)?\$/i', $sql, $match, 0, $offset)) {
                 return $offset;
             }
             $end = \strpos($sql, $match[0], $offset + \strlen($match[0]));
 
             return $end === false ? $offset : $end + \strlen($match[0]);
         }
-        if (!\in_array($quote, ["'", '"', '`'], true)) {
+        if ($quote !== "'" && $quote !== '"' && ($quote !== '`' || $dialect === self::POSTGRES)) {
             return $offset;
         }
 
-        $stops = $quote === "'" && self::backslashEscapes($sql, $offset, $postgres) ? "'\\" : $quote;
+        $stops = $quote !== '`' && self::backslashEscapes($sql, $offset, $dialect) ? $quote . '\\' : $quote;
         $length = \strlen($sql);
         for ($i = $offset + 1; $i < $length; $i++) {
             $i += \strcspn($sql, $stops, $i);
@@ -192,21 +212,22 @@ final class SqlSchemaParser
     }
 
     /** @psalm-pure */
-    private static function backslashEscapes(string $sql, int $quote, bool $postgres): bool
+    private static function backslashEscapes(string $sql, int $quote, int $dialect): bool
     {
-        return !$postgres || ($quote > 0 && \preg_match('/\G(?<![\w$\x80-\xff])E/i', $sql, $match, 0, $quote - 1) === 1);
+        return $dialect === self::MYSQL || ($dialect === self::POSTGRES && $sql[$quote] === "'" && $quote > 0
+            && \preg_match('/\G(?<![\w$\x80-\xff])E/i', $sql, $match, 0, $quote - 1) === 1);
     }
 
     /**
      * @return \Generator<int, int>
      * @psalm-pure
      */
-    private static function topLevelOffsets(string $sql, int $start, string $chars, bool $postgres): \Generator
+    private static function topLevelOffsets(string $sql, int $start, string $chars, int $dialect): \Generator
     {
         $depth = 0;
         $length = \strlen($sql);
         for ($i = $start; $i < $length; $i++) {
-            $end = self::quotedEnd($sql, $i, $postgres);
+            $end = self::quotedEnd($sql, $i, $dialect);
             if ($end > $i) {
                 $i = $end - 1;
             } elseif ($depth === 0 && \str_contains($chars, $sql[$i])) {
@@ -220,9 +241,9 @@ final class SqlSchemaParser
     }
 
     /** @psalm-pure */
-    private static function extractParenBody(string $sql, int $start, bool $postgres): ?string
+    private static function extractParenBody(string $sql, int $start, int $dialect): ?string
     {
-        foreach (self::topLevelOffsets($sql, $start, ')', $postgres) as $end) {
+        foreach (self::topLevelOffsets($sql, $start, ')', $dialect) as $end) {
             return \substr($sql, $start, $end - $start);
         }
 
@@ -233,11 +254,11 @@ final class SqlSchemaParser
      * @return list<string>
      * @psalm-pure
      */
-    private static function splitColumnDefinitions(string $body, bool $postgres): array
+    private static function splitColumnDefinitions(string $body, int $dialect): array
     {
         $definitions = [];
         $start = 0;
-        foreach (self::topLevelOffsets($body, 0, ',', $postgres) as $end) {
+        foreach (self::topLevelOffsets($body, 0, ',', $dialect) as $end) {
             $definitions[] = \trim(\substr($body, $start, $end - $start));
             $start = $end + 1;
         }
@@ -247,13 +268,13 @@ final class SqlSchemaParser
     }
 
     /** @psalm-pure */
-    private function normalizeIdentifier(string $name, bool $postgres): string
+    private function normalizeIdentifier(string $name, int $dialect): string
     {
         $quote = $name[0] ?? '';
 
         return match ($quote) {
             '`', '"' => \str_replace($quote . $quote, $quote, \substr($name, 1, -1)),
-            default => $postgres ? \strtolower($name) : $name,
+            default => $dialect === self::POSTGRES ? \strtolower($name) : $name,
         };
     }
 
@@ -261,12 +282,12 @@ final class SqlSchemaParser
      * @param array<array-key, object> $entries
      * @psalm-pure
      */
-    private static function existingName(array $entries, string $requested, bool $postgres): ?string
+    private static function existingName(array $entries, string $requested, int $dialect): ?string
     {
         if (isset($entries[$requested])) {
             return $requested;
         }
-        if ($postgres) {
+        if ($dialect === self::POSTGRES) {
             return null;
         }
 
@@ -284,19 +305,19 @@ final class SqlSchemaParser
     }
 
     /** @param array<array-key, true> $keys */
-    private function addPrimaryKey(SchemaTable $table, array &$keys, string $definition, bool $postgres): void
+    private function addPrimaryKey(SchemaTable $table, array &$keys, string $definition, int $dialect): void
     {
         if (!\preg_match(self::PRIMARY_KEY, $definition, $match)) {
             return;
         }
-        $body = self::extractParenBody($definition, \strlen($match[0]), $postgres);
+        $body = self::extractParenBody($definition, \strlen($match[0]), $dialect);
         if ($body === null) {
             return;
         }
 
-        foreach (self::splitColumnDefinitions($body, $postgres) as $part) {
+        foreach (self::splitColumnDefinitions($body, $dialect) as $part) {
             if (\preg_match('/^(' . self::IDENTIFIER . ')(?:\s*\(\s*\d+\s*\))?(?:\s+(?:ASC|DESC))?$/iD', $part, $match)) {
-                $name = self::existingName($table->columns, $this->normalizeIdentifier($match[1], $postgres), $postgres);
+                $name = self::existingName($table->columns, $this->normalizeIdentifier($match[1], $dialect), $dialect);
                 if ($name !== null) {
                     $keys[$name] = true;
                     $table->columns[$name]->nullable = false;
@@ -306,9 +327,9 @@ final class SqlSchemaParser
     }
 
     /** @param array<array-key, true> $keys */
-    private function addColumn(SchemaTable $table, array &$keys, string $definition, bool $postgres, bool $explicit = false): void
+    private function addColumn(SchemaTable $table, array &$keys, string $definition, int $dialect, bool $explicit = false, bool $alter = false): void
     {
-        $parsed = $this->parseColumnLine($definition, $explicit, $postgres);
+        $parsed = $this->parseColumnLine($definition, $explicit, $dialect, $alter);
         if ($parsed !== null && !isset($table->columns[$parsed[0]->name])) {
             [$column, $primary] = $parsed;
             $table->setColumn($column);
@@ -318,40 +339,40 @@ final class SqlSchemaParser
         }
     }
 
-    private function alterTable(SchemaAggregator $aggregator, string $name, SchemaTable $table, string $actions, bool $postgres): void
+    private function alterTable(SchemaAggregator $aggregator, string $name, SchemaTable $table, string $actions, int $dialect): void
     {
         $keys = $this->primaryKeys[$table] ?? [];
-        foreach (self::splitColumnDefinitions($actions, $postgres) as $action) {
+        foreach (self::splitColumnDefinitions($actions, $dialect) as $action) {
             if (\preg_match('/^ADD(?=\s|\()\s*(?:(COLUMN)(?=\s|\()\s*)?(?:IF\s+NOT\s+EXISTS\s+)?(.+)$/isD', $action, $match)) {
                 $definition = $match[2];
                 $explicit = $match[1] !== '';
                 if (\str_starts_with($definition, '(')) {
-                    $body = self::extractParenBody($definition, 1, $postgres);
+                    $body = self::extractParenBody($definition, 1, $dialect);
                     if ($body !== null) {
-                        foreach (self::splitColumnDefinitions($body, $postgres) as $part) {
-                            $this->addColumn($table, $keys, $part, $postgres, $explicit);
+                        foreach (self::splitColumnDefinitions($body, $dialect) as $part) {
+                            $this->addColumn($table, $keys, $part, $dialect, $explicit, alter: true);
                         }
                     }
                 } elseif (!$explicit && \preg_match(self::PRIMARY_KEY, $definition)) {
-                    $this->addPrimaryKey($table, $keys, $definition, $postgres);
+                    $this->addPrimaryKey($table, $keys, $definition, $dialect);
                 } elseif ($explicit || !\preg_match('/^(?:FULLTEXT|SPATIAL)\b/i', $definition)) {
-                    $this->addColumn($table, $keys, $definition, $postgres, $explicit);
+                    $this->addColumn($table, $keys, $definition, $dialect, $explicit, alter: true);
                 }
             } elseif (\preg_match('/^DROP\s+PRIMARY\s+KEY$/iD', $action)) {
                 $keys = [];
             } elseif (\preg_match('/^RENAME\s+(?:(?:TO|AS)\s+)?' . self::QUALIFIED_NAME . '$/iD', $action, $match)) {
                 unset($aggregator->tables[$name]);
-                $name = $this->normalizeIdentifier($match[1], $postgres);
+                $name = $this->normalizeIdentifier($match[1], $dialect);
                 $aggregator->setTable($name, $table);
             } else {
-                $this->alterColumn($table, $keys, $action, $postgres);
+                $this->alterColumn($table, $keys, $action, $dialect);
             }
         }
         $this->primaryKeys[$table] = $keys;
     }
 
     /** @param array<array-key, true> $keys */
-    private function alterColumn(SchemaTable $table, array &$keys, string $action, bool $postgres): void
+    private function alterColumn(SchemaTable $table, array &$keys, string $action, int $dialect): void
     {
         if (!\preg_match('/^(CHANGE|MODIFY|RENAME|ALTER|DROP)\s+(?:(COLUMN)\s+)?(IF\s+EXISTS\s+)?(' . self::IDENTIFIER . ')(?:\s+(.+))?$/isD', $action, $match)) {
             return;
@@ -364,7 +385,7 @@ final class SqlSchemaParser
         }
         $identifier = $match[4];
         $tail = $match[5] ?? '';
-        $name = self::existingName($table->columns, $this->normalizeIdentifier($identifier, $postgres), $postgres);
+        $name = self::existingName($table->columns, $this->normalizeIdentifier($identifier, $dialect), $dialect);
         if ($name === null) {
             return;
         }
@@ -378,16 +399,16 @@ final class SqlSchemaParser
                 unset($keys[$name]);
             }
         } elseif ($verb === 'ALTER') {
-            $this->alterColumnAttributes($table->columns[$name], $tail, isset($keys[$name]), $postgres);
+            $this->alterColumnAttributes($table->columns[$name], $tail, isset($keys[$name]), $dialect);
         } elseif ($verb === 'RENAME' && \preg_match('/^TO\s+(' . self::IDENTIFIER . ')$/iD', $tail, $match)) {
-            $new = $this->normalizeIdentifier($match[1], $postgres);
+            $new = $this->normalizeIdentifier($match[1], $dialect);
             $table->renameColumn($name, $new);
             if ($new !== $name && isset($keys[$name])) {
                 unset($keys[$name]);
                 $keys[$new] = true;
             }
         } elseif (($verb === 'CHANGE' || $verb === 'MODIFY') && $tail !== '') {
-            $parsed = $this->parseColumnLine($verb === 'CHANGE' ? $tail : $identifier . ' ' . $tail, true, $postgres);
+            $parsed = $this->parseColumnLine($verb === 'CHANGE' ? $tail : $identifier . ' ' . $tail, true, $dialect, alter: true);
             if ($parsed !== null) {
                 [$replacement, $inline] = $parsed;
                 $primary = $inline || isset($keys[$name]);
@@ -404,16 +425,16 @@ final class SqlSchemaParser
         }
     }
 
-    private function alterColumnAttributes(SchemaColumn $column, string $action, bool $primary, bool $postgres): void
+    private function alterColumnAttributes(SchemaColumn $column, string $action, bool $primary, int $dialect): void
     {
         if (\preg_match('/^SET\s+DEFAULT\s+\S/is', $action)) {
-            $column->default = self::extractDefault($action, $postgres);
+            $column->default = self::extractDefault($action, $dialect);
         } elseif (\preg_match('/^DROP\s+DEFAULT$/iD', $action)) {
             $column->default = null;
         } elseif (\preg_match('/^(SET|DROP)\s+NOT\s+NULL$/iD', $action, $match)) {
             $column->nullable = !$primary && \strtoupper($match[1]) === 'DROP';
         } elseif (\preg_match('/^(?:SET\s+DATA\s+)?TYPE\s+(.+)$/isD', $action, $match)) {
-            [$type] = $this->buildColumn($column->name, self::beforeModifier($match[1], 'COLLATE|USING', $postgres), $postgres);
+            [$type] = $this->buildColumn($column->name, self::beforeModifier($match[1], 'COLLATE|USING', $dialect), $dialect);
             $column->type = $type->type;
             $column->options = $type->options;
             $column->unsigned = $type->unsigned;
@@ -424,7 +445,7 @@ final class SqlSchemaParser
      * @return array{SchemaColumn, bool}|null
      * @psalm-mutation-free
      */
-    private function parseColumnLine(string $line, bool $explicit, bool $postgres): ?array
+    private function parseColumnLine(string $line, bool $explicit, int $dialect, bool $alter): ?array
     {
         if (!\preg_match('/^(' . self::IDENTIFIER . ')(?:\s+(\S.*))?$/sD', $line, $match)) {
             return null;
@@ -439,17 +460,21 @@ final class SqlSchemaParser
             return null;
         }
 
-        return $this->buildColumn($this->normalizeIdentifier($match[1], $postgres), $definition, $postgres);
+        if ($alter && $dialect !== self::POSTGRES) {
+            $definition = self::beforeModifier($definition, '(?:FIRST|AFTER\s+(?:' . self::IDENTIFIER . '))\s*\z', $dialect);
+        }
+
+        return $this->buildColumn($this->normalizeIdentifier($match[1], $dialect), $definition, $dialect);
     }
 
     /**
      * @return array{SchemaColumn, bool}
      * @psalm-mutation-free
      */
-    private function buildColumn(string $name, string $definition, bool $postgres): array
+    private function buildColumn(string $name, string $definition, int $dialect): array
     {
         $flags = [];
-        foreach (self::topLevelOffsets($definition, 0, 'NnPpUu', $postgres) as $offset) {
+        foreach (self::topLevelOffsets($definition, 0, 'NnPpUu', $dialect) as $offset) {
             if (\preg_match('/\G(?<![\w$\x80-\xff])(NOT\s+NULL|PRIMARY\s+KEY|UNSIGNED)(?![\w$\x80-\xff])/i', $definition, $match, 0, $offset)) {
                 $flags[\strtoupper($match[1][0])] = true;
             }
@@ -459,14 +484,14 @@ final class SqlSchemaParser
             $definition,
             'UNSIGNED|NOT\s+NULL|NULL|DEFAULT|AUTO_INCREMENT'
                 . '|COMMENT|ON\s+UPDATE|PRIMARY|UNIQUE|GENERATED|REFERENCES|CHECK|CONSTRAINT|CHARACTER\s+SET|COLLATE',
-            $postgres,
+            $dialect,
         );
 
         // Extract enum/set options: enum('a','b','c') or set('x','y')
         $options = [];
         if (\preg_match('/^(?:enum|set)\s*\((.+)\)/is', $typeStr, $enumMatch)) {
-            foreach (self::splitColumnDefinitions($enumMatch[1], $postgres) as $option) {
-                $literal = self::stringLiteral($option, $postgres);
+            foreach (self::splitColumnDefinitions($enumMatch[1], $dialect) as $option) {
+                $literal = self::stringLiteral($option, $dialect);
                 if ($literal !== null) {
                     $options[] = $literal;
                 }
@@ -474,17 +499,17 @@ final class SqlSchemaParser
         }
 
         $type = $this->mapSqlType($typeStr, $options !== []);
-        $default = self::extractDefault($definition, $postgres);
+        $default = self::extractDefault($definition, $dialect);
         $primary = isset($flags['P']);
 
         return [new SchemaColumn($name, $type, !$primary && !isset($flags['N']), $options, $default, isset($flags['U'])), $primary];
     }
 
     /** @psalm-pure */
-    private static function beforeModifier(string $sql, string $modifiers, bool $postgres): string
+    private static function beforeModifier(string $sql, string $modifiers, int $dialect): string
     {
-        foreach (self::topLevelOffsets($sql, 0, " \t\r\n\f\v", $postgres) as $offset) {
-            if (\preg_match('/\G\s+(?:' . $modifiers . ')(?![\w$\x80-\xff])/i', $sql, $match, 0, $offset)) {
+        foreach (self::topLevelOffsets($sql, 0, " \t\r\n\f\v", $dialect) as $offset) {
+            if (\preg_match('/\G(?<!\s)\s++(?:' . $modifiers . ')(?![\w$\x80-\xff])/i', $sql, $match, 0, $offset)) {
                 return \substr($sql, 0, $offset);
             }
         }
@@ -588,11 +613,11 @@ final class SqlSchemaParser
      *
      * @psalm-pure
      */
-    private static function extractDefault(string $def, bool $postgres): ?SchemaColumnDefault
+    private static function extractDefault(string $def, int $dialect): ?SchemaColumnDefault
     {
         $start = null;
         $end = \strlen($def);
-        foreach (self::topLevelOffsets($def, 0, 'DdNnAaCcOo', $postgres) as $offset) {
+        foreach (self::topLevelOffsets($def, 0, 'DdNnAaCcOo', $dialect) as $offset) {
             if ($start === null && \preg_match('/\G(?<![\w$])DEFAULT\s+/i', $def, $match, 0, $offset)) {
                 $start = $offset + \strlen($match[0]);
             } elseif ($start !== null && $offset > $start && \preg_match('/\G(?<=\s)(?:NOT\s+NULL|NULL|AUTO_INCREMENT|COMMENT|ON\s+UPDATE)\b/i', $def, $match, 0, $offset)) {
@@ -620,7 +645,7 @@ final class SqlSchemaParser
         }
 
         // Quoted string: 'value' (SQL uses single quotes for string literals)
-        $literal = self::stringLiteral($value, $postgres);
+        $literal = self::stringLiteral($value, $dialect);
         if ($literal !== null) {
             return SchemaColumnDefault::resolved($literal);
         }
@@ -637,16 +662,16 @@ final class SqlSchemaParser
     }
 
     /** @psalm-pure */
-    private static function stringLiteral(string $value, bool $postgres): ?string
+    private static function stringLiteral(string $value, int $dialect): ?string
     {
-        $quote = $postgres && \preg_match("/^E'/i", $value) ? 1 : 0;
-        if (($value[$quote] ?? '') !== "'" || self::quotedEnd($value, $quote, $postgres) !== \strlen($value)) {
+        $quote = $dialect === self::POSTGRES && \preg_match("/^E'/i", $value) ? 1 : 0;
+        if (($value[$quote] ?? '') !== "'" || self::quotedEnd($value, $quote, $dialect) !== \strlen($value)) {
             return null;
         }
 
         $body = \substr($value, $quote + 1, -1);
 
-        return self::backslashEscapes($value, $quote, $postgres)
+        return self::backslashEscapes($value, $quote, $dialect)
             ? \strtr($body, ["''" => "'", "\\'" => "'", "\\\\" => "\\"])
             : \str_replace("''", "'", $body);
     }

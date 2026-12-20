@@ -1039,6 +1039,104 @@ final class SqlSchemaParserTest extends TestCase
     }
 
     #[Test]
+    public function it_keeps_tables_after_mysql_triggers_with_escaped_double_quotes(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            CREATE TABLE a (note VARCHAR(40));
+            DELIMITER ;;
+            /*!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER tr BEFORE INSERT ON a FOR EACH ROW SET NEW.note = "say \"hello" */;;
+            DELIMITER ;
+            CREATE TABLE z (id INT);
+            SQL)->tables;
+
+        $this->assertSame(['a', 'z'], \array_keys($tables));
+    }
+
+    #[Test]
+    public function it_follows_mysql_sql_mode_in_both_lexing_and_column_parsing(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            /*!50003 SET sql_mode = 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES' */;
+            CREATE TABLE paths (single_path TEXT DEFAULT 'C:\', double_path TEXT DEFAULT "D:\", tail INT);
+            /*!50003 SET sql_mode = @saved_sql_mode */;
+            CREATE TABLE escaped (note TEXT DEFAULT 'it\'s', tail INT);
+            SQL)->tables;
+
+        $this->assertSame(
+            ['C:\\', "it's", ['single_path', 'double_path', 'tail']],
+            [
+                $tables['paths']->columns['single_path']->default->value ?? null,
+                $tables['escaped']->columns['note']->default->value ?? null,
+                \array_keys($tables['paths']->columns ?? []),
+            ],
+        );
+    }
+
+    #[Test]
+    public function it_keeps_ddl_after_pg_copy_data(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            -- PostgreSQL database dump
+            CREATE TABLE public.notes (body text);
+            COPY public.notes (body) FROM stdin;
+            O'Reilly
+            \.
+            CREATE TABLE public.later (id integer);
+            SQL)->tables;
+
+        $this->assertSame(['notes', 'later'], \array_keys($tables));
+    }
+
+    #[Test]
+    public function it_keeps_ddl_after_compact_pg_comments(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            -- PostgreSQL database dump
+            CREATE TABLE public.first (id integer);
+            --don't include archived data
+            CREATE TABLE public.later (id integer);
+            SQL)->tables;
+
+        $this->assertSame(['first', 'later'], \array_keys($tables));
+    }
+
+    #[Test]
+    public function it_keeps_ddl_after_pg_backtick_operators(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            -- PostgreSQL database dump
+            CREATE OPERATOR public.` (FUNCTION = pg_catalog.int4eq, LEFTARG = integer, RIGHTARG = integer);
+            CREATE TABLE public.later (id integer);
+            SQL)->tables;
+
+        $this->assertSame(['later'], \array_keys($tables));
+    }
+
+    #[Test]
+    public function it_preserves_mysql_column_types_with_alter_placement(): void
+    {
+        $columns = $this->parse(<<<'SQL'
+            CREATE TABLE flags (enabled TINYINT(1), other INT, original TINYINT(1));
+            ALTER TABLE flags MODIFY COLUMN enabled TINYINT(1) AFTER other,
+                CHANGE COLUMN original renamed TINYINT(1) FIRST,
+                ADD COLUMN fresh TINYINT(1) AFTER `renamed`;
+            SQL)->tables['flags']->columns;
+
+        $this->assertSame(
+            [SchemaColumn::TYPE_BOOL, SchemaColumn::TYPE_BOOL, SchemaColumn::TYPE_BOOL],
+            [$columns['enabled']->type, $columns['renamed']->type, $columns['fresh']->type],
+        );
+    }
+
+    #[Test]
+    public function it_keeps_long_quoted_identifiers(): void
+    {
+        $name = \str_repeat('a', 10000);
+
+        $this->assertSame($name, \array_key_first($this->parse('CREATE TABLE "' . $name . '" (id INTEGER);')->tables));
+    }
+
+    #[Test]
     public function it_resolves_names_conservatively_and_distinguishes_literal_defaults(): void
     {
         $tables = $this->parse(<<<'SQL'
