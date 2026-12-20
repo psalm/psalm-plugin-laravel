@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797724094011,
+  "lastUpdate": 1797763718581,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21585,6 +21585,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 31.05,
             "range": "± 0.09",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 998,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "tips4trips.app@gmail.com",
+            "name": "Alla Babyak",
+            "username": "Tips4tripsapp"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fb4fab4a5b0b087703b70d1fd3b4d00383d2f7cd",
+          "message": "fix: decline `whereHas()` closure typing for custom relations (#2514)\n\nCo-authored-by: Alla Babyak <185671501+Tips4tripsapp@users.noreply.github.com>",
+          "timestamp": "2026-12-20T11:45:09+01:00",
+          "tree_id": "2a40044bec38b6876d2f391db9c5c09472f0ac9a",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/fb4fab4a5b0b087703b70d1fd3b4d00383d2f7cd"
+        },
+        "date": 1797763716776,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.6,
+            "range": "± 0.36",
             "unit": "s"
           },
           {
