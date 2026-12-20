@@ -37,6 +37,28 @@ final class SqlSchemaParserTest extends TestCase
     // ──────────────────────────────────────────────────
 
     #[Test]
+    public function it_ignores_comments_outside_quoted_values_and_identifiers(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            CREATE TABLE maps (
+                id INT,
+                map_name VARCHAR(64), -- e.g. body_regex, url_regex
+                pattern TEXT NOT NULL,
+                score/* ), */INT DEFAULT (3--2),
+                `a#b` TEXT DEFAULT 'it''s -- /* literal */ #',
+                "c-- d" INT DEFAULT (3 # 2),
+                note TEXT DEFAULT $tag$-- literal$tag$
+            );
+            # CREATE TABLE old_maps (id INT);
+            /* CREATE TABLE obsolete (id INT); */
+            SQL);
+
+        $this->assertSame(['id', 'map_name', 'pattern', 'score', 'a#b', 'c-- d', 'note'], \array_keys($schema->tables['maps']->columns));
+        $this->assertSame(['maps'], \array_keys($schema->tables));
+        $this->assertSame("it's -- /* literal */ #", $schema->tables['maps']->columns['a#b']->default->value);
+    }
+
+    #[Test]
     public function it_parses_mysql_create_table(): void
     {
         $sql = <<<'SQL'

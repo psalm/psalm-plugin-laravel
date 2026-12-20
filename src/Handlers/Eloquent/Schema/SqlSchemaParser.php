@@ -58,6 +58,25 @@ final readonly class SqlSchemaParser
      */
     public function addToAggregator(string $sql, SchemaAggregator $aggregator): void
     {
+        // A comment can contain an entire CREATE TABLE or delimiters inside a column list.
+        // Skip quoted strings and identifiers, then replace comments with a token separator.
+        // Require whitespace after -- to preserve subtraction of negative values in MySQL.
+        // Match MySQL # at statement or definition boundaries so PostgreSQL operators like # and #>> survive.
+        $sql = \preg_replace(<<<'REGEX'
+            ~
+                (?:
+                    '(?:[^'\\]++|\\.|'')*+'
+                  | "(?:[^"\\]++|\\.|"")*+"
+                  | `(?:[^`]++|``)*+`
+                  | \[[^\]]*+\]
+                  | (\$(?:[a-zA-Z_]\w*)?\$).*?\1
+                )(*SKIP)(*FAIL)
+              | --(?=[\x00-\x20]|$)[^\r\n]*
+              | (?:\A|(?<=[(,;]))(?:\s*+\#[^\r\n]*+)++
+              | /\*(?:[^*]++|\*(?!/))*+\*/
+            ~sx
+            REGEX, ' ', $sql) ?? $sql;
+
         // Find each CREATE TABLE statement and extract the table name + opening paren position.
         // Then use paren-depth counting to find the matching closing paren, which correctly
         // handles nested parens in types like varchar(255), enum('a','b'), foreign key(...).
