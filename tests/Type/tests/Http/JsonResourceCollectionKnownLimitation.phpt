@@ -11,16 +11,24 @@ use Illuminate\Http\Resources\Json\ResourceCollection;
 
 class UserResource extends JsonResource {}
 
-/**
- * A `class-string<T>` receiver answers with the bound of T, not T itself: the handler sees the called class name.
- *
- * @template T of UserResource
- * @param class-string<T> $resourceClass
- * @return AnonymousResourceCollection<T>
- */
-function boundOnly(mixed $items, string $resourceClass): AnonymousResourceCollection
+class OtherResource extends JsonResource {}
+
+class BaseResource extends JsonResource {}
+
+/** At runtime this subclass's collection() holds OtherResource. */
+final class DelegatingSubResource extends BaseResource
 {
-    return $resourceClass::collection($items);
+    protected static function newCollection($resource)
+    {
+        return OtherResource::collection($resource);
+    }
+}
+
+/** A receiver typed as the base class does not see a descendant's newCollection() or collection() override. */
+function descendantOverride(mixed $items, BaseResource $resource): void
+{
+    $_collection = $resource::collection($items);
+    /** @psalm-check-type-exact $_collection = AnonymousResourceCollection<BaseResource> */
 }
 
 /** A hand-built collection binds nothing: the template default stands. */
@@ -43,7 +51,5 @@ final class ControlCollection extends ResourceCollection
 }
 ?>
 --EXPECTF--
-InvalidReturnType on line %d: The declared return type 'Illuminate\Http\Resources\Json\AnonymousResourceCollection<T:fn-app\http\resources\gaps\boundonly as App\Http\Resources\Gaps\UserResource>' for App\Http\Resources\Gaps\boundOnly is incorrect, got 'Illuminate\Http\Resources\Json\AnonymousResourceCollection<App\Http\Resources\Gaps\UserResource>'
-InvalidReturnStatement on line %d: The inferred type 'Illuminate\Http\Resources\Json\AnonymousResourceCollection<App\Http\Resources\Gaps\UserResource>' does not match the declared return type 'Illuminate\Http\Resources\Json\AnonymousResourceCollection<T:fn-app\http\resources\gaps\boundonly as App\Http\Resources\Gaps\UserResource>' for App\Http\Resources\Gaps\boundOnly
 PropertyNotSetInConstructor on line %d: Property App\Http\Resources\Gaps\ControlCollection::$collects is not defined in constructor of App\Http\Resources\Gaps\ControlCollection or in any methods called in the constructor
 PropertyNotSetInConstructor on line %d: Property App\Http\Resources\Gaps\ControlCollection::$label is not defined in constructor of App\Http\Resources\Gaps\ControlCollection or in any methods called in the constructor
