@@ -286,6 +286,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Blade\ComponentViewRegistry::reset();
         Blade\RuntimeHelperVisibility::reset();
         Blade\CompileFailureReporter::reset();
+        Blade\PlainTextViewHandler::reset();
         Blade\ShadowRegistry::reset();
         Blade\ViewReferenceRegistry::reset();
     }
@@ -454,6 +455,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Eloquent/FactoryModelBindingHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelPropertyAccessorHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelAttributeSubsetHandler.php';
+        require_once __DIR__ . '/Handlers/Eloquent/ModelOriginalAttributeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelToArrayShapeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderNativeStaticReturnTypeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderFluentReturnHandler.php';
@@ -915,6 +917,12 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
                 require_once __DIR__ . '/Handlers/Views/ViewCallChain.php';
                 require_once __DIR__ . '/Blade/ViewTaintBridge.php';
                 $registration->registerHooksFromClass(Blade\ViewTaintBridge::class);
+
+                if ($pluginConfig->bladePlainTextViews !== []) {
+                    require_once __DIR__ . '/Blade/PlainTextViewHandler.php';
+                    Blade\PlainTextViewHandler::init($pluginConfig->bladePlainTextViews);
+                    $registration->registerHooksFromClass(Blade\PlainTextViewHandler::class);
+                }
             }
         }
 

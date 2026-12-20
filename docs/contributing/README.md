@@ -72,6 +72,7 @@ Behind [`<blade />`](../config.md#blade), `Plugin::initBladeAnalysis()` compiles
 | Ambient variables, class component seeding, runtime helpers | [Template typing](blade.md#template-typing) |
 | Contracts, composer keys, read sets | [Contracts and read sets](blade.md#contracts-and-read-sets) |
 | `view()` data and component properties as taint | [Taint bridge](blade.md#taint-bridge) |
+| Plain text output taint exemption | [Plain-text output](blade.md#plain-text-output) |
 | Shadow issue to template issue | [Issue remapping](blade.md#issue-remapping) |
 | `blade:annotate` | [Annotation implementation](blade.md#annotation-implementation) |
 
@@ -210,7 +211,7 @@ require getcwd() . '/vendor/autoload.php';
 
 Handlers implement Psalm event interfaces to override type inference.
 Create the handler class in the appropriate `src/Handlers/` subdirectory, then register it in `Plugin::registerHandlers()`.
-`CollectionGroupByKeyByHandler` specializes literal model attributes for collection `groupBy()` and `keyBy()` calls; unsupported forms defer to Laravel's stubs.
+`CollectionGroupByKeyByHandler` specializes literal model attributes for collection `groupBy()` and `keyBy()` calls, nests `groupBy()` one level per selector of a literal list, and types the groups of a collection subclass without templates; unsupported forms defer to the stubs.
 `ConditionableWhenHandler` narrows the return type of `Conditionable::when()`/`unless()`. `ConditionableCallbackParamsHandler` types their closure-literal callback params from the receiver and the `$value` narrowed to truthy/falsy. It is a params provider registered per host class, because params providers dispatch on the called class, not on the declaring trait.
 Most taint handlers live under the Laravel feature directory whose API they cover (e.g. `Handlers/Eloquent/WhereColumnTaintHandler`); a stop-gap for an upstream Psalm bug that applies to every call site regardless of Laravel domain goes in `Handlers/Taint/` instead (e.g. `NamedArgumentTaintHandler`, vimeo/psalm#12252).
 `Tappable::tap()` has no handler: its `$callback is null` conditional return lives in `stubs/common/Support/Traits/Tappable.phpstub`. Older Psalm collapsed such a conditional return in a stub that re-declares a reflected method to a single branch (vimeo/psalm#11837; the issue's reproducer no longer collapses on Psalm 7.2); `CollectionRandomTest.phpt` and the `tap()` type tests pin that the stub resolves both branches.
@@ -274,7 +275,8 @@ flowchart TD
             MethodExistenceProviderInterface
             MethodVisibilityProviderInterface
             property existence/type/visibility providers
-            AddTaintsInterface / RemoveTaintsInterface"]
+            AddTaintsInterface / RemoveTaintsInterface
+            RemoveCallTaintsInterface (call arguments and returns)"]
             C4 --> C5["AfterExpressionAnalysisInterface"]
             C5 --> C6["AfterMethodCallAnalysisInterface"]
         end
@@ -304,7 +306,9 @@ There are two ways to register:
 2. **Closure-level** (model property handlers): register via `$providers->property_type_provider->registerClosure(...)`, used by `ModelRegistrationHandler` to bind property handlers per-model after codebase is populated
 
 Every class registration keeps the matching `require_once` beside
-`registerHooksFromClass()`.
+`registerHooksFromClass()`. For example, `PlainTextViewHandler` is registered
+beside `ViewTaintBridge` only for an active Blade analysis with at least one
+`<plainTextView>` selector, and never for annotation.
 
 `ModelAggregateLoadHandler` (`AfterExpressionAnalysisInterface`) is the reference for flow facts: after a literal `$m->loadCount('x')` or `$m = M::withCount('x')->firstOrFail()` it writes `$context->vars_in_scope['$m->x_count']`, which Psalm's property fetch reads before any property provider, and it overrides the node type of a directly fetched chain (`M::withCount('x')->firstOrFail()->x_count`). Its only state is the set of aliases it recorded per variable id, so `$m->refresh()` can drop those facts without touching user narrowings; `reset()` clears it from `Plugin::resetInvocationState()`. It gates on the node class and method name before touching the codebase and declines (`null`) on anything not proven. See [Architecture Decisions](decisions.md), "Aggregate accessor proof".
 
@@ -312,13 +316,14 @@ Every class registration keeps the matching `require_once` beside
 
 #### Exempting one call site from a stub's taint sink
 
-Narrow the finding at emission time, not in the taint graph.
-`ResponseFactoryTaintHandler` is the reference shape: it implements only
-`BeforeAddIssueInterface`, matches the issue's journey tail against the sink's
-labels, re-checks the call site, and returns `false` to drop the finding. Graph
-level removal (`RemoveTaintsInterface`) cannot express "this call site only" and
-leaks onto shared flow edges; [Architecture Decisions](decisions.md) records why,
-along with the alternatives already ruled out.
+Prefer `RemoveCallTaintsInterface` when the call argument edge identifies the sink,
+as for [plain text Blade output](blade.md#plain-text-output). For a finding
+that needs sink context not exposed by the hook, narrow at emission time.
+`ResponseFactoryTaintHandler` implements only `BeforeAddIssueInterface`,
+matches the issue's journey tail against the sink's labels, checks the call
+site again, and returns `false` to drop the finding. Expression level removal
+(`RemoveTaintsInterface`) cannot express "this call site only" and leaks onto
+shared flow edges. See [Architecture Decisions](decisions.md).
 
 Such a handler has to be stateless, because the analysis hooks run in the worker
 processes and taint issues are emitted only after those exit. Re-derive every fact
