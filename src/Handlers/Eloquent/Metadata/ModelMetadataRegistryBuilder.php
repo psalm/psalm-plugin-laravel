@@ -767,7 +767,8 @@ final class ModelMetadataRegistryBuilder
      * on* the iterated class (self-body + trait-hosted, never parent-inherited), so walking the chain
      * re-assembles the inherited set without a second, parallel method walk. The name-keyed maps
      * collapse the trait double-yields, and iterating self-before-ancestors makes the most-derived
-     * declaration win.
+     * declaration win. Scope classification also skips overridden methods: Laravel reflects the
+     * queried model's effective method before falling back to a legacy scope.
      *
      * Accessors and scopes share this single pass — every classifier reads only the same yielded
      * MethodStorage, so adding scope classification costs no extra traversal.
@@ -788,30 +789,38 @@ final class ModelMetadataRegistryBuilder
         $mutators = [];
         $scopes = [];
 
-        foreach (self::callableMethodStorages($storage, $provider) as $methodStorage) {
-            self::classifyAccessorMethod($codebase, $methodStorage, $accessors, $mutators);
-            self::classifyScopeMethod($methodStorage, $scopes);
+        foreach (self::callableMethodClasses($storage, $provider) as $appearingClass) {
+            foreach (EloquentModelMethods::appearingMethods($appearingClass, $provider) as $methodName => $methodStorage) {
+                self::classifyAccessorMethod($codebase, $methodStorage, $accessors, $mutators);
+                if (($storage->appearing_method_ids[$methodName]->fq_class_name ?? null) !== $appearingClass->name) {
+                    continue;
+                }
+
+                self::classifyScopeMethod(
+                    $methodStorage,
+                    $methodName,
+                    $appearingClass->trait_visibility_map[$methodName] ?? null,
+                    $scopes,
+                );
+            }
         }
 
         return [$accessors, $mutators, $scopes];
     }
 
     /**
-     * Yield the declaring MethodStorage of every method callable on $storage, walking the class and
-     * its user ancestors via {@see EloquentModelMethods::appearingMethods()}. Framework ancestors are
-     * skipped: a base like Model declares no user accessors, and its own `getAttribute()` etc. are
-     * rejected by the classifier anyway, so skipping them merely bounds the walk. Mirrors the
-     * `Illuminate\` skip in ModelRegistrationHandler's write-type pass.
+     * Yield the model and its user ancestors so trait visibility adaptations are read where the
+     * method appears. Framework ancestors do not declare user scopes or accessors.
      *
-     * @return \Generator<lowercase-string, MethodStorage>
+     * @return \Generator<int, ClassLikeStorage>
      *
      * @psalm-mutation-free
      */
-    private static function callableMethodStorages(
+    private static function callableMethodClasses(
         ClassLikeStorage $storage,
         ClassLikeStorageProvider $provider,
     ): \Generator {
-        yield from EloquentModelMethods::appearingMethods($storage, $provider);
+        yield $storage;
 
         // $storage->parent_classes is keyed by the lowercase FQCN with the original-case FQCN as the
         // value — so the framework skip must test the lowercase KEY (the value is e.g.
@@ -827,7 +836,7 @@ final class ModelMetadataRegistryBuilder
                 continue;
             }
 
-            yield from EloquentModelMethods::appearingMethods($provider->get($parentName), $provider);
+            yield $provider->get($parentName);
         }
     }
 
@@ -1015,26 +1024,27 @@ final class ModelMetadataRegistryBuilder
      *
      * @psalm-external-mutation-free
      */
-    private static function classifyScopeMethod(MethodStorage $methodStorage, array &$scopes): void
-    {
+    private static function classifyScopeMethod(
+        MethodStorage $methodStorage,
+        string $appearingMethodName,
+        ?int $adaptedVisibility,
+        array &$scopes,
+    ): void {
         $casedName = $methodStorage->cased_name;
         if ($casedName === null) {
             return;
         }
 
-        // Framework methods are never user scopes; the `defining_fqcln` guard mirrors the
-        // `Illuminate\` skip in classifyAccessorMethod() (and callableMethodStorages()).
+        // Framework methods are never user scopes.
         if ($methodStorage->defining_fqcln === null || \str_starts_with($methodStorage->defining_fqcln, 'Illuminate\\')) {
             return;
         }
 
         $lowercaseName = \strtolower($casedName);
 
-        // Modern `#[Scope] public function published()` — keyed by the bare method name. The
-        // visibility-gated attribute predicate lives in EloquentModelMethods so it cannot drift from
-        // the SuppressHandler / visibility handler that share it (a private #[Scope] is rejected).
-        if (EloquentModelMethods::hasScopeAttribute($methodStorage)) {
-            $key = EloquentModelMethods::scopeKey($casedName);
+        // Laravel reflects the invoked name, so a trait alias may have different visibility from the original.
+        if (EloquentModelMethods::hasScopeAttribute($methodStorage, $adaptedVisibility)) {
+            $key = EloquentModelMethods::scopeKey($appearingMethodName);
             if ($key !== null) {
                 self::insertScope($scopes, new AttributeScopeInfo($key, self::scopeCallerParams($methodStorage), $methodStorage));
             }

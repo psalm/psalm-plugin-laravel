@@ -190,7 +190,9 @@ function test_nonexistent_method(): void
 }
 ?>
 --EXPECTF--
+AssignmentToVoid on line %d: Cannot assign $_result to type void
 InvalidStaticInvocation on line %d: Method App\Models\Customer::verified is not static, but is called statically
+TooFewArguments on line %d: Too few arguments for App\Models\Customer::verified - expecting query to be passed
 MixedReturnStatement on line %d: Could not infer a return type
 UndefinedMagicMethod on line %d: Magic method App\Builders\VehicleBuilder::withtrashed does not exist
 UndefinedMagicMethod on line %d: Magic method App\Models\Customer::completelyfakemethod does not exist

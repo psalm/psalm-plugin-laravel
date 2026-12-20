@@ -57,7 +57,7 @@ use Psalm\Type\Union;
  *    and modern `#[Scope]` attribute methods. Detected by
  *    {@see BuilderScopeHandler::hasScopeMethod()}; a scope call that is actually a direct,
  *    accessible invocation passing the builder explicitly (scope composition like
- *    `$this->other($query, ...)`) is excluded via {@see BuilderScopeHandler::isDirectScopeCall()}
+ *    `$this->other($query, ...)`) is excluded via {@see ModelMethodHandler::isDirectMethodCall()}
  *    so legitimate direct calls are not flagged.
  *
  * A real method declared on the framework `Model` base (`save()`, `all()`, `with()`, `query()`,
@@ -242,10 +242,7 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
             return false;
         }
 
-        // classExtends (from_api: true) throws InvalidArgumentException on missing/aliased storage
-        // and UnpopulatedClasslikeException (a sibling LogicException) when storage exists but is
-        // not populated yet. Either way the subclass link can't be proven → treat as not a model.
-        // Mirrors BuilderScopeHandler::isMethodAccessibleFrom; reached on a broad receiver set here.
+        // A missing or unpopulated class storage means the subclass link cannot be proven.
         try {
             return $codebase->classExtends($className, Model::class);
         } catch (\InvalidArgumentException|UnpopulatedClasslikeException) {
@@ -271,7 +268,12 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
         // A real, accessible scope method passed the builder explicitly (scope composition such
         // as $this->other($query, ...)) is a direct call, not magic, and is left alone.
         if (BuilderScopeHandler::hasScopeMethod($codebase, $modelClass, $methodNameLower)) {
-            return !BuilderScopeHandler::isDirectScopeCall($codebase, $modelClass, $methodNameLower, $event->getContext());
+            return !ModelMethodHandler::isDirectMethodCall(
+                $event->getStatementsSource(),
+                $modelClass,
+                $methodNameLower,
+                $event->getContext(),
+            );
         }
 
         // A method genuinely declared on the model (or inherited from a non-Model ancestor or
