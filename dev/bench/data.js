@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797764881951,
+  "lastUpdate": 1797765914011,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21655,6 +21655,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 41.12,
             "range": "± 0.34",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 998,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "samsonasik@gmail.com",
+            "name": "Abdul Malik Ikhsan",
+            "username": "samsonasik"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1a4632800e48d5afb244e1a119d5eeca0b869f94",
+          "message": "Bump StructArmed to ^0.24 (#2462)\n\nCo-authored-by: Alies Lapatsin <5278175+alies-dev@users.noreply.github.com>",
+          "timestamp": "2026-12-20T12:21:07+01:00",
+          "tree_id": "80c863a1368d22d6a837d7b3fcf98ddca986f70f",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/1a4632800e48d5afb244e1a119d5eeca0b869f94"
+        },
+        "date": 1797765912477,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 43.18,
+            "range": "± 0.94",
             "unit": "s"
           },
           {
