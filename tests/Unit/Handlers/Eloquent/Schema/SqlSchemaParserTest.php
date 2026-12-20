@@ -972,6 +972,96 @@ final class SqlSchemaParserTest extends TestCase
         $this->assertTrue($table->columns['slug']->nullable);
     }
 
+    #[Test]
+    public function it_does_not_open_dollar_quotes_in_mysql_identifiers(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            SET @$metric$ = 1;
+            CREATE TABLE between_variables (id INT NOT NULL);
+            SET @$metric$ = 2;
+            CREATE TABLE $counter$ (id INT NOT NULL);
+            CREATE TABLE after_dollar (id INT NOT NULL);
+            SQL);
+
+        $this->assertSame(['between_variables', '$counter$', 'after_dollar'], \array_keys($schema->tables));
+    }
+
+    #[Test]
+    public function it_distinguishes_line_comments_from_double_minus_arithmetic(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            CREATE TABLE before_trigger (id INTEGER, val INTEGER DEFAULT (2--1));
+            CREATE TRIGGER with_comment AFTER UPDATE ON before_trigger BEGIN
+                UPDATE before_trigger SET id = 1; --don't split HERE
+                UPDATE before_trigger SET id = 2;
+            END;
+            CREATE TABLE after_trigger (id INTEGER);
+            SQL);
+
+        $this->assertSame(['before_trigger', 'after_trigger'], \array_keys($schema->tables));
+        $this->assertSame(['id', 'val'], \array_keys($schema->tables['before_trigger']->columns));
+    }
+
+    #[Test]
+    public function it_handles_sqlite_bracket_quoted_table_and_column_names(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            CREATE TABLE [demo;table] (a INTEGER, [column;,'#] TEXT, b INTEGER);
+            ALTER TABLE [demo;table] RENAME COLUMN [column;,'#] TO [renamed];
+            SQL);
+
+        $this->assertSame(['a', 'b', 'renamed'], \array_keys($schema->tables['demo;table']->columns));
+    }
+
+    #[Test]
+    public function it_only_uses_backslash_escapes_in_pg_escape_strings(): void
+    {
+        $schema = $this->parse(<<<'SQL'
+            -- PostgreSQL database dump
+            CREATE TABLE public.pg (
+                path TEXT DEFAULT 'C:\',
+                escaped TEXT DEFAULT E'it\'s a quote',
+                arr TEXT[] DEFAULT ARRAY['one', 'two'],
+                sample TEXT DEFAULT (ARRAY['C:\', 'D:\'])[1]
+            );
+            CREATE TABLE public.after_quote (id INT);
+            SQL);
+
+        $this->assertSame(['pg', 'after_quote'], \array_keys($schema->tables));
+        $columns = $schema->tables['pg']->columns;
+        $this->assertSame(['path', 'escaped', 'arr', 'sample'], \array_keys($columns));
+        $this->assertSame('C:\\', $columns['path']->default->value ?? null);
+        $this->assertSame("it's a quote", $columns['escaped']->default->value ?? null);
+    }
+
+    #[Test]
+    public function it_resolves_names_conservatively_and_distinguishes_literal_defaults(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            CREATE TABLE Names (
+                ID INT, Code TEXT, Loose, Label TEXT, Phrase TEXT DEFAULT 'foo' || 'bar',
+                "Tag" TEXT, "tag" INT, PRIMARY KEY (id)
+            );
+            ALTER TABLE names MODIFY id BIGINT UNSIGNED, CHANGE CODE title VARCHAR(40) NOT NULL,
+                ADD COLUMN payload, ADD flag NOT NULL, ALTER LABEL SET DEFAULT 'one' || 'two',
+                ALTER "Tag" SET DEFAULT 'it''s a literal', DROP TAG;
+            SQL)->tables;
+
+        $columns = $tables['Names']->columns;
+        $this->assertSame(['Loose', 'Label', 'Phrase', 'Tag', 'tag', 'id', 'title', 'payload', 'flag'], \array_keys($columns));
+        $this->assertFalse($columns['id']->nullable);
+        $this->assertTrue($columns['id']->unsigned);
+        $this->assertFalse($columns['title']->nullable);
+        $this->assertSame(SchemaColumn::TYPE_MIXED, $columns['Loose']->type);
+        $this->assertSame(SchemaColumn::TYPE_MIXED, $columns['payload']->type);
+        $this->assertTrue($columns['payload']->nullable);
+        $this->assertFalse($columns['flag']->nullable);
+        $this->assertFalse($columns['Label']->default->resolvable ?? true);
+        $this->assertFalse($columns['Phrase']->default->resolvable ?? true);
+        $this->assertSame("it's a literal", $columns['Tag']->default->value ?? null);
+        $this->assertNull($columns['tag']->default);
+    }
+
     // ──────────────────────────────────────────────────
     // Malformed SQL resilience
     // ──────────────────────────────────────────────────

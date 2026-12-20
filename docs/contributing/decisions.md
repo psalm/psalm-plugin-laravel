@@ -177,7 +177,7 @@ Registration order is preserved (relationship > factory > accessor > column).
 
 ### SQL schema dump assumptions
 
-**Accepted gaps (#2512):** The parser treats all SQLite primary key columns as non-null, even when SQLite allows `NULL` (for example, in a non-`INTEGER` primary key in an ordinary rowid table). It treats `#` as a line comment unless the file has the `-- PostgreSQL database dump` header.
+**Accepted gaps (#2512):** The parser treats SQLite primary keys as non-null even where SQLite permits `NULL`. Without the `-- PostgreSQL database dump` header, `#` starts a line comment and backslashes escape quotes, so SQLite strings ending in a backslash can be misread. `ALTER TABLE` leaves ambiguous bare `ADD fulltext`/`ADD spatial` and `DROP key`/`DROP index`/`DROP partition` alone; use `COLUMN` to disambiguate.
 
 ### Property resolution
 
