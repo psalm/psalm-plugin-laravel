@@ -10,6 +10,7 @@ use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
@@ -415,6 +416,8 @@ final class ViewCallChain
     }
 
     /**
+     * @return FunctionLikeAnalyzer<Expr\Closure|Stmt\Function_|Stmt\ClassMethod|Expr\ArrowFunction>|null
+     *
      * @psalm-pure
      */
     private static function enclosingFunctionLike(StatementsSource $source): ?FunctionLikeAnalyzer
