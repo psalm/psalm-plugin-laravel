@@ -26,10 +26,10 @@ use Psalm\LaravelPlugin\Handlers\Rules\UnresolvableAppendedModelAttributeHandler
 use Symfony\Component\Process\Process;
 
 /**
- * End-to-end guard for handler behavior that cannot be observed from a `.phpt` or in-process, run as
- * ONE real `vendor/bin/psalm` over ONE fixture app (Fixtures/EmissionApp) that every test below reads
- * from. Each scenario lives in its own `app/<Scenario>/` directory, and a test asserts only on findings
- * from its own directory, so scenarios cannot interfere.
+ * End-to-end guard for handler behavior that cannot be observed from a `.phpt` or in-process. Each
+ * scenario lives in its own `app/<Scenario>/` directory and shares a Psalm run over the fixture app.
+ * The forwarding scenario also needs a second process because a relation macro shadows the method
+ * on every relation.
  *
  * Why not phpts: the psalm-tester harness boots the Testbench fallback (no migrations, routes, or
  * `config/filesystems.php` of the analysed project), passes the snippet as a file argument (Psalm only
@@ -549,6 +549,51 @@ final class EmissionAppTest extends TestCase
         $this->assertSame([], $this->scenarioFindings('RelationReturn', 'ArgumentTypeCoercion'));
     }
 
+    #[Test]
+    public function suppresses_only_stock_relation_forwarding(): void
+    {
+        $hasIssue = \class_exists('Psalm\Issue\MissingTypeArguments');
+        $negative = $hasIssue ? [
+            'Book::publisherWithCaseMacro',
+            'Book::withPrelude',
+            'Book::withScopeArguments',
+            'Book::withNamedFactoryArgument',
+            'Book::withSpecialClassName',
+            'Book::withFirstClassCallable',
+            'Book::withNullableReturn',
+            'Book::withDelegatedReceiver',
+            'Book::withCustomBuilder',
+            'Book::withCustomQuery',
+            'OverrideBook::publisher',
+        ] : [];
+        $this->assertForwardingFindings($this->psalmRun()['findings'], $negative);
+
+        if ($hasIssue) {
+            $this->assertForwardingFindings($this->psalmRun(shadowForwardedRelation: true)['findings'], [...$negative, 'Book::publisher']);
+        }
+    }
+
+    /**
+     * @param list<array{type: string, message: string, file_name: string}> $findings
+     * @param list<string> $subjects
+     */
+    private function assertForwardingFindings(array $findings, array $subjects): void
+    {
+        $findings = \array_filter($findings, static fn(array $finding): bool => \str_starts_with($finding['file_name'], 'app/RelationForwarding/'));
+        $this->assertEqualsCanonicalizing(
+            \array_map(static fn(string $subject): string => 'The type of what RelationForwardingFixture\\' . $subject, $subjects),
+            \array_map(
+                static fn(array $finding): string|false => \strstr($finding['message'], ' returns names ', before_needle: true),
+                \array_values(\array_filter($findings, static fn(array $finding): bool => $finding['type'] === 'MissingTypeArguments')),
+            ),
+            \implode("\n", \array_column($findings, 'message')),
+        );
+        $this->assertSame(
+            ['$publisher: Illuminate\Database\Eloquent\Relations\BelongsTo<RelationReturnFixture\Publisher, RelationForwardingFixture\Book>'],
+            \array_column(\array_filter($findings, static fn(array $finding): bool => $finding['type'] === 'Trace'), 'message'),
+        );
+    }
+
     /**
      * @param string ...$types issue types to keep
      * @return list<array{type: string, message: string, severity: string, file_name: string, selected_text: string}>
@@ -574,9 +619,9 @@ final class EmissionAppTest extends TestCase
     /**
      * @return array{findings: list<array{type: string, message: string, severity: string, file_name: string, selected_text: string}>, stdout: string, stderr: string}
      */
-    private function psalmRun(): array
+    private function psalmRun(bool $shadowForwardedRelation = false): array
     {
-        if (self::$run !== null) {
+        if (!$shadowForwardedRelation && self::$run !== null) {
             return self::$run;
         }
 
@@ -589,7 +634,11 @@ final class EmissionAppTest extends TestCase
         $process = new Process(
             [\PHP_BINARY, $psalmBinary, '-c', 'psalm.xml', '--no-cache', '--threads=1', '--scan-threads=1', '--no-progress', '--show-info=true', '--output-format=json'],
             __DIR__ . '/Fixtures/EmissionApp',
-            ['XDG_CACHE_HOME' => $cacheDir, 'TMPDIR' => $cacheDir . '/'],
+            [
+                'XDG_CACHE_HOME' => $cacheDir,
+                'TMPDIR' => $cacheDir . '/',
+                'PSALM_TEST_SHADOW_FORWARDED_RELATION' => $shadowForwardedRelation ? '1' : false,
+            ],
         );
         $process->setTimeout(300);
 
@@ -623,6 +672,8 @@ final class EmissionAppTest extends TestCase
             }
         }
 
-        return self::$run = ['findings' => $findings, 'stdout' => $stdout, 'stderr' => $stderr];
+        $run = ['findings' => $findings, 'stdout' => $stdout, 'stderr' => $stderr];
+
+        return $shadowForwardedRelation ? $run : self::$run = $run;
     }
 }

@@ -11,6 +11,7 @@ const EMISSION_APP_NAMESPACES = [
     'KnownAttributeFixture\\' => 'UnknownModelAttribute',
     'RelationDefaultsFixture\\' => 'UndefinedModelRelationDefaults',
     'RelationReturnFixture\\' => 'RelationReturn',
+    'RelationForwardingFixture\\' => 'RelationForwarding',
     'AutoloadCrashFixture\\' => 'UndefinedRelationAutoloadCrash',
     'ScopeUnusedCodeFixture\\' => 'SuppressScopeUnusedCode',
     'DynamicWhereFixture\\' => 'DynamicWhereSchemaColumns',

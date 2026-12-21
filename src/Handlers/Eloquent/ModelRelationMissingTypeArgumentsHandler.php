@@ -4,14 +4,21 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use PhpParser\Node;
 use Psalm\Aliases;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\CodeLocation\DocblockTypeLocation;
+use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
+use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
 use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
 use Psalm\Storage\ClassLikeStorage;
@@ -69,7 +76,7 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         $proven = $owner->is_trait
             ? self::allTraitHostsProve($codebase, $owner, $method, $relation, $native)
             : \class_exists($class, false) && ModelMetadataRegistry::for($class) instanceof ModelMetadata
-                && self::canInfer($codebase, $class, $method, $relation, $native);
+                && self::canInfer($codebase, $class, $method, $relation, $native, allowStockForwarding: true);
 
         return $proven ? false : null;
     }
@@ -143,8 +150,18 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         return false;
     }
 
-    private static function canInfer(Codebase $codebase, string $class, string $method, string $relation, Union $native): bool
-    {
+    /**
+     * @param class-string $class
+     * @param lowercase-string $method
+     */
+    private static function canInfer(
+        Codebase $codebase,
+        string $class,
+        string $method,
+        string $relation,
+        Union $native,
+        bool $allowStockForwarding = false,
+    ): bool {
         // Psalm reports this before analyzing the body; reuse the same AST inference as callers.
         $inferred = ModelRelationReturnTypeHandler::relationType($codebase, $class, $class, $method, false);
         if (!$inferred instanceof Union || ($inferred->isNullable() && !$native->isNullable())) {
@@ -157,7 +174,7 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         }
 
         $proof = RelationMethodParser::parse($codebase, $class, $method)['proof'] ?? null;
-        if ($proof === null || !$proof['receiver']
+        if ($proof === null
             || (($relation === BelongsToMany::class || $relation === MorphToMany::class)
                 && (!$proof['pivot'] || !$proof['accessor']))
         ) {
@@ -166,7 +183,114 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
 
         $templates = $codebase->classlikes->getStorageFor($relation)?->template_types;
 
-        return $templates !== null && \count($result->type_params) === \count($templates);
+        return $templates !== null && \count($result->type_params) === \count($templates)
+            && ($proof['receiver'] || ($allowStockForwarding && $relation === BelongsTo::class && !$native->isNullable()
+                && self::provesStockForwarding($codebase, $class, $method, $result->type_params[0])));
+    }
+
+    /**
+     * @param class-string $class
+     * @param lowercase-string $method
+     */
+    private static function provesStockForwarding(Codebase $codebase, string $class, string $method, Union $relatedType): bool
+    {
+        $owner = new \ReflectionClass($class);
+        if (!$owner->isFinal() || !$relatedType->isSingleAtomic()) {
+            return false;
+        }
+
+        $related = $relatedType->getSingleAtomic();
+        if (!$related instanceof TNamedObject || $related instanceof TGenericObject || $related->extra_types !== []
+            || !\class_exists($related->value, false)
+        ) {
+            return false;
+        }
+
+        // Do not widen the cached receiver proof: property delegation also uses it to drive inference.
+        $declaration = ClassMethodResolver::resolve($codebase, new MethodIdentifier($class, $method));
+        $statements = $declaration['classMethod']->stmts ?? [];
+        if (\count($statements) !== 1 || !$statements[0] instanceof Node\Stmt\Return_) {
+            return false;
+        }
+
+        $call = $statements[0]->expr;
+        if (!$call instanceof Node\Expr\MethodCall || !$call->name instanceof Node\Identifier
+            || \strcasecmp($call->name->name, 'withoutGlobalScopes') !== 0 || $call->args !== []
+        ) {
+            return false;
+        }
+
+        $factory = $call->var;
+        if (!$factory instanceof Node\Expr\MethodCall || !$factory->name instanceof Node\Identifier
+            || \strcasecmp($factory->name->name, 'belongsTo') !== 0
+            || !$factory->var instanceof Node\Expr\Variable || $factory->var->name !== 'this'
+            || \count($factory->args) !== 1
+        ) {
+            return false;
+        }
+
+        $arg = $factory->args[0];
+        if (!$arg instanceof Node\Arg || $arg->name instanceof Node\Identifier || $arg->unpack || !$arg->value instanceof Node\Expr\ClassConstFetch
+            || !$arg->value->class instanceof Node\Name || $arg->value->class->isSpecialClassName()
+            || !$arg->value->name instanceof Node\Identifier || $arg->value->name->name !== 'class'
+        ) {
+            return false;
+        }
+
+        $literal = $arg->value->class->getAttribute('resolvedName') ?? $arg->value->class->toString();
+        $target = new \ReflectionClass($related->value);
+        // Decline aliases as well as an inferred related type that disagrees with the literal.
+        if (!\is_string($literal) || \strcasecmp($target->getName(), $literal) !== 0
+            || !self::hasStockConstruction($codebase, $owner, ['belongsTo', 'newRelatedInstance', 'newBelongsTo', 'guessBelongsToRelation'])
+            || !self::hasStockConstruction($codebase, $target, [
+                'newQuery', 'newQueryWithoutScopes', 'registerGlobalScopes', 'newModelQuery', 'newBaseQueryBuilder',
+                'newEloquentBuilder', 'resolveCustomBuilderClass',
+            ])
+            || ($target->hasMethod('resolveClassAttribute') && $target->getMethod('resolveClassAttribute')->getDeclaringClass()->getName() !== Model::class)
+        ) {
+            return false;
+        }
+
+        $builder = $target->getProperty('builder');
+        if ($builder->getDeclaringClass()->getName() !== Model::class || $builder->getDefaultValue() !== Builder::class
+            || !$builder->isInitialized() || $builder->getValue() !== Builder::class
+        ) {
+            return false;
+        }
+
+        // Laravel decorates only the identical builder. Its real public method returns $this, but
+        // Relation::__call checks the exact macro name first. Only the analyzer's booted app is visible.
+        return !\method_exists(BelongsTo::class, $call->name->name)
+            && (new \ReflectionMethod(BelongsTo::class, '__call'))->getDeclaringClass()->getName() === Relation::class
+            && \method_exists(Builder::class, 'withoutGlobalScopes')
+            && (new \ReflectionMethod(Builder::class, 'withoutGlobalScopes'))->isPublic()
+            && !BelongsTo::hasMacro($call->name->name);
+    }
+
+    /**
+     * @param \ReflectionClass<object> $model
+     * @param list<string> $methods
+     * @psalm-capabilities read-props
+     */
+    private static function hasStockConstruction(Codebase $codebase, \ReflectionClass $model, array $methods): bool
+    {
+        $parent = $model->getParentClass();
+        $storage = $codebase->classlikes->getStorageFor($model->getName());
+        if (!$parent instanceof \ReflectionClass || $parent->getName() !== Model::class || $model->isAbstract()
+            || $model->getTraitNames() !== [] || $model->getAttributes() !== []
+            || !$storage instanceof ClassLikeStorage || !$storage->populated || $storage->has_visitor_issues
+            || $storage->invalid_dependencies !== [] || $storage->template_types !== null
+        ) {
+            return false;
+        }
+
+        foreach (['__construct', 'boot', 'booting', 'booted', ...$methods] as $method) {
+            if ($model->getMethod($method)->getDeclaringClass()->getName() !== Model::class) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @psalm-capabilities read-props */
