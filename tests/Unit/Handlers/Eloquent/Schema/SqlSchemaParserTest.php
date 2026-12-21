@@ -474,6 +474,23 @@ final class SqlSchemaParserTest extends TestCase
     }
 
     #[Test]
+    public function it_skips_specialized_indexes_but_keeps_columns_named_like_them(): void
+    {
+        $sql = <<<'SQL'
+            CREATE TABLE `places` (
+              `body` text NOT NULL,
+              `location` point NOT NULL,
+              vector vector(3) NOT NULL,
+              FULLTEXT KEY `ft` (`body`),
+              SPATIAL KEY `sp` (`location`),
+              VECTOR KEY `emb` (`vector`)
+            );
+            SQL;
+
+        $this->assertSame(['body', 'location', 'vector'], \array_keys($this->parse($sql)->tables['places']->columns));
+    }
+
+    #[Test]
     public function it_reads_unquoted_key_index_and_exclude_columns_from_pg_dump(): void
     {
         $sql = <<<'SQL'
