@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797846631312,
+  "lastUpdate": 1797851567637,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21760,6 +21760,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 31.03,
             "range": "± 0.63",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c5c3e9c851b33dd960ac85b181d0e04706f3e9e4",
+          "message": "Suppress `MissingTypeArguments` for fully inferred Eloquent relation returns (#2527)\n\n* fix(eloquent): accept inferred relation generics #2526\n\nPsalm 7.46 reports missing arguments before analyzing the method body.\nOnly drop its diagnostic on native returns that existing relation\ninference fully parameterizes; keep the Psalm 7.45 floor and both\nupstream workarounds.\n\n* test(type): keep PHPT assertions portable #2526\n\nPHPUnit 11 does not support raw regex blocks in EXPECTF. Use exact\ntype checks where the supported Psalm releases agree and gate the\nremaining exact expectations on the installed Psalm version.\n\n* fix(eloquent): require proven pivot arguments #2526\n\nKeep missing-type diagnostics when pivot defaults are only guesses.\nUse the same inference proof for native static and instance returns\nwithout changing the types already exposed to callers.\n\n* fix(eloquent): require own relation receiver #2526\n\nKeep the diagnostic on static helpers and factories on other models.\nProve the two pivot slots separately so a known outer mutator can\noverride an uncertain slot without changing caller inference.\n\n* fix(eloquent): keep diagnostics on forwarded chains #2526\n\nRelation macros can intercept builder calls before forwarding. Only\na real relation method proves the receiver is unchanged; keep the\nexisting builder-based inference for callers.\n\n* fix(eloquent): require runtime relation methods #2526\n\nStub-only fluent methods still pass through macro dispatch. Require\na public Laravel method for diagnostic proof without changing the\nexisting stub-based caller inference.",
+          "timestamp": "2026-12-21T12:08:25+01:00",
+          "tree_id": "8b1fe97fdea889ee1d4927fb2185084aeb0a5eb5",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/c5c3e9c851b33dd960ac85b181d0e04706f3e9e4"
+        },
+        "date": 1797851565886,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 36.16,
+            "range": "± 1",
             "unit": "s"
           },
           {
