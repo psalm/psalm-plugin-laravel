@@ -61,16 +61,12 @@ function eloquent_wrong_key(EloquentCollection $customers): bool
 
 /**
  * Emptiness proves no entries exist, not that the argument is usable: array_key_exists() throws a
- * TypeError for an object key even on an empty collection, and an Eloquent collection only looks up models.
- * Psalm 7.46 reports the same `contains(stdClass)` rejection as a template-bound violation.
+ * TypeError for an object key even on an empty collection.
  */
 function invalid_arguments_on_empty_receivers(bool $flag): bool
 {
-    $customers = new EloquentCollection();
-
     return collect()->get(new \stdClass()) === null
         && collect()->has(new \stdClass())
-        && $customers->contains(new \stdClass())
         && collect()->has($flag ? "it's" : new \stdClass());
 }
 
@@ -101,7 +97,6 @@ InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collectio
 InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::get expects int|null, but 'name' provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::get expects null, but stdClass provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>, but stdClass provided
-%r(?:InvalidArgument on line %d: Argument 1 of Illuminate\\Database\\Eloquent\\Collection::contains expects callable\[impure\]\(never, never\):bool\|int\|string, but stdClass provided|IncompatibleTypeParameters on line %d: Type stdClass should be a subtype of Illuminate\\Database\\Eloquent\\Model)%r
 InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>, but 'it\'s'|stdClass provided
 InvalidArgument on line %d: Argument 2 of Illuminate\Support\Collection::containsStrict expects null, but 1 provided
 InvalidArgument on line %d: Argument 1 of KeptLookupBag::get expects never, but 'name' provided

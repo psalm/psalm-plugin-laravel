@@ -57,7 +57,7 @@ final class CollectionFactoryAndCombineTypesTest
 
         // Psalm can preserve the constructor's literal key and value.
         $_fromLiteral = Collection::unwrap(new Collection([1]));
-        /** @psalm-trace $_fromLiteral */;
+        /** @psalm-check-type-exact $_fromLiteral = array<0, 1> */;
 
         $_fromArray = Collection::unwrap(['a' => true]);
         /** @psalm-check-type-exact $_fromArray = array<'a', true> */
@@ -65,4 +65,3 @@ final class CollectionFactoryAndCombineTypesTest
 }
 ?>
 --EXPECTF--
-Trace on line %d: $_fromLiteral: array<%r(?:(?:`_\d+:)*int, (?:`_\d+:)*int|(?:`_\d+:)*0, (?:`_\d+:)*1)%r>
