@@ -550,7 +550,10 @@ final class RelationMethodParser
 
         $onRelation = ReturnTypeResolver::declaredMethodReturnsOnlySelf($codebase, $relationClass, $methodName, false);
         if ($onRelation !== null) {
-            $preservesReceiver = $onRelation;
+            // Some fluent methods (e.g. latest()) exist only in the stub and still go through __call.
+            $preservesReceiver = $onRelation
+                && \method_exists($relationClass, $methodName)
+                && (new \ReflectionMethod($relationClass, $methodName))->isPublic();
 
             return $onRelation;
         }

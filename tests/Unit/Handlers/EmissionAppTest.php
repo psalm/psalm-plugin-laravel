@@ -459,6 +459,7 @@ final class EmissionAppTest extends TestCase
             'what RelationReturnFixture\Book::branchedForeign returns',
             'what RelationReturnFixture\Book::forwardedFactory returns',
             'what RelationReturnFixture\Book::forwardedDelegate returns',
+            'what RelationReturnFixture\Book::forwardedStub returns',
             'what RelationReturnFixture\Book::unresolvedMorph returns',
             'what RelationReturnFixture\Book::dynamicRelated returns',
             'what RelationReturnFixture\Book::dynamicIntermediate returns',
