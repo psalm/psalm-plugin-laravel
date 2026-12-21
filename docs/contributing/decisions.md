@@ -175,6 +175,18 @@ Registration order is preserved (relationship > factory > accessor > column).
 
 ## Eloquent Model
 
+### SQL schema dump assumptions
+
+**Accepted gaps (#2512):**
+
+- The parser treats SQLite primary keys as non-null even where SQLite permits `NULL`.
+- SQLite `--comment` without whitespace after `--` is not recognized. SQLite `[ident]` is unsupported, so a `;`, quote or comment marker inside it is lexed as SQL.
+- Without the `-- PostgreSQL database dump` header, `#` starts a line comment and backslashes escape quotes, so SQLite strings ending in a backslash can be misread.
+- `ALTER TABLE` leaves ambiguous bare `ADD fulltext`/`ADD spatial` and `DROP key`/`DROP index`/`DROP partition` alone. Use `COLUMN` to disambiguate.
+- MySQL `ALTER TABLE` lookups fold ASCII case only.
+- Tables with the same name in different schemas share one entry, even for schema-qualified `ALTER TABLE`.
+- `ALTER TABLE` tracks primary keys sequentially. Column swaps, `MODIFY` before `DROP PRIMARY KEY`, dropping a PostgreSQL composite key member or named primary key constraint, and `PRIMARY KEY USING INDEX` are approximated.
+
 ### Property resolution
 
 #### `@property` PHPDoc takes priority over plugin inference
@@ -477,11 +489,11 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 - A narrower `Eloquent\Collection` return (`array<TKey, array<array-key, mixed>>`) breaks custom serializer overrides that only satisfy `Arrayable<TKey, TValue>`: a subclass declaring `array<TKey, TValue>` reports `LessSpecificImplementedReturnType`.
 - A trait-level conditional on `EnumeratesValues` no longer reports the earlier `InvalidReturnType` on a subclass `toArray(): array` override; that objection is dropped.
 
-### `setCollection()` keeps `@return $this`; a chained call keeps the old paginator templates (probed dead end)
+### `setCollection()` keeps `@return $this` for paginator subclasses (probed dead end)
 
 **Rejected:** `@return static<TSetKey, TSetValue>` on `setCollection()`. It is applied positionally to subclasses that reshape the template list (`Page<T> extends AbstractPaginator<int, T>` types its items as `int`; extra templates such as `TMeta` are dropped), and a userland `@return $this` override reports `ImplementedReturnTypeMismatch`.
 
-**Accepted limitation:** `$p->setCollection($c)->items()` keeps the receiver's old keys and values, while `$p->setCollection($c); $p->items()` rebinds through `@psalm-this-out`. Pinned by `PaginatorSetCollectionChainKnownLimitationTest`.
+**Accepted limitation:** An analyzer that doesn't apply `@psalm-this-out` to chained calls can retain the receiver's old templates in `$p->setCollection($c)->items()`. A separate call (`$p->setCollection($c); $p->items()`) still rebinds. `PaginatorSetCollectionChainKnownLimitationTest` checks both forms.
 
 ### `HigherOrderCollectionProxy` uses Laravel 13.31+'s `<TMethod, TValue, TCollection>` on every version (#1920)
 

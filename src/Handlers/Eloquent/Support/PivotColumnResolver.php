@@ -66,9 +66,10 @@ final class PivotColumnResolver
      * factory is not called on `$this`: it takes that model's timestamp names and default table, not the receiver's.
      * `visible` is true only when every link is a method that returns the same relation with the same pivot class,
      * or a `using()` that names its class: the outermost one runs last and wins, so a dynamic one hides the chain.
+     * `tableKnown` describes the factory argument before applying chain visibility.
      *
      * @param \Closure(MethodCall): ?string $usingClass the class a `using()` call names
-     * @return array{columns: list<string>, using: ?string, table: string|false|null, visible: bool}
+     * @return array{columns: list<string>, using: ?string, table: string|false|null, visible: bool, tableKnown: bool}
      */
     public static function readChain(Codebase $codebase, Expr $outer, ?string $parentClass, ?string $relatedClass, \Closure $usingClass): array
     {
@@ -89,6 +90,7 @@ final class PivotColumnResolver
                     'using' => $using,
                     'table' => \is_string($table) && !$visible ? null : $table,
                     'visible' => $visible && $onThis,
+                    'tableKnown' => \is_string($table),
                 ];
             }
 
@@ -105,7 +107,7 @@ final class PivotColumnResolver
             $columns = [...self::callColumns($codebase, $call, $name, $parentClass), ...$columns];
         }
 
-        return ['columns' => $columns, 'using' => $using, 'table' => null, 'visible' => false];
+        return ['columns' => $columns, 'using' => $using, 'table' => null, 'visible' => false, 'tableKnown' => false];
     }
 
     /**

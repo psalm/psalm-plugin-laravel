@@ -71,6 +71,7 @@ use Psalm\Type\Union;
  * Captured `->withPivot()` / `->withTimestamps()` columns refine that default to `Pivot&object{...}` (#1944).
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/760
+ * @psalm-import-type ParsedRelation from RelationMethodParser
  * @internal
  */
 final class ModelRelationReturnTypeHandler
@@ -410,7 +411,7 @@ final class ModelRelationReturnTypeHandler
      * returns null because its target is runtime-selected. Returns null when no statically
      * known target exists.
      *
-     * @param array{relationClass: class-string, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool} $parsed
+     * @param ParsedRelation $parsed
      * @psalm-pure
      */
     private static function resolveRelatedModelType(array $parsed): ?Union

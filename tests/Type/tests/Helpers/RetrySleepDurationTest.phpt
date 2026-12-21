@@ -45,6 +45,14 @@ function retry_backoff_list_with_when(): int
     return retry([100, 200], fn (): int => 1, CarbonInterval::milliseconds(100), fn (Throwable $e): bool => $e instanceof RuntimeException);
 }
 
+function retry_backoff_with_intervals(): int
+{
+    return retry([
+        CarbonInterval::milliseconds(100),
+        fn (int $attempt): CarbonInterval => CarbonInterval::milliseconds($attempt * 100),
+    ], fn (): int => 1);
+}
+
 function retry_interval_union_variable(CarbonInterval|int $duration): int
 {
     return retry(3, fn (): int => 1, $duration);

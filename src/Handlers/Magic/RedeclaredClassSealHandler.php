@@ -23,6 +23,7 @@ final class RedeclaredClassSealHandler implements AfterCodebasePopulatedInterfac
 {
     /** Only classes whose `__call` throws for an unknown name, or that the config sealed before a stub re-declared them. */
     private const METHOD_SEALED_CLASSES = [
+        'Illuminate\Http\Client\Factory',
         'Illuminate\Http\RedirectResponse',
         'Illuminate\Http\Resources\Json\AnonymousResourceCollection',
         'Illuminate\Process\Factory',
