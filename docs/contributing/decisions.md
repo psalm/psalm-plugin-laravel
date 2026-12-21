@@ -349,6 +349,10 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 
 **See:** [#1945](https://github.com/psalm/psalm-plugin-laravel/issues/1945), `tests/Type/tests/Relation/EagerLoadConstraintParam*Test.phpt`.
 
+### Relation delegation through a typed model property (#2532)
+
+`$this->book->publisher()` can infer the target's relation when a declared property read names one non-null final model and the target is a real public instance method. Its factory owner fills `TDeclaringModel`, not the wrapping model. Each returned branch must agree on the owner. Property providers are not consulted because relation parsing also runs while the registry is warming up. Forwarded builder calls do not prove relation identity: a relation macro can intercept them.
+
 ### Pivot inference
 
 Pivot covariance of `TPivotModel` is a variance decision, recorded under [Variance](#variance).

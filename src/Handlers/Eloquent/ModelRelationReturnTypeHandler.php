@@ -351,8 +351,8 @@ final class ModelRelationReturnTypeHandler
                         $relatedModelType,
                         $parsed['intermediateModel'],
                         $parsed,
-                        $bindingClass,
-                        $bindingIsStatic,
+                        $parsed['bindingClass'] ?? $bindingClass,
+                        !isset($parsed['bindingClass']) && $bindingIsStatic,
                     )
                     : null;
 

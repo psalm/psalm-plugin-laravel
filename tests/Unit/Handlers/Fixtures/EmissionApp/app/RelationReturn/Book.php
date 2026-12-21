@@ -17,15 +17,75 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
-/** @psalm-type BareRelation = BelongsTo */
+/**
+ * @psalm-type BareRelation = BelongsTo
+ * @method BelongsTo<Publisher, Book> magicPublisher()
+ */
 final class Book extends Model
 {
-    use HostedRelation;
+    use HostedRelation {
+        traitCustomer as aliasedCustomer;
+    }
     use NonModelHostedRelation;
     use SharedRelations;
     use UnregisteredHostedRelation;
 
     public ?BelongsTo $bareProperty = null;
+
+    private BookEdition $edition;
+
+    public function publisher(): BelongsTo
+    {
+        return $this->belongsTo(Publisher::class);
+    }
+
+    public function editionPublisher(): BelongsTo
+    {
+        return $this->edition->inheritedPublisher();
+    }
+
+    public function cyclicPublisher(): BelongsTo
+    {
+        return $this->edition->cyclicPublisher();
+    }
+
+    public function nullablePublisher(bool $include): ?BelongsTo
+    {
+        if (!$include) {
+            return null;
+        }
+
+        return $this->belongsTo(Publisher::class);
+    }
+
+    /** @return BelongsTo<Publisher, Publisher> */
+    public function foreignPublisher(Publisher $foreign): BelongsTo
+    {
+        return $foreign->belongsTo(Publisher::class);
+    }
+
+    /** @return BelongsTo<Publisher, Book> */
+    public static function staticPublisher(self $book): BelongsTo
+    {
+        return $book->belongsTo(Publisher::class);
+    }
+
+    /** @return BelongsTo<Publisher, Book> */
+    protected function protectedPublisher(): BelongsTo
+    {
+        return $this->belongsTo(Publisher::class);
+    }
+
+    /** @return BelongsTo<Publisher, Book> */
+    private function privatePublisher(): BelongsTo
+    {
+        return $this->belongsTo(Publisher::class);
+    }
+
+    public function customerThroughPublisher(): HasManyThrough
+    {
+        return $this->hasManyThrough(Customer::class, Publisher::class);
+    }
 
     public function customer(?BelongsTo $alsoBare = null): BelongsTo
     {
@@ -289,10 +349,14 @@ final class Book extends Model
     }
 }
 
+\class_alias(Book::class, 'RelationReturnFixture\BookAlias');
+
 function checkRelations(Book $book, bool $include): void
 {
     $customer = $book->customer();
     /** @psalm-check-type-exact $customer = BelongsTo<Customer, Book> */
+    $editionPublisher = $book->editionPublisher();
+    /** @psalm-check-type-exact $editionPublisher = BelongsTo<Publisher, ConcreteTargetBook> */
     $traitCustomer = $book->traitCustomer();
     /** @psalm-check-type-exact $traitCustomer = BelongsTo<Customer, Book> */
     $sharedCustomer = $book->sharedCustomer();

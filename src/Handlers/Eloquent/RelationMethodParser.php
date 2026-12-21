@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,11 +23,17 @@ use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
+use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\PivotColumnResolver;
 use Psalm\LaravelPlugin\Handlers\Magic\ReturnTypeResolver;
 use Psalm\LaravelPlugin\Internal\Ast\BodyReturnCollectorVisitor;
 use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
+use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\MethodStorage;
+use Psalm\Storage\PropertyHookStorage;
+use Psalm\Storage\PropertyStorage;
+use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TMixed;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
@@ -58,8 +65,10 @@ use Psalm\Type\Union;
  *   methods bind to the calling scope):
  *   public function openPosts(): HasMany { return $this->posts()->where('open', true); }
  *   Only under the conditions of {@see parseDelegation()} (#1613)
+ * - Delegation through a typed model property retains the target relation's owner (#2532).
  *
- * @psalm-type ParsedRelation = array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, proof: array{receiver: bool, pivot: ?bool, accessor: bool}, nullable: bool}
+ * @psalm-type ParsedRelation = array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, proof: array{receiver: bool, pivot: ?bool, accessor: bool}, nullable: bool, bindingClass?: string}
+ * @psalm-type LocatedRelationMethod = array{declaring: MethodIdentifier, appearingClass: string, isTrait: bool, private: bool, publicInstance: bool, relationTyped: bool}
  * @internal
  */
 final class RelationMethodParser
@@ -399,7 +408,7 @@ final class RelationMethodParser
     }
 
     /**
-     * Resolve a returned `$this->other()->chain()` to other()'s relation. Each condition proves
+     * Resolve a returned `$this->other()->chain()` or `$this->property->other()` to other()'s relation. Each condition proves
      * the runtime result is that relation with the same generics:
      * - the method declares exactly that relation class (`->one()` would change it);
      * - every chain call keeps the relation (`->when()` / `->getRelated()` may replace it);
@@ -424,16 +433,23 @@ final class RelationMethodParser
         $chain = [];
         while ($expr instanceof PhpParser\Node\Expr\MethodCall && $expr->name instanceof PhpParser\Node\Identifier) {
             $name = \strtolower($expr->name->name);
-            if ($expr->var instanceof PhpParser\Node\Expr\Variable && $expr->var->name === 'this') {
+            $receiver = $expr->var;
+            if ($receiver instanceof PhpParser\Node\Expr\Variable && $receiver->name === 'this') {
                 $parsed = self::parseDelegatedTarget($codebase, $scopeClass, $receiverClass, $name);
-
-                return $parsed !== null && \strcasecmp($parsed['relationClass'], $declaredClass) === 0
-                    ? self::applyChain($codebase, $parsed, $chain, $scopeClass, $parentClass, $receiverClass)
-                    : null;
+            } elseif ($receiver instanceof PhpParser\Node\Expr\PropertyFetch
+                && $receiver->var instanceof PhpParser\Node\Expr\Variable && $receiver->var->name === 'this'
+                && $receiver->name instanceof PhpParser\Node\Identifier && !isset(self::FACTORY_TO_RELATION[$name])
+            ) {
+                $parsed = self::parsePropertyTarget($codebase, $scopeClass, $receiverClass, $receiver->name->name, $name);
+            } else {
+                $chain[] = [$name, $expr];
+                $expr = $receiver;
+                continue;
             }
 
-            $chain[] = [$name, $expr];
-            $expr = $expr->var;
+            return $parsed !== null && \strcasecmp($parsed['relationClass'], $declaredClass) === 0
+                ? self::applyChain($codebase, $parsed, $chain, $scopeClass, $parentClass, $parsed['bindingClass'] ?? $receiverClass)
+                : null;
         }
 
         return null;
@@ -517,6 +533,101 @@ final class RelationMethodParser
             }
         }
 
+        return self::parseLocatedTarget($codebase, $target, $receiverClass, $methodName);
+    }
+
+    /** @return ?ParsedRelation */
+    private static function parsePropertyTarget(
+        Codebase $codebase,
+        string $scopeClass,
+        string $receiverClass,
+        string $property,
+        string $methodName,
+    ): ?array {
+        $type = self::propertyReadType($codebase, $scopeClass, $receiverClass, $property);
+        $atomic = $type?->isSingleAtomic() ? $type->getSingleAtomic() : null;
+        if (!$atomic instanceof TNamedObject || $atomic instanceof TGenericObject || $atomic->is_static || $atomic->extra_types !== []) {
+            return null;
+        }
+
+        $model = ClassLineage::storage($codebase, $atomic->value);
+        if (!$model instanceof ClassLikeStorage || !$model->populated || !$model->final || $model->abstract
+            || $model->template_types !== null || !ClassLineage::isA($codebase, $model->name, Model::class)
+        ) {
+            return null;
+        }
+
+        $target = self::locateMethod($codebase, MethodIdentifier::wrap($model->name . '::' . $methodName));
+        if ($target === null || !$target['publicInstance']) {
+            return null;
+        }
+
+        $parsed = self::parseLocatedTarget($codebase, $target, $model->name, $methodName);
+        if ($parsed === null || !$parsed['proof']['receiver']) {
+            return null;
+        }
+
+        $parsed['bindingClass'] ??= $model->name;
+
+        return $parsed;
+    }
+
+    private static function propertyReadType(Codebase $codebase, string $scopeClass, string $receiverClass, string $property): ?Union
+    {
+        $host = ClassLineage::storage($codebase, $receiverClass);
+        if (!$host instanceof ClassLikeStorage || !$host->populated) {
+            return null;
+        }
+
+        // A private property binds to the lexical scope even if a child shadows it.
+        $scope = $scopeClass !== $receiverClass ? ClassLineage::storage($codebase, $scopeClass) : null;
+        $lexical = $scope instanceof ClassLikeStorage ? self::declaredProperty($codebase, $scope, $property) : null;
+        if ($scope instanceof ClassLikeStorage && $lexical?->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
+            $host = $scope;
+            $actual = $lexical;
+        } else {
+            $actual = self::declaredProperty($codebase, $host, $property);
+        }
+
+        // Do not query providers: relation parsing can run while the model registry is warming up.
+        $pseudo = $host->pseudo_property_get_types['$' . $property] ?? null;
+        if (!$actual instanceof PropertyStorage) {
+            return isset($host->declaring_property_ids[$property]) ? null : $pseudo;
+        }
+
+        if ($actual->is_static || $actual->hook_get instanceof PropertyHookStorage || $actual->hook_set instanceof PropertyHookStorage
+            || ($actual->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE
+                && ($host->appearing_property_ids[$property] ?? null) !== $scopeClass . '::$' . $property)
+        ) {
+            return null;
+        }
+
+        $read = $actual->type;
+        $signature = $actual->signature_type;
+        if (!$read instanceof Union || ($pseudo instanceof Union && $pseudo->getId() !== $read->getId())
+            || ($signature instanceof Union && $signature !== $read
+                && ($signature->isNullable() || !UnionTypeComparator::isContainedBy($codebase, $read, $signature)))
+        ) {
+            return null;
+        }
+
+        return $read;
+    }
+
+    /** @psalm-mutation-free */
+    private static function declaredProperty(Codebase $codebase, ClassLikeStorage $host, string $property): ?PropertyStorage
+    {
+        $declaring = $host->declaring_property_ids[$property] ?? null;
+
+        return $declaring === null ? null : (ClassLineage::storage($codebase, $declaring)->properties[$property] ?? null);
+    }
+
+    /**
+     * @param LocatedRelationMethod $target
+     * @return ?ParsedRelation
+     */
+    private static function parseLocatedTarget(Codebase $codebase, array $target, string $receiverClass, string $methodName): ?array
+    {
         if (!$target['relationTyped']) {
             return null;
         }
@@ -698,7 +809,7 @@ final class RelationMethodParser
      * null when that is unknown. `relationTyped` is false for a non-relation return type, so callers
      * decline before loading the AST: Psalm re-parses vendor files on every statements lookup.
      *
-     * @return ?array{declaring: MethodIdentifier, appearingClass: string, isTrait: bool, private: bool, relationTyped: bool}
+     * @return ?LocatedRelationMethod
      * @psalm-capabilities read-props
      */
     private static function locateMethod(Codebase $codebase, MethodIdentifier $methodId): ?array
@@ -722,6 +833,7 @@ final class RelationMethodParser
                 'appearingClass' => $appearing->fq_class_name,
                 'isTrait' => $isTrait,
                 'private' => $visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE,
+                'publicInstance' => $visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC && !$storage->is_static && !$storage->abstract,
                 'relationTyped' => !$returnType instanceof Union || self::declaresRelation($returnType),
             ];
         } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
