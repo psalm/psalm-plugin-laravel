@@ -408,6 +408,11 @@ function object_get_returns_first_arg_when_second_is_empty_string(\stdClass $obj
     return object_get($object, '');
 }
 
+function retry_backoff_with_closure(): int
+{
+    return retry([fn (int $attempt): int => $attempt * 100, 200], fn (): int => 1);
+}
+
 function retry_has_callable_with_return_type(): int
 {
     return retry(2, fn (): int => 42);
