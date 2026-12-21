@@ -207,7 +207,9 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
 
         // An inherited declaration can dispatch the factory and its hooks on a different class.
         $ownerStorage = ClassLineage::storage($codebase, $owner);
-        if (!$ownerStorage instanceof ClassLikeStorage || !$ownerStorage->final) {
+        if (!$ownerStorage instanceof ClassLikeStorage || !$ownerStorage->final
+            || ($ownerStorage->declaring_method_ids['getconnectionname']->fq_class_name ?? null) !== Model::class
+        ) {
             return false;
         }
 
@@ -218,7 +220,11 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         }
 
         $query = ClassLineage::storage($codebase, $related)->declaring_method_ids ?? [];
-        foreach (['__construct', 'newquery', 'newquerywithoutscopes', 'newmodelquery', 'newbasequerybuilder', 'neweloquentbuilder', 'registerglobalscopes', 'resolvecustombuilderclass'] as $name) {
+        // belongsTo() copies the connection and resolves default keys before forwarding.
+        foreach ([
+            '__construct', 'getconnectionname', 'getkeyname', 'newquery', 'newquerywithoutscopes', 'newmodelquery',
+            'newbasequerybuilder', 'neweloquentbuilder', 'registerglobalscopes', 'resolvecustombuilderclass',
+        ] as $name) {
             if (($query[$name]->fq_class_name ?? null) !== Model::class) {
                 return false;
             }

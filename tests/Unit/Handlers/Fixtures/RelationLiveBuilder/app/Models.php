@@ -41,6 +41,16 @@ final class Book extends Model
         return $this->belongsTo(QueryHookCustomer::class)->withoutGlobalScopes();
     }
 
+    public function withKeyNameHook(): BelongsTo
+    {
+        return $this->belongsTo(KeyNameHookCustomer::class)->withoutGlobalScopes();
+    }
+
+    public function withRelatedConnectionHook(): BelongsTo
+    {
+        return $this->belongsTo(ConnectionNameHookModel::class)->withoutGlobalScopes();
+    }
+
     public function withScopeExtender(): BelongsTo
     {
         return $this->belongsTo(ScopedCustomer::class)->withoutGlobalScopes();
@@ -70,6 +80,39 @@ final class QueryHookCustomer extends StockModel
         registerInterceptingMacro();
 
         return parent::newBaseQueryBuilder();
+    }
+}
+
+final class KeyNameHookCustomer extends StockModel
+{
+    #[\Override]
+    public function getKeyName(): string
+    {
+        // Metadata reads this on an instance that has not been constructed.
+        if (isset(self::$booted[self::class])) {
+            registerInterceptingMacro();
+        }
+
+        return parent::getKeyName();
+    }
+}
+
+final class ConnectionNameHookModel extends StockModel
+{
+    #[\Override]
+    public function getConnectionName(): ?string
+    {
+        // Metadata reads this on an instance that has not been constructed.
+        if (isset(self::$booted[self::class])) {
+            registerInterceptingMacro();
+        }
+
+        return parent::getConnectionName();
+    }
+
+    public function withOwnerConnectionHook(): BelongsTo
+    {
+        return $this->belongsTo(StockCustomer::class)->withoutGlobalScopes();
     }
 }
 

@@ -56,9 +56,12 @@ final class RelationLiveBuilderEmissionTest extends TestCase
             'Book::customer',
             'Book::withBootHook',
             'Book::withInitializer',
+            'Book::withKeyNameHook',
             'Book::withQueryHook',
+            'Book::withRelatedConnectionHook',
             'Book::withScopeExtender',
             'Book::withTraitHook',
+            'ConnectionNameHookModel::withOwnerConnectionHook',
             'OpenBook::inherited',
         ], $returns);
     }
