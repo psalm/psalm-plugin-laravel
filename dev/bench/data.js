@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797845568170,
+  "lastUpdate": 1797846631312,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21725,6 +21725,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 33.78,
             "range": "± 0.86",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4b09763f3cd5d92c44a6939c046e1471ba50628c",
+          "message": "Exclude Psalm 7.46.0 from supported installs (#2525)\n\nPsalm 7.46.0 breaks the stable CI matrix. Keep the two existing workarounds and recheck them when a newer Psalm release ships.",
+          "timestamp": "2026-12-21T10:47:13+01:00",
+          "tree_id": "859d43d95d7ceb3917193da45380643c40897a0b",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/4b09763f3cd5d92c44a6939c046e1471ba50628c"
+        },
+        "date": 1797846629764,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.03,
+            "range": "± 0.63",
             "unit": "s"
           },
           {
