@@ -75,17 +75,15 @@ jobs:
           ini-values: zend.assertions=1
           coverage: none
 
+      # `--with` overrides the root `vimeo/psalm: ^7.45.1@stable` for this run only; minimum-stability
+      # is already dev. The cooldown policy does not withhold dev branches, only tagged releases.
       - name: Install with ${{ matrix.upstream }}
         env:
           PACKAGE: ${{ matrix.package }}
           CONSTRAINT: ${{ matrix.constraint }}
-        run: |
-          # Composer only accepts subsets of the root constraint in --with.
-          if [ "$PACKAGE" = vimeo/psalm ]; then
-            composer require "$PACKAGE:$CONSTRAINT" --no-update --no-interaction
-          fi
-          composer update --with="$PACKAGE:$CONSTRAINT" --with-all-dependencies \
-            --no-interaction --no-progress --prefer-dist
+        run: >-
+          composer update --with="$PACKAGE:$CONSTRAINT" --with-all-dependencies
+          --no-interaction --no-progress --prefer-dist
 
       # A canary that silently resolved a stable release would stay green while testing nothing new.
       - name: Verify the unreleased upstream is installed
