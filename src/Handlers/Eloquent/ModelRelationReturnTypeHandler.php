@@ -29,6 +29,7 @@ use Psalm\Type;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TObjectWithProperties;
 use Psalm\Type\Union;
 
 /**
@@ -176,7 +177,7 @@ final class ModelRelationReturnTypeHandler
         );
 
         // A declared pivot shape is the user's contract, and Psalm keeps it for callers on its own (#1944).
-        return $type instanceof Union && self::declaresPivotShape($source->getCodebase(), $declaringClass, $methodName) ? null : $type;
+        return $type instanceof Union && self::declaresPivotShape($source->getCodebase(), MethodIdentifier::wrap($declaringClass . '::' . $methodName)) ? null : $type;
     }
 
     /**
@@ -285,16 +286,31 @@ final class ModelRelationReturnTypeHandler
     }
 
     /** @psalm-capabilities read-props */
-    private static function declaresPivotShape(Codebase $codebase, string $declaringClass, string $methodName): bool
+    public static function declaresPivotShape(Codebase $codebase, MethodIdentifier $methodId, bool $isDeclaration = false): bool
     {
         try {
-            $methodId = $codebase->methods->getDeclaringMethodId(MethodIdentifier::wrap($declaringClass . '::' . $methodName));
+            $methodId = $isDeclaration ? $methodId : $codebase->methods->getDeclaringMethodId($methodId);
             $declared = $methodId instanceof MethodIdentifier ? $codebase->methods->getStorage($methodId)->return_type : null;
         } catch (\InvalidArgumentException|\UnexpectedValueException) {
             return false;
         }
 
-        return RelationMethodParser::declaresPivotShape($declared);
+        foreach ($declared?->getAtomicTypes() ?? [] as $atomic) {
+            if (!$atomic instanceof TGenericObject || !\is_a($atomic->value, BelongsToMany::class, true)) {
+                continue;
+            }
+
+            foreach (($atomic->type_params[2] ?? null)?->getAtomicTypes() ?? [] as $pivot) {
+                if ($pivot instanceof TObjectWithProperties || ($pivot instanceof TNamedObject && \array_filter(
+                    $pivot->extra_types,
+                    static fn(Type\Atomic $extra): bool => $extra instanceof TObjectWithProperties,
+                ) !== [])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

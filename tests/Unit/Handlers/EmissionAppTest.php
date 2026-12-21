@@ -481,6 +481,11 @@ final class EmissionAppTest extends TestCase
             'what RelationReturnFixture\Book::union returns',
             'what RelationReturnFixture\Book::collection returns',
             'what RelationReturnFixture\Book::cyclicPublisher returns',
+            'what RelationReturnFixture\Book::branchedUnregisteredPublisher returns',
+            'what RelationReturnFixture\BookEdition::unregisteredCustomer returns',
+            'what RelationReturnFixture\BookEdition::unregisteredPublisher returns',
+            'what RelationReturnFixture\BookEdition::reshapedProperty returns',
+            'what RelationReturnFixture\BookEdition::lateBoundVolumes returns',
             'what RelationReturnFixture\BookEdition::cyclicPublisher returns',
             'what RelationReturnFixture\BookEdition::nullableProperty returns',
             'what RelationReturnFixture\BookEdition::unionProperty returns',
@@ -531,6 +536,9 @@ final class EmissionAppTest extends TestCase
                 '$aliasedRanked: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:int}, \'pivot\'>',
                 '$declared: Illuminate\Database\Eloquent\Relations\BelongsToMany<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Relations\Pivot, string>',
                 '$aliasedDeclared: Illuminate\Database\Eloquent\Relations\BelongsToMany<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Relations\Pivot, string>',
+                '$shaped: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:int}, \'pivot\'>',
+                '$reshaped: Illuminate\Database\Eloquent\Relations\BelongsToMany<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Relations\Pivot, string>',
+                '$resharedRanked: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed}, \'pivot\'>',
             ],
             $this->messages($this->scenarioFindings('RelationReturn', 'Trace')),
         );
@@ -538,6 +546,7 @@ final class EmissionAppTest extends TestCase
             ['Argument 1 of array_key_exists expects array-key, but stdClass provided'],
             $this->messages($this->scenarioFindings('RelationReturn', 'InvalidArgument')),
         );
+        $this->assertSame([], $this->scenarioFindings('RelationReturn', 'ArgumentTypeCoercion'));
     }
 
     /**

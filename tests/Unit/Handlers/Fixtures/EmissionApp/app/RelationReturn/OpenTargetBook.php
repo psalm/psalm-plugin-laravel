@@ -7,6 +7,7 @@ namespace RelationReturnFixture;
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 interface PublisherSource
 {
@@ -28,6 +29,11 @@ class OpenTargetBook extends Model implements PublisherSource
     public function publisher(): BelongsTo
     {
         return $this->inheritedPublisher();
+    }
+
+    public function lateBoundVolumes(): HasMany
+    {
+        return $this->hasMany(static::class);
     }
 
     public function overriddenPublisher(): BelongsTo

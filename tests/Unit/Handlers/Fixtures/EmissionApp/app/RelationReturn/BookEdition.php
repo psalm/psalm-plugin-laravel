@@ -6,11 +6,14 @@ namespace RelationReturnFixture;
 
 use App\Models\Customer;
 use App\Models\SpecializationPivot;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use UnregisteredRelationFixture\Unregistered;
 
 /**
  * @property-read Book $book
@@ -28,11 +31,27 @@ final class BookEdition extends Model
     private PublisherSource $interfaceBook;
     private OpenTargetBook $openBook;
     private ConcreteTargetBook $concreteBook;
+    private Unregistered $unregisteredBook;
     private static Book $staticBook;
 
     public function publisher(): BelongsTo
     {
         return $this->book->publisher();
+    }
+
+    public function unregisteredCustomer(): BelongsTo
+    {
+        return $this->unregisteredBook->customer();
+    }
+
+    public function unregisteredPublisher(): BelongsTo
+    {
+        return $this->unregisteredBook->registeredPublisher();
+    }
+
+    public function lateBoundVolumes(): HasMany
+    {
+        return $this->concreteBook->lateBoundVolumes();
     }
 
     public function nativePublisher(): BelongsTo
@@ -101,6 +120,17 @@ final class BookEdition extends Model
     public function aliasedDeclaredPivot(): BelongsToMany
     {
         return $this->book->aliasedRankedCustomers();
+    }
+
+    /** @return BelongsToMany<Customer, Book, Pivot&object{role:int}, 'pivot'> */
+    public function shapedProperty(): BelongsToMany
+    {
+        return $this->book->customers()->withPivot('role');
+    }
+
+    public function reshapedProperty(): BelongsToMany
+    {
+        return $this->shapedProperty();
     }
 
     public function uncertainPivot(string $accessor): BelongsToMany
@@ -275,5 +305,33 @@ function checkDeclaredPivotDelegation(BookEdition $edition): void
     /** @psalm-trace $declared */
     $aliasedDeclared = $edition->aliasedDeclaredPivot();
     /** @psalm-trace $aliasedDeclared */
-    \get_debug_type($aliasedDeclared);
+    $shaped = $edition->shapedProperty();
+    /** @psalm-trace $shaped */
+    $reshaped = $edition->reshapedProperty();
+    /** @psalm-trace $reshaped */
+    \get_debug_type($reshaped);
+}
+
+function checkUnregisteredDelegation(BookEdition $edition, Unregistered $book): void
+{
+    $direct = $book->customer();
+    /** @psalm-check-type-exact $direct = BelongsTo<Model, Model> */
+    $wrapper = $edition->unregisteredCustomer();
+    /** @psalm-check-type-exact $wrapper = BelongsTo<Model, Model> */
+    $nested = $edition->unregisteredPublisher();
+    /** @psalm-check-type-exact $nested = BelongsTo<Model, Model> */
+    \get_debug_type($nested);
+}
+
+function checkLateBoundDelegation(BookEdition $edition): void
+{
+    $volumes = $edition->lateBoundVolumes();
+    /** @psalm-check-type-exact $volumes = HasMany<Model, Model> */
+    BookEdition::query()->whereHas('lateBoundVolumes', static function ($builder): void {
+        /** @psalm-check-type-exact $builder = mixed */
+        \get_debug_type($builder);
+    });
+    BookEdition::query()->whereHas('lateBoundVolumes', /** @param Builder<ConcreteTargetBook> $builder */ static function (Builder $builder): void {
+        $builder->whereKey(1);
+    });
 }

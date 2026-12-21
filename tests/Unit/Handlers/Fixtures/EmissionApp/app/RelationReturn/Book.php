@@ -50,6 +50,20 @@ final class Book extends Model
         return $this->edition->cyclicPublisher();
     }
 
+    public function branchedUnregisteredPublisher(bool $include): BelongsTo
+    {
+        if ($include) {
+            return $this->edition->publisher();
+        }
+
+        return $this->edition->unregisteredPublisher();
+    }
+
+    public function resharedRankedCustomers(): BelongsToMany
+    {
+        return $this->rankedCustomers();
+    }
+
     public function nullablePublisher(bool $include): ?BelongsTo
     {
         if (!$include) {
@@ -391,5 +405,9 @@ function checkRelations(Book $book, bool $include): void
     /** @psalm-trace $ranked */
     $aliasedRanked = $book->aliasedRankedCustomers();
     /** @psalm-trace $aliasedRanked */
-    \get_debug_type($aliasedRanked);
+    $resharedRanked = $book->resharedRankedCustomers();
+    /** @psalm-trace $resharedRanked */
+    $branchedUnregistered = $book->branchedUnregisteredPublisher($include);
+    /** @psalm-check-type-exact $branchedUnregistered = BelongsTo<Model, Model> */
+    \get_debug_type($branchedUnregistered);
 }

@@ -1098,7 +1098,8 @@ final class ModelMetadataRegistryBuilder
      * AST relation parser and record the relation factory it returns.
      *
      * OWN-CLASS only: it enumerates the methods declared in the model's own body, and for those
-     * `relations()[$name]` equals `parse($receiver, $name)`. Inherited relations are null in both (the
+     * `relations()[$name]` equals the parse without typed property delegation, which needs the
+     * completed registry. Inherited relations are null in both (the
      * parser reads an inherited body only through the declaring class); trait-hosted relations parse
      * (#1613) but are not enumerated here, so the property handlers keep serving those two through
      * their `getMethodReturnType` tiers (this map replaces only their AST-parse tier). NOT the
@@ -1142,7 +1143,7 @@ final class ModelMetadataRegistryBuilder
                 continue;
             }
 
-            $parsed = RelationMethodParser::parse($codebase, $modelFqcn, $casedName);
+            $parsed = RelationMethodParser::parse($codebase, $modelFqcn, $casedName, allowPropertyDelegation: false);
             if ($parsed === null) {
                 continue;
             }
