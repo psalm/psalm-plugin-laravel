@@ -123,6 +123,25 @@ final class Book extends Model
         return $this->belongsTo(Post::class)->withoutGlobalScopes();
     }
 
+    public function unscopedWithPrelude(): BelongsTo
+    {
+        BelongsTo::macro('withoutGlobalScopes', static fn(): string => 'intercepted');
+
+        return $this->belongsTo(Customer::class)->withoutGlobalScopes();
+    }
+
+    public function unscopedWithExecutableKey(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, self::registerMacroAndReturnKey())->withoutGlobalScopes();
+    }
+
+    private static function registerMacroAndReturnKey(): string
+    {
+        BelongsTo::macro('withoutGlobalScopes', static fn(): string => 'intercepted');
+
+        return 'customer_id';
+    }
+
     /** @return BelongsTo<Customer, Book> */
     public function secondTarget(): BelongsTo
     {

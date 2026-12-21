@@ -6,8 +6,10 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Concerns\HasRelationships;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Psalm\Aliases;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
@@ -165,7 +167,7 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         }
 
         $proof = $parsed['proof'];
-        if ((!$proof['receiver'] && (!($proof['forwardedReceiver'] ?? false) || !self::inheritsStockBelongsTo($codebase, $class, $parsed['relatedModel'])))
+        if ((!$proof['receiver'] && !self::hasStockForwarding($codebase, $class, $parsed['relatedModel'], $proof['forwardedMethod'] ?? null))
             || (($relation === BelongsToMany::class || $relation === MorphToMany::class)
                 && (!$proof['pivot'] || !$proof['accessor']))
         ) {
@@ -177,9 +179,13 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         return $templates !== null && \count($result->type_params) === \count($templates);
     }
 
-    private static function inheritsStockBelongsTo(Codebase $codebase, string $owner, ?string $related): bool
+    private static function hasStockForwarding(Codebase $codebase, string $owner, ?string $related, ?string $method): bool
     {
-        if ($related === null || !\class_exists($related, false)) {
+        // Only macros visible at issue time are known. The cached AST proof holds spelling, not macro state.
+        if ($method === null || \method_exists(BelongsTo::class, $method) || BelongsTo::hasMacro($method)
+            || $related === null || !\class_exists($related, false)
+            || (ClassLineage::storage($codebase, BelongsTo::class)->declaring_method_ids['__call']->fq_class_name ?? null) !== Relation::class
+        ) {
             return false;
         }
 
@@ -196,13 +202,14 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         }
 
         $query = ClassLineage::storage($codebase, $related)->declaring_method_ids ?? [];
-        foreach (['newquery', 'newquerywithoutscopes', 'newmodelquery', 'neweloquentbuilder', 'registerglobalscopes'] as $name) {
+        foreach (['__construct', 'newquery', 'newquerywithoutscopes', 'newmodelquery', 'neweloquentbuilder', 'registerglobalscopes', 'resolvecustombuilderclass'] as $name) {
             if (($query[$name]->fq_class_name ?? null) !== Model::class) {
                 return false;
             }
         }
 
-        return ($query['resolvecustombuilderclass']->fq_class_name ?? Model::class) === Model::class;
+        // Newer Laravel releases route the stock builder selector through this hook.
+        return ($query['resolveclassattribute']->fq_class_name ?? Model::class) === Model::class;
     }
 
     /** @psalm-capabilities read-props */

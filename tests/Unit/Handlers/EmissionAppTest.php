@@ -466,6 +466,8 @@ final class EmissionAppTest extends TestCase
             'what RelationReturnFixture\Book::interceptedUnscopedCustomer returns',
             'what RelationReturnFixture\Book::unscopedCustomerWithArgument returns',
             'what RelationReturnFixture\Book::unscopedCustomBuilder returns',
+            'what RelationReturnFixture\Book::unscopedWithPrelude returns',
+            'what RelationReturnFixture\Book::unscopedWithExecutableKey returns',
             'what RelationReturnFixture\Book::forwardedFactory returns',
             'what RelationReturnFixture\Book::forwardedDelegate returns',
             'what RelationReturnFixture\Book::forwardedStub returns',

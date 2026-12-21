@@ -69,7 +69,7 @@ use Psalm\Type\Union;
  *   Only under the conditions of {@see parseDelegation()} (#1613)
  * - Delegation through a typed model property retains the target relation's owner (#2532).
  *
- * @psalm-type ParsedRelation = array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, proof: array{receiver: bool, forwardedReceiver?: bool, pivot: ?bool, accessor: bool, propertyTargets?: array<class-string<Model>, true>}, nullable: bool, bindingClass?: string}
+ * @psalm-type ParsedRelation = array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, proof: array{receiver: bool, forwardedMethod?: string, pivot: ?bool, accessor: bool, propertyTargets?: array<class-string<Model>, true>}, nullable: bool, bindingClass?: string}
  * @psalm-type LocatedRelationMethod = array{declaring: MethodIdentifier, appearingClass: string, isTrait: bool, private: bool, publicInstance: bool, relationTyped: bool}
  * @internal
  */
@@ -259,7 +259,7 @@ final class RelationMethodParser
         $result = null;
         if ($topLevel instanceof \PhpParser\Node\Expr && !self::isNullExit($topLevel)) {
             // Fail fast for the common non-relation method before walking the whole body.
-            $result = self::parseReturn($codebase, $topLevel, $methodStorage, $scopeClass, $parentClass, $receiverClass);
+            $result = self::parseReturn($codebase, $topLevel, $methodStorage, $scopeClass, $parentClass, $receiverClass, \count($stmts) === 1);
             if ($result === null) {
                 return null;
             }
@@ -331,8 +331,6 @@ final class RelationMethodParser
     {
         $proof = [
             'receiver' => $first['proof']['receiver'] && $second['proof']['receiver'],
-            'forwardedReceiver' => ($first['proof']['receiver'] || ($first['proof']['forwardedReceiver'] ?? false))
-                && ($second['proof']['receiver'] || ($second['proof']['forwardedReceiver'] ?? false)),
             'pivot' => $first['proof']['pivot'] && $second['proof']['pivot'],
             'accessor' => $first['proof']['accessor'] && $second['proof']['accessor'],
             'propertyTargets' => ($first['proof']['propertyTargets'] ?? []) + ($second['proof']['propertyTargets'] ?? []),
@@ -368,6 +366,7 @@ final class RelationMethodParser
         string $scopeClass,
         ?string $parentClass,
         string $receiverClass,
+        bool $onlyStatement = false,
     ): ?array {
         $pivotModel = null;
         $accessor = null;
@@ -377,11 +376,11 @@ final class RelationMethodParser
         if ($parsed !== null) {
             $parsed = self::collectPivotColumns($codebase, $parsed, $expr, $scopeClass, $parentClass, $receiverClass);
 
-            $forwarded = $chain === ['withoutglobalscopes'] && $parsed['relationClass'] === BelongsTo::class
-                && $parsed['proof']['receiver'] && self::matchesUnscopedBelongsTo($expr);
+            $spelling = $onlyStatement && $chain === ['withoutglobalscopes'] && $parsed['relationClass'] === BelongsTo::class
+                && $parsed['proof']['receiver'] && $parsed['relatedModel'] !== null ? self::forwardedMethodSpelling($expr) : null;
             $parsed = self::applyDirectChain($codebase, $parsed, $chain, $methodStorage->return_type, $methodStorage->signature_return_type);
-            if ($parsed !== null && $forwarded) {
-                $parsed['proof']['forwardedReceiver'] = true;
+            if ($parsed !== null && $spelling !== null) {
+                $parsed['proof']['forwardedMethod'] = $spelling;
             }
 
             return $parsed;
@@ -397,25 +396,33 @@ final class RelationMethodParser
         );
     }
 
-    private static function matchesUnscopedBelongsTo(PhpParser\Node\Expr $expr): bool
+    /** @psalm-mutation-free */
+    private static function forwardedMethodSpelling(PhpParser\Node\Expr $expr): ?string
     {
         if (!$expr instanceof PhpParser\Node\Expr\MethodCall || $expr->args !== []
             || !$expr->name instanceof PhpParser\Node\Identifier || !$expr->var instanceof PhpParser\Node\Expr\MethodCall
+            || \count($expr->var->args) > 4
         ) {
-            return false;
+            return null;
         }
 
-        foreach ($expr->var->args as $arg) {
-            if (!$arg instanceof PhpParser\Node\Arg || $arg->unpack
-                || ($arg->value instanceof PhpParser\Node\Expr\ClassConstFetch && $arg->value->class instanceof PhpParser\Node\Name
-                    && $arg->value->class->toLowerString() === 'static')
+        // The class string was resolved by the factory parser. Do not admit executable keys or late binding.
+        foreach ($expr->var->args as $position => $arg) {
+            if (!$arg instanceof PhpParser\Node\Arg || $arg->unpack || $arg->name instanceof PhpParser\Node\Identifier) {
+                return null;
+            }
+
+            $value = $arg->value;
+            if ($position === 0
+                ? !($value instanceof PhpParser\Node\Expr\ClassConstFetch && $value->class instanceof PhpParser\Node\Name
+                    && !\in_array(\strtolower($value->class->name), ['self', 'parent', 'static'], true))
+                : !$value instanceof PhpParser\Node\Scalar\String_ && !self::isNullExit($value)
             ) {
-                return false;
+                return null;
             }
         }
 
-        // Parsing starts after Laravel boots. Only boot-visible, exact-spelling macros are known here.
-        return !BelongsTo::hasMacro($expr->name->name);
+        return $expr->name->name;
     }
 
     /**
@@ -515,7 +522,7 @@ final class RelationMethodParser
         string $receiverClass,
     ): ?array {
         // The allowlist is for direct factories, not delegating methods or property inference.
-        unset($parsed['proof']['forwardedReceiver']);
+        unset($parsed['proof']['forwardedMethod']);
         // MorphToMany extends BelongsToMany; both carry the pivot / accessor slots.
         $pivotAware = \is_a($parsed['relationClass'], BelongsToMany::class, true);
         $pivotModel = null;
