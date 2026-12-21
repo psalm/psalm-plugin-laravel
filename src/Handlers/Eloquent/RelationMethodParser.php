@@ -33,11 +33,13 @@ use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\MethodStorage;
 use Psalm\Storage\PropertyHookStorage;
 use Psalm\Storage\PropertyStorage;
+use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TMixed;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Atomic\TObject;
+use Psalm\Type\Atomic\TObjectWithProperties;
 use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
@@ -68,7 +70,7 @@ use Psalm\Type\Union;
  * - Delegation through a typed model property retains the target relation's owner (#2532).
  *
  * @psalm-type ParsedRelation = array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, proof: array{receiver: bool, pivot: ?bool, accessor: bool}, nullable: bool, bindingClass?: string}
- * @psalm-type LocatedRelationMethod = array{declaring: MethodIdentifier, appearingClass: string, isTrait: bool, private: bool, publicInstance: bool, relationTyped: bool}
+ * @psalm-type LocatedRelationMethod = array{declaring: MethodIdentifier, appearingClass: string, isTrait: bool, private: bool, publicInstance: bool, relationTyped: bool, declaredReturnType: ?Union}
  * @internal
  */
 final class RelationMethodParser
@@ -524,8 +526,8 @@ final class RelationMethodParser
         string $receiverClass,
         string $methodName,
     ): ?array {
-        $target = self::locateMethod($codebase, MethodIdentifier::wrap($scopeClass . '::' . $methodName));
-        if ($target === null || !$target['private'] || \strcasecmp($target['appearingClass'], $scopeClass) !== 0) {
+        $target = self::lexicalPrivateTarget($codebase, $scopeClass, $methodName);
+        if ($target === null) {
             $target = self::locateMethod($codebase, MethodIdentifier::wrap($receiverClass . '::' . $methodName));
             // Someone else's private method is not callable from this scope.
             if ($target === null || $target['private']) {
@@ -534,6 +536,17 @@ final class RelationMethodParser
         }
 
         return self::parseLocatedTarget($codebase, $target, $receiverClass, $methodName);
+    }
+
+    /**
+     * @return ?LocatedRelationMethod
+     * @psalm-capabilities read-props
+     */
+    private static function lexicalPrivateTarget(Codebase $codebase, string $scopeClass, string $methodName): ?array
+    {
+        $target = self::locateMethod($codebase, MethodIdentifier::wrap($scopeClass . '::' . $methodName));
+
+        return $target !== null && $target['private'] && \strcasecmp($target['appearingClass'], $scopeClass) === 0 ? $target : null;
     }
 
     /** @return ?ParsedRelation */
@@ -557,8 +570,12 @@ final class RelationMethodParser
             return null;
         }
 
-        $target = self::locateMethod($codebase, MethodIdentifier::wrap($model->name . '::' . $methodName));
-        if ($target === null || !$target['publicInstance']) {
+        // A public child method can still be shadowed by a private method in the caller's scope.
+        /** @psalm-var class-string $scopeClass */
+        $target = $scopeClass !== $model->name && ClassLineage::isA($codebase, $model->name, $scopeClass)
+            ? self::lexicalPrivateTarget($codebase, $scopeClass, $methodName) : null;
+        $target ??= self::locateMethod($codebase, MethodIdentifier::wrap($model->name . '::' . $methodName));
+        if ($target === null || !$target['publicInstance'] || self::declaresPivotShape($target['declaredReturnType'])) {
             return null;
         }
 
@@ -570,6 +587,31 @@ final class RelationMethodParser
         $parsed['bindingClass'] ??= $model->name;
 
         return $parsed;
+    }
+
+    /**
+     * A declared pivot shape is the method's contract, not necessarily what the AST builds (#1944).
+     *
+     * @psalm-pure
+     */
+    public static function declaresPivotShape(?Union $declared): bool
+    {
+        foreach ($declared?->getAtomicTypes() ?? [] as $atomic) {
+            if (!$atomic instanceof TGenericObject || !\is_a($atomic->value, BelongsToMany::class, true)) {
+                continue;
+            }
+
+            foreach (($atomic->type_params[2] ?? null)?->getAtomicTypes() ?? [] as $pivot) {
+                if ($pivot instanceof TObjectWithProperties || ($pivot instanceof TNamedObject && \array_filter(
+                    $pivot->extra_types,
+                    static fn(Atomic $extra): bool => $extra instanceof TObjectWithProperties,
+                ) !== [])) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static function propertyReadType(Codebase $codebase, string $scopeClass, string $receiverClass, string $property): ?Union
@@ -835,6 +877,7 @@ final class RelationMethodParser
                 'private' => $visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE,
                 'publicInstance' => $visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC && !$storage->is_static && !$storage->abstract,
                 'relationTyped' => !$returnType instanceof Union || self::declaresRelation($returnType),
+                'declaredReturnType' => $storage->return_type,
             ];
         } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
             return null;

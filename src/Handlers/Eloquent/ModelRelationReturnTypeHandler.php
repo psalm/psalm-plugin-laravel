@@ -29,7 +29,6 @@ use Psalm\Type;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
-use Psalm\Type\Atomic\TObjectWithProperties;
 use Psalm\Type\Union;
 
 /**
@@ -295,22 +294,7 @@ final class ModelRelationReturnTypeHandler
             return false;
         }
 
-        foreach ($declared?->getAtomicTypes() ?? [] as $atomic) {
-            if (!$atomic instanceof TGenericObject || !\is_a($atomic->value, BelongsToMany::class, true)) {
-                continue;
-            }
-
-            foreach (($atomic->type_params[2] ?? null)?->getAtomicTypes() ?? [] as $pivot) {
-                if ($pivot instanceof TObjectWithProperties || ($pivot instanceof TNamedObject && \array_filter(
-                    $pivot->extra_types,
-                    static fn(Type\Atomic $extra): bool => $extra instanceof TObjectWithProperties,
-                ) !== [])) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
+        return RelationMethodParser::declaresPivotShape($declared);
     }
 
     /**

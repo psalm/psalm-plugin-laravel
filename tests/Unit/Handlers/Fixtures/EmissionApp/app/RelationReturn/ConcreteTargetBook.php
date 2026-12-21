@@ -10,6 +10,11 @@ final class ConcreteTargetBook extends OpenTargetBook
 {
     private self $book;
 
+    public function shadowedPublisher(): BelongsTo
+    {
+        return $this->belongsTo(Publisher::class);
+    }
+
     #[\Override]
     public function overriddenPublisher(): BelongsTo
     {

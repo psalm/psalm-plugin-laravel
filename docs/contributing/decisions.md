@@ -351,7 +351,7 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 
 ### Relation delegation through a typed model property (#2532)
 
-`$this->book->publisher()` can infer the target's relation when a declared property read names one non-null final model and the target is a real public instance method. Its factory owner fills `TDeclaringModel`, not the wrapping model. Each returned branch must agree on the owner. Property providers are not consulted because relation parsing also runs while the registry is warming up. Forwarded builder calls do not prove relation identity: a relation macro can intercept them.
+`$this->book->publisher()` can infer the target's relation when a declared property read names one non-null final model and PHP dispatches to a real public instance method. A private target in the caller's scope or a target with its own pivot shape keeps the wrapper's declared return instead. The factory owner fills `TDeclaringModel`, not the wrapping model. Each returned branch must agree on the owner. Property providers are not consulted because relation parsing also runs while the registry is warming up. Forwarded builder calls do not prove relation identity: a relation macro can intercept them.
 
 ### Pivot inference
 

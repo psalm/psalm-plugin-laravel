@@ -17,6 +17,7 @@ interface PublisherSource
 class OpenTargetBook extends Model implements PublisherSource
 {
     private Book $book;
+    private ConcreteTargetBook $nestedBook;
 
     #[\Override]
     public function inheritedPublisher(): BelongsTo
@@ -37,6 +38,19 @@ class OpenTargetBook extends Model implements PublisherSource
     public function delegatedPublisher(): BelongsTo
     {
         return $this->book->publisher();
+    }
+
+    public function lexicallyPrivatePublisher(ConcreteTargetBook $book): BelongsTo
+    {
+        $this->nestedBook = $book;
+
+        return $this->nestedBook->shadowedPublisher();
+    }
+
+    /** @return BelongsTo<Customer, $this> */
+    private function shadowedPublisher(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     /** @return BelongsTo<Publisher, Book> */

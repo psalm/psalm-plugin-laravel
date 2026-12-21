@@ -93,6 +93,16 @@ final class BookEdition extends Model
         return $this->book->namedPivot()->as('edition')->withPivot('role');
     }
 
+    public function declaredPivot(): BelongsToMany
+    {
+        return $this->book->rankedCustomers();
+    }
+
+    public function aliasedDeclaredPivot(): BelongsToMany
+    {
+        return $this->book->aliasedRankedCustomers();
+    }
+
     public function uncertainPivot(string $accessor): BelongsToMany
     {
         return $this->book->dynamicAccessor($accessor);
@@ -250,4 +260,20 @@ function checkPropertyDelegation(BookEdition $edition, Publisher $foreign, bool 
     $different = $edition->differentOwners($include);
     /** @psalm-check-type-exact $different = BelongsTo<Model, Model> */
     unset($different);
+}
+
+function checkPrivateDispatch(ConcreteTargetBook $book): void
+{
+    $relation = $book->lexicallyPrivatePublisher($book);
+    /** @psalm-check-type-exact $relation = BelongsTo<Model, Model> */
+    \get_debug_type($relation);
+}
+
+function checkDeclaredPivotDelegation(BookEdition $edition): void
+{
+    $declared = $edition->declaredPivot();
+    /** @psalm-trace $declared */
+    $aliasedDeclared = $edition->aliasedDeclaredPivot();
+    /** @psalm-trace $aliasedDeclared */
+    \get_debug_type($aliasedDeclared);
 }

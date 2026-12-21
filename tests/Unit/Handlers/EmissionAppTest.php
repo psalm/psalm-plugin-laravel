@@ -496,9 +496,12 @@ final class EmissionAppTest extends TestCase
             'what RelationReturnFixture\BookEdition::dynamicTarget returns',
             'what RelationReturnFixture\BookEdition::dynamicProperty returns',
             'what RelationReturnFixture\BookEdition::uncertainPivot returns',
+            'what RelationReturnFixture\BookEdition::declaredPivot returns',
+            'what RelationReturnFixture\BookEdition::aliasedDeclaredPivot returns',
             'what RelationReturnFixture\BookEdition::uncertainThrough returns',
             'what RelationReturnFixture\BookEdition::foreignTarget returns',
             'what RelationReturnFixture\BookEdition::differentOwners returns',
+            'what RelationReturnFixture\OpenTargetBook::lexicallyPrivatePublisher returns',
             'what RelationReturnFixture\SharedRelations::mixedFirst returns',
             'what RelationReturnFixture\SharedRelations::mixedSecond returns',
             'what RelationReturnFixture\SharedRelations::adaptedCustomer returns',
@@ -521,8 +524,14 @@ final class EmissionAppTest extends TestCase
             ['what RelationReturnFixture\Book::docblockUnresolved returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo'],
         ] : [], $docblocks);
         $this->assertSame([], $this->scenarioFindings('RelationReturn', 'CheckType'));
-        $this->assertSame(
-            ['$branchedPivot: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed}, \'pivot\'>'],
+        $this->assertEqualsCanonicalizing(
+            [
+                '$branchedPivot: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed}, \'pivot\'>',
+                '$ranked: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:int}, \'pivot\'>',
+                '$aliasedRanked: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:int}, \'pivot\'>',
+                '$declared: Illuminate\Database\Eloquent\Relations\BelongsToMany<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Relations\Pivot, string>',
+                '$aliasedDeclared: Illuminate\Database\Eloquent\Relations\BelongsToMany<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Relations\Pivot, string>',
+            ],
             $this->messages($this->scenarioFindings('RelationReturn', 'Trace')),
         );
         $this->assertSame(

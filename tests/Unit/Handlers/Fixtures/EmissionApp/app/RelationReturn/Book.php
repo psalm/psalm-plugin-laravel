@@ -25,6 +25,7 @@ final class Book extends Model
 {
     use HostedRelation {
         traitCustomer as aliasedCustomer;
+        rankedCustomers as aliasedRankedCustomers;
     }
     use NonModelHostedRelation;
     use SharedRelations;
@@ -386,4 +387,9 @@ function checkRelations(Book $book, bool $include): void
     $branchedPivot = $book->branchedDynamicAccessor($include, 'membership');
     /** @psalm-trace $branchedPivot */
     \array_key_exists(new \stdClass(), []);
+    $ranked = $book->rankedCustomers();
+    /** @psalm-trace $ranked */
+    $aliasedRanked = $book->aliasedRankedCustomers();
+    /** @psalm-trace $aliasedRanked */
+    \get_debug_type($aliasedRanked);
 }
