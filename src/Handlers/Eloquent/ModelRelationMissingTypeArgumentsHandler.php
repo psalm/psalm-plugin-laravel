@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
+use Illuminate\Database\Eloquent\Attributes\Boot;
+use Illuminate\Database\Eloquent\Attributes\Initialize;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasRelationships;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Psalm\Aliases;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
@@ -201,22 +205,82 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             return false;
         }
 
-        $factory = ClassLineage::storage($codebase, $owner)->declaring_method_ids ?? [];
+        // An inherited declaration can dispatch the factory and its hooks on a different class.
+        $ownerStorage = ClassLineage::storage($codebase, $owner);
+        if (!$ownerStorage instanceof ClassLikeStorage || !$ownerStorage->final) {
+            return false;
+        }
+
         foreach (['belongsto', 'newbelongsto', 'newrelatedinstance'] as $name) {
-            if (!\in_array($factory[$name]->fq_class_name ?? null, [HasRelationships::class, Model::class], true)) {
+            if (!\in_array($ownerStorage->declaring_method_ids[$name]->fq_class_name ?? null, [HasRelationships::class, Model::class], true)) {
                 return false;
             }
         }
 
         $query = ClassLineage::storage($codebase, $related)->declaring_method_ids ?? [];
-        foreach (['__construct', 'newquery', 'newquerywithoutscopes', 'newmodelquery', 'neweloquentbuilder', 'registerglobalscopes', 'resolvecustombuilderclass'] as $name) {
+        foreach (['__construct', 'newquery', 'newquerywithoutscopes', 'newmodelquery', 'newbasequerybuilder', 'neweloquentbuilder', 'registerglobalscopes', 'resolvecustombuilderclass'] as $name) {
             if (($query[$name]->fq_class_name ?? null) !== Model::class) {
                 return false;
             }
         }
 
         // Newer Laravel releases route the stock builder selector through this hook.
-        return ($query['resolveclassattribute']->fq_class_name ?? Model::class) === Model::class;
+        return ($query['resolveclassattribute']->fq_class_name ?? Model::class) === Model::class
+            && !self::hasCustomConstruction($codebase, $related);
+    }
+
+    /** @psalm-capabilities read-props */
+    private static function hasCustomConstruction(Codebase $codebase, string $class): bool
+    {
+        // The stock soft-delete scope only extends the builder, not the relation.
+        if ($class === Model::class || $class === SoftDeletes::class) {
+            return false;
+        }
+
+        $storage = ClassLineage::storage($codebase, $class);
+        if (!$storage instanceof ClassLikeStorage) {
+            return true;
+        }
+
+        foreach ($storage->attributes as $attribute) {
+            if (ClassLineage::isA($codebase, $attribute->fq_class_name, ScopedBy::class)) {
+                return true;
+            }
+        }
+
+        // Do not simulate construction: a visible hook or scope extender can change dispatch before forwarding.
+        foreach ($storage->methods as $name => $method) {
+            if (self::isConstructionHookName($name)) {
+                return true;
+            }
+
+            foreach ($method->attributes as $attribute) {
+                if ($attribute->fq_class_name === Boot::class || $attribute->fq_class_name === Initialize::class) {
+                    return true;
+                }
+            }
+        }
+
+        foreach ($storage->trait_alias_map as $name => $_) {
+            if (self::isConstructionHookName($name)) {
+                return true;
+            }
+        }
+
+        foreach ($storage->used_traits as $trait) {
+            if (self::hasCustomConstruction($codebase, $trait)) {
+                return true;
+            }
+        }
+
+        return $storage->parent_class !== null && self::hasCustomConstruction($codebase, $storage->parent_class);
+    }
+
+    /** @psalm-pure */
+    private static function isConstructionHookName(string $name): bool
+    {
+        return \str_starts_with($name, 'boot') || \str_starts_with($name, 'initialize')
+            || \in_array($name, ['addglobalscope', 'addglobalscopes', 'getglobalscopes', 'resolveglobalscopeattributes'], true);
     }
 
     /** @psalm-capabilities read-props */

@@ -17,7 +17,7 @@ use Symfony\Component\Process\Process;
 final class RelationLiveBuilderEmissionTest extends TestCase
 {
     #[Test]
-    public function keeps_missing_type_arguments_when_boot_replaces_the_inherited_builder(): void
+    public function keeps_missing_type_arguments_when_construction_can_intercept_forwarding(): void
     {
         if (!\class_exists('Psalm\Issue\MissingTypeArguments')) {
             $this->markTestSkipped('This Psalm version does not emit MissingTypeArguments.');
@@ -45,12 +45,21 @@ final class RelationLiveBuilderEmissionTest extends TestCase
         $returns = [];
         foreach ($issues as $issue) {
             if (\is_array($issue) && ($issue['type'] ?? null) === 'MissingTypeArguments') {
-                $returns[] = $issue['message'] ?? null;
+                $message = $issue['message'] ?? null;
+                $this->assertIsString($message);
+                $this->assertSame(1, \preg_match('/^The type of what RelationLiveBuilderFixture\\\\(\w+::\w+) returns names /', $message, $matches), $message);
+                $returns[] = $matches[1];
             }
         }
 
-        $this->assertCount(1, $returns);
-        $this->assertIsString($returns[0]);
-        $this->assertStringStartsWith('The type of what RelationLiveBuilderFixture\\Book::customer returns names ', $returns[0]);
+        $this->assertEqualsCanonicalizing([
+            'Book::customer',
+            'Book::withBootHook',
+            'Book::withInitializer',
+            'Book::withQueryHook',
+            'Book::withScopeExtender',
+            'Book::withTraitHook',
+            'OpenBook::inherited',
+        ], $returns);
     }
 }
