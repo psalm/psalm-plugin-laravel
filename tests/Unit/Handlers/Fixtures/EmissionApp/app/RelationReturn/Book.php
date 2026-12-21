@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
+use KnownAttributeFixture\Models\Post;
 
 trait NonModelHostedRelation
 {
@@ -95,6 +96,31 @@ final class Book extends Model
     public function customer(?BelongsTo $alsoBare = null): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function unscopedCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class)->withoutGlobalScopes();
+    }
+
+    public function unscopedCustomerWithKeys(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'customer_id', 'id')->withoutGlobalScopes();
+    }
+
+    public function interceptedUnscopedCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class)->WithoutGlobalScopes();
+    }
+
+    public function unscopedCustomerWithArgument(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class)->withoutGlobalScopes([]);
+    }
+
+    public function unscopedCustomBuilder(): BelongsTo
+    {
+        return $this->belongsTo(Post::class)->withoutGlobalScopes();
     }
 
     /** @return BelongsTo<Customer, Book> */
@@ -348,6 +374,12 @@ function checkRelations(Book $book, bool $include): void
 {
     $customer = $book->customer();
     /** @psalm-check-type-exact $customer = BelongsTo<Customer, Book> */
+    $unscopedCustomer = $book->unscopedCustomer();
+    /** @psalm-check-type-exact $unscopedCustomer = BelongsTo<Customer, Book> */
+    $unscopedCustomerWithKeys = $book->unscopedCustomerWithKeys();
+    /** @psalm-check-type-exact $unscopedCustomerWithKeys = BelongsTo<Customer, Book> */
+    $interceptedUnscopedCustomer = $book->interceptedUnscopedCustomer();
+    /** @psalm-check-type-exact $interceptedUnscopedCustomer = BelongsTo<Customer, Book> */
     $traitCustomer = $book->traitCustomer();
     /** @psalm-check-type-exact $traitCustomer = BelongsTo<Customer, Book> */
     $sharedCustomer = $book->sharedCustomer();

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Application;
@@ -30,6 +31,9 @@ Builder::macro('whereTagId', static fn(string $tag): string => $tag);
 // direct model forms; Query\Builder macros never change the Eloquent wrapper's return value.
 Relation::macro('whereFilterType', static fn(string $type): string => $type);
 QueryBuilder::macro('whereOwnerId', static fn(int $id): string => (string) $id);
+
+// Macroable uses exact names: this intercepts the capitalized spelling, not the stock example.
+$app->booted(static fn() => BelongsTo::macro('WithoutGlobalScopes', static fn(): string => 'intercepted'));
 
 // RequestValidateThrows: replaces Laravel's `validateWithBag` macro once the framework registered it. The
 // replacement carries no ValidationException guarantee, so MacroHandler must not attach the framework throws.

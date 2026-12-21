@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
+use Illuminate\Database\Eloquent\Concerns\HasRelationships;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Psalm\Aliases;
@@ -12,6 +14,7 @@ use Psalm\CodeLocation;
 use Psalm\CodeLocation\DocblockTypeLocation;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
+use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
 use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
 use Psalm\Storage\ClassLikeStorage;
@@ -156,8 +159,13 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             return false;
         }
 
-        $proof = RelationMethodParser::parse($codebase, $class, $method)['proof'] ?? null;
-        if ($proof === null || !$proof['receiver']
+        $parsed = RelationMethodParser::parse($codebase, $class, $method);
+        if ($parsed === null) {
+            return false;
+        }
+
+        $proof = $parsed['proof'];
+        if ((!$proof['receiver'] && (!($proof['forwardedReceiver'] ?? false) || !self::inheritsStockBelongsTo($codebase, $class, $parsed['relatedModel'])))
             || (($relation === BelongsToMany::class || $relation === MorphToMany::class)
                 && (!$proof['pivot'] || !$proof['accessor']))
         ) {
@@ -167,6 +175,34 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         $templates = $codebase->classlikes->getStorageFor($relation)?->template_types;
 
         return $templates !== null && \count($result->type_params) === \count($templates);
+    }
+
+    private static function inheritsStockBelongsTo(Codebase $codebase, string $owner, ?string $related): bool
+    {
+        if ($related === null || !\class_exists($related, false)) {
+            return false;
+        }
+
+        $metadata = ModelMetadataRegistry::for($related);
+        if (!$metadata instanceof ModelMetadata || $metadata->customBuilder !== null) {
+            return false;
+        }
+
+        $factory = ClassLineage::storage($codebase, $owner)->declaring_method_ids ?? [];
+        foreach (['belongsto', 'newbelongsto', 'newrelatedinstance'] as $name) {
+            if (!\in_array($factory[$name]->fq_class_name ?? null, [HasRelationships::class, Model::class], true)) {
+                return false;
+            }
+        }
+
+        $query = ClassLineage::storage($codebase, $related)->declaring_method_ids ?? [];
+        foreach (['newquery', 'newquerywithoutscopes', 'newmodelquery', 'neweloquentbuilder', 'registerglobalscopes'] as $name) {
+            if (($query[$name]->fq_class_name ?? null) !== Model::class) {
+                return false;
+            }
+        }
+
+        return ($query['resolvecustombuilderclass']->fq_class_name ?? Model::class) === Model::class;
     }
 
     /** @psalm-capabilities read-props */
