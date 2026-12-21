@@ -10,6 +10,7 @@ declare(strict_types=1);
 const EMISSION_APP_NAMESPACES = [
     'KnownAttributeFixture\\' => 'UnknownModelAttribute',
     'RelationDefaultsFixture\\' => 'UndefinedModelRelationDefaults',
+    'RelationReturnFixture\\' => 'RelationReturn',
     'AutoloadCrashFixture\\' => 'UndefinedRelationAutoloadCrash',
     'ScopeUnusedCodeFixture\\' => 'SuppressScopeUnusedCode',
     'DynamicWhereFixture\\' => 'DynamicWhereSchemaColumns',

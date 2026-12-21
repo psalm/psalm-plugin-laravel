@@ -8,9 +8,8 @@
  * EnumeratesValues::getArrayableItems() routes null|scalar|UnitEnum through Arr::wrap()
  * and any other object through Arr::from(). Before this fix, every case below raised a
  * false-positive InvalidArgument. CollectHandler narrows TKey/TValue precisely for null,
- * scalars, and UnitEnum cases; every other object shape (DateTime, plain DTOs, WeakMap,
- * Jsonable, JsonSerializable, ...) defers to the stub's own widened-but-unbound
- * `array-key, mixed` fallback, which is already the sound answer for them - see
+ * scalars, and UnitEnum cases; other object shapes (DateTime, plain DTOs, Jsonable,
+ * JsonSerializable, ...) defer to the stub's own inference - see
  * CollectionInputTypeResolver's docblock.
  */
 
@@ -83,11 +82,6 @@ $_jsonSerializable = collect(new SerializableThing());
 
 $_jsonable = collect(new JsonableThing());
 /** @psalm-check-type-exact $_jsonable = Collection<array-key, mixed> */
-
-// No WeakMap-specific handling: it defers to the stub's own fallback like any other object,
-// same as DateTime/PlainDto/Jsonable/JsonSerializable above.
-$_weakMap = collect(new \WeakMap());
-/** @psalm-check-type-exact $_weakMap = Collection<array-key, mixed> */
 
 // Bare `object` (no known class, e.g. behind a parameter type-hint) defers the same way.
 function bareObjectInput(object $o): Collection

@@ -100,6 +100,7 @@ final class CustomTypeDetector
      * then each parent class in turn, nearest first. A child of an abstract base model that
      * carries the attribute therefore inherits the custom builder.
      *
+     * @param \ReflectionClass<Model> $reflection
      * @return class-string|null
      */
     private static function resolveBuilderFromAttribute(\ReflectionClass $reflection, Codebase $codebase): ?string
@@ -141,6 +142,7 @@ final class CustomTypeDetector
      * Detects any override whose declaring class is not Illuminate\Database\Eloquent\Model
      * (including overrides in an intermediate base model) with a PHP native return type.
      *
+     * @param \ReflectionClass<Model> $reflection
      * @return class-string|null
      *
      * @psalm-pure
@@ -179,6 +181,7 @@ final class CustomTypeDetector
      * Detects when a model overrides the protected static string $builder property
      * with a custom builder class name.
      *
+     * @param \ReflectionClass<Model> $reflection
      * @return class-string|null
      */
     private static function resolveBuilderFromStaticProperty(\ReflectionClass $reflection): ?string
@@ -279,6 +282,7 @@ final class CustomTypeDetector
      * HasCollection::resolveCollectionFromAttribute() behavior: if a base model
      * declares #[CollectedBy], child models inherit the custom collection.
      *
+     * @param \ReflectionClass<Model> $reflection
      * @return class-string|null
      */
     private static function resolveCollectionFromAttribute(\ReflectionClass $reflection, Codebase $codebase): ?string
@@ -318,6 +322,7 @@ final class CustomTypeDetector
      * (including overrides in an intermediate base model) with a PHP native return type
      * that is a concrete class (not EloquentCollection itself).
      *
+     * @param \ReflectionClass<Model> $reflection
      * @return class-string|null
      *
      * @psalm-pure
@@ -361,6 +366,7 @@ final class CustomTypeDetector
      * Detects when a model overrides the protected static string $collectionClass property
      * with a custom collection class name.
      *
+     * @param \ReflectionClass<Model> $reflection
      * @return class-string|null
      */
     private static function resolveCollectionFromStaticProperty(\ReflectionClass $reflection): ?string

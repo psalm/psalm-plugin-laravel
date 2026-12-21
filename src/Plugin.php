@@ -878,6 +878,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
 
+        require_once __DIR__ . '/Handlers/Eloquent/ModelRelationMissingTypeArgumentsHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler::class);
+
         // Reports the templates the compiler threw on. Registered only when the boot recorded a failure,
         // which can happen when it activated nothing (every template failed), so not behind $bladeActive.
         if (Blade\CompileFailureReporter::hasFailures()) {

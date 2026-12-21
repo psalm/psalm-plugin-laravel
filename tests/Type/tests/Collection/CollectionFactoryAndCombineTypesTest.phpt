@@ -55,8 +55,9 @@ final class CollectionFactoryAndCombineTypesTest
         $_fromCollection = Collection::unwrap($items);
         /** @psalm-check-type-exact $_fromCollection = array<string, int> */
 
+        // Psalm can preserve the constructor's literal key and value.
         $_fromLiteral = Collection::unwrap(new Collection([1]));
-        /** @psalm-check-type-exact $_fromLiteral = array<int, int> */
+        /** @psalm-check-type-exact $_fromLiteral = array<0, 1> */;
 
         $_fromArray = Collection::unwrap(['a' => true]);
         /** @psalm-check-type-exact $_fromArray = array<'a', true> */

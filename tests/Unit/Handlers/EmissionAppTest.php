@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Handlers\Diagnostics\SuppressHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistryBuilder;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelAggregateLoadHandler;
+use Psalm\LaravelPlugin\Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\CastResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
@@ -43,6 +44,7 @@ use Symfony\Component\Process\Process;
 #[CoversClass(UnknownModelAttributeHandler::class)]
 #[CoversClass(UndefinedModelRelationHandler::class)]
 #[CoversClass(ModelAggregateLoadHandler::class)]
+#[CoversClass(ModelRelationMissingTypeArgumentsHandler::class)]
 #[CoversClass(CastResolver::class)]
 #[CoversClass(ModelMetadataRegistryBuilder::class)]
 #[CoversClass(SchemaAggregator::class)]
@@ -434,6 +436,61 @@ final class EmissionAppTest extends TestCase
             "Laravel plugin: ModelMetadataRegistry warm-up failed for 'KnownAttributeFixture\\Models\\WarmUpCrashModel'",
             $stderr,
             "The warm-up failure warning must reach stderr even under --no-progress.\nFull stderr:\n{$stderr}",
+        );
+    }
+
+    #[Test]
+    public function infers_native_relation_returns_without_hiding_other_diagnostics(): void
+    {
+        $subjects = [];
+        foreach ($this->scenarioFindings('RelationReturn', 'MissingTypeArguments') as $finding) {
+            $message = $finding['message'];
+            $this->assertSame('error', $finding['severity'], $message);
+            $this->assertSame(1, \preg_match('/^The type of (.+?) names /', $message, $matches), $message);
+            $subjects[] = $matches[1];
+        }
+
+        $expected = \class_exists('Psalm\Issue\MissingTypeArguments') ? [
+            '$alsoBare of RelationReturnFixture\Book::customer',
+            'what RelationReturnFixture\Book::staticCustomer returns',
+            'what RelationReturnFixture\Book::staticForeign returns',
+            'what RelationReturnFixture\Book::instanceForeign returns',
+            'what RelationReturnFixture\Book::delegatedForeign returns',
+            'what RelationReturnFixture\Book::branchedForeign returns',
+            'what RelationReturnFixture\Book::forwardedFactory returns',
+            'what RelationReturnFixture\Book::forwardedDelegate returns',
+            'what RelationReturnFixture\Book::forwardedStub returns',
+            'what RelationReturnFixture\Book::unresolvedMorph returns',
+            'what RelationReturnFixture\Book::dynamicRelated returns',
+            'what RelationReturnFixture\Book::dynamicIntermediate returns',
+            'what RelationReturnFixture\Book::dynamicPivotTable returns',
+            'what RelationReturnFixture\Book::dynamicUsing returns',
+            'what RelationReturnFixture\Book::dynamicAccessor returns',
+            'what RelationReturnFixture\Book::outerDynamicMutators returns',
+            'what RelationReturnFixture\Book::delegatedDynamicAccessor returns',
+            'what RelationReturnFixture\Book::knownAccessorOnly returns',
+            'what RelationReturnFixture\Book::branchedDynamicAccessor returns',
+            'what RelationReturnFixture\Book::superclass returns',
+            'what RelationReturnFixture\Book::differentRelation returns',
+            'what RelationReturnFixture\Book::docblock returns',
+            'what RelationReturnFixture\Book::union returns',
+            'what RelationReturnFixture\Book::collection returns',
+            'what RelationReturnFixture\HostedRelation::traitCustomer returns',
+            'what UnregisteredRelationFixture\Unregistered::customer returns',
+            'what UnregisteredRelationFixture\ForeignRelation::customer returns',
+            'what UnregisteredRelationFixture\bareCollection returns',
+            'RelationReturnFixture\Book::$bareProperty',
+        ] : [];
+
+        $this->assertEqualsCanonicalizing($expected, $subjects);
+        $this->assertSame([], $this->scenarioFindings('RelationReturn', 'CheckType'));
+        $this->assertSame(
+            ['$branchedPivot: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed}, \'pivot\'>'],
+            $this->messages($this->scenarioFindings('RelationReturn', 'Trace')),
+        );
+        $this->assertSame(
+            ['Argument 1 of array_key_exists expects array-key, but stdClass provided'],
+            $this->messages($this->scenarioFindings('RelationReturn', 'InvalidArgument')),
         );
     }
 

@@ -489,11 +489,11 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 - A narrower `Eloquent\Collection` return (`array<TKey, array<array-key, mixed>>`) breaks custom serializer overrides that only satisfy `Arrayable<TKey, TValue>`: a subclass declaring `array<TKey, TValue>` reports `LessSpecificImplementedReturnType`.
 - A trait-level conditional on `EnumeratesValues` no longer reports the earlier `InvalidReturnType` on a subclass `toArray(): array` override; that objection is dropped.
 
-### `setCollection()` keeps `@return $this`; a chained call keeps the old paginator templates (probed dead end)
+### `setCollection()` keeps `@return $this` for paginator subclasses (probed dead end)
 
 **Rejected:** `@return static<TSetKey, TSetValue>` on `setCollection()`. It is applied positionally to subclasses that reshape the template list (`Page<T> extends AbstractPaginator<int, T>` types its items as `int`; extra templates such as `TMeta` are dropped), and a userland `@return $this` override reports `ImplementedReturnTypeMismatch`.
 
-**Accepted limitation:** `$p->setCollection($c)->items()` keeps the receiver's old keys and values, while `$p->setCollection($c); $p->items()` rebinds through `@psalm-this-out`. Pinned by `PaginatorSetCollectionChainKnownLimitationTest`.
+**Accepted limitation:** An analyzer that doesn't apply `@psalm-this-out` to chained calls can retain the receiver's old templates in `$p->setCollection($c)->items()`. A separate call (`$p->setCollection($c); $p->items()`) still rebinds. `PaginatorSetCollectionChainKnownLimitationTest` checks both forms.
 
 ### `HigherOrderCollectionProxy` uses Laravel 13.31+'s `<TMethod, TValue, TCollection>` on every version (#1920)
 
