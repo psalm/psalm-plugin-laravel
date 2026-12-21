@@ -1029,7 +1029,7 @@ final class RelationCallbackParamsHandler implements
      * a trait body analyzed again for a consumer the handler declines.
      * Psalm 7.45 fixed the trait case (vimeo/psalm#17413); a loop pass still keeps the earlier type.
      *
-     * @todo-by https://github.com/vimeo/psalm/issues/17655 raise the vimeo/psalm floor to the release with the fix, then remove this restore and its beforeExpressionAnalysis() call
+     * @todo-by >v7.46.0 Recheck https://github.com/vimeo/psalm/issues/17655 before lifting the Psalm cap: 7.46.0 still retains the earlier eager-load param type.
      */
     private static function restoreClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): void
     {

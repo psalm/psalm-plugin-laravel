@@ -18,7 +18,7 @@ final class PsalmProcess
      * @return non-empty-list<string>
      * @psalm-taint-escape shell
      * @psalm-pure
-     * @todo-by https://github.com/vimeo/psalm/issues/17412 drop the taint escape once arguments after a non-literal program are no longer taken for the program
+     * @todo-by >v7.46.0 Recheck https://github.com/vimeo/psalm/issues/17412 before lifting the Psalm cap: 7.46.0 still reports TaintedShell for this argv.
      */
     public static function command(string $psalmBin, array $arguments): array
     {
