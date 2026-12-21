@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\SpecializationPivot;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsTo as CustomerRelation;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -16,15 +17,90 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
+trait NonModelHostedRelation
+{
+    public function nonModelCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+}
+
+trait UnregisteredHostedRelation
+{
+    public function unregisteredCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+}
+
+/**
+ * @psalm-type BareRelation = BelongsTo
+ * @method BelongsTo<Publisher, Book> magicPublisher()
+ */
 final class Book extends Model
 {
-    use HostedRelation;
+    use HostedRelation {
+        traitCustomer as aliasedCustomer;
+        rankedCustomers as aliasedRankedCustomers;
+    }
+    use NonModelHostedRelation;
+    use SharedRelations;
+    use UnregisteredHostedRelation;
 
     public ?BelongsTo $bareProperty = null;
+
+    private BookEdition $edition;
+
+    public function publisher(): BelongsTo
+    {
+        return $this->belongsTo(Publisher::class);
+    }
+
+    public function cyclicPublisher(): BelongsTo
+    {
+        return $this->edition->cyclicPublisher();
+    }
+
+    public function branchedUnregisteredPublisher(bool $include): BelongsTo
+    {
+        if ($include) {
+            return $this->edition->publisher();
+        }
+
+        return $this->edition->unregisteredPublisher();
+    }
+
+    public function resharedRankedCustomers(): BelongsToMany
+    {
+        return $this->rankedCustomers();
+    }
+
+    /** @return BelongsTo<Publisher, Book> */
+    protected function protectedPublisher(): BelongsTo
+    {
+        return $this->belongsTo(Publisher::class);
+    }
+
+    /** @return BelongsTo<Publisher, Book> */
+    private function privatePublisher(): BelongsTo
+    {
+        return $this->belongsTo(Publisher::class);
+    }
+
+    public function customerThroughPublisher(): HasManyThrough
+    {
+        return $this->hasManyThrough(Customer::class, Publisher::class);
+    }
 
     public function customer(?BelongsTo $alsoBare = null): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<Customer, Book> */
+    public function secondTarget(): BelongsTo
+    {
+        throw new \LogicException();
     }
 
     public function nullableCustomer(bool $include): ?BelongsTo
@@ -187,6 +263,74 @@ final class Book extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    /** @return ?CustomerRelation Reports no issue from this description. */
+    public function docblockNullableAlias(): ?BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * @return BelongsTo<Customer, Book>
+     * @phpstan-return null|CustomerRelation
+     */
+    public function docblockPhpstanWins(): ?BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * @return BelongsTo<Customer, Book>
+     * @phpstan-return BelongsTo<Customer, Book>
+     * @psalm-return \Illuminate\Database\Eloquent\Relations\BelongsTo|null
+     */
+    public function docblockPsalmWins(): ?BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo */
+    public function docblockWrittenNonNull(): ?BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo|null */
+    public function docblockWrittenNullable(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<BelongsTo, Collection> */
+    public function docblockNested(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * @return BelongsTo
+     * @phpstan-return BelongsTo
+     * @psalm-return HasOne
+     */
+    public function docblockConflict(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BareRelation */
+    public function docblockTypeAlias(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * @param class-string<Model> $related
+     * @return BelongsTo
+     */
+    public function docblockUnresolved(string $related): BelongsTo
+    {
+        return $this->belongsTo($related);
+    }
+
     public function union(): BelongsTo|int
     {
         return $this->belongsTo(Customer::class);
@@ -198,10 +342,16 @@ final class Book extends Model
     }
 }
 
+\class_alias(Book::class, 'RelationReturnFixture\BookAlias');
+
 function checkRelations(Book $book, bool $include): void
 {
     $customer = $book->customer();
     /** @psalm-check-type-exact $customer = BelongsTo<Customer, Book> */
+    $traitCustomer = $book->traitCustomer();
+    /** @psalm-check-type-exact $traitCustomer = BelongsTo<Customer, Book> */
+    $sharedCustomer = $book->sharedCustomer();
+    /** @psalm-check-type-exact $sharedCustomer = BelongsTo<Customer, Book> */
     $nullable = $book->nullableCustomer($include);
     /** @psalm-check-type-exact $nullable = BelongsTo<Customer, Book>|null */
     $customers = $book->customers();
@@ -227,4 +377,13 @@ function checkRelations(Book $book, bool $include): void
     $branchedPivot = $book->branchedDynamicAccessor($include, 'membership');
     /** @psalm-trace $branchedPivot */
     \array_key_exists(new \stdClass(), []);
+    $ranked = $book->rankedCustomers();
+    /** @psalm-trace $ranked */
+    $aliasedRanked = $book->aliasedRankedCustomers();
+    /** @psalm-trace $aliasedRanked */
+    $resharedRanked = $book->resharedRankedCustomers();
+    /** @psalm-trace $resharedRanked */
+    $branchedUnregistered = $book->branchedUnregisteredPublisher($include);
+    /** @psalm-check-type-exact $branchedUnregistered = BelongsTo<Model, Model> */
+    \get_debug_type($branchedUnregistered);
 }
