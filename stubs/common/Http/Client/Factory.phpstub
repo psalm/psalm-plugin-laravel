@@ -3,9 +3,13 @@
 namespace Illuminate\Http\Client;
 
 /**
- * The Http client factory creates PendingRequest instances and delegates method
- * calls via __call. The @mixin lets Psalm see PendingRequest methods (get, post, etc.)
- * on Factory, so sync calls return Response.
+ * `__call()` serves registered macros first and forwards other calls to a new PendingRequest.
+ * RedeclaredClassSealHandler restores the configured method seal so unknown names are reported.
+ *
+ * Known limitation: Psalm types fluent methods returning `$this` (e.g. `retry()`) as Factory
+ * instead of PendingRequest (HttpFactoryFluentReturnKnownLimitation.phpt).
+ *
+ * @todo-by https://github.com/vimeo/psalm/issues/14133 expect PendingRequest from fluent mixin calls and promote HttpFactoryFluentReturnKnownLimitation.phpt to positive coverage
  *
  * @mixin PendingRequest
  */
