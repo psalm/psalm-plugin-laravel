@@ -59,6 +59,7 @@ use Psalm\Type\Union;
  *   public function openPosts(): HasMany { return $this->posts()->where('open', true); }
  *   Only under the conditions of {@see parseDelegation()} (#1613)
  *
+ * @psalm-type ParsedRelation = array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, pivotArgumentsKnown: bool, nullable: bool}
  * @internal
  */
 final class RelationMethodParser
@@ -83,8 +84,9 @@ final class RelationMethodParser
      * such a chain and pivotTable the table they live in ({@see PivotColumnResolver::table()}; false:
      * no refinement is safe). pivotVisible is true when every link of the chain is known to keep the relation
      * and its pivot class ({@see PivotColumnResolver::keepsPivot()}).
+     * pivotArgumentsKnown distinguishes proven pivot arguments from defaults used by inference.
      *
-     * @var array<string, ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}>
+     * @var array<string, ?ParsedRelation>
      */
     private static array $cache = [];
 
@@ -135,7 +137,7 @@ final class RelationMethodParser
      * through relations only) the intermediate model, and (for BelongsToMany / MorphToMany
      * only) any `->using()` / `->as()` mutations detected on the chain.
      *
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      *         null if the method cannot be parsed as a relationship method.
      *         relatedModel is null when polymorphic (morphTo) or when the first argument
      *         could not be statically resolved. intermediateModel is non-null only for
@@ -171,7 +173,7 @@ final class RelationMethodParser
     }
 
     /**
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     private static function doParse(Codebase $codebase, string $className, string $methodName, string $receiverClass): ?array
     {
@@ -276,8 +278,8 @@ final class RelationMethodParser
     }
 
     /**
-     * @param array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool} $parsed
-     * @return array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @param ParsedRelation $parsed
+     * @return ParsedRelation
      * @psalm-pure
      */
     private static function withoutPivotShape(array $parsed): array
@@ -285,6 +287,7 @@ final class RelationMethodParser
         $parsed['pivotColumns'] = [];
         $parsed['pivotTable'] = null;
         $parsed['pivotVisible'] = false;
+        $parsed['pivotArgumentsKnown'] = false;
 
         return $parsed;
     }
@@ -293,16 +296,23 @@ final class RelationMethodParser
      * Two returns that differ only in their pivot shape: no columns, but a refusal on either one stands and the
      * chain is visible only when both are, so a delegating `->withTimestamps()` cannot undo either.
      *
-     * @param array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool} $first
-     * @param array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool} $second
-     * @return array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @param ParsedRelation $first
+     * @param ParsedRelation $second
+     * @return ParsedRelation
      * @psalm-pure
      */
     private static function mergePivotShapes(array $first, array $second): array
     {
-        $first['pivotColumns'] = [];
-        $first['pivotTable'] = $first['pivotTable'] === false || $second['pivotTable'] === false ? false : null;
-        $first['pivotVisible'] = $first['pivotVisible'] && $second['pivotVisible'];
+        $pivotArgumentsKnown = $first['pivotArgumentsKnown'] && $second['pivotArgumentsKnown'];
+        // A difference in diagnostic proof alone must not change the inferred shape.
+        $second['pivotArgumentsKnown'] = $first['pivotArgumentsKnown'];
+        if ($first !== $second) {
+            $first['pivotColumns'] = [];
+            $first['pivotTable'] = $first['pivotTable'] === false || $second['pivotTable'] === false ? false : null;
+            $first['pivotVisible'] = $first['pivotVisible'] && $second['pivotVisible'];
+        }
+
+        $first['pivotArgumentsKnown'] = $pivotArgumentsKnown;
 
         return $first;
     }
@@ -316,7 +326,7 @@ final class RelationMethodParser
     }
 
     /**
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     private static function parseReturn(
         Codebase $codebase,
@@ -328,8 +338,9 @@ final class RelationMethodParser
     ): ?array {
         $pivotModel = null;
         $accessor = null;
+        $pivotArgumentsKnown = true;
         $chain = [];
-        $parsed = self::findRelationCallInExpr($expr, $scopeClass, $parentClass, $pivotModel, $accessor, $chain);
+        $parsed = self::findRelationCallInExpr($expr, $scopeClass, $parentClass, $pivotModel, $accessor, $pivotArgumentsKnown, $chain);
         if ($parsed !== null) {
             $parsed = self::collectPivotColumns($codebase, $parsed, $expr, $scopeClass, $parentClass, $receiverClass);
 
@@ -350,8 +361,8 @@ final class RelationMethodParser
      * Add the `->withPivot(...)` / `->withTimestamps(...)` columns of a direct BelongsToMany / MorphToMany
      * factory chain and the pivot table; the factory runs on the receiver, so its class names the default table.
      *
-     * @param array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool} $parsed
-     * @return array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @param ParsedRelation $parsed
+     * @return ParsedRelation
      */
     private static function collectPivotColumns(
         Codebase $codebase,
@@ -376,6 +387,7 @@ final class RelationMethodParser
         // Resolved without columns too: a delegating `$this->rel()->withPivot()` reads it.
         $parsed['pivotTable'] = $chain['table'];
         $parsed['pivotVisible'] = $chain['visible'];
+        $parsed['pivotArgumentsKnown'] = $parsed['pivotArgumentsKnown'] && $chain['tableKnown'];
 
         return $parsed;
     }
@@ -387,7 +399,7 @@ final class RelationMethodParser
      * - every chain call keeps the relation (`->when()` / `->getRelated()` may replace it);
      * - an outer `->using()` / `->as()` is statically resolvable; it runs after other()'s own, so it wins.
      *
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     private static function parseDelegation(
         Codebase $codebase,
@@ -422,9 +434,9 @@ final class RelationMethodParser
     }
 
     /**
-     * @param array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool} $parsed
+     * @param ParsedRelation $parsed
      * @param list<array{lowercase-string, PhpParser\Node\Expr\MethodCall}> $chain
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     private static function applyChain(
         Codebase $codebase,
@@ -475,7 +487,7 @@ final class RelationMethodParser
      * (the class declaring or composing the body) binds lexically; anything else dispatches on the
      * receiver, so a child override wins.
      *
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     private static function parseDelegatedTarget(
         Codebase $codebase,
@@ -558,9 +570,9 @@ final class RelationMethodParser
      * resolve (scope / macro via `__call`) is accepted as keeping the relation. A declaration none
      * of whose alternatives admits the result also declines.
      *
-     * @param array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool} $parsed
+     * @param ParsedRelation $parsed
      * @param list<lowercase-string> $chain outermost call first
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     private static function applyDirectChain(Codebase $codebase, array $parsed, array $chain, ?Union $docblockType, ?Union $nativeType): ?array
     {
@@ -568,8 +580,14 @@ final class RelationMethodParser
             $sibling = $name === 'one' ? self::singleResultSibling($parsed['relationClass']) : null;
             if ($sibling !== null) {
                 $parsed['relationClass'] = $sibling;
-            } elseif (self::chainCallKeepsRelation($codebase, $parsed['relationClass'], $name) === false) {
-                return null;
+            } else {
+                $keepsRelation = self::chainCallKeepsRelation($codebase, $parsed['relationClass'], $name);
+                if ($keepsRelation === false) {
+                    return null;
+                }
+
+                // Unresolved scopes or macros may change the pivot, even when inference keeps the relation.
+                $parsed['pivotArgumentsKnown'] = $parsed['pivotArgumentsKnown'] && $keepsRelation === true;
             }
         }
 
@@ -738,8 +756,9 @@ final class RelationMethodParser
      *
      * @param ?string $pivotModel out-parameter: FQCN captured from `->using(...)` if found
      * @param ?string $accessor   out-parameter: literal string captured from `->as(...)` if found
+     * @param bool $pivotArgumentsKnown out-parameter: whether the outermost `using()` and `as()` resolve
      * @param list<lowercase-string> $chain out-parameter: names of the calls above the factory, outermost first
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     private static function findRelationCallInExpr(
         PhpParser\Node\Expr $expr,
@@ -747,6 +766,7 @@ final class RelationMethodParser
         ?string $parentClass,
         ?string &$pivotModel,
         ?string &$accessor,
+        bool &$pivotArgumentsKnown,
         array &$chain,
     ): ?array {
         if (!$expr instanceof PhpParser\Node\Expr\MethodCall) {
@@ -777,6 +797,7 @@ final class RelationMethodParser
                 'pivotColumns' => [],
                 'pivotTable' => null,
                 'pivotVisible' => false,
+                'pivotArgumentsKnown' => $pivotArgumentsKnown,
                 'nullable' => false,
             ];
         }
@@ -786,15 +807,17 @@ final class RelationMethodParser
         // `using()` / `as()` wins via `??=` — inner ones cannot overwrite once set.
         if ($lowerName === 'using') {
             $pivotModel ??= self::firstClassStringArg($expr, $declaringClass, $parentClass);
+            $pivotArgumentsKnown = $pivotArgumentsKnown && ($pivotModel !== null || \in_array('using', $chain, true));
         } elseif ($lowerName === 'as') {
             $accessor ??= self::firstStringLiteralArg($expr);
+            $pivotArgumentsKnown = $pivotArgumentsKnown && ($accessor !== null || \in_array('as', $chain, true));
         }
 
         $chain[] = $lowerName;
 
         // Not a relationship call — try the inner expression (unwrap chain).
         // e.g. for $this->belongsTo(X::class)->withDefault(), $expr->var is $this->belongsTo(X::class)
-        return self::findRelationCallInExpr($expr->var, $declaringClass, $parentClass, $pivotModel, $accessor, $chain);
+        return self::findRelationCallInExpr($expr->var, $declaringClass, $parentClass, $pivotModel, $accessor, $pivotArgumentsKnown, $chain);
     }
 
     /**

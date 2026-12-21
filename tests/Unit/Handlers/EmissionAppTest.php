@@ -455,6 +455,12 @@ final class EmissionAppTest extends TestCase
             'what RelationReturnFixture\Book::unresolvedMorph returns',
             'what RelationReturnFixture\Book::dynamicRelated returns',
             'what RelationReturnFixture\Book::dynamicIntermediate returns',
+            'what RelationReturnFixture\Book::dynamicPivotTable returns',
+            'what RelationReturnFixture\Book::dynamicUsing returns',
+            'what RelationReturnFixture\Book::dynamicAccessor returns',
+            'what RelationReturnFixture\Book::outerDynamicMutators returns',
+            'what RelationReturnFixture\Book::delegatedDynamicAccessor returns',
+            'what RelationReturnFixture\Book::branchedDynamicAccessor returns',
             'what RelationReturnFixture\Book::superclass returns',
             'what RelationReturnFixture\Book::differentRelation returns',
             'what RelationReturnFixture\Book::docblock returns',
@@ -469,6 +475,10 @@ final class EmissionAppTest extends TestCase
 
         $this->assertEqualsCanonicalizing($expected, $subjects);
         $this->assertSame([], $this->scenarioFindings('RelationReturn', 'CheckType'));
+        $this->assertSame(
+            ['$branchedPivot: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed}, \'pivot\'>'],
+            $this->messages($this->scenarioFindings('RelationReturn', 'Trace')),
+        );
         $this->assertSame(
             ['Argument 1 of array_key_exists expects array-key, but stdClass provided'],
             $this->messages($this->scenarioFindings('RelationReturn', 'InvalidArgument')),

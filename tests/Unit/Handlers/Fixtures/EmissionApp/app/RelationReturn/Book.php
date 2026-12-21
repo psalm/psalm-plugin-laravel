@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RelationReturnFixture;
 
 use App\Models\Customer;
+use App\Models\SpecializationPivot;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -38,6 +39,58 @@ final class Book extends Model
     public function customers(): BelongsToMany
     {
         return $this->belongsToMany(Customer::class);
+    }
+
+    public static function staticCustomer(self $model): BelongsTo
+    {
+        return $model->belongsTo(Customer::class);
+    }
+
+    public function namedPivot(): BelongsToMany
+    {
+        return $this->belongsToMany(table: 'book_customer', related: Customer::class)
+            ->using(class: SpecializationPivot::class)
+            ->as(accessor: 'membership')
+            ->where('active', true);
+    }
+
+    /** @param class-string<Pivot> $table */
+    public function dynamicPivotTable(string $table): BelongsToMany
+    {
+        return $this->belongsToMany(related: Customer::class, table: $table);
+    }
+
+    /** @param class-string<Pivot> $pivot */
+    public function dynamicUsing(string $pivot): BelongsToMany
+    {
+        return $this->belongsToMany(Customer::class)->using(class: $pivot);
+    }
+
+    public function dynamicAccessor(string $accessor): BelongsToMany
+    {
+        return $this->belongsToMany(Customer::class)->as(accessor: $accessor);
+    }
+
+    /** @param class-string<Pivot> $pivot */
+    public function outerDynamicMutators(string $pivot, string $accessor): BelongsToMany
+    {
+        return $this->belongsToMany(Customer::class)
+            ->using(Pivot::class)->using($pivot)
+            ->as('membership')->as($accessor);
+    }
+
+    public function delegatedDynamicAccessor(): BelongsToMany
+    {
+        return $this->dynamicAccessor('membership')->withPivot('role');
+    }
+
+    public function branchedDynamicAccessor(bool $include, string $accessor): BelongsToMany
+    {
+        if ($include) {
+            return $this->belongsToMany(Customer::class)->as($accessor)->withPivot('role');
+        }
+
+        return $this->belongsToMany(Customer::class)->withPivot('role');
     }
 
     public function unresolvedMorph(): MorphTo
@@ -92,5 +145,13 @@ function checkRelations(Book $book, bool $include): void
     /** @psalm-check-type-exact $nullable = BelongsTo<Customer, Book>|null */
     $customers = $book->customers();
     /** @psalm-check-type-exact $customers = BelongsToMany<Customer, Book, Pivot, 'pivot'> */
+    $staticCustomer = Book::staticCustomer($book);
+    /** @psalm-check-type-exact $staticCustomer = BelongsTo<Customer, Book> */
+    $namedPivot = $book->namedPivot();
+    /** @psalm-check-type-exact $namedPivot = BelongsToMany<Customer, Book, SpecializationPivot, 'membership'> */
+    $dynamicPivot = $book->dynamicUsing(Pivot::class);
+    /** @psalm-check-type-exact $dynamicPivot = BelongsToMany<Customer, Book, Pivot, 'pivot'> */
+    $branchedPivot = $book->branchedDynamicAccessor($include, 'membership');
+    /** @psalm-trace $branchedPivot */
     \array_key_exists(new \stdClass(), []);
 }

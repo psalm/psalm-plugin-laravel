@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
@@ -44,7 +46,7 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         $codebase = $event->getCodebase();
         $method = \strtolower($method);
         $storage = $codebase->classlike_storage_provider->get($class)->methods[$method] ?? null;
-        if ($storage?->defining_fqcln !== $class || $storage->is_static) {
+        if ($storage?->defining_fqcln !== $class) {
             return null;
         }
 
@@ -72,6 +74,12 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
 
         $result = self::singleObjectOrNull($inferred);
         if (!$result instanceof TGenericObject || $result->value !== $relation) {
+            return null;
+        }
+
+        if (($relation === BelongsToMany::class || $relation === MorphToMany::class)
+            && !(RelationMethodParser::parse($codebase, $class, $method)['pivotArgumentsKnown'] ?? false)
+        ) {
             return null;
         }
 
