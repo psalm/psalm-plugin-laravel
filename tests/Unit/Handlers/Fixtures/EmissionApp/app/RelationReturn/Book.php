@@ -46,6 +46,30 @@ final class Book extends Model
         return $model->belongsTo(Customer::class);
     }
 
+    public static function staticForeign(Customer $model): BelongsTo
+    {
+        return $model->belongsTo(Customer::class);
+    }
+
+    public function instanceForeign(Customer $model): BelongsTo
+    {
+        return $model->belongsTo(Customer::class);
+    }
+
+    public function delegatedForeign(): BelongsTo
+    {
+        return $this->instanceForeign(new Customer());
+    }
+
+    public function branchedForeign(bool $include, Customer $model): BelongsTo
+    {
+        if ($include) {
+            return $model->belongsTo(Customer::class);
+        }
+
+        return $this->belongsTo(Customer::class);
+    }
+
     public function namedPivot(): BelongsToMany
     {
         return $this->belongsToMany(table: 'book_customer', related: Customer::class)
@@ -82,6 +106,29 @@ final class Book extends Model
     public function delegatedDynamicAccessor(): BelongsToMany
     {
         return $this->dynamicAccessor('membership')->withPivot('role');
+    }
+
+    public function delegatedKnownAccessor(): BelongsToMany
+    {
+        return $this->dynamicAccessor('ignored')->as('membership');
+    }
+
+    public function knownAccessorOnly(): BelongsToMany
+    {
+        return $this->dynamicUsing(SpecializationPivot::class)->as('membership');
+    }
+
+    public function delegatedKnownPivot(): BelongsToMany
+    {
+        return $this->dynamicUsing(Pivot::class)->using(SpecializationPivot::class);
+    }
+
+    /** @param class-string<Pivot> $table */
+    public function directKnownPivot(string $table, string $accessor): BelongsToMany
+    {
+        return $this->belongsToMany(Customer::class, $table)
+            ->using(SpecializationPivot::class)
+            ->as($accessor)->as('membership');
     }
 
     public function branchedDynamicAccessor(bool $include, string $accessor): BelongsToMany
@@ -151,6 +198,12 @@ function checkRelations(Book $book, bool $include): void
     /** @psalm-check-type-exact $namedPivot = BelongsToMany<Customer, Book, SpecializationPivot, 'membership'> */
     $dynamicPivot = $book->dynamicUsing(Pivot::class);
     /** @psalm-check-type-exact $dynamicPivot = BelongsToMany<Customer, Book, Pivot, 'pivot'> */
+    $knownAccessor = $book->delegatedKnownAccessor();
+    /** @psalm-check-type-exact $knownAccessor = BelongsToMany<Customer, Book, Pivot, 'membership'> */
+    $knownPivot = $book->delegatedKnownPivot();
+    /** @psalm-check-type-exact $knownPivot = BelongsToMany<Customer, Book, SpecializationPivot, 'pivot'> */
+    $directKnownPivot = $book->directKnownPivot(Pivot::class, 'ignored');
+    /** @psalm-check-type-exact $directKnownPivot = BelongsToMany<Customer, Book, SpecializationPivot, 'membership'> */
     $branchedPivot = $book->branchedDynamicAccessor($include, 'membership');
     /** @psalm-trace $branchedPivot */
     \array_key_exists(new \stdClass(), []);

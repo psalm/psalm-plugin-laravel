@@ -46,7 +46,7 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         $codebase = $event->getCodebase();
         $method = \strtolower($method);
         $storage = $codebase->classlike_storage_provider->get($class)->methods[$method] ?? null;
-        if ($storage?->defining_fqcln !== $class) {
+        if ($storage?->defining_fqcln !== $class || $storage->is_static) {
             return null;
         }
 
@@ -77,8 +77,10 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             return null;
         }
 
-        if (($relation === BelongsToMany::class || $relation === MorphToMany::class)
-            && !(RelationMethodParser::parse($codebase, $class, $method)['pivotArgumentsKnown'] ?? false)
+        $proof = RelationMethodParser::parse($codebase, $class, $method)['proof'] ?? null;
+        if ($proof === null || !$proof['receiver']
+            || (($relation === BelongsToMany::class || $relation === MorphToMany::class)
+                && (!$proof['pivot'] || !$proof['accessor']))
         ) {
             return null;
         }

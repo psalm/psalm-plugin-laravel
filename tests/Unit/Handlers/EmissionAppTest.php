@@ -452,6 +452,11 @@ final class EmissionAppTest extends TestCase
 
         $expected = \class_exists('Psalm\Issue\MissingTypeArguments') ? [
             '$alsoBare of RelationReturnFixture\Book::customer',
+            'what RelationReturnFixture\Book::staticCustomer returns',
+            'what RelationReturnFixture\Book::staticForeign returns',
+            'what RelationReturnFixture\Book::instanceForeign returns',
+            'what RelationReturnFixture\Book::delegatedForeign returns',
+            'what RelationReturnFixture\Book::branchedForeign returns',
             'what RelationReturnFixture\Book::unresolvedMorph returns',
             'what RelationReturnFixture\Book::dynamicRelated returns',
             'what RelationReturnFixture\Book::dynamicIntermediate returns',
@@ -460,6 +465,7 @@ final class EmissionAppTest extends TestCase
             'what RelationReturnFixture\Book::dynamicAccessor returns',
             'what RelationReturnFixture\Book::outerDynamicMutators returns',
             'what RelationReturnFixture\Book::delegatedDynamicAccessor returns',
+            'what RelationReturnFixture\Book::knownAccessorOnly returns',
             'what RelationReturnFixture\Book::branchedDynamicAccessor returns',
             'what RelationReturnFixture\Book::superclass returns',
             'what RelationReturnFixture\Book::differentRelation returns',
