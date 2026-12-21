@@ -475,8 +475,12 @@ final class RelationMethodParser
                 }
             } elseif ($pivotAware && \in_array($name, ['withpivot', 'withtimestamps'], true)) {
                 $pivotColumns = [...PivotColumnResolver::callColumns($codebase, $call, $name, $receiverClass), ...$pivotColumns];
-            } elseif (self::chainCallKeepsRelation($codebase, $parsed['relationClass'], $name) !== true) {
-                return null;
+            } else {
+                if (self::chainCallKeepsRelation($codebase, $parsed['relationClass'], $name, $preservesReceiver) !== true) {
+                    return null;
+                }
+
+                $parsed['proof']['receiver'] = $parsed['proof']['receiver'] && $preservesReceiver;
             }
         }
 
@@ -533,9 +537,11 @@ final class RelationMethodParser
      * null when no such method resolves (scopes, macros, custom builder methods).
      *
      * @param class-string<Relation> $relationClass
+     * @param-out bool $preservesReceiver true only for a real relation method; a macro can intercept forwarding
      */
-    private static function chainCallKeepsRelation(Codebase $codebase, string $relationClass, string $methodName): ?bool
+    private static function chainCallKeepsRelation(Codebase $codebase, string $relationClass, string $methodName, ?bool &$preservesReceiver): ?bool
     {
+        $preservesReceiver = false;
         // The Conditionable stub types these `$this` to keep chains, but they return the
         // callback's result whenever it is not null.
         if ($methodName === 'when' || $methodName === 'unless') {
@@ -544,6 +550,8 @@ final class RelationMethodParser
 
         $onRelation = ReturnTypeResolver::declaredMethodReturnsOnlySelf($codebase, $relationClass, $methodName, false);
         if ($onRelation !== null) {
+            $preservesReceiver = $onRelation;
+
             return $onRelation;
         }
 
@@ -590,13 +598,11 @@ final class RelationMethodParser
             if ($sibling !== null) {
                 $parsed['relationClass'] = $sibling;
             } else {
-                $keepsRelation = self::chainCallKeepsRelation($codebase, $parsed['relationClass'], $name);
-                if ($keepsRelation === false) {
+                if (self::chainCallKeepsRelation($codebase, $parsed['relationClass'], $name, $preservesReceiver) === false) {
                     return null;
                 }
 
-                // Unresolved scopes or macros may replace the relation despite the fallback inferred type.
-                $parsed['proof']['receiver'] = $parsed['proof']['receiver'] && $keepsRelation === true;
+                $parsed['proof']['receiver'] = $parsed['proof']['receiver'] && $preservesReceiver;
             }
         }
 

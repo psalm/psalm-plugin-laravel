@@ -74,8 +74,17 @@ final class Book extends Model
     {
         return $this->belongsToMany(table: 'book_customer', related: Customer::class)
             ->using(class: SpecializationPivot::class)
-            ->as(accessor: 'membership')
-            ->where('active', true);
+            ->as(accessor: 'membership');
+    }
+
+    public function forwardedFactory(): BelongsToMany
+    {
+        return $this->belongsToMany(Customer::class)->as('membership')->where('active', true);
+    }
+
+    public function forwardedDelegate(): BelongsToMany
+    {
+        return $this->dynamicAccessor('ignored')->as('membership')->where('active', true);
     }
 
     /** @param class-string<Pivot> $table */
@@ -196,6 +205,10 @@ function checkRelations(Book $book, bool $include): void
     /** @psalm-check-type-exact $staticCustomer = BelongsTo<Customer, Book> */
     $namedPivot = $book->namedPivot();
     /** @psalm-check-type-exact $namedPivot = BelongsToMany<Customer, Book, SpecializationPivot, 'membership'> */
+    $forwardedFactory = $book->forwardedFactory();
+    /** @psalm-check-type-exact $forwardedFactory = BelongsToMany<Customer, Book, Pivot, 'membership'> */
+    $forwardedDelegate = $book->forwardedDelegate();
+    /** @psalm-check-type-exact $forwardedDelegate = BelongsToMany<Customer, Book, Pivot, 'membership'> */
     $dynamicPivot = $book->dynamicUsing(Pivot::class);
     /** @psalm-check-type-exact $dynamicPivot = BelongsToMany<Customer, Book, Pivot, 'pivot'> */
     $knownAccessor = $book->delegatedKnownAccessor();
