@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797765914011,
+  "lastUpdate": 1797845568170,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21695,6 +21695,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 998,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "tips4trips.app@gmail.com",
+            "name": "Alla Babyak",
+            "username": "Tips4tripsapp"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "281eea8f29081f61ceacea66f7bc5bf5873ae781",
+          "message": "fix(http): report unknown methods on an injected factory (#2524)\n\nCo-authored-by: Alla Babyak <185671501+Tips4tripsapp@users.noreply.github.com>",
+          "timestamp": "2026-12-21T10:28:52+01:00",
+          "tree_id": "02a59347b6ed7e7a83830c0da5603d87fac0944d",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/281eea8f29081f61ceacea66f7bc5bf5873ae781"
+        },
+        "date": 1797845566277,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 33.78,
+            "range": "± 0.86",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
             "unit": "MB"
           }
         ]
