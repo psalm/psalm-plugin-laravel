@@ -1,0 +1,9 @@
+{
+    "name": "psalm-laravel-plugin/relation-live-builder-fixture",
+    "require": {
+        "laravel/framework": "*"
+    },
+    "config": {
+        "vendor-dir": "../../../../../vendor"
+    }
+}

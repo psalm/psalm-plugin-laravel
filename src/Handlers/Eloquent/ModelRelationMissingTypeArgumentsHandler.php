@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasRelationships;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -191,6 +192,12 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
 
         $metadata = ModelMetadataRegistry::for($related);
         if (!$metadata instanceof ModelMetadata || $metadata->customBuilder !== null) {
+            return false;
+        }
+
+        // newEloquentBuilder() reads the live fallback, even when the property is inherited from Model.
+        $builder = new \ReflectionProperty($related, 'builder');
+        if (!$builder->isInitialized() || $builder->getValue() !== Builder::class) {
             return false;
         }
 
