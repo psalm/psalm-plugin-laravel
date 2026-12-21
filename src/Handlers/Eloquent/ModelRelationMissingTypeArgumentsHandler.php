@@ -6,17 +6,23 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Psalm\Aliases;
+use Psalm\CodeLocation;
+use Psalm\CodeLocation\DocblockTypeLocation;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
 use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
+use Psalm\Storage\ClassLikeStorage;
+use Psalm\Storage\MethodStorage;
+use Psalm\Type;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
 
 /**
- * Drops MissingTypeArguments only when the relation provider can fill in an own native return.
+ * Drops MissingTypeArguments only when the relation provider can fill in a bare relation return.
  *
  * @internal
  */
@@ -45,24 +51,16 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
 
         $codebase = $event->getCodebase();
         $method = \strtolower($method);
-        $storage = $codebase->classlike_storage_provider->get($class)->methods[$method] ?? null;
+        $owner = $codebase->classlike_storage_provider->get($class);
+        $storage = $owner->methods[$method] ?? null;
         if ($storage?->defining_fqcln !== $class || $storage->is_static) {
             return null;
         }
 
         $native = $storage->signature_return_type;
-        $location = $storage->signature_return_type_location;
-        $reported = $issue->code_location;
-        if ($native === null || $location === null
-            || $location->file_path !== $reported->file_path
-            || $location->raw_file_start !== $reported->raw_file_start
-            || $location->raw_file_end !== $reported->raw_file_end
+        if ($native === null || !self::isBareRelation($native, $relation)
+            || !self::matchesDeclaration($owner, $storage, $native, $relation, $issue->code_location)
         ) {
-            return null;
-        }
-
-        $bare = self::singleObjectOrNull($native);
-        if (!$bare instanceof TNamedObject || $bare instanceof TGenericObject || \strcasecmp($bare->value, $relation) !== 0) {
             return null;
         }
 
@@ -88,6 +86,63 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         $templates = $codebase->classlikes->getStorageFor($relation)?->template_types;
 
         return $templates !== null && \count($result->type_params) === \count($templates) ? false : null;
+    }
+
+    /** @psalm-capabilities read-props */
+    private static function matchesDeclaration(
+        ClassLikeStorage $owner,
+        MethodStorage $storage,
+        Union $native,
+        string $relation,
+        CodeLocation $reported,
+    ): bool {
+        if (self::sameSpan($storage->signature_return_type_location, $reported)) {
+            return true;
+        }
+
+        $effective = $storage->return_type;
+        $location = $storage->return_type_location;
+        $aliases = $owner->aliases;
+        if (!$storage->has_docblock_return_type || !$location instanceof DocblockTypeLocation
+            || !self::sameSpan($location, $reported) || !$aliases instanceof Aliases || !$effective instanceof Union
+            || !self::isBareRelation($effective, $relation) || $effective->isNullable() !== $native->isNullable()
+        ) {
+            return false;
+        }
+
+        // Psalm widens the effective return with native null. Read the selected annotation itself.
+        if (\preg_match(
+            '~\A(\?|null\h*\|\h*)?(\\\\?(?:[a-z_\x80-\xff][\w\x80-\xff]*\\\\)*[a-z_\x80-\xff][\w\x80-\xff]*)(\h*\|\h*null)?\z~i',
+            $location->getSelectedText(),
+            $parts,
+        ) !== 1) {
+            return false;
+        }
+
+        [, $prefix, $written] = $parts;
+        $hasPrefix = $prefix !== '';
+        $hasSuffix = isset($parts[3]);
+
+        return (!$hasPrefix || !$hasSuffix)
+            && ($hasPrefix || $hasSuffix) === $native->isNullable()
+            && !isset($owner->type_aliases[$written])
+            && \strcasecmp(Type::getFQCLNFromString($written, $aliases), $relation) === 0;
+    }
+
+    /** @psalm-pure */
+    private static function sameSpan(?CodeLocation $location, CodeLocation $reported): bool
+    {
+        return $location instanceof CodeLocation && $location->file_path === $reported->file_path
+            && $location->raw_file_start === $reported->raw_file_start
+            && $location->raw_file_end === $reported->raw_file_end;
+    }
+
+    /** @psalm-pure */
+    private static function isBareRelation(Union $type, string $relation): bool
+    {
+        $bare = self::singleObjectOrNull($type);
+
+        return $bare instanceof TNamedObject && !$bare instanceof TGenericObject && \strcasecmp($bare->value, $relation) === 0;
     }
 
     /** @psalm-pure */

@@ -175,7 +175,7 @@ final class EmissionAppTest extends TestCase
         '::published',            // direct #[Scope]
     ];
 
-    /** @var array{findings: list<array{type: string, message: string, severity: string, file_name: string}>, stdout: string, stderr: string}|null */
+    /** @var array{findings: list<array{type: string, message: string, severity: string, file_name: string, selected_text: string}>, stdout: string, stderr: string}|null */
     private static ?array $run = null;
 
     #[Test]
@@ -443,14 +443,20 @@ final class EmissionAppTest extends TestCase
     public function infers_native_relation_returns_without_hiding_other_diagnostics(): void
     {
         $subjects = [];
+        $docblocks = [];
         foreach ($this->scenarioFindings('RelationReturn', 'MissingTypeArguments') as $finding) {
             $message = $finding['message'];
             $this->assertSame('error', $finding['severity'], $message);
-            $this->assertSame(1, \preg_match('/^The type of (.+?) names /', $message, $matches), $message);
-            $subjects[] = $matches[1];
+            $this->assertSame(1, \preg_match('/^The type of (.+?) names (\S+) without /', $message, $matches), $message);
+            if (\str_starts_with($matches[1], 'what RelationReturnFixture\Book::docblock')) {
+                $docblocks[] = [$matches[1], $matches[2], $finding['selected_text']];
+            } else {
+                $subjects[] = $matches[1];
+            }
         }
 
-        $expected = \class_exists('Psalm\Issue\MissingTypeArguments') ? [
+        $hasIssue = \class_exists('Psalm\Issue\MissingTypeArguments');
+        $expected = $hasIssue ? [
             '$alsoBare of RelationReturnFixture\Book::customer',
             'what RelationReturnFixture\Book::staticCustomer returns',
             'what RelationReturnFixture\Book::staticForeign returns',
@@ -472,7 +478,6 @@ final class EmissionAppTest extends TestCase
             'what RelationReturnFixture\Book::branchedDynamicAccessor returns',
             'what RelationReturnFixture\Book::superclass returns',
             'what RelationReturnFixture\Book::differentRelation returns',
-            'what RelationReturnFixture\Book::docblock returns',
             'what RelationReturnFixture\Book::union returns',
             'what RelationReturnFixture\Book::collection returns',
             'what RelationReturnFixture\HostedRelation::traitCustomer returns',
@@ -483,6 +488,15 @@ final class EmissionAppTest extends TestCase
         ] : [];
 
         $this->assertEqualsCanonicalizing($expected, $subjects);
+        $this->assertEqualsCanonicalizing($hasIssue ? [
+            ['what RelationReturnFixture\Book::docblockWrittenNonNull returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo'],
+            ['what RelationReturnFixture\Book::docblockWrittenNullable returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo|null'],
+            ['what RelationReturnFixture\Book::docblockNested returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo<BelongsTo, Collection>'],
+            ['what RelationReturnFixture\Book::docblockNested returns', 'Illuminate\Support\Collection', 'BelongsTo<BelongsTo, Collection>'],
+            ['what RelationReturnFixture\Book::docblockConflict returns', 'Illuminate\Database\Eloquent\Relations\HasOne', 'HasOne'],
+            ['what RelationReturnFixture\Book::docblockTypeAlias returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BareRelation'],
+            ['what RelationReturnFixture\Book::docblockUnresolved returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo'],
+        ] : [], $docblocks);
         $this->assertSame([], $this->scenarioFindings('RelationReturn', 'CheckType'));
         $this->assertSame(
             ['$branchedPivot: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Customer, RelationReturnFixture\Book, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed}, \'pivot\'>'],
@@ -496,7 +510,7 @@ final class EmissionAppTest extends TestCase
 
     /**
      * @param string ...$types issue types to keep
-     * @return list<array{type: string, message: string, severity: string, file_name: string}>
+     * @return list<array{type: string, message: string, severity: string, file_name: string, selected_text: string}>
      */
     private function scenarioFindings(string $scenario, string ...$types): array
     {
@@ -508,7 +522,7 @@ final class EmissionAppTest extends TestCase
     }
 
     /**
-     * @param list<array{type: string, message: string, severity: string, file_name: string}> $findings
+     * @param list<array{type: string, message: string, severity: string, file_name: string, selected_text: string}> $findings
      * @return list<string>
      */
     private function messages(array $findings): array
@@ -517,7 +531,7 @@ final class EmissionAppTest extends TestCase
     }
 
     /**
-     * @return array{findings: list<array{type: string, message: string, severity: string, file_name: string}>, stdout: string, stderr: string}
+     * @return array{findings: list<array{type: string, message: string, severity: string, file_name: string, selected_text: string}>, stdout: string, stderr: string}
      */
     private function psalmRun(): array
     {
@@ -557,12 +571,13 @@ final class EmissionAppTest extends TestCase
 
         $findings = [];
         foreach ($decoded as $finding) {
-            if (\is_array($finding) && isset($finding['type'], $finding['message'], $finding['severity'], $finding['file_name'])) {
+            if (\is_array($finding) && isset($finding['type'], $finding['message'], $finding['severity'], $finding['file_name'], $finding['selected_text'])) {
                 $findings[] = [
                     'type' => (string) $finding['type'],
                     'message' => (string) $finding['message'],
                     'severity' => (string) $finding['severity'],
                     'file_name' => (string) $finding['file_name'],
+                    'selected_text' => (string) $finding['selected_text'],
                 ];
             }
         }

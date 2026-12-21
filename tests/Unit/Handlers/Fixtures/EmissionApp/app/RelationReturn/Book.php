@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\SpecializationPivot;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsTo as CustomerRelation;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
+/** @psalm-type BareRelation = BelongsTo */
 final class Book extends Model
 {
     use HostedRelation;
@@ -185,6 +187,80 @@ final class Book extends Model
     public function docblock(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return ?CustomerRelation Reports no issue from this description. */
+    public function docblockNullableAlias(): ?BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo|null */
+    public function docblockNullableQualified(): ?BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * @return BelongsTo<Customer, Book>
+     * @phpstan-return null|CustomerRelation
+     */
+    public function docblockPhpstanWins(): ?BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * @return BelongsTo<Customer, Book>
+     * @phpstan-return BelongsTo<Customer, Book>
+     * @psalm-return CustomerRelation
+     */
+    public function docblockPsalmWins(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo */
+    public function docblockWrittenNonNull(): ?BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo|null */
+    public function docblockWrittenNullable(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<BelongsTo, Collection> */
+    public function docblockNested(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * @return BelongsTo
+     * @phpstan-return BelongsTo
+     * @psalm-return HasOne
+     */
+    public function docblockConflict(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BareRelation */
+    public function docblockTypeAlias(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * @param class-string<Model> $related
+     * @return BelongsTo
+     */
+    public function docblockUnresolved(string $related): BelongsTo
+    {
+        return $this->belongsTo($related);
     }
 
     public function union(): BelongsTo|int
