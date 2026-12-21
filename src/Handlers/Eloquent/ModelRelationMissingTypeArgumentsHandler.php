@@ -278,11 +278,16 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             return false;
         }
 
-        // Model boot and initialization can change the builder before construction reads its selector.
+        // Inherited traits can supply conventional hook names without declaring those methods on Model.
         foreach ($model->getMethods() as $method) {
-            if ($method->getDeclaringClass()->getName() === $name
-                && (\method_exists(Model::class, $method->getName())
-                    || $method->getAttributes(Boot::class) !== [] || $method->getAttributes(Initialize::class) !== [])
+            if ($method->getDeclaringClass()->getName() !== $name) {
+                continue;
+            }
+
+            $methodName = $method->getName();
+            if (\method_exists(Model::class, $methodName)
+                || \str_starts_with($methodName, 'boot') || \str_starts_with($methodName, 'initialize')
+                || $method->getAttributes(Boot::class) !== [] || $method->getAttributes(Initialize::class) !== []
             ) {
                 return false;
             }

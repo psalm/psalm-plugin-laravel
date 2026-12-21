@@ -81,6 +81,11 @@ final class Book extends Model
     {
         return $this->belongsTo(BootOverridePublisher::class)->withoutGlobalScopes();
     }
+
+    public function withConventionalBoot(): BelongsTo
+    {
+        return $this->belongsTo(ConventionalBootPublisher::class)->withoutGlobalScopes();
+    }
 }
 
 /** @return BelongsTo<Publisher, Book> */
