@@ -900,6 +900,38 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Pinned by:** `RedirectResponseDynamicWithTest`, `RedirectResponseDynamicWithDeclineTest`, `RedirectResponseDynamicWithKnownLimitation`.
 
+### `JsonResource::collection()` is typed by a return type provider, not a stub
+
+**Decision:** `JsonResourceCollectionHandler` answers `collection()` with `AnonymousResourceCollection<R>` only for a static call that names its class with a literal method name. `UserResource::collection()` gives the named class (an explicit name ends late static binding there). `static::`, `self::` and `parent::` give the caller's class, `C&static` in a non-final class, since they forward the late static class. The stub `AnonymousResourceCollection` carries only the `@template-covariant TResource of JsonResource = JsonResource` (a phantom: nothing in the stub binds it).
+
+**Declines (Laravel's declared `AnonymousResourceCollection` stands):**
+- Every other form: an instance (`$resource->collection()`, `$resource::collection()`), any expression operand (a class-string variable, `static::class` held in a variable, a template, an intersection, a union, a ternary), a dynamic method name (Psalm hands a literal one over as a virtual identifier), a first-class callable (`UserResource::collection(...)`, which asks no provider anyway).
+- A dispatch that is not Laravel's: the `collection()` Psalm resolves is not `JsonResource::collection`, or the late static class's `newCollection()` is not Laravel's own (`JsonResource` or `JsonApiResource`, both `new …AnonymousResourceCollection($resource, static::class)`). An override of either keeps its own type, so a hand-built collection or a narrower `@return` stays clean.
+- A named class that is not the class Psalm dispatches on (a named trait the class uses runs on `self`). The name is resolved from the AST and compared after unaliasing, never taken from the event's fallback declaring class.
+- `static::`, `self::` and `parent::` once `$this` is narrowed to a subclass (`$this instanceof Child`, which Psalm also dispatches `static::` on), or when Psalm asks about a class other than `self`.
+
+**Why a handler:** a stub re-declaration of `JsonResource` makes the class non-user-defined, and Psalm then skips the inheritance checks of its subclasses against it: `MethodSignatureMismatch` (`toJson(int $options = 0): string`), `ImplementedReturnTypeMismatch` (`@return string` on `toArray()`), `PropertyNotSetInConstructor`.
+
+**Why named calls only:** a name in the source has one meaning. Each expression form (class-string atomics, templates, intersections, narrowed `$this`, first-class callables) needs its own normalization, and each one probed had a case where the answer named a class the runtime does not use.
+
+**Mechanism:** the provider is registered on `JsonResource` and its direct subclasses after population. Psalm asks the declaring class (`JsonResource`) for an inherited `collection()`, passing the called class, except for `parent::collection()` from a direct subclass: the called method is `JsonResource`'s own there, so Psalm asks only the caller's class.
+
+**Rejected (probed):**
+- A `JsonResource` stub with `@return AnonymousResourceCollection<static>`: loses the subclass checks above.
+- A registration on `JsonResource` alone: misses `parent::collection()` from a direct subclass.
+- Typing instance, class-string and first-class-callable receivers: unsound for templates bound by several classes or by a generic subclass, for `class-string<T>` narrowed by `is_a()`, and for receivers mixing `$this` with a class string.
+- `@var class-string<TResource> $collects`: a covariant template on a writable property is a write hole.
+- A constructor stub: bare `extends AnonymousResourceCollection` subclasses report `MissingConstructor`, and a plain-string `$collects` binds the default.
+- An invariant template: rejects `static::collection()` returns in a subclass.
+
+**Known gaps:**
+- Late static binding is not proven for subclasses: `static::collection()` in a non-final `Base` checks `Base`'s `newCollection()` and answers `Base&static`, so a subclass with its own `newCollection()` that inherits the calling method gets `AnonymousResourceCollection<Sub>`, while its collection holds what its `newCollection()` builds.
+- `TResource` is the `$collects` class, not a guarantee for every item: Laravel maps the items into `$collects` only when the first item is not already an instance of it, and otherwise keeps them all as they are.
+- `AnonymousResourceCollection` is still re-declared, so its subclasses lose the stubbed-parent checks (an unset `public string $label;` is not reported).
+- `new AnonymousResourceCollection($r, UserResource::class)` infers the template default, `JsonResource`.
+
+Pinned by `JsonResourceCollectionTest.phpt`, `JsonResourceCollectionDispatchTest.phpt`, `JsonResourceCollectionSoundnessTest.phpt`, `JsonResourceCollectionJsonApiTest.phpt` and `JsonResourceCollectionKnownLimitation.phpt`.
+
 ## Taint and Issue Emission
 
 ### Taint annotations: high confidence only

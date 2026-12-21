@@ -1,0 +1,58 @@
+<?php
+
+namespace Illuminate\Auth\Access;
+
+use Illuminate\Contracts\Support\Arrayable;
+use Stringable;
+
+/**
+ * The factories only build a new Response from their arguments, so they are pure: a discarded call is reported
+ * (UnusedMethodCall) and they are callable from pure and mutation-free contexts.
+ */
+class Response implements Arrayable, Stringable
+{
+    /**
+     * Create a new "allow" Response.
+     *
+     * @param  string|null  $message
+     * @param  mixed  $code
+     * @return \Illuminate\Auth\Access\Response
+     *
+     * @psalm-pure
+     */
+    public static function allow($message = null, $code = null) {}
+
+    /**
+     * Create a new "deny" Response.
+     *
+     * @param  string|null  $message
+     * @param  mixed  $code
+     * @return \Illuminate\Auth\Access\Response
+     *
+     * @psalm-pure
+     */
+    public static function deny($message = null, $code = null) {}
+
+    /**
+     * Create a new "deny" Response with a HTTP status code.
+     *
+     * @param  int  $status
+     * @param  string|null  $message
+     * @param  mixed  $code
+     * @return \Illuminate\Auth\Access\Response
+     *
+     * @psalm-pure
+     */
+    public static function denyWithStatus($status, $message = null, $code = null) {}
+
+    /**
+     * Create a new "deny" Response with a 404 HTTP status code.
+     *
+     * @param  string|null  $message
+     * @param  mixed  $code
+     * @return \Illuminate\Auth\Access\Response
+     *
+     * @psalm-pure
+     */
+    public static function denyAsNotFound($message = null, $code = null) {}
+}
