@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797851567637,
+  "lastUpdate": 1797859508983,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21800,6 +21800,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d0f57c48edd9c520f6e2173b449aa38ca78091f2",
+          "message": "Refine Eloquent relation diagnostics and infer typed property delegation (#2533)\n\n* fix(eloquent): accept redundant relation phpdoc #2531\n\n* fix(eloquent): prove every trait relation host #2529\n\n* fix(eloquent): infer typed property relation delegates #2532\n\n* fix(eloquent): guard typed property relation targets #2532\n\n* fix(eloquent): validate property relation delegation #2532\n\n* test(eloquent): consolidate relation fixtures\n\nRefs #2531, #2529, #2532",
+          "timestamp": "2026-12-21T14:21:40+01:00",
+          "tree_id": "a7be8588f56e2cfd696f697465c26287d8451dff",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/d0f57c48edd9c520f6e2173b449aa38ca78091f2"
+        },
+        "date": 1797859507131,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.91,
+            "range": "± 0.4",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 999,
             "unit": "MB"
           }
         ]
