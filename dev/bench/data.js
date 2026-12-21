@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797859508983,
+  "lastUpdate": 1797861178186,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21835,6 +21835,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 999,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9aefa47247f8c7cc3d58224ac3f164cb17959c9f",
+          "message": "Type `Mailable` recipients and `JsonResource::collection()`, mark `Auth\\Access\\Response` factories pure (#2497)\n\n* feat(stubs): type Mailable recipient properties\n\nMailable::$from/$to/$cc/$bcc/$replyTo hold the list that setAddress() builds, each entry an array{name: string|null, address: string}; they were untyped arrays.\n\n* feat(stubs): type JsonResource::collection() as AnonymousResourceCollection<static>\n\nAnonymousResourceCollection gets a covariant TResource template (default JsonResource) carried by JsonResource::collection() and @extends; $collects and the constructor stay untyped. Both classes join RedeclaredClassSealHandler so unknown methods and properties on them stay reported.\n\n* feat(stubs): mark Auth\\Access\\Response factories pure\n\nallow(), deny(), denyWithStatus() and denyAsNotFound() only build a Response, so they are callable from pure contexts and a discarded call is reported.\n\n* fix(stubs): type JsonResource::collection() with a return type provider\n\nRe-declaring JsonResource in a stub made Psalm skip every inheritance check on its subclasses. JsonResourceCollectionHandler answers collection() with AnonymousResourceCollection<called class> instead; the AnonymousResourceCollection stub keeps only the template.\n\n* fix(stubs): accept non-list Mailable to/cc/bcc/replyTo\n\nLaravel only iterates these properties, so an array_filter() result is valid. $from stays a list: buildFrom() reads index 0.\n\n* docs: list JsonResourceCollectionHandler in the contributing guide\n\n* fix(stubs): follow Laravel's dispatch in JsonResource::collection() typing\n\n- Register the return-type closure on JsonResource and every descendant, so parent::collection() from a direct subclass is answered\n- static::, self:: and parent:: forward the late static class; expression receivers keep type arguments, &static and templates\n- Retype first-class callables of collection() after analysis, since Psalm asks no provider for them\n- Keep Laravel's type when newCollection() is not Laravel's own (JsonResource, JsonApiResource)\n\n* fix(stubs): type JsonResource::collection() only for one proven receiver class\n\n- static::, self:: and parent:: decline once $this is narrowed to a subclass\n- a first-class callable is retyped only when its whole receiver names one class\n- class-string<T> reads the full template bound and declines for a union bound\n- drop receiver type arguments: the elements are new static($item)\n\n* fix(stubs): answer JsonResource::collection() only when every receiver atomic names one class\n\n- a union, an unrecognized atomic or a class-string<T> narrowed away from its bound keeps Laravel's type\n- static::class held in a variable keeps the late static marker\n\n* fix(stubs): answer JsonResource::collection() only for calls that name the class\n\n- Answer UserResource::collection() and static::/self::/parent::collection(); every expression operand, instance call, dynamic method name and first-class callable keeps Laravel's declared type\n- Drop the first-class-callable rewrite and the receiver-atomic and template normalization\n- Register on JsonResource and its direct subclasses only, which parent::collection() from a direct subclass needs\n- Pin the late-static-subclass and first-item-only gaps in JsonResourceCollectionKnownLimitation",
+          "timestamp": "2026-12-21T14:48:48+01:00",
+          "tree_id": "cab667e05e2ac31001316934039072681f0e9b7b",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/9aefa47247f8c7cc3d58224ac3f164cb17959c9f"
+        },
+        "date": 1797861175923,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 41.81,
+            "range": "± 0.65",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 997,
             "unit": "MB"
           }
         ]
