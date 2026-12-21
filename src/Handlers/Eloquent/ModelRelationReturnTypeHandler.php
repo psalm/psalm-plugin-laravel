@@ -177,7 +177,7 @@ final class ModelRelationReturnTypeHandler
         );
 
         // A declared pivot shape is the user's contract, and Psalm keeps it for callers on its own (#1944).
-        return $type instanceof Union && self::declaresPivotShape($source->getCodebase(), $declaringClass, $methodName) ? null : $type;
+        return $type instanceof Union && self::declaresPivotShape($source->getCodebase(), MethodIdentifier::wrap($declaringClass . '::' . $methodName)) ? null : $type;
     }
 
     /**
@@ -286,10 +286,10 @@ final class ModelRelationReturnTypeHandler
     }
 
     /** @psalm-capabilities read-props */
-    private static function declaresPivotShape(Codebase $codebase, string $declaringClass, string $methodName): bool
+    public static function declaresPivotShape(Codebase $codebase, MethodIdentifier $methodId, bool $isDeclaration = false): bool
     {
         try {
-            $methodId = $codebase->methods->getDeclaringMethodId(MethodIdentifier::wrap($declaringClass . '::' . $methodName));
+            $methodId = $isDeclaration ? $methodId : $codebase->methods->getDeclaringMethodId($methodId);
             $declared = $methodId instanceof MethodIdentifier ? $codebase->methods->getStorage($methodId)->return_type : null;
         } catch (\InvalidArgumentException|\UnexpectedValueException) {
             return false;
@@ -351,8 +351,8 @@ final class ModelRelationReturnTypeHandler
                         $relatedModelType,
                         $parsed['intermediateModel'],
                         $parsed,
-                        $bindingClass,
-                        $bindingIsStatic,
+                        $parsed['bindingClass'] ?? $bindingClass,
+                        !isset($parsed['bindingClass']) && $bindingIsStatic,
                     )
                     : null;
 

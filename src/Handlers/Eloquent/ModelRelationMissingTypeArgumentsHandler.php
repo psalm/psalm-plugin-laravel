@@ -6,17 +6,24 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use Psalm\Aliases;
+use Psalm\Codebase;
+use Psalm\CodeLocation;
+use Psalm\CodeLocation\DocblockTypeLocation;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
 use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
+use Psalm\Storage\ClassLikeStorage;
+use Psalm\Storage\MethodStorage;
+use Psalm\Type;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
 
 /**
- * Drops MissingTypeArguments only when the relation provider can fill in an own native return.
+ * Drops MissingTypeArguments only when the relation provider can fill in a bare relation return.
  *
  * @internal
  */
@@ -36,45 +43,117 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         }
 
         [, $class, $method, $relation] = $match;
-        if (!\str_starts_with($relation, 'Illuminate\Database\Eloquent\Relations\\')
-            || !\class_exists($class, false)
-            || !ModelMetadataRegistry::for($class) instanceof ModelMetadata
-        ) {
+        if (!\str_starts_with($relation, 'Illuminate\Database\Eloquent\Relations\\')) {
             return null;
         }
 
         $codebase = $event->getCodebase();
+        if (!$codebase->classlike_storage_provider->has($class)) {
+            return null;
+        }
+
         $method = \strtolower($method);
-        $storage = $codebase->classlike_storage_provider->get($class)->methods[$method] ?? null;
+        $owner = $codebase->classlike_storage_provider->get($class);
+        $storage = $owner->methods[$method] ?? null;
         if ($storage?->defining_fqcln !== $class || $storage->is_static) {
             return null;
         }
 
         $native = $storage->signature_return_type;
-        $location = $storage->signature_return_type_location;
-        $reported = $issue->code_location;
-        if ($native === null || $location === null
-            || $location->file_path !== $reported->file_path
-            || $location->raw_file_start !== $reported->raw_file_start
-            || $location->raw_file_end !== $reported->raw_file_end
+        if ($native === null || !self::isBareRelation($native, $relation)
+            || !self::matchesDeclaration($owner, $storage, $native, $relation, $issue->code_location)
         ) {
             return null;
         }
 
-        $bare = self::singleObjectOrNull($native);
-        if (!$bare instanceof TNamedObject || $bare instanceof TGenericObject || \strcasecmp($bare->value, $relation) !== 0) {
-            return null;
+        $proven = $owner->is_trait
+            ? self::allTraitHostsProve($codebase, $owner, $method, $relation, $native)
+            : \class_exists($class, false) && ModelMetadataRegistry::for($class) instanceof ModelMetadata
+                && self::canInfer($codebase, $class, $method, $relation, $native);
+
+        return $proven ? false : null;
+    }
+
+    private static function allTraitHostsProve(Codebase $codebase, ClassLikeStorage $trait, string $method, string $relation, Union $native): bool
+    {
+        if (!$trait->populated || $trait->has_visitor_issues || $trait->invalid_dependencies !== []) {
+            return false;
         }
 
+        $found = false;
+        $traitName = \strtolower($trait->name);
+        // Every analysis of the trait body reports the same span. A later host cannot restore a dropped issue.
+        foreach ($codebase->classlike_storage_provider::getAll() as $host) {
+            $incomplete = !$host->populated || $host->has_visitor_issues || $host->invalid_dependencies !== [];
+            if ($incomplete) {
+                $seen = [];
+                if (self::canReachTrait($codebase, $host, $traitName, $seen)) {
+                    return false;
+                }
+            }
+
+            if ($host->is_trait || $host->is_interface) {
+                continue;
+            }
+
+            foreach ($host->declaring_method_ids as $effectiveName => $declaration) {
+                if ($declaration->method_name !== $method || \strtolower($declaration->fq_class_name) !== $traitName) {
+                    continue;
+                }
+
+                /** @var class-string $class The populated class or enum, not its declaring trait. */
+                $class = $host->name;
+                if ($incomplete || !isset($host->appearing_method_ids[$effectiveName])
+                    || !ModelMetadataRegistry::for($class) instanceof ModelMetadata
+                    || !self::canInfer($codebase, $class, $effectiveName, $relation, $native)
+                ) {
+                    return false;
+                }
+
+                $found = true;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param array<string, true> $seen
+     * @psalm-capabilities read-props|write-refs
+     */
+    private static function canReachTrait(Codebase $codebase, ClassLikeStorage $host, string $trait, array &$seen): bool
+    {
+        $name = \strtolower($host->name);
+        if ($name === $trait) {
+            return true;
+        }
+
+        if (isset($seen[$name])) {
+            return false;
+        }
+
+        $seen[$name] = true;
+        foreach ($host->used_traits + $host->parent_classes as $dependency) {
+            $storage = $codebase->classlikes->getStorageFor($dependency);
+            if ($storage instanceof ClassLikeStorage && self::canReachTrait($codebase, $storage, $trait, $seen)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function canInfer(Codebase $codebase, string $class, string $method, string $relation, Union $native): bool
+    {
         // Psalm reports this before analyzing the body; reuse the same AST inference as callers.
         $inferred = ModelRelationReturnTypeHandler::relationType($codebase, $class, $class, $method, false);
         if (!$inferred instanceof Union || ($inferred->isNullable() && !$native->isNullable())) {
-            return null;
+            return false;
         }
 
         $result = self::singleObjectOrNull($inferred);
         if (!$result instanceof TGenericObject || $result->value !== $relation) {
-            return null;
+            return false;
         }
 
         $proof = RelationMethodParser::parse($codebase, $class, $method)['proof'] ?? null;
@@ -82,12 +161,69 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             || (($relation === BelongsToMany::class || $relation === MorphToMany::class)
                 && (!$proof['pivot'] || !$proof['accessor']))
         ) {
-            return null;
+            return false;
         }
 
         $templates = $codebase->classlikes->getStorageFor($relation)?->template_types;
 
-        return $templates !== null && \count($result->type_params) === \count($templates) ? false : null;
+        return $templates !== null && \count($result->type_params) === \count($templates);
+    }
+
+    /** @psalm-capabilities read-props */
+    private static function matchesDeclaration(
+        ClassLikeStorage $owner,
+        MethodStorage $storage,
+        Union $native,
+        string $relation,
+        CodeLocation $reported,
+    ): bool {
+        if (self::sameSpan($storage->signature_return_type_location, $reported)) {
+            return true;
+        }
+
+        $effective = $storage->return_type;
+        $location = $storage->return_type_location;
+        $aliases = $owner->aliases;
+        if (!$storage->has_docblock_return_type || !$location instanceof DocblockTypeLocation
+            || !self::sameSpan($location, $reported) || !$aliases instanceof Aliases || !$effective instanceof Union
+            || !self::isBareRelation($effective, $relation) || $effective->isNullable() !== $native->isNullable()
+        ) {
+            return false;
+        }
+
+        // Psalm widens the effective return with native null. Read the selected annotation itself.
+        if (\preg_match(
+            '~\A(\?|null\h*\|\h*)?(\\\\?(?:[a-z_\x80-\xff][\w\x80-\xff]*\\\\)*[a-z_\x80-\xff][\w\x80-\xff]*)(\h*\|\h*null)?\z~i',
+            $location->getSelectedText(),
+            $parts,
+        ) !== 1) {
+            return false;
+        }
+
+        [, $prefix, $written] = $parts;
+        $hasPrefix = $prefix !== '';
+        $hasSuffix = isset($parts[3]);
+
+        return (!$hasPrefix || !$hasSuffix)
+            && ($hasPrefix || $hasSuffix) === $native->isNullable()
+            && !isset($owner->type_aliases[$written])
+            && \strcasecmp(Type::getFQCLNFromString($written, $aliases), $relation) === 0;
+    }
+
+    /** @psalm-pure */
+    private static function sameSpan(?CodeLocation $location, CodeLocation $reported): bool
+    {
+        return $location instanceof CodeLocation && $location->file_path === $reported->file_path
+            && $location->raw_file_start === $reported->raw_file_start
+            && $location->raw_file_end === $reported->raw_file_end;
+    }
+
+    /** @psalm-pure */
+    private static function isBareRelation(Union $type, string $relation): bool
+    {
+        $bare = self::singleObjectOrNull($type);
+
+        return $bare instanceof TNamedObject && !$bare instanceof TGenericObject && \strcasecmp($bare->value, $relation) === 0;
     }
 
     /** @psalm-pure */
