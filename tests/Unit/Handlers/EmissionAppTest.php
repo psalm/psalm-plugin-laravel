@@ -564,6 +564,8 @@ final class EmissionAppTest extends TestCase
             'Book::withDelegatedReceiver',
             'Book::withCustomBuilder',
             'Book::withCustomQuery',
+            'Book::withBootHook',
+            'Book::withBootOverride',
             'OverrideBook::publisher',
         ] : [];
         $this->assertForwardingFindings($this->psalmRun()['findings'], $negative);

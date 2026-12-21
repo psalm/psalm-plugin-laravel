@@ -71,6 +71,16 @@ final class Book extends Model
     {
         return $this->belongsTo(QueryOverridePublisher::class)->withoutGlobalScopes();
     }
+
+    public function withBootHook(): BelongsTo
+    {
+        return $this->belongsTo(BootHookPublisher::class)->withoutGlobalScopes();
+    }
+
+    public function withBootOverride(): BelongsTo
+    {
+        return $this->belongsTo(BootOverridePublisher::class)->withoutGlobalScopes();
+    }
 }
 
 /** @return BelongsTo<Publisher, Book> */

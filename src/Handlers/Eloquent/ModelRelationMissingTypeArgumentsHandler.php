@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
+use Illuminate\Database\Eloquent\Attributes\Boot;
+use Illuminate\Database\Eloquent\Attributes\Initialize;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -241,12 +243,7 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         $target = new \ReflectionClass($related->value);
         // Decline aliases as well as an inferred related type that disagrees with the literal.
         if (!\is_string($literal) || \strcasecmp($target->getName(), $literal) !== 0
-            || !self::hasStockConstruction($codebase, $owner, ['belongsTo', 'newRelatedInstance', 'newBelongsTo', 'guessBelongsToRelation'])
-            || !self::hasStockConstruction($codebase, $target, [
-                'newQuery', 'newQueryWithoutScopes', 'registerGlobalScopes', 'newModelQuery', 'newBaseQueryBuilder',
-                'newEloquentBuilder', 'resolveCustomBuilderClass',
-            ])
-            || ($target->hasMethod('resolveClassAttribute') && $target->getMethod('resolveClassAttribute')->getDeclaringClass()->getName() !== Model::class)
+            || !self::hasStockConstruction($codebase, $owner) || !self::hasStockConstruction($codebase, $target)
         ) {
             return false;
         }
@@ -267,15 +264,12 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             && !BelongsTo::hasMacro($call->name->name);
     }
 
-    /**
-     * @param \ReflectionClass<object> $model
-     * @param list<string> $methods
-     * @psalm-capabilities read-props
-     */
-    private static function hasStockConstruction(Codebase $codebase, \ReflectionClass $model, array $methods): bool
+    /** @param \ReflectionClass<object> $model */
+    private static function hasStockConstruction(Codebase $codebase, \ReflectionClass $model): bool
     {
         $parent = $model->getParentClass();
-        $storage = $codebase->classlikes->getStorageFor($model->getName());
+        $name = $model->getName();
+        $storage = $codebase->classlikes->getStorageFor($name);
         if (!$parent instanceof \ReflectionClass || $parent->getName() !== Model::class || $model->isAbstract()
             || $model->getTraitNames() !== [] || $model->getAttributes() !== []
             || !$storage instanceof ClassLikeStorage || !$storage->populated || $storage->has_visitor_issues
@@ -284,8 +278,12 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             return false;
         }
 
-        foreach (['__construct', 'boot', 'booting', 'booted', ...$methods] as $method) {
-            if ($model->getMethod($method)->getDeclaringClass()->getName() !== Model::class) {
+        // Model boot and initialization can change the builder before construction reads its selector.
+        foreach ($model->getMethods() as $method) {
+            if ($method->getDeclaringClass()->getName() === $name
+                && (\method_exists(Model::class, $method->getName())
+                    || $method->getAttributes(Boot::class) !== [] || $method->getAttributes(Initialize::class) !== [])
+            ) {
                 return false;
             }
         }
