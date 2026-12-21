@@ -17,7 +17,7 @@ trait SharedRelations
 
     public function mixedFirst(): BelongsTo
     {
-        return $this->firstTarget();
+        return $this->customer();
     }
 
     public function mixedSecond(): BelongsTo
@@ -27,6 +27,6 @@ trait SharedRelations
 
     public function adaptedCustomer(): BelongsTo
     {
-        return $this->firstTarget();
+        return $this->customer();
     }
 }

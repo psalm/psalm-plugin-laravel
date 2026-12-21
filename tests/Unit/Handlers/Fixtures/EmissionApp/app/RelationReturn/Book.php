@@ -17,6 +17,22 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
+trait NonModelHostedRelation
+{
+    public function nonModelCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+}
+
+trait UnregisteredHostedRelation
+{
+    public function unregisteredCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+}
+
 /**
  * @psalm-type BareRelation = BelongsTo
  * @method BelongsTo<Publisher, Book> magicPublisher()
@@ -40,11 +56,6 @@ final class Book extends Model
         return $this->belongsTo(Publisher::class);
     }
 
-    public function editionPublisher(): BelongsTo
-    {
-        return $this->edition->inheritedPublisher();
-    }
-
     public function cyclicPublisher(): BelongsTo
     {
         return $this->edition->cyclicPublisher();
@@ -62,27 +73,6 @@ final class Book extends Model
     public function resharedRankedCustomers(): BelongsToMany
     {
         return $this->rankedCustomers();
-    }
-
-    public function nullablePublisher(bool $include): ?BelongsTo
-    {
-        if (!$include) {
-            return null;
-        }
-
-        return $this->belongsTo(Publisher::class);
-    }
-
-    /** @return BelongsTo<Publisher, Publisher> */
-    public function foreignPublisher(Publisher $foreign): BelongsTo
-    {
-        return $foreign->belongsTo(Publisher::class);
-    }
-
-    /** @return BelongsTo<Publisher, Book> */
-    public static function staticPublisher(self $book): BelongsTo
-    {
-        return $book->belongsTo(Publisher::class);
     }
 
     /** @return BelongsTo<Publisher, Book> */
@@ -103,12 +93,6 @@ final class Book extends Model
     }
 
     public function customer(?BelongsTo $alsoBare = null): BelongsTo
-    {
-        return $this->belongsTo(Customer::class);
-    }
-
-    /** @return BelongsTo<Customer, Book> */
-    public function firstTarget(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
@@ -285,12 +269,6 @@ final class Book extends Model
         return $this->belongsTo(Customer::class);
     }
 
-    /** @return \Illuminate\Database\Eloquent\Relations\BelongsTo|null */
-    public function docblockNullableQualified(): ?BelongsTo
-    {
-        return $this->belongsTo(Customer::class);
-    }
-
     /**
      * @return BelongsTo<Customer, Book>
      * @phpstan-return null|CustomerRelation
@@ -303,9 +281,9 @@ final class Book extends Model
     /**
      * @return BelongsTo<Customer, Book>
      * @phpstan-return BelongsTo<Customer, Book>
-     * @psalm-return CustomerRelation
+     * @psalm-return \Illuminate\Database\Eloquent\Relations\BelongsTo|null
      */
-    public function docblockPsalmWins(): BelongsTo
+    public function docblockPsalmWins(): ?BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
@@ -370,8 +348,6 @@ function checkRelations(Book $book, bool $include): void
 {
     $customer = $book->customer();
     /** @psalm-check-type-exact $customer = BelongsTo<Customer, Book> */
-    $editionPublisher = $book->editionPublisher();
-    /** @psalm-check-type-exact $editionPublisher = BelongsTo<Publisher, ConcreteTargetBook> */
     $traitCustomer = $book->traitCustomer();
     /** @psalm-check-type-exact $traitCustomer = BelongsTo<Customer, Book> */
     $sharedCustomer = $book->sharedCustomer();

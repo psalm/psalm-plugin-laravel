@@ -30,7 +30,7 @@ class NestedBook extends Model
     }
 
     /** @return BelongsTo<Customer, NestedBook> */
-    public function firstTarget(): BelongsTo
+    public function customer(): BelongsTo
     {
         throw new \LogicException();
     }
@@ -42,7 +42,8 @@ class NestedBook extends Model
     }
 }
 
-function checkNestedRelations(NestedBook $book): void
+/** @return BelongsTo<Customer, InheritedBook> */
+function checkNestedRelations(NestedBook $book, InheritedBook $inherited): BelongsTo
 {
     $sharedCustomer = $book->sharedCustomer();
     /** @psalm-check-type-exact $sharedCustomer = BelongsTo<Customer, NestedBook> */
@@ -50,5 +51,7 @@ function checkNestedRelations(NestedBook $book): void
     /** @psalm-check-type-exact $sharedAlias = BelongsTo<Customer, NestedBook> */
     $adaptedCustomer = $book->adaptedCustomer();
     /** @psalm-check-type-exact $adaptedCustomer = BelongsTo<Customer, NestedBook> */
-    unset($sharedCustomer, $sharedAlias, $adaptedCustomer);
+    $inheritedAlias = $inherited->sharedAlias();
+    /** @psalm-check-type-exact $inheritedAlias = BelongsTo<Customer, InheritedBook> */
+    return $inheritedAlias;
 }

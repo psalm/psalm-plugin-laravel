@@ -54,16 +54,6 @@ final class BookEdition extends Model
         return $this->concreteBook->lateBoundVolumes();
     }
 
-    public function nativePublisher(): BelongsTo
-    {
-        return $this->nativeBook->publisher();
-    }
-
-    public function documentedPublisher(): BelongsTo
-    {
-        return $this->documentedBook->publisher();
-    }
-
     public function inheritedPublisher(): BelongsTo
     {
         return $this->concreteBook->inheritedPublisher();
@@ -99,7 +89,7 @@ final class BookEdition extends Model
             return $this->nativeBook->publisher();
         }
 
-        return $this->book->publisher();
+        return $this->documentedBook->publisher();
     }
 
     public function throughPublisher(): HasManyThrough
@@ -176,12 +166,12 @@ final class BookEdition extends Model
 
     public function nullableTarget(bool $include): BelongsTo
     {
-        return $this->book->nullablePublisher($include);
+        return $this->book->nullableCustomer($include);
     }
 
     public function staticTarget(): BelongsTo
     {
-        return $this->book->staticPublisher($this->book);
+        return $this->book->staticCustomer($this->book);
     }
 
     public function protectedTarget(): BelongsTo
@@ -209,9 +199,9 @@ final class BookEdition extends Model
         return $this->$property->publisher();
     }
 
-    public function foreignTarget(Publisher $foreign): BelongsTo
+    public function foreignTarget(Customer $foreign): BelongsTo
     {
-        return $this->book->foreignPublisher($foreign);
+        return $this->book->instanceForeign($foreign);
     }
 
     public function cyclicPublisher(): BelongsTo
@@ -229,14 +219,10 @@ final class BookEdition extends Model
     }
 }
 
-function checkPropertyDelegation(BookEdition $edition, Publisher $foreign, bool $include): void
+function checkPropertyDelegation(BookEdition $edition, Customer $foreign, bool $include): void
 {
     $publisher = $edition->publisher();
     /** @psalm-check-type-exact $publisher = BelongsTo<Publisher, Book> */
-    $native = $edition->nativePublisher();
-    /** @psalm-check-type-exact $native = BelongsTo<Publisher, Book> */
-    $documented = $edition->documentedPublisher();
-    /** @psalm-check-type-exact $documented = BelongsTo<Publisher, Book> */
     $inherited = $edition->inheritedPublisher();
     /** @psalm-check-type-exact $inherited = BelongsTo<Publisher, ConcreteTargetBook> */
     $overridden = $edition->overriddenPublisher();
@@ -292,15 +278,10 @@ function checkPropertyDelegation(BookEdition $edition, Publisher $foreign, bool 
     unset($different);
 }
 
-function checkPrivateDispatch(ConcreteTargetBook $book): void
+function checkReviewedDelegation(BookEdition $edition, ConcreteTargetBook $book, Unregistered $unregistered): void
 {
     $relation = $book->lexicallyPrivatePublisher($book);
     /** @psalm-check-type-exact $relation = BelongsTo<Model, Model> */
-    \get_debug_type($relation);
-}
-
-function checkDeclaredPivotDelegation(BookEdition $edition): void
-{
     $declared = $edition->declaredPivot();
     /** @psalm-trace $declared */
     $aliasedDeclared = $edition->aliasedDeclaredPivot();
@@ -309,22 +290,12 @@ function checkDeclaredPivotDelegation(BookEdition $edition): void
     /** @psalm-trace $shaped */
     $reshaped = $edition->reshapedProperty();
     /** @psalm-trace $reshaped */
-    \get_debug_type($reshaped);
-}
-
-function checkUnregisteredDelegation(BookEdition $edition, Unregistered $book): void
-{
-    $direct = $book->customer();
+    $direct = $unregistered->customer();
     /** @psalm-check-type-exact $direct = BelongsTo<Model, Model> */
     $wrapper = $edition->unregisteredCustomer();
     /** @psalm-check-type-exact $wrapper = BelongsTo<Model, Model> */
     $nested = $edition->unregisteredPublisher();
     /** @psalm-check-type-exact $nested = BelongsTo<Model, Model> */
-    \get_debug_type($nested);
-}
-
-function checkLateBoundDelegation(BookEdition $edition): void
-{
     $volumes = $edition->lateBoundVolumes();
     /** @psalm-check-type-exact $volumes = HasMany<Model, Model> */
     BookEdition::query()->whereHas('lateBoundVolumes', static function ($builder): void {
