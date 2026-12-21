@@ -21,12 +21,27 @@ use Illuminate\Support\Collection;
 final class Book extends Model
 {
     use HostedRelation;
+    use NonModelHostedRelation;
+    use SharedRelations;
+    use UnregisteredHostedRelation;
 
     public ?BelongsTo $bareProperty = null;
 
     public function customer(?BelongsTo $alsoBare = null): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<Customer, Book> */
+    public function firstTarget(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<Customer, Book> */
+    public function secondTarget(): BelongsTo
+    {
+        throw new \LogicException();
     }
 
     public function nullableCustomer(bool $include): ?BelongsTo
@@ -278,6 +293,10 @@ function checkRelations(Book $book, bool $include): void
 {
     $customer = $book->customer();
     /** @psalm-check-type-exact $customer = BelongsTo<Customer, Book> */
+    $traitCustomer = $book->traitCustomer();
+    /** @psalm-check-type-exact $traitCustomer = BelongsTo<Customer, Book> */
+    $sharedCustomer = $book->sharedCustomer();
+    /** @psalm-check-type-exact $sharedCustomer = BelongsTo<Customer, Book> */
     $nullable = $book->nullableCustomer($include);
     /** @psalm-check-type-exact $nullable = BelongsTo<Customer, Book>|null */
     $customers = $book->customers();

@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Psalm\Aliases;
+use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\CodeLocation\DocblockTypeLocation;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
@@ -42,14 +43,15 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
         }
 
         [, $class, $method, $relation] = $match;
-        if (!\str_starts_with($relation, 'Illuminate\Database\Eloquent\Relations\\')
-            || !\class_exists($class, false)
-            || !ModelMetadataRegistry::for($class) instanceof ModelMetadata
-        ) {
+        if (!\str_starts_with($relation, 'Illuminate\Database\Eloquent\Relations\\')) {
             return null;
         }
 
         $codebase = $event->getCodebase();
+        if (!$codebase->classlike_storage_provider->has($class)) {
+            return null;
+        }
+
         $method = \strtolower($method);
         $owner = $codebase->classlike_storage_provider->get($class);
         $storage = $owner->methods[$method] ?? null;
@@ -64,15 +66,94 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             return null;
         }
 
+        $proven = $owner->is_trait
+            ? self::allTraitHostsProve($codebase, $owner, $method, $relation, $native)
+            : \class_exists($class, false) && ModelMetadataRegistry::for($class) instanceof ModelMetadata
+                && self::canInfer($codebase, $class, $method, $relation, $native);
+
+        return $proven ? false : null;
+    }
+
+    private static function allTraitHostsProve(Codebase $codebase, ClassLikeStorage $trait, string $method, string $relation, Union $native): bool
+    {
+        if (!$trait->populated || $trait->has_visitor_issues || $trait->invalid_dependencies !== []) {
+            return false;
+        }
+
+        $found = false;
+        $traitName = \strtolower($trait->name);
+        // Every analysis of the trait body reports the same span. A later host cannot restore a dropped issue.
+        foreach ($codebase->classlike_storage_provider::getAll() as $host) {
+            $incomplete = !$host->populated || $host->has_visitor_issues || $host->invalid_dependencies !== [];
+            if ($incomplete) {
+                $seen = [];
+                if (self::canReachTrait($codebase, $host, $traitName, $seen)) {
+                    return false;
+                }
+            }
+
+            if ($host->is_trait || $host->is_interface) {
+                continue;
+            }
+
+            foreach ($host->declaring_method_ids as $effectiveName => $declaration) {
+                if ($declaration->method_name !== $method || \strtolower($declaration->fq_class_name) !== $traitName) {
+                    continue;
+                }
+
+                /** @var class-string $class The populated class or enum, not its declaring trait. */
+                $class = $host->name;
+                if ($incomplete || !isset($host->appearing_method_ids[$effectiveName])
+                    || !ModelMetadataRegistry::for($class) instanceof ModelMetadata
+                    || !self::canInfer($codebase, $class, $effectiveName, $relation, $native)
+                ) {
+                    return false;
+                }
+
+                $found = true;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param array<string, true> $seen
+     * @psalm-capabilities read-props|write-refs
+     */
+    private static function canReachTrait(Codebase $codebase, ClassLikeStorage $host, string $trait, array &$seen): bool
+    {
+        $name = \strtolower($host->name);
+        if ($name === $trait) {
+            return true;
+        }
+
+        if (isset($seen[$name])) {
+            return false;
+        }
+
+        $seen[$name] = true;
+        foreach ($host->used_traits + $host->parent_classes as $dependency) {
+            $storage = $codebase->classlikes->getStorageFor($dependency);
+            if ($storage instanceof ClassLikeStorage && self::canReachTrait($codebase, $storage, $trait, $seen)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function canInfer(Codebase $codebase, string $class, string $method, string $relation, Union $native): bool
+    {
         // Psalm reports this before analyzing the body; reuse the same AST inference as callers.
         $inferred = ModelRelationReturnTypeHandler::relationType($codebase, $class, $class, $method, false);
         if (!$inferred instanceof Union || ($inferred->isNullable() && !$native->isNullable())) {
-            return null;
+            return false;
         }
 
         $result = self::singleObjectOrNull($inferred);
         if (!$result instanceof TGenericObject || $result->value !== $relation) {
-            return null;
+            return false;
         }
 
         $proof = RelationMethodParser::parse($codebase, $class, $method)['proof'] ?? null;
@@ -80,12 +161,12 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
             || (($relation === BelongsToMany::class || $relation === MorphToMany::class)
                 && (!$proof['pivot'] || !$proof['accessor']))
         ) {
-            return null;
+            return false;
         }
 
         $templates = $codebase->classlikes->getStorageFor($relation)?->template_types;
 
-        return $templates !== null && \count($result->type_params) === \count($templates) ? false : null;
+        return $templates !== null && \count($result->type_params) === \count($templates);
     }
 
     /** @psalm-capabilities read-props */

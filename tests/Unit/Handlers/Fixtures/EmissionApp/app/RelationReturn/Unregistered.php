@@ -9,9 +9,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Collection;
 use RelationReturnFixture\Book;
+use RelationReturnFixture\NonModelHostedRelation;
+use RelationReturnFixture\UnregisteredHostedRelation;
 
 final class Unregistered extends Model
 {
+    use UnregisteredHostedRelation;
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
@@ -20,6 +24,14 @@ final class Unregistered extends Model
 
 final class ForeignRelation
 {
+    use NonModelHostedRelation;
+
+    /** @return BelongsTo<Customer, Book> */
+    private function belongsTo(string $related): BelongsTo
+    {
+        return (new Book())->customer();
+    }
+
     public function customer(Book $book): BelongsTo
     {
         return $book->customer();
