@@ -39,9 +39,9 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, \Illum
     public function getCollection(): \Illuminate\Support\Collection {}
 
     /**
-     * Known limitation: only the assigned form (`$p->setCollection($c); $p->items()`) rebinds the
-     * templates through `@psalm-this-out`; a chained `$p->setCollection($c)->items()` keeps the old
-     * ones, since `@return static<TSetKey, TSetValue>` breaks subclasses that reshape the template list.
+     * Keep `@return $this`: `@return static<TSetKey, TSetValue>` breaks subclasses that reshape the
+     * template list. If an analyzer doesn't rebind a chained call, assign in a separate statement
+     * (`$p->setCollection($c); $p->items()`) so it applies `@psalm-this-out` to the receiver.
      *
      * @template TSetKey of array-key
      * @template TSetValue

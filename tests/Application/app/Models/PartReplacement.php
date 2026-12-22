@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -15,10 +16,22 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * the keyword rather than leaking the literal `'self'` into TPivotModel.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/879
+ *
+ * @property-read Part $replacedPart
  */
 final class PartReplacement extends Pivot
 {
     protected $table = 'part_replacements';
+
+    public function replacedPart(): BelongsTo
+    {
+        return $this->belongsTo(Part::class);
+    }
+
+    public function replacementSupplier(): BelongsTo
+    {
+        return $this->replacedPart->supplier();
+    }
 
     /**
      * Other replacements bundled with this one (e.g., "while replacing the brake

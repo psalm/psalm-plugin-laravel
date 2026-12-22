@@ -1,8 +1,10 @@
 <?xml version="1.0"?>
 <!-- Every non-default plugin setting in one config, so all fixtures that need one share a single
      Psalm run. Settings only add opt-in findings or flip the dynamic-where default, which
-     fixtures outside this config must not see. -->
+     fixtures outside this config must not see. The autoloader only registers the relation resolvers
+     that UndefinedModelRelationResolverTest.phpt needs. -->
 <psalm
+    autoloader="./relation-resolver-fixtures.php"
     disableSuppressAll="true"
     ensureArrayStringOffsetsExist="true"
     errorLevel="1"
@@ -34,6 +36,8 @@
     </plugins>
     <issueHandlers>
         <MissingPureAnnotation errorLevel="info" />
+        <!-- See psalm.xml: bare generic types are intentional in the inference fixtures. -->
+        <PluginIssue name="MissingTypeArguments" errorLevel="info" />
         <!-- See psalm.xml: `#[\Override]` on a property cannot satisfy both PHP 8.2 and 8.5 fixtures. -->
         <MissingOverrideAttribute errorLevel="suppress" />
     </issueHandlers>

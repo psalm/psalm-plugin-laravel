@@ -42,6 +42,7 @@ flowchart TD
     I -.->|afterCodebasePopulated| FUM["FactoryUserMethodCountProvider (registered after FactoryModelBindingHandler, so it sees the marks: attaches the user-method count answers to every marked class, #2188)"]
     I -.->|afterCodebasePopulated| FRM["FactoryRelationMethodProvider (registers its has{Relation}() / for{Relation}() return-type + params closures on Factory and every descendant, #2215)"]
     I -.->|afterCodebasePopulated| RWM["RedirectWithMethodProvider (registers its with{Key}() return-type + params closures on RedirectResponse and every descendant)"]
+    I -.->|afterCodebasePopulated| JRC["JsonResourceCollectionHandler (registers its collection() return-type closure on JsonResource and its direct subclasses)"]
     I -.->|afterCodebasePopulated| FSP["FacadeStubPrecedenceHandler (drops conflicting facade @method pseudos when the plugin ships a real stubbed static method, or when the stub's @mixin target has that public method)"]
     I -.->|afterCodebasePopulated| FTF["FacadeTaintForwardingHandler (copies taint sinks from a facade's forwarding target onto its @method pseudo-methods)"]
     I -.->|afterCodebasePopulated| RCS["RedeclaredClassSealHandler (restores the sealAllMethods / sealAllProperties defaults on stub-re-declared classes whose __call / __get rejects unknown names)"]
@@ -71,6 +72,7 @@ Behind [`<blade />`](../config.md#blade), `Plugin::initBladeAnalysis()` compiles
 | Ambient variables, class component seeding, runtime helpers | [Template typing](blade.md#template-typing) |
 | Contracts, composer keys, read sets | [Contracts and read sets](blade.md#contracts-and-read-sets) |
 | `view()` data and component properties as taint | [Taint bridge](blade.md#taint-bridge) |
+| Plain text output taint exemption | [Plain-text output](blade.md#plain-text-output) |
 | Shadow issue to template issue | [Issue remapping](blade.md#issue-remapping) |
 | `blade:annotate` | [Annotation implementation](blade.md#annotation-implementation) |
 
@@ -209,7 +211,7 @@ require getcwd() . '/vendor/autoload.php';
 
 Handlers implement Psalm event interfaces to override type inference.
 Create the handler class in the appropriate `src/Handlers/` subdirectory, then register it in `Plugin::registerHandlers()`.
-`CollectionGroupByKeyByHandler` specializes literal model attributes for collection `groupBy()` and `keyBy()` calls; unsupported forms defer to Laravel's stubs.
+`CollectionGroupByKeyByHandler` specializes literal model attributes for collection `groupBy()` and `keyBy()` calls, nests `groupBy()` one level per selector of a literal list, and types the groups of a collection subclass without templates; unsupported forms defer to the stubs.
 `BuilderValueHandler` types `Eloquent\Builder::value()`, `valueOrFail()` and `soleValue()` as the model attribute read of the literal column (accessors and casts included, unlike `pluck()`); it declines to `mixed` on a non-literal column, a table prefix other than the model's own, a custom builder that overrides the method, and a name that is a native public property.
 `ConditionableWhenHandler` narrows the return type of `Conditionable::when()`/`unless()`. `ConditionableCallbackParamsHandler` types their closure-literal callback params from the receiver and the `$value` narrowed to truthy/falsy. It is a params provider registered per host class, because params providers dispatch on the called class, not on the declaring trait.
 Most taint handlers live under the Laravel feature directory whose API they cover (e.g. `Handlers/Eloquent/WhereColumnTaintHandler`); a stop-gap for an upstream Psalm bug that applies to every call site regardless of Laravel domain goes in `Handlers/Taint/` instead (e.g. `NamedArgumentTaintHandler`, vimeo/psalm#12252).
@@ -227,6 +229,10 @@ Most taint handlers live under the Laravel feature directory whose API they cove
 `ArrGetHandler` types `Arr::get()` and `Arr::pull()` on a sealed array shape with a string-literal key, and after `Arr::pull()` drops the pulled key from a by-reference plain variable. The opt-in `ArrKeyNotFound` rule lives in `Rules\ArrKeyNotFoundHandler`, registered only under `findArrKeyNotFound`; both resolve the key through `Support\ArrKeyLookup`, so the rule and the inferred type cannot disagree.
 
 `ArrSubsetHandler` keeps a sealed array shape through `Arr::except()`, `Arr::only()`, `Arr::exceptValues()` and `Arr::onlyValues()`, which the generic stubs in `stubs/common/Support/Arr.phpstub` and `stubs/12.46.0/Support/Arr.phpstub` would flatten into `array<TKey, TValue>`. Literal keys remove or keep exactly those shape keys (a list stays a list while its keys are still `0..k-1`); other keys and the `*Values()` methods make every key optional. `except()` deletes through `forget()`'s dot walk, so it declines for a dotted literal key and for keys that may be dotted while a shape value may hold an array. It answers only for a static call written with the class name on `Arr` itself (not an instance, `$class::`, `self::`/`static::`/`parent::` or a subclass), and only when the installed Laravel declares the method. An unpacked argument, an unsealed shape or a union of shapes, and a float or bool key literal also decline to the stub's generic answer.
+
+`JsonResourceCollectionHandler` types `UserResource::collection($x)` as `AnonymousResourceCollection<UserResource>`, and `static::`, `self::`, `parent::` calls as the caller's class. Only a static call that names its class is answered; instances, class strings, other expression operands, dynamic method names and first-class callables keep Laravel's declared type, as does a resource that overrides `collection()` or `newCollection()`. It registers its return-type closure on `JsonResource` and its direct subclasses after population: Psalm asks the declaring class for an inherited `collection()`, but only the caller's class for `parent::collection()` from a direct subclass. `JsonResource` itself has no stub, since a re-declaration would turn off Psalm's inheritance checks on every resource subclass (decisions.md).
+
+`ModelRelationMissingTypeArgumentsHandler` drops `MissingTypeArguments` on a registered model's native instance method return when the existing provider proves the exact relation and all its template arguments. It also accepts a bare PHPDoc return that names the same relation and matches native nullability in both its written and effective types. An analyzed trait declaration shares one diagnostic across its consumers, so every effective host and alias must pass the same proof. Delegation through a typed property retains the proven factory owner's model. A forwarded builder call cannot prove the relation is unchanged: a relation macro can intercept it. Static methods, unproven receivers and unresolved pivot arguments also keep the diagnostic. The handler runs before Blade issue remapping and leaves unrelated PHPDoc, parameters and properties alone.
 
 `FreshTimestampHandler` types `Model::freshTimestamp()` (`Date::now()` at runtime) as the app's configured date class (`Internal\ConfiguredDateClass`, shared with model casts, pivot timestamps and the `Date` facade), `mixed` when that class is no Carbon. It is registered for `Model` and the `HasTimestamps` trait (Psalm asks for the class declaring the method, which is the trait for a model), so a model that overrides the method keeps its own declared type.
 
@@ -272,7 +278,8 @@ flowchart TD
             MethodExistenceProviderInterface
             MethodVisibilityProviderInterface
             property existence/type/visibility providers
-            AddTaintsInterface / RemoveTaintsInterface"]
+            AddTaintsInterface / RemoveTaintsInterface
+            RemoveCallTaintsInterface (call arguments and returns)"]
             C4 --> C5["AfterExpressionAnalysisInterface"]
             C5 --> C6["AfterMethodCallAnalysisInterface"]
         end
@@ -302,7 +309,9 @@ There are two ways to register:
 2. **Closure-level** (model property handlers): register via `$providers->property_type_provider->registerClosure(...)`, used by `ModelRegistrationHandler` to bind property handlers per-model after codebase is populated
 
 Every class registration keeps the matching `require_once` beside
-`registerHooksFromClass()`.
+`registerHooksFromClass()`. For example, `PlainTextViewHandler` is registered
+beside `ViewTaintBridge` only for an active Blade analysis with at least one
+`<plainTextView>` selector, and never for annotation.
 
 `ModelAggregateLoadHandler` (`AfterExpressionAnalysisInterface`) is the reference for flow facts: after a literal `$m->loadCount('x')` or `$m = M::withCount('x')->firstOrFail()` it writes `$context->vars_in_scope['$m->x_count']`, which Psalm's property fetch reads before any property provider, and it overrides the node type of a directly fetched chain (`M::withCount('x')->firstOrFail()->x_count`). Its only state is the set of aliases it recorded per variable id, so `$m->refresh()` can drop those facts without touching user narrowings; `reset()` clears it from `Plugin::resetInvocationState()`. It gates on the node class and method name before touching the codebase and declines (`null`) on anything not proven. See [Architecture Decisions](decisions.md), "Aggregate accessor proof".
 
@@ -310,13 +319,14 @@ Every class registration keeps the matching `require_once` beside
 
 #### Exempting one call site from a stub's taint sink
 
-Narrow the finding at emission time, not in the taint graph.
-`ResponseFactoryTaintHandler` is the reference shape: it implements only
-`BeforeAddIssueInterface`, matches the issue's journey tail against the sink's
-labels, re-checks the call site, and returns `false` to drop the finding. Graph
-level removal (`RemoveTaintsInterface`) cannot express "this call site only" and
-leaks onto shared flow edges; [Architecture Decisions](decisions.md) records why,
-along with the alternatives already ruled out.
+Prefer `RemoveCallTaintsInterface` when the call argument edge identifies the sink,
+as for [plain text Blade output](blade.md#plain-text-output). For a finding
+that needs sink context not exposed by the hook, narrow at emission time.
+`ResponseFactoryTaintHandler` implements only `BeforeAddIssueInterface`,
+matches the issue's journey tail against the sink's labels, checks the call
+site again, and returns `false` to drop the finding. Expression level removal
+(`RemoveTaintsInterface`) cannot express "this call site only" and leaks onto
+shared flow edges. See [Architecture Decisions](decisions.md).
 
 Such a handler has to be stateless, because the analysis hooks run in the worker
 processes and taint issues are emitted only after those exit. Re-derive every fact

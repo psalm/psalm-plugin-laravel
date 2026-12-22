@@ -56,6 +56,7 @@ final class ModelSerializationShapeBuilder
      * schema-empty bail: `$appends` always serialize and the OPEN shape keeps unseen columns at `mixed`.
      *
      * @param class-string<Model> $modelClass
+     * @param ModelMetadata<Model> $metadata
      */
     public static function build(Codebase $codebase, string $modelClass, ModelMetadata $metadata): ?Union
     {
@@ -127,6 +128,7 @@ final class ModelSerializationShapeBuilder
      * type ({@see ModelPropertyHandler::resolveColumnType()}).
      *
      * @param class-string<Model> $modelClass
+     * @param ModelMetadata<Model> $metadata
      */
     private static function columnValueType(
         Codebase $codebase,
@@ -219,6 +221,8 @@ final class ModelSerializationShapeBuilder
     /**
      * Append value type: the accessor return type mapped to its serialized form
      * ({@see serializedAppendType()}), or `mixed` when no statically known accessor backs the key.
+     *
+     * @param ModelMetadata<Model> $metadata
      */
     private static function appendValueType(Codebase $codebase, ModelMetadata $metadata, string $appendName): Union
     {

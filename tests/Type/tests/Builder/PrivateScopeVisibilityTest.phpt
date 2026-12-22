@@ -1,7 +1,10 @@
 --FILE--
 <?php declare(strict_types=1);
 
+use App\Models\InheritedScopeAliasModel;
+use App\Models\OverriddenScopeAliasModel;
 use App\Models\PrivateScopeModel;
+use App\Models\PrivatizedScopeModel;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -31,6 +34,33 @@ function test_private_attribute_scope_alone_is_not_a_scope(): void
 {
     $_result = PrivateScopeModel::query()->archived();
     /** @psalm-check-type-exact $_result = mixed */
+}
+
+/** A trait scope narrowed to private is also rejected by Laravel's reflection check. */
+function test_privatized_trait_scope_is_not_a_scope(): void
+{
+    $_result = PrivatizedScopeModel::query()->published();
+    /** @psalm-check-type-exact $_result = mixed */
+}
+
+function test_protected_alias_of_privatized_scope_is_forwarded(): void
+{
+    $_builder = PrivatizedScopeModel::query()->visible();
+    /** @psalm-check-type-exact $_builder = Builder<PrivatizedScopeModel> */
+    $_static = PrivatizedScopeModel::visible();
+    /** @psalm-check-type-exact $_static = Builder<PrivatizedScopeModel> */
+}
+
+function test_overridden_alias_falls_through_to_legacy_scope(): void
+{
+    $_result = OverriddenScopeAliasModel::query()->visible('admin');
+    /** @psalm-check-type-exact $_result = int */
+}
+
+function test_inherited_alias_remains_a_scope(): void
+{
+    $_result = InheritedScopeAliasModel::query()->visible();
+    /** @psalm-check-type-exact $_result = Builder<InheritedScopeAliasModel> */
 }
 ?>
 --EXPECTF--

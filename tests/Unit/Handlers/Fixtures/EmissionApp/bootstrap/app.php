@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
+use RelationDefaultsFixture\Models\RelatedModel;
+use RelationDefaultsFixture\Models\ResolverChildModel;
+use RelationDefaultsFixture\Models\ResolverParentModel;
 
 // A real bootstrap/app.php (branch 1 of ApplicationProvider::doGetApp()), not the Testbench
 // package-mode fallback (branch 3). Only this boot path reads this directory's database/migrations
@@ -31,5 +34,23 @@ QueryBuilder::macro('whereOwnerId', static fn(int $id): string => (string) $id);
 // RequestValidateThrows: replaces Laravel's `validateWithBag` macro once the framework registered it. The
 // replacement carries no ValidationException guarantee, so MacroHandler must not attach the framework throws.
 $app->booted(static fn() => Request::macro('validateWithBag', static fn(string $errorBag, array $rules): array => []));
+
+// UndefinedModelRelationDefaults: resolvers registered while the plugin boots the app. Registering one loads the
+// model, and Psalm only runs autoload.php after plugin init, so a minimal loader for the namespace comes first.
+\spl_autoload_register(static function (string $class): void {
+    $prefix = 'RelationDefaultsFixture\\';
+
+    if (!\str_starts_with($class, $prefix)) {
+        return;
+    }
+
+    $file = __DIR__ . '/../app/UndefinedModelRelationDefaults/' . \str_replace('\\', '/', \substr($class, \strlen($prefix))) . '.php';
+
+    if (\is_file($file)) {
+        require_once $file;
+    }
+});
+ResolverParentModel::resolveRelationUsing('parentResolver', static fn(ResolverParentModel $model) => $model->hasMany(RelatedModel::class));
+ResolverChildModel::resolveRelationUsing('childOnlyResolver', static fn(ResolverChildModel $model) => $model->hasMany(RelatedModel::class));
 
 return $app;

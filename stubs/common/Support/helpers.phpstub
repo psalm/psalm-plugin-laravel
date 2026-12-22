@@ -206,7 +206,7 @@ function optional($value = null, callable $callback = null) {}
  * Retry an operation a given number of times.
  *
  * @template TValue
- * @param int|list<int> $times
+ * @param int|list<int|\Closure(int, \Throwable): int> $times
  * @param callable(int): TValue $callback
  * @param int|\Closure(int, \Throwable): int $sleepMilliseconds
  * @param null|callable(\Throwable): bool $when

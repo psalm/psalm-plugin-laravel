@@ -4,12 +4,11 @@
 use App\Models\ProtectedizedScopeChild;
 use App\Models\ProtectedizedScopeModel;
 use App\Models\PublicizedScopeModel;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * `use HasFlaggedScope { active as public; }` makes the trait's protected #[Scope] accessible, so a static
- * call is not forwarded to __callStatic: PHP throws "Non-static method cannot be called statically". The
- * trait's own declaration stays `protected`, so only the adaptation says it is public. The plugin leaves a
- * method declared protected to Psalm, but must still count this one as public.
+ * call is not forwarded to __callStatic: PHP throws "Non-static method cannot be called statically".
  */
 function static_call_of_a_publicized_trait_scope(): void
 {
@@ -18,17 +17,38 @@ function static_call_of_a_publicized_trait_scope(): void
 
 /**
  * The reverse: `use HasPublicScope { published as protected; }` narrows a PUBLIC trait scope, so PHP forwards the
- * outside call to `__callStatic` (runtime-valid). Psalm's visibility check reads the trait method's own public
- * visibility, so it still reports InvalidStaticInvocation (a false positive, pinned). The plugin must not hand
- * the method over: Psalm would add an InaccessibleMethod on top, for the model and a child alike.
+ * outside call to `__callStatic` for both the composing model and a child.
  */
 function static_call_of_a_protectedized_trait_scope(): void
 {
     $_model = ProtectedizedScopeModel::published();
+    /** @psalm-check-type-exact $_model = Builder<ProtectedizedScopeModel> */
     $_child = ProtectedizedScopeChild::published();
+    /** @psalm-check-type-exact $_child = Builder<ProtectedizedScopeChild> */
+}
+
+class UnrelatedCaller
+{
+    public function callProtectedizedScope(ProtectedizedScopeModel $model): void
+    {
+        $_result = $model->published();
+        /** @psalm-check-type-exact $_result = Builder<ProtectedizedScopeModel> */
+    }
+}
+
+function call_protectedized_scope_from_the_hierarchy(): void
+{
+    new class extends ProtectedizedScopeModel {
+        public function callProtectedizedScope(ProtectedizedScopeModel $model, ProtectedizedScopeChild $child): void
+        {
+            $query = ProtectedizedScopeModel::query();
+            $model->published($query);
+            $child->published($query);
+        }
+    };
 }
 ?>
 --EXPECTF--
+AssignmentToVoid on line %d: Cannot assign $_result to type void
 InvalidStaticInvocation on line %d: Method App\Models\Concerns\HasFlaggedScope::active is not static, but is called statically
-InvalidStaticInvocation on line %d: Method App\Models\Concerns\HasPublicScope::published is not static, but is called statically
-InvalidStaticInvocation on line %d: Method App\Models\Concerns\HasPublicScope::published is not static, but is called statically
+TooFewArguments on line %d: Too few arguments for App\Models\PublicizedScopeModel::active - expecting query to be passed

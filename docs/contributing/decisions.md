@@ -175,6 +175,18 @@ Registration order is preserved (relationship > factory > accessor > column).
 
 ## Eloquent Model
 
+### SQL schema dump assumptions
+
+**Accepted gaps (#2512):**
+
+- The parser treats SQLite primary keys as non-null even where SQLite permits `NULL`.
+- SQLite `--comment` without whitespace after `--` is not recognized. SQLite `[ident]` is unsupported, so a `;`, quote or comment marker inside it is lexed as SQL.
+- Without the `-- PostgreSQL database dump` header, `#` starts a line comment and backslashes escape quotes, so SQLite strings ending in a backslash can be misread.
+- `ALTER TABLE` leaves ambiguous bare `ADD fulltext`/`ADD spatial` and `DROP key`/`DROP index`/`DROP partition` alone. Use `COLUMN` to disambiguate.
+- MySQL `ALTER TABLE` lookups fold ASCII case only.
+- Tables with the same name in different schemas share one entry, even for schema-qualified `ALTER TABLE`.
+- `ALTER TABLE` tracks primary keys sequentially. Column swaps, `MODIFY` before `DROP PRIMARY KEY`, dropping a PostgreSQL composite key member or named primary key constraint, and `PRIMARY KEY USING INDEX` are approximated.
+
 ### Property resolution
 
 #### `@property` PHPDoc takes priority over plugin inference
@@ -349,6 +361,10 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 
 **See:** [#1945](https://github.com/psalm/psalm-plugin-laravel/issues/1945), `tests/Type/tests/Relation/EagerLoadConstraintParam*Test.phpt`.
 
+### Relation delegation through a typed model property (#2532)
+
+`$this->book->publisher()` can infer the target's relation when a declared property read names one registered, non-null final model and PHP dispatches to a real public instance method. A private target in the caller's scope or an explicit pivot shape anywhere along a property-backed delegation keeps the wrapper's declared return instead. The factory owner fills `TDeclaringModel`, not the wrapping model. Each returned branch must agree on the owner. A related class that is a proper ancestor of that owner may come from `static::class`, so that case also keeps the declared return. Registration is checked when consuming the parsed relation, never while populating the registry. Forwarded builder calls do not prove relation identity: a relation macro can intercept them.
+
 ### Pivot inference
 
 Pivot covariance of `TPivotModel` is a variance decision, recorded under [Variance](#variance).
@@ -425,7 +441,40 @@ Both are Psalm-side defects. The stub does not work around them: a per-shape wor
 
 ### `groupBy()`/`keyBy()` with a `mixed`-returning callback is answered by a handler, not the stub
 
-Laravel casts group/key values to array keys at runtime, but the stub's `TGroupKey`/`TNewKey` conditional keeps `mixed` in the outer key (`array-key|mixed`), so the next `static<TKey, ...>` call reports `InvalidTemplateParam` (#1884). Rewriting those conditionals did not help (two attempts, probed dead end); `CollectionGroupByKeyByHandler` answers `array-key` for callbacks whose return type contains `mixed` and declines for every typed callback.
+Laravel casts group/key values to array keys at runtime, but the stub's `TGroupKey`/`TNewKey` conditional keeps `mixed` in the outer key (`array-key|mixed`), so the next `static<TKey, ...>` call reports `InvalidTemplateParam` (#1884). Rewriting those conditionals did not help (two attempts, probed dead end); `CollectionGroupByKeyByHandler` answers `array-key` for callbacks whose return type contains `mixed` and declines for every other typed callback on a generic receiver (template-less receivers and selector lists: next entry).
+
+### `groupBy()` on template-less collections and selector lists: a stub fallback plus handler-built levels
+
+**Decision:** the stub's `groupBy()` types every array selector as `Support\Collection<array-key, Support\Collection<array-key, mixed>>`, and `CollectionGroupByKeyByHandler` builds the exact result, one level per selector, for a literal selector list and for any selector on a subclass without templates of its own (`@extends Collection<int, Rule>`). Laravel builds the result and every group with `newInstance()` (`new static` before 13.x) and nests a list through `$result->map->groupBy($rest)`. No conditional return can count a list, and Psalm resolves `static<K, static<...>>` on a template-less class to the class itself, so its groups read as items (vimeo/psalm#13988). A template-less collection gets its family base class outside (`Support\Collection` or `Eloquent\Collection`) and itself as the groups: `RuleCollection->groupBy('type')` is `Support\Collection<array-key, RuleCollection>`.
+
+**Why the fallback holds:** every level Laravel builds is the receiver class, a `toBase()` result or an empty Eloquent result, all `Support\Collection` instances keyed by array keys, and any array selector produces at least one grouping level.
+
+**Per-level rules:**
+- Class: a Support-family receiver keeps its own class on every level (generic) or gets `Support\Collection` (template-less). Eloquent's `map()` returns `toBase()` for a collection of non-models, so only the two innermost levels keep the Eloquent class and every outer level is `Support\Collection`.
+- Template-less groups: the innermost groups are the subclass only when their keys fit its fixed `TKey`. Unless `preserveKeys` is `true` the groups are renumbered, so `@extends Collection<string, Rule>` gets `Support\Collection<int, Rule>` groups.
+- Keys: each level keys like `groupBy('column')` through `GroupKeyTypeResolver`: `int` when the column or closure value is proven an int, a bool or an int-backed enum, `array-key` otherwise, so `groupBy(['foreign_id'])` equals `groupBy('foreign_id')`. Only a `Closure` proves a callback: a `callable`-typed value may be a string, which `useAsCallable()` reads as a path. The leaf key follows `preserveKeys` (`int`, `TKey`, or both for a dynamic flag).
+- A level whose class is the dispatched class keeps `&static` when the receiver may be late static; `*` arguments pass through `GenericReceiver::rebuild()`.
+
+**Declines** (a non-array call keeps the stub's result, an array call gets the fallback):
+- Lists Laravel calls as one callback (`useAsCallable()`): `[Foo::class, 'm']`, `[$obj, 'm']`, `[closure, 'call']`, a callable last pair of a longer list (`array_shift()` hands it over whole), and any target that may name a class.
+- A lone `callable`-typed selector on a template-less receiver: it may be an array callable private to the caller, which `useAsCallable()` (checked from the collection's scope) groups by as a two-element list. Inside a literal list such an element keys its level by `array-key`.
+- Arrays that are not literal lists: `list<string>`, keyed or optional-key shapes, `[]`, elements that are neither strings nor callables.
+- Receivers: an override of `groupBy`, `newInstance`, `useAsCallable` or `valueRetriever` (for two or more selectors also `__get`, `map`, `toBase`, and on Eloquent `contains` and `all`, which its `map()` and `toBase()` call), a trait alias under one of those names, a `map` property, a template list other than `<TKey, TValue>` in order, intersections, template-bound receivers, unions with a declined branch, `@mixin` owners, and `$this` narrowed by `@psalm-if-this-is` inside another class.
+
+**Accepted limitations:**
+- A template-less Eloquent result chained into a closure method (`->each()`) reports the `InvalidTemplateParam` that base Eloquent receivers already report (#1229): `Eloquent\Collection<K, CollectionGroupingCollection>` breaks the `TModel of Model` bound.
+- Overrides are read from the receiver's static class, so a runtime subclass instance with its own `map()` is not seen. Constructor and `offsetSet()` overrides are not gated, as for every `static` return in the stubs.
+- A callback returning `string` or `Stringable` keys a handled level by `array-key`, since PHP casts a numeric string key to int. Single-level calls on generic receivers keep the stub's `string`.
+- Template bounds of a subclass (`TKey of string`, `TValue of Row`) are not checked when its levels are rebuilt, as for the stub's `static<...>` and the same class of conflict as #1229 (`GroupByNestedSelectorsKnownLimitation.phpt`).
+- Column types are trusted as for `groupBy('column')`: a missing attribute groups under `''` at runtime.
+- A literal pair is a column pair unless Psalm knows a class by that name (facade aliases included), so a `class_alias()` registered at runtime only is not seen.
+
+**Dead ends (probed on Psalm 7.45 and Laravel 13.48):**
+- The intersection `RuleCollection&Support\Collection<array-key, RuleCollection>`, which would keep the custom methods on the result. Psalm intersects the two `TValue` projections (`Rule` and `RuleCollection`) into `never`: the `foreach` body is unreachable, `first()` is `null`, and `map(fn (RuleCollection $r) => ...)` reports `InvalidArgument`, in either member order. The Eloquent form adds `InvalidTemplateParam`. Type arguments on a template-less class (`RuleCollection<array-key, RuleCollection>`) are ignored with `TooManyTemplateParams`.
+- The family base as the outer class in the stub: every generic subclass loses its own class on the result, and the template-less Eloquent result is still a plain `Support\Collection` without column keys.
+- Delegating to Psalm through a fake call of the base method: Psalm analyses the arguments again and reports every argument issue twice.
+- Checking only a two-element list for a callable: Laravel shifts one selector per level, so the last two elements of a longer list reach `useAsCallable()` as one callback.
+- `array-key` on every nested level: `groupBy(['foreign_id'])` would no longer equal `groupBy('foreign_id')` on model collections.
 
 ### `filter()`/`reject()`/`where()` narrow TValue from a class-typed closure parameter (#1912)
 
@@ -456,11 +505,11 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 - A narrower `Eloquent\Collection` return (`array<TKey, array<array-key, mixed>>`) breaks custom serializer overrides that only satisfy `Arrayable<TKey, TValue>`: a subclass declaring `array<TKey, TValue>` reports `LessSpecificImplementedReturnType`.
 - A trait-level conditional on `EnumeratesValues` no longer reports the earlier `InvalidReturnType` on a subclass `toArray(): array` override; that objection is dropped.
 
-### `setCollection()` keeps `@return $this`; a chained call keeps the old paginator templates (probed dead end)
+### `setCollection()` keeps `@return $this` for paginator subclasses (probed dead end)
 
 **Rejected:** `@return static<TSetKey, TSetValue>` on `setCollection()`. It is applied positionally to subclasses that reshape the template list (`Page<T> extends AbstractPaginator<int, T>` types its items as `int`; extra templates such as `TMeta` are dropped), and a userland `@return $this` override reports `ImplementedReturnTypeMismatch`.
 
-**Accepted limitation:** `$p->setCollection($c)->items()` keeps the receiver's old keys and values, while `$p->setCollection($c); $p->items()` rebinds through `@psalm-this-out`. Pinned by `PaginatorSetCollectionChainKnownLimitationTest`.
+**Accepted limitation:** An analyzer that doesn't apply `@psalm-this-out` to chained calls can retain the receiver's old templates in `$p->setCollection($c)->items()`. A separate call (`$p->setCollection($c); $p->items()`) still rebinds. `PaginatorSetCollectionChainKnownLimitationTest` checks both forms.
 
 ### `HigherOrderCollectionProxy` uses Laravel 13.31+'s `<TMethod, TValue, TCollection>` on every version (#1920)
 
@@ -863,6 +912,38 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 
 **Pinned by:** `RedirectResponseDynamicWithTest`, `RedirectResponseDynamicWithDeclineTest`, `RedirectResponseDynamicWithKnownLimitation`.
 
+### `JsonResource::collection()` is typed by a return type provider, not a stub
+
+**Decision:** `JsonResourceCollectionHandler` answers `collection()` with `AnonymousResourceCollection<R>` only for a static call that names its class with a literal method name. `UserResource::collection()` gives the named class (an explicit name ends late static binding there). `static::`, `self::` and `parent::` give the caller's class, `C&static` in a non-final class, since they forward the late static class. The stub `AnonymousResourceCollection` carries only the `@template-covariant TResource of JsonResource = JsonResource` (a phantom: nothing in the stub binds it).
+
+**Declines (Laravel's declared `AnonymousResourceCollection` stands):**
+- Every other form: an instance (`$resource->collection()`, `$resource::collection()`), any expression operand (a class-string variable, `static::class` held in a variable, a template, an intersection, a union, a ternary), a dynamic method name (Psalm hands a literal one over as a virtual identifier), a first-class callable (`UserResource::collection(...)`, which asks no provider anyway).
+- A dispatch that is not Laravel's: the `collection()` Psalm resolves is not `JsonResource::collection`, or the late static class's `newCollection()` is not Laravel's own (`JsonResource` or `JsonApiResource`, both `new …AnonymousResourceCollection($resource, static::class)`). An override of either keeps its own type, so a hand-built collection or a narrower `@return` stays clean.
+- A named class that is not the class Psalm dispatches on (a named trait the class uses runs on `self`). The name is resolved from the AST and compared after unaliasing, never taken from the event's fallback declaring class.
+- `static::`, `self::` and `parent::` once `$this` is narrowed to a subclass (`$this instanceof Child`, which Psalm also dispatches `static::` on), or when Psalm asks about a class other than `self`.
+
+**Why a handler:** a stub re-declaration of `JsonResource` makes the class non-user-defined, and Psalm then skips the inheritance checks of its subclasses against it: `MethodSignatureMismatch` (`toJson(int $options = 0): string`), `ImplementedReturnTypeMismatch` (`@return string` on `toArray()`), `PropertyNotSetInConstructor`.
+
+**Why named calls only:** a name in the source has one meaning. Each expression form (class-string atomics, templates, intersections, narrowed `$this`, first-class callables) needs its own normalization, and each one probed had a case where the answer named a class the runtime does not use.
+
+**Mechanism:** the provider is registered on `JsonResource` and its direct subclasses after population. Psalm asks the declaring class (`JsonResource`) for an inherited `collection()`, passing the called class, except for `parent::collection()` from a direct subclass: the called method is `JsonResource`'s own there, so Psalm asks only the caller's class.
+
+**Rejected (probed):**
+- A `JsonResource` stub with `@return AnonymousResourceCollection<static>`: loses the subclass checks above.
+- A registration on `JsonResource` alone: misses `parent::collection()` from a direct subclass.
+- Typing instance, class-string and first-class-callable receivers: unsound for templates bound by several classes or by a generic subclass, for `class-string<T>` narrowed by `is_a()`, and for receivers mixing `$this` with a class string.
+- `@var class-string<TResource> $collects`: a covariant template on a writable property is a write hole.
+- A constructor stub: bare `extends AnonymousResourceCollection` subclasses report `MissingConstructor`, and a plain-string `$collects` binds the default.
+- An invariant template: rejects `static::collection()` returns in a subclass.
+
+**Known gaps:**
+- Late static binding is not proven for subclasses: `static::collection()` in a non-final `Base` checks `Base`'s `newCollection()` and answers `Base&static`, so a subclass with its own `newCollection()` that inherits the calling method gets `AnonymousResourceCollection<Sub>`, while its collection holds what its `newCollection()` builds.
+- `TResource` is the `$collects` class, not a guarantee for every item: Laravel maps the items into `$collects` only when the first item is not already an instance of it, and otherwise keeps them all as they are.
+- `AnonymousResourceCollection` is still re-declared, so its subclasses lose the stubbed-parent checks (an unset `public string $label;` is not reported).
+- `new AnonymousResourceCollection($r, UserResource::class)` infers the template default, `JsonResource`.
+
+Pinned by `JsonResourceCollectionTest.phpt`, `JsonResourceCollectionDispatchTest.phpt`, `JsonResourceCollectionSoundnessTest.phpt`, `JsonResourceCollectionJsonApiTest.phpt` and `JsonResourceCollectionKnownLimitation.phpt`.
+
 ## Taint and Issue Emission
 
 ### Taint annotations: high confidence only
@@ -1016,6 +1097,18 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 
 
 ## Blade Template Analysis
+
+### Plain text is an output policy, not a property of the value or file context
+
+**Decision (#2427):** `<plainTextView>` uses Laravel view names and composer wildcards. `RemoveCallTaintsInterface` masks HTML and quote taints at `echo` and `print` arguments in selected templates. All other edges and taint kinds stay intact. `@json` needs no provenance carve-out: its compiled `echo` also writes text, regardless of encoder flags.
+
+**Rejected alternatives:**
+
+* `markFileAsCliOnly()` misstates the SAPI. It also hides `CliOnlyCall` and propagates through PHP `include`.
+* `RemoveTaintsInterface` is expression scoped. Removing taints can also change the expression's callee return edge shared with unrelated callers ([vimeo/psalm#11924](https://github.com/vimeo/psalm/issues/11924)).
+* An issue filter would rely on a journey label and a reported location that can point to the predecessor instead of the sink.
+* A shadow rewrite would make generated text depend on configuration and require new shadow cache keying.
+* Seeing a text mail call does not prove a text only view. `Mailer::render()` returns the text view for previews, `MailMessage::text()` keeps an existing HTML view, and `Content` is mutable.
 
 ### `$attributes`/`$slot` classify a component view from its own SOURCE, not its render path or view location
 
