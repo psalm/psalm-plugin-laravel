@@ -169,9 +169,6 @@ function get_or_put_bounded_template_default_stays_precise(Collection $items, st
     return $items->getOrPut('key', $fallback);
 }
 
-/** @param Collection<string, string> $_items */
-function accepts_string_string_collection(Collection $_items): void {}
-
 /**
  * @template T of string
  * @param Collection<string, T> $items
@@ -180,7 +177,8 @@ function accepts_string_string_collection(Collection $_items): void {}
 function get_or_put_bounded_template_default_keeps_receiver(Collection $items, string $fallback): void
 {
     $items->getOrPut('key', $fallback);
-    accepts_string_string_collection($items);
+    /** @psalm-check-type-exact $items = Collection<string, T> */
+    consume($items);
 }
 
 /**

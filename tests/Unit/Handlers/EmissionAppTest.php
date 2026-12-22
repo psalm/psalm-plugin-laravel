@@ -471,8 +471,7 @@ final class EmissionAppTest extends TestCase
             }
         }
 
-        $hasIssue = \class_exists('Psalm\Issue\MissingTypeArguments');
-        $expected = $hasIssue ? [
+        $expected = [
             '$alsoBare of RelationReturnFixture\Book::customer',
             'what RelationReturnFixture\Book::staticCustomer returns',
             'what RelationReturnFixture\Book::staticForeign returns',
@@ -532,10 +531,10 @@ final class EmissionAppTest extends TestCase
             'what UnregisteredRelationFixture\ForeignRelation::customer returns',
             'what UnregisteredRelationFixture\bareCollection returns',
             'RelationReturnFixture\Book::$bareProperty',
-        ] : [];
+        ];
 
         $this->assertEqualsCanonicalizing($expected, $subjects);
-        $this->assertEqualsCanonicalizing($hasIssue ? [
+        $this->assertEqualsCanonicalizing([
             ['what RelationReturnFixture\Book::docblockWrittenNonNull returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo'],
             ['what RelationReturnFixture\Book::docblockWrittenNullable returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo|null'],
             ['what RelationReturnFixture\Book::docblockNested returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo<BelongsTo, Collection>'],
@@ -543,7 +542,7 @@ final class EmissionAppTest extends TestCase
             ['what RelationReturnFixture\Book::docblockConflict returns', 'Illuminate\Database\Eloquent\Relations\HasOne', 'HasOne'],
             ['what RelationReturnFixture\Book::docblockTypeAlias returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BareRelation'],
             ['what RelationReturnFixture\Book::docblockUnresolved returns', 'Illuminate\Database\Eloquent\Relations\BelongsTo', 'BelongsTo'],
-        ] : [], $docblocks);
+        ], $docblocks);
         $this->assertSame([], $this->scenarioFindings('RelationReturn', 'CheckType'));
         $this->assertEqualsCanonicalizing(
             [
