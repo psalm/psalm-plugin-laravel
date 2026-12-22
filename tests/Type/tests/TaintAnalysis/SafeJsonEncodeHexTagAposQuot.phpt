@@ -28,6 +28,12 @@ function renderJson(\Illuminate\Http\Request $request): void {
 
     echo json_encode($v, JsonFlags::HEX);
 }
+
+/** A call through a first-class callable reads its flags like a direct call. */
+function renderJsonThroughCallable(\Illuminate\Http\Request $request): void {
+    $encode = json_encode(...);
+    echo $encode((string) $request->input('v'), 15);
+}
 ?>
 --EXPECTF--
 WrongCaseFunction on line %d: Function JSON_ENCODE is declared as json_encode and has wrong casing
