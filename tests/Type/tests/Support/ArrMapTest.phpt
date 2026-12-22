@@ -20,7 +20,7 @@ function test_map_keeps_string_keys(array $array): void
 /** @param list<int> $list */
 function test_map_list_keeps_int_keys(array $list): void
 {
-    $_result = Arr::map($list, static fn (int $value, int $key): float => $value * $key / 2);
+    $_result = Arr::map($list, static fn (int $value, int $key): float => (float) ($value * $key));
     /** @psalm-check-type-exact $_result = array<int<0, max>, float> */
 }
 

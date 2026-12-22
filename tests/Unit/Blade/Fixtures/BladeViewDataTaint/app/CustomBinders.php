@@ -16,9 +16,9 @@ use Illuminate\View\Factory;
 final class OverridingFactory extends Factory
 {
     /**
-     * @param string                                         $view
-     * @param \Illuminate\Contracts\Support\Arrayable|array $data
-     * @param array                                          $mergeData
+     * @param string                                                           $view
+     * @param \Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array $data
+     * @param array                                                            $mergeData
      * @return \Illuminate\Contracts\View\View
      */
     #[\Override]

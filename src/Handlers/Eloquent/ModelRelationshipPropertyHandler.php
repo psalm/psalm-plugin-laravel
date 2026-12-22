@@ -30,6 +30,7 @@ use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
 
+/** @psalm-import-type ParsedRelation from RelationMethodParser */
 final class ModelRelationshipPropertyHandler
 {
     /** @var array<string, bool> Cache for relationExists() keyed by "class::property" */
@@ -389,7 +390,7 @@ final class ModelRelationshipPropertyHandler
      * The `resolveRelationUsing()` relation `getAttribute()` reaches for this name: an attribute (column, cast,
      * get accessor) wins over `isRelation()`, so a known one of the same name declines.
      *
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     private static function resolverRelation(Codebase $codebase, string $fq_classlike_name, string $property_name): ?array
     {

@@ -515,6 +515,11 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // Serves `with{Key}()` (RedirectResponse::__call) on `RedirectResponse` and every descendant, the same shape.
         require_once __DIR__ . '/Handlers/Http/RedirectWithMethodProvider.php';
         $registration->registerHooksFromClass(Handlers\Http\RedirectWithMethodProvider::class);
+        // Types `UserResource::collection()` (and `static::` / `self::` / `parent::`) as
+        // `AnonymousResourceCollection<UserResource>`; a stub re-declaration of `JsonResource` would disable Psalm's
+        // inheritance checks on every resource subclass.
+        require_once __DIR__ . '/Handlers/Http/JsonResourceCollectionHandler.php';
+        $registration->registerHooksFromClass(Handlers\Http\JsonResourceCollectionHandler::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
         // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
@@ -877,6 +882,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // that returns a bool, so a drop here spares the remap the cost of rebuilding the issue.
         require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
+
+        require_once __DIR__ . '/Handlers/Eloquent/ModelRelationMissingTypeArgumentsHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler::class);
 
         // Reports the templates the compiler threw on. Registered only when the boot recorded a failure,
         // which can happen when it activated nothing (every template failed), so not behind $bladeActive.

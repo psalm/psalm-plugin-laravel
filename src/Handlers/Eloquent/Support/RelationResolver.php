@@ -47,6 +47,7 @@ use Psalm\Type\Union;
  * return type before providing a magic-property type). The two are not the same
  * function and deliberately not merged: that handler is a cache-coupled hot path.
  *
+ * @psalm-import-type ParsedRelation from RelationMethodParser
  * @internal
  */
 final class RelationResolver
@@ -69,7 +70,7 @@ final class RelationResolver
      */
     private static ?array $resolvers = null;
 
-    /** @var array<string, ?array{0: array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}, 1: ?Union}> keyed by "model::name" */
+    /** @var array<string, ?array{0: ParsedRelation, 1: ?Union}> keyed by "model::name" */
     private static array $resolverRelationCache = [];
 
     /** @var array<lowercase-string, list<ClassLikeStorage>> analysed proper descendants, keyed by lowercase model */
@@ -100,7 +101,7 @@ final class RelationResolver
      * registers the name again. Null when any of that is not proven. A registration on a subclass only never types
      * a parent receiver.
      *
-     * @return ?array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}
+     * @return ?ParsedRelation
      */
     public static function resolverRelation(Codebase $codebase, string $modelFqcn, string $name): ?array
     {
@@ -138,7 +139,7 @@ final class RelationResolver
     }
 
     /**
-     * @return ?array{0: array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}, 1: ?Union}
+     * @return ?array{0: ParsedRelation, 1: ?Union}
      */
     private static function resolverEntry(Codebase $codebase, string $modelFqcn, string $name): ?array
     {
@@ -173,7 +174,7 @@ final class RelationResolver
 
     /**
      * @param array<lowercase-string, array{class-string, \Closure}> $registrations
-     * @return ?array{0: array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, nullable: bool}, 1: ?Union}
+     * @return ?array{0: ParsedRelation, 1: ?Union}
      */
     private static function findResolverRelation(Codebase $codebase, string $modelFqcn, string $name, array $registrations): ?array
     {

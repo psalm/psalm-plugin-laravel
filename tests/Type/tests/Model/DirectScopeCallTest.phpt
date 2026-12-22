@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Builder;
  * argument left by one and produced a false-positive InvalidArgument (the explicit Builder
  * checked against the second declared parameter) plus a spurious TooManyArguments.
  *
- * The dispatch-truth classifier ({@see BuilderScopeHandler::isDirectScopeCall}) decides direct
+ * The dispatch classifier ({@see ModelMethodHandler::isDirectMethodCall}) decides direct
  * vs forwarded from PHP dispatch semantics — the bare name is a real, accessible method — not
  * from the argument shapes. So the calls below classify correctly regardless of whether the
  * first argument is a plain Builder, a Builder subclass, a nullable ?Builder, or a non-variable
