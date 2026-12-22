@@ -125,7 +125,7 @@ class Arr
      * Laravel declares the callback as returning `array` (it feeds `where()`, whose callback returns bool), so every
      * bool closure is rejected.
      *
-     * @todo-by https://github.com/laravel/framework/pull/63054 keep this stub until the support floors ship the fixed docblock; then keep only what Laravel lacks
+     * @todo-by 2027-02-24 Laravel's fix https://github.com/laravel/framework/pull/63054 merged to 13.x after v13.48.0 and was not backported to 12.x; drop this sole() override once Laravel 12 support ends and the 13.x floor ships the fix
      *
      * @template TKey of array-key
      * @template TValue
