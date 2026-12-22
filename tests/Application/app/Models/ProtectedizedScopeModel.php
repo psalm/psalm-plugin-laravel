@@ -8,8 +8,8 @@ use App\Models\Concerns\HasPublicScope;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A public trait `#[Scope]` narrowed with `as protected`: PHP forwards an outside static call to
- * `__callStatic`, but Psalm reads the trait method's own (public) visibility.
+ * An outside static call to the trait's `#[Scope]` forwards through `__callStatic`
+ * because the adaptation makes the method protected.
  */
 class ProtectedizedScopeModel extends Model
 {

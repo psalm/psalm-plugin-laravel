@@ -643,7 +643,9 @@ function test_non_template_collection_all(): void
 }
 ?>
 --EXPECTF--
+AssignmentToVoid on line %d: Cannot assign $_result to type void
 InvalidStaticInvocation on line %d: Method App\Models\WorkOrder::completed is not static, but is called statically
+TooFewArguments on line %d: Too few arguments for App\Models\WorkOrder::completed - expecting query to be passed
 UndefinedMagicMethod on line %d: Magic method App\Builders\WorkOrderBuilder::completelyfakemethod does not exist
 UndefinedMagicMethod on line %d: Magic method App\Models\WorkOrder::completelyfakemethod does not exist
 UndefinedMagicMethod on line %d: Magic method App\Builders\BuilderMacroModelBuilder::unrelatedmacro does not exist

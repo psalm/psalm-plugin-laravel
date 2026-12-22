@@ -100,6 +100,8 @@ final class IssueUrlGenerator
             '- bladeEnabled: ' . self::formatBool($pluginConfig->bladeEnabled),
             '- cachePath: ' . self::sanitizeCachePath($pluginConfig->cachePath),
             '- bladeCacheDir: ' . self::sanitizeCachePath($pluginConfig->bladeCacheDir),
+            // Selectors may contain private template names.
+            '- bladePlainTextViews: ' . \count($pluginConfig->bladePlainTextViews),
             '- experimental: ' . self::formatBool($pluginConfig->experimental),
             '- failOnInternalError: ' . self::formatBool($pluginConfig->failOnInternalError),
             '- configDirectories: ' . self::formatConfigDirectories($pluginConfig->configDirectories),

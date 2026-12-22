@@ -304,7 +304,7 @@ An explicit `<TaintedLlmPrompt errorLevel="..." />` in `issueHandlers` always wi
 
 Analyze `*.blade.php` templates as PHP files at their own paths. Omit the element, or write `<blade value="false" />`, to turn it off; `psalm-laravel analyze --blade` / `--no-blade` switches it for one run. User guide: [Blade Template Analysis](blade.md).
 
-`value` and `cacheDir` are the only attributes. Any other one aborts the run like an unknown `--plugin-option` key.
+Use `value` to toggle analysis, `cacheDir` to set the cache path, and `<plainTextView>` children to designate text output. Unknown attributes or child elements abort the run like an unknown `--plugin-option` key.
 
 ### `cacheDir`
 
@@ -315,6 +315,23 @@ Analyze `*.blade.php` templates as PHP files at their own paths. Omit the elemen
 ```
 
 Where compiled templates are cached. Absolute, or relative to the directory Psalm runs in. A directory inside the project must be gitignored and kept out of `<projectFiles>`.
+
+### `plainTextView`
+
+**default**: no plain text views
+
+```xml
+<blade>
+    <plainTextView name="emails.welcome-text" />
+    <plainTextView name="prompts.*" />
+    <plainTextView name="emails.*-text" />
+</blade>
+```
+
+* `name` is an exact Laravel view name or a pattern using `*`, as with `View::composer()`. Matching is case sensitive, and `/` in the view name portion is treated as `.`.
+* A match on any of a template's names selects the whole template, including when a published override has two names. A selector with no matching name has no effect.
+* Use one element per name or pattern. `name` must not be empty or padded with whitespace. Declare all selectors in the first `<blade>` element.
+* Selectors can only be set in XML and are validated even when Blade analysis is off. Only list templates that always render as text. See [Plain-text templates](blade.md#plain-text-templates).
 
 ## Per-run overrides
 

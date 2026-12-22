@@ -18,7 +18,7 @@ use Psalm\Type\Union;
  * `load()`, `has()`, `whereHas()`, ...). See {@see \Psalm\LaravelPlugin\Handlers\Rules\UndefinedModelRelationHandler},
  * and for the factory `has{Relation}()` / `for{Relation}()` forwarders.
  *
- * Three distinct questions are answered here:
+ * Four distinct questions are answered here:
  *
  *  - {@see relationMethodExists()} — "is there a method with this name at all?".
  *    This is intentionally an *existence* check, not an *is-a-relation* check:
@@ -31,6 +31,9 @@ use Psalm\Type\Union;
  *    dot-notation chains (`with('posts.comments')`). Null means "cannot resolve
  *    deeper" (polymorphic `morphTo`, dynamic class-string argument, or no
  *    declared generic), and the caller stops validating the remaining segments.
+ *
+ *  - {@see resolverRegistered()} — "did the booted app register this name with `Model::resolveRelationUsing()`?".
+ *    Such a relation has no method, so existence is read from Laravel's own `$relationResolvers` registry.
  *
  *  - {@see isRelationMethod()} — "is this method a relation?", type-aware. The
  *    factory forwarders need it because their answer silences an issue Psalm
@@ -54,11 +57,76 @@ final class RelationResolver
     /** @var array<string, bool> Cache for isRelationMethod() keyed by "class::lowername" */
     private static array $isRelationCache = [];
 
+    /**
+     * Relation names registered with `Model::resolveRelationUsing()`, keyed by the registering class. Read lazily:
+     * Psalm runs the config's `autoloader` file after plugin init, and that file can register resolvers too.
+     * Closures are not kept.
+     *
+     * @var ?array<class-string, array<string, true>>
+     */
+    private static ?array $resolverNames = null;
+
     public static function reset(): void
     {
+        self::$resolverNames = null;
         self::$methodExistsCache = [];
         self::$relatedModelCache = [];
         self::$isRelationCache = [];
+    }
+
+    /**
+     * Whether `Model::resolveRelationUsing()` registered this relation for the model, as `relationResolver()` looks
+     * it up at runtime: the exact-case name, on the model's own class or an ancestor (`Model` included). With
+     * `$orDescendant`, a registration on a subclass counts too, for a receiver that only bounds the runtime class.
+     * A model that redeclares `$relationResolvers` has a registry of its own, which the map read here does not describe.
+     *
+     * @param class-string $modelFqcn
+     */
+    public static function resolverRegistered(Codebase $codebase, string $modelFqcn, string $relationName, bool $orDescendant): bool
+    {
+        if (!self::sharesModelRegistry($codebase, $modelFqcn)) {
+            return false;
+        }
+
+        self::$resolverNames ??= self::readResolverNames();
+
+        foreach (self::$resolverNames as $registered => $names) {
+            if (
+                isset($names[$relationName])
+                && (ClassLineage::isA($codebase, $modelFqcn, $registered) || $orDescendant && ClassLineage::isA($codebase, $registered, $modelFqcn))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A model whose storage is unknown is not proven to share Model's registry.
+     *
+     * @psalm-mutation-free
+     */
+    private static function sharesModelRegistry(Codebase $codebase, string $modelFqcn): bool
+    {
+        $declaring = ClassLineage::storage($codebase, $modelFqcn)->declaring_property_ids['relationResolvers'] ?? null;
+
+        return $declaring !== null
+            && $declaring === (ClassLineage::storage($codebase, Model::class)->declaring_property_ids['relationResolvers'] ?? null);
+    }
+
+    /** @return array<class-string, array<string, true>> */
+    private static function readResolverNames(): array
+    {
+        /** @var array<class-string, array<string, mixed>> $registry */
+        $registry = (new \ReflectionProperty(Model::class, 'relationResolvers'))->getValue();
+        $names = [];
+
+        foreach ($registry as $class => $resolvers) {
+            $names[$class] = \array_fill_keys(\array_keys($resolvers), true);
+        }
+
+        return $names;
     }
 
     /**
