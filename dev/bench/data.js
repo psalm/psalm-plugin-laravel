@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797861178186,
+  "lastUpdate": 1797969388279,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21870,6 +21870,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 997,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5a2088c576ecfe16d46c879a5b238e0931fe2183",
+          "message": "Require Psalm 7.47.0 (#2539)\n\n* chore: retarget `@todo-by` tags whose upstream items closed\n\n- `ResponseFactoryTaintHandler`: vimeo/psalm#11924 closed via vimeo/psalm#17895, merged after\n  7.46.0, so no release carries it. Retarget to `>v7.46.0`. The fix keeps a RemoveTaints answer\n  on its own call, but `AddRemoveTaintsEvent` still names no method or argument, so the\n  issue-emission exemption stays until a recheck proves otherwise and the Psalm floor ships it.\n- `Arr::sole()`: laravel/framework#63054 merged to 13.x after v13.48.0, not 12.x; keep the\n  override and retarget the todo to Laravel 12's security-support end, as for `Enumerable::when()`.\n\n* chore: require Psalm 7.47.0\n\n- `ModelMethodHandler::isDirectMethodCall()` narrows the source to a `StatementsAnalyzer`,\n  which `MethodAnalyzer::isMethodVisible()` requires since 7.47.0.\n- Type tests follow 7.47.0 output: `Stringable` prints as `Stringable[impure]` (vimeo/psalm#16667),\n  a template no longer satisfies an invariant type argument it is not (vimeo/psalm#17928), an omitted\n  template argument through a generic parent falls back to its bound, a call through `json_encode(...)`\n  keeps only the taints its flags do not remove (vimeo/psalm#17949), and a query reported twice as\n  `TaintedSql` is reported once (vimeo/psalm#17902).\n- `@todo-by` rechecks on 7.47.0: `PsalmProcess` and `RelationCallbackParamsHandler` workarounds still\n  apply to shapes the closed upstream fixes miss (now vimeo/psalm#18075, vimeo/psalm#18076); the\n  `lock()` stubs wait for vimeo/psalm#18029, merged after 7.47.0; `ResponseFactoryTaintHandler` keeps\n  its emission-time exemption since `AddRemoveTaintsEvent` still names no call or argument.\n- Drop the Psalm < 7.46 test gates and the `MissingTypeArguments` class-name probe the new floor makes dead.\n\n* test: pin the flagged `json_encode(...)` closure call in the safe fixture\n\n- The no-flags and flags-15 calls through `json_encode(...)` shared one `%d`-matched pair of\n  expectations, so a swap of which call reports would still pass. The flags-15 call now sits in\n  `SafeJsonEncodeHexTagAposQuot.phpt`, which expects no taint.\n- Correct the citations in the previous commit body: the duplicate `TaintedSql` in the trait case\n  disappears with vimeo/psalm#17882, not #17902, and the omitted-template `PropertyTypeCoercion`\n  with vimeo/psalm#17839.",
+          "timestamp": "2026-12-22T20:52:36+01:00",
+          "tree_id": "df84b9d8d69dcb149c8e370753bd9b136b03dd7a",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/5a2088c576ecfe16d46c879a5b238e0931fe2183"
+        },
+        "date": 1797969386121,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.6,
+            "range": "± 0.51",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 977,
             "unit": "MB"
           }
         ]
