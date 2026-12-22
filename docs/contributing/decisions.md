@@ -998,6 +998,8 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 
 **Rejected alternatives:** compensating with `AddTaintsInterface` after the fact joins the same last-write-wins race on the shared edge. Counting dispatches to tell the call-site event from the return-type-fetch event breaks across roughly seventeen dispatch sites, with the poisonous one firing first.
 
+**Rechecked on Psalm 7.47:** vimeo/psalm#17895 keeps a removal on one call of an unspecialized callee with that call instead of the shared edge, but `AddRemoveTaintsEvent` still names neither the method nor the argument, so an answer still cannot tell the `make()` argument dispatch from the other dispatches for the same node. The decision stands.
+
 **Constraint:** the handler must be stateless. Taint findings are resolved in the main process after the worker pool exits (`Analyzer::analyzeFiles()`) while type issues are emitted inside workers, so nothing recorded by an analysis-phase hook is still there. Re-derive from the issue plus `Codebase::getStatementsForFile()`.
 
 **Reference implementation:** `src/Handlers/Http/ResponseFactoryTaintHandler.php`.
