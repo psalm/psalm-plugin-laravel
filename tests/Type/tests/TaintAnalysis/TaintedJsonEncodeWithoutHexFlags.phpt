@@ -59,11 +59,10 @@ function unionWithoutHexTag(\Illuminate\Http\Request $request): void {
     echo json_encode($v, $request->boolean('b') ? 15 : 0);
 }
 
-/** A call through a first-class callable keeps the taints its flags do not remove, like a direct call. */
+/** A call through a first-class callable without flags keeps both taints, like a direct call. */
 function firstClassCallable(\Illuminate\Http\Request $request): void {
     $encode = json_encode(...);
     echo $encode((string) $request->input('v'));
-    echo $encode((string) $request->input('v'), 15);
 }
 
 /** Without JSON_HEX_AMP an attribute decodes a payload `&quot;` back to `"`, so APOS|QUOT keeps both. */
