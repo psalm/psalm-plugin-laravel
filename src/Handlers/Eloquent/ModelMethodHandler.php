@@ -373,8 +373,11 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
             return false;
         }
 
-        // Without a caller (declaration analysis), keep the real signature.
-        return !$context instanceof Context || MethodAnalyzer::isMethodVisible($methodId, $context, $source);
+        // Without a caller (declaration analysis), keep the real signature. Psalm hands over a
+        // Context only together with the calling StatementsAnalyzer, which the visibility check needs.
+        return !$context instanceof Context
+            || !$source instanceof StatementsAnalyzer
+            || MethodAnalyzer::isMethodVisible($methodId, $context, $source);
     }
 
     /**

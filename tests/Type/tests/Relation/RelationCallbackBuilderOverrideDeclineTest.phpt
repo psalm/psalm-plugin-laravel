@@ -250,7 +250,8 @@ final class PlainOwner extends Model
 final class HasOverridingBuilder extends Builder
 {
     /**
-     * @param Relation<Model, Model, mixed>|string $relation
+     * @template TRelatedModel of Model
+     * @param Relation<TRelatedModel, *, *>|string $relation
      * @return $this
      */
     #[\Override]
@@ -281,7 +282,8 @@ function test_delegate_override_declines(HasOverridingBuilder $builder): void
 final class WhereHasOverridingBuilder extends Builder
 {
     /**
-     * @param Relation<Model, Model, mixed>|string $relation
+     * @template TRelatedModel of Model
+     * @param Relation<TRelatedModel, *, *>|string $relation
      * @return $this
      */
     #[\Override]

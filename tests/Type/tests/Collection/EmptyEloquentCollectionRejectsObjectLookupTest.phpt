@@ -1,9 +1,3 @@
---SKIPIF--
-<?php
-require getcwd() . '/vendor/autoload.php';
-if (version_compare(\Composer\InstalledVersions::getVersion('vimeo/psalm'), '7.46.0', '<')) {
-    echo 'skip Psalm 7.45 reports this as InvalidArgument';
-}
 --FILE--
 <?php declare(strict_types=1);
 

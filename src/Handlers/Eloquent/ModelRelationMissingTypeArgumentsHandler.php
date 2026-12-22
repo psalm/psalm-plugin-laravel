@@ -10,6 +10,7 @@ use Psalm\Aliases;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\CodeLocation\DocblockTypeLocation;
+use Psalm\Issue\MissingTypeArguments;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
@@ -33,8 +34,7 @@ final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueIn
     public static function beforeAddIssue(BeforeAddIssueEvent $event): ?bool
     {
         $issue = $event->getIssue();
-        // Psalm 7.45 does not have this issue class.
-        if (\get_debug_type($issue) !== 'Psalm\Issue\MissingTypeArguments' || \preg_match(
+        if (!$issue instanceof MissingTypeArguments || \preg_match(
             '/\AThe type of what ([^\s:]+)::([^\s:]+) returns names ([^\s]+) without its type arguments /',
             $issue->message,
             $match,
