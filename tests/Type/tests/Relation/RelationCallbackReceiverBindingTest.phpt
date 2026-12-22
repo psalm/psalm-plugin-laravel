@@ -44,7 +44,8 @@ final class LeadingModelBuilder extends Builder {}
 final class LabellingBuilder extends Builder
 {
     /**
-     * @param \Illuminate\Database\Eloquent\Relations\Relation<\Illuminate\Database\Eloquent\Model, \Illuminate\Database\Eloquent\Model, mixed>|string $relation
+     * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+     * @param \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel, *, *>|string $relation
      * @param string $operator
      * @param int|\Illuminate\Contracts\Database\Query\Expression $count
      * @return $this

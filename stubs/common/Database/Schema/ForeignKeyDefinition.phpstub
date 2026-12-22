@@ -19,7 +19,7 @@ use Illuminate\Support\Fluent;
  */
 class ForeignKeyDefinition extends Fluent
 {
-    // @todo-by https://github.com/vimeo/psalm/issues/12247 drop this lock() redeclaration, the @method tag in Laravel's source then suffices
+    // @todo-by >v7.47.0 https://github.com/vimeo/psalm/issues/12247 is fixed by https://github.com/vimeo/psalm/pull/18029, merged after 7.47.0: drop this lock() redeclaration, the @method tag in Laravel's source then suffices
     /**
      * Specify the DDL lock mode for the foreign key operation (MySQL).
      *

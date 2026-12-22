@@ -1027,9 +1027,10 @@ final class RelationCallbackParamsHandler implements
      * it infers from the params answer (and narrows a declared type to it) into the closure's storage, which outlives
      * the pass, and keeps it when a later pass supplies no closure type: a loop that widens the receiver to a union,
      * a trait body analyzed again for a consumer the handler declines.
-     * Psalm 7.45 fixed the trait case (vimeo/psalm#17413); a loop pass still keeps the earlier type.
+     * Psalm 7.45 fixed the trait case (vimeo/psalm#17413) and 7.46 a loop pass for a closure passed directly
+     * (vimeo/psalm#17655), but a loop pass still keeps the earlier type of a closure inside an array argument.
      *
-     * @todo-by >v7.46.0 Recheck https://github.com/vimeo/psalm/issues/17655: 7.46.0 still retains the earlier eager-load param type.
+     * @todo-by https://github.com/vimeo/psalm/issues/18076 drop this restore once a loop pass forgets the type for a closure inside an array argument too
      */
     private static function restoreClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): void
     {

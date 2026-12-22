@@ -33,7 +33,6 @@ use Psalm\Issue\TaintedHtml;
 use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
 use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
 
-// @todo-by >v7.46.0 Recheck https://github.com/vimeo/psalm/issues/11924: its fix https://github.com/vimeo/psalm/pull/17895 merged after 7.46.0 and keeps a RemoveTaints answer on its own call of an unspecialized callee, but AddRemoveTaintsEvent still names no method or argument; move this exemption to RemoveTaints only if that suffices and the Psalm floor ships the fix
 /**
  * Suppresses the `TaintedHtml` finding on a `ResponseFactory::make()` or `Illuminate\Http\Response`
  * constructor call when the call's headers prove the browser downloads the response, or that the

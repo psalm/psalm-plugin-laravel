@@ -180,7 +180,7 @@ function star_writes_are_rejected(Collection $nullable, Collection $collection):
 }
 --EXPECTF--
 MixedArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](mixed, int):(UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided
-MixedArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::groupBy expects array<array-key, mixed>|callable[impure](mixed, int):(Stringable|UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided
+MixedArgumentTypeCoercion on line %d: Argument 1 of Illuminate\Support\Collection::groupBy expects array<array-key, mixed>|callable[impure](mixed, int):(Stringable[impure]|UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided
 ArgumentTypeCoercion on line %d: Argument 1 of App\Sandbox\StarProjectionCollection\takes_array_key_collection expects Illuminate\Support\Collection<array-key, App\Models\Customer>, but parent type Illuminate\Support\Collection<*, App\Models\Customer> provided
 ArgumentTypeCoercion on line %d: Argument 1 of App\Sandbox\StarProjectionCollection\takes_array_key_collection expects Illuminate\Support\Collection<array-key, App\Models\Customer>, but parent type Illuminate\Support\Collection<*, App\Models\Customer> provided
 ArgumentTypeCoercion on line %d: Argument 1 of App\Sandbox\StarProjectionCollection\takes_partitioned expects Illuminate\Support\Collection<int, Illuminate\Support\Collection<array-key, App\Models\Customer>>, but parent type Illuminate\Support\Collection<int, Illuminate\Support\Collection<*, App\Models\Customer>> provided

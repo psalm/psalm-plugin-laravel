@@ -46,7 +46,7 @@
     <issueHandlers>
         <MissingPureAnnotation errorLevel="info" />
         <!-- These fixtures exercise inference from bare types; the issue-on regression runs in EmissionApp. -->
-        <PluginIssue name="MissingTypeArguments" errorLevel="info" />
+        <MissingTypeArguments errorLevel="info" />
         <!-- Psalm 7.44 reports `==`/`!=`. The timing-comparison fixtures use them on purpose: the handler
              must treat every equality operator as a timing-unsafe sink. -->
         <LooseEqualityComparison errorLevel="info" />
