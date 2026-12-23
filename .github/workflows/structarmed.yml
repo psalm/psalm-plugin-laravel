@@ -7,11 +7,9 @@ on:
       - '**.php'
       - 'composer.json'
       - '.github/workflows/structarmed.yml'
+  # No paths filter: "StructArmed" is a required check, and a workflow skipped by a filter leaves
+  # its required check pending forever.
   pull_request:
-    paths:
-      - '**.php'
-      - 'composer.json'
-      - '.github/workflows/structarmed.yml'
 
 permissions:
   contents: read
