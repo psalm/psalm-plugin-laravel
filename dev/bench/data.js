@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798015974575,
+  "lastUpdate": 1798016584262,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22150,6 +22150,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 974,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "16a760dd75a430c82d788d305f46acb245f2afd8",
+          "message": "fix(collections): return the base collection from `flatMap()` on an Eloquent collection (#2565)\n\n- `collapse()` goes through `toBase()`, so models do not make the result an Eloquent collection",
+          "timestamp": "2026-12-23T09:59:58+01:00",
+          "tree_id": "5ab0e4fde9e80d00534c9d44ac63f3ec70cf68e1",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/16a760dd75a430c82d788d305f46acb245f2afd8"
+        },
+        "date": 1798016582339,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 27.11,
+            "range": "± 0.64",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 976,
             "unit": "MB"
           }
         ]
