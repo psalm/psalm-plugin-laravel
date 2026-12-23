@@ -221,6 +221,9 @@ apps:
     ref: "bb57c86d28987fec628c0940a07e258cca40c550"
     php: "8.4"
     groups: [phpunit]
+    # The repo has no composer.lock. ti-ext-payregister 4.5.0 needs Laravel 13
+    # but does not declare it, and the app requires Laravel 12.
+    before_install: composer require --no-update --no-interaction tastyigniter/ti-ext-payregister:4.4.7
 
   - name: unopim
     repo: https://github.com/unopim/unopim.git

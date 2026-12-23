@@ -362,7 +362,8 @@ $issueKey = static function (array $i): string {
         (string) ($i['line_from'] ?? 0),
         (string) ($i['line_to'] ?? 0),
         (string) ($i['type'] ?? '?'),
-        (string) ($i['message'] ?? ''),
+        // A message that names a taint source in a plugin stub carries the checkout path and the line there.
+        (string) preg_replace('~[^\s()]*/(stubs/[^\s():]+\.phpstub):\d+:\d+~', '$1', (string) ($i['message'] ?? '')),
         (string) ($i['column_from'] ?? 0),
         (string) ($i['column_to'] ?? 0),
     ]);
