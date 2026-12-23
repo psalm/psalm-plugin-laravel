@@ -31,7 +31,7 @@ jobs:
     name: Auto-fix code style
     # Skip fork PRs — GITHUB_TOKEN can't push to external forks.
     # Fork contributors: run `composer rector && composer cs` locally.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write  # git-auto-commit-action pushes the style fix back to the branch
@@ -46,7 +46,7 @@ jobs:
         with:
           # Pin to immutable SHA, not branch name, to close TOCTOU window
           # from a force-push landing mid-run between checkout and commit.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -70,12 +70,12 @@ jobs:
           commit_message: 'style: auto-fix (rector + php-cs-fixer)'
           commit_author: 'GitHub Actions <actions@github.com>'
           # Explicit branch is required because we checked out a detached SHA.
-          branch: ${{ github.head_ref || github.ref_name }}
+          branch: ${{ github.head_ref }}
 
   check:
-    name: Verify code style (forks)
-    # Only run the check job on fork PRs where we can't auto-fix.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+    name: Verify code style
+    # Where a fix cannot be pushed: fork PRs and the protected 4.x branch.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
