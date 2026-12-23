@@ -5,11 +5,12 @@ skip:
   # A purl without a version matches every pinned ref of that action.
   - rule: github_action_from_unverified_creator_used
     purl:
+      - pkg:githubactions/amannn/action-semantic-pull-request
       - pkg:githubactions/astral-sh/setup-uv
       - pkg:githubactions/benchmark-action/github-action-benchmark
       - pkg:githubactions/crate-ci/typos
+      - pkg:githubactions/release-drafter/release-drafter
       - pkg:githubactions/shivammathur/setup-php
-      - pkg:githubactions/stefanzweifel/git-auto-commit-action
       - pkg:githubactions/synacktiv/action-octoscan
   # psalm-delta runs PR code by design: maintainer-gated `/psalm-delta`, contents:read, no secrets,
   # persist-credentials:false, forks never save cache (see the header of psalm-delta.yml). The

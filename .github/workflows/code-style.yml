@@ -33,8 +33,12 @@ jobs:
     # Fork contributors: run `composer rector && composer cs` locally.
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    # Dependency code (Composer plugins, Rector, PHP CS Fixer) runs here, so this job never holds a
+    # write token. It hands the fix to `push_fix` as a patch.
     permissions:
-      contents: write  # git-auto-commit-action pushes the style fix back to the branch
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -44,9 +48,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Pin to immutable SHA, not branch name, to close TOCTOU window
-          # from a force-push landing mid-run between checkout and commit.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The head commit, not the default merge commit: `push_fix` applies the patch to it.
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
@@ -64,13 +68,66 @@ jobs:
       - name: PHP CS Fixer
         run: composer cs
 
-      - name: Commit fixes
-        uses: stefanzweifel/git-auto-commit-action@ba8f12b1ba51822476f48735ae8e6308bd9f8be6 # v7.3.1
+      - name: Create a patch
+        id: diff
+        env:
+          PATCH_FILE: ${{ runner.temp }}/code-style.patch
+        run: |
+          git diff --binary -- '*.php' > "$PATCH_FILE"
+          if [ -s "$PATCH_FILE" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the patch
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          commit_message: 'style: auto-fix (rector + php-cs-fixer)'
-          commit_author: 'GitHub Actions <actions@github.com>'
-          # Explicit branch is required because we checked out a detached SHA.
-          branch: ${{ github.head_ref }}
+          name: code-style-patch
+          path: ${{ runner.temp }}/code-style.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  push_fix:
+    name: Push code style fixes
+    needs: fix
+    if: needs.fix.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Holds the write token, so it must not run anything from the checkout or from Composer.
+    permissions:
+      contents: write # push the style fix back to the PR branch
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Pinned to the commit the patch was made from. If the branch moved since, the push
+          # below is rejected as a non-fast-forward.
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Download the patch
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: code-style-patch
+          path: ${{ runner.temp }}/code-style-patch
+
+      - name: Commit and push fixes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+          PATCH_FILE: ${{ runner.temp }}/code-style-patch/code-style.patch
+        run: |
+          git apply --index --include='*.php' "$PATCH_FILE"
+          git config user.name 'GitHub Actions'
+          git config user.email 'actions@github.com'
+          git commit -m 'style: auto-fix (rector + php-cs-fixer)'
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$HEAD_REF"
 
   check:
     name: Verify code style

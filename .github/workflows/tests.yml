@@ -240,7 +240,9 @@ jobs:
       # ^8.3, so it is installed here rather than in composer.json to keep it off the PHP 8.2
       # lanes. Every leg exercises the 1.x stubs.
       - name: Install optional laravel/ai integration
-        run: composer require --dev "laravel/ai:${{ matrix.laravel_ai_version }}" --no-interaction --no-progress
+        env:
+          LARAVEL_AI_VERSION: ${{ matrix.laravel_ai_version }}
+        run: composer require --dev "laravel/ai:$LARAVEL_AI_VERSION" --no-interaction --no-progress
 
       - name: Run laravel/ai parity checker unit test
         run: vendor/bin/phpunit tests/Unit/Ci/LaravelAiStubParityCheckerTest.php
