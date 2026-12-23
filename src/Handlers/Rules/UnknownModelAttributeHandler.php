@@ -75,6 +75,9 @@ use Psalm\Type\Union;
  * `wasChanged()`) check their literal names against the same set, and additionally admit an aggregate name
  * (`posts_count`) the property-read path accepts. `getAttribute()` / `setAttribute()` are not checked: they
  * are how code reaches raw select aliases and virtual attributes.
+ *
+ * The literal `$columns` list of an Eloquent read ({@see self::COLUMN_METHODS}) is checked only on a chain that
+ * visibly starts at a static call on the model: a builder in a variable may already carry a join or a select.
  */
 final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInterface
 {
@@ -247,6 +250,29 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      */
     private const MODEL_FILL_METHODS = ['fill', 'forcefill', 'newinstance', 'isfillable', 'fillablefromarray'];
 
+    /**
+     * Eloquent reads taking a `$columns` select list => that parameter's position.
+     *
+     * @var array<lowercase-string, int<0, 1>>
+     */
+    private const COLUMN_METHODS = [
+        'find' => 1, 'findorfail' => 1, 'findornew' => 1, 'findmany' => 1, 'findsole' => 1, 'findor' => 1,
+        'first' => 0, 'firstorfail' => 0, 'firstor' => 0, 'sole' => 0, 'get' => 0, 'all' => 0,
+        'paginate' => 1, 'simplepaginate' => 1, 'cursorpaginate' => 1,
+    ];
+
+    /**
+     * Links between `Post::` and the read that keep the select list, FROM and joins; anything else ends the check.
+     *
+     * @var list<lowercase-string>
+     */
+    private const QUERY_LINK_METHODS = [
+        'query', 'where', 'orwhere', 'wherekey', 'wherein', 'wherenotin', 'wherenull', 'wherenotnull', 'wherebetween',
+        'wheredate', 'wherehas', 'wheredoesnthave', 'whererelation', 'wherebelongsto', 'has', 'orderby', 'orderbydesc',
+        'latest', 'oldest', 'limit', 'take', 'skip', 'offset', 'with', 'withtrashed', 'onlytrashed',
+        'withoutglobalscope', 'withoutglobalscopes', 'lockforupdate',
+    ];
+
     /** @var list<class-string> */
     private const TRUSTED_MODEL_DECLARERS = [Model::class, GuardsAttributes::class];
 
@@ -299,7 +325,11 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         $lowerMethod = \strtolower($expr->name->name);
 
-        if ($lowerMethod === 'factory' && $expr instanceof StaticCall) {
+        $columnPosition = self::COLUMN_METHODS[$lowerMethod] ?? null;
+
+        if ($columnPosition !== null) {
+            $maps = self::columnNames(self::dataArgument($expr->args, 'columns', $columnPosition)?->value);
+        } elseif ($lowerMethod === 'factory' && $expr instanceof StaticCall) {
             $maps = self::modelFactoryState($expr, $event->getStatementsSource());
         } else {
             // A builder/relation method shares its name's shape with the factory method of that name.
@@ -330,9 +360,15 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         $codebase = $event->getCodebase();
 
-        $resolved = $expr instanceof StaticCall
-            ? self::staticReceiver($expr, $lowerMethod, $source, $codebase)
-            : self::typeReceiver($source->getNodeTypeProvider()->getType($expr->var), $lowerMethod, $codebase);
+        $root = $columnPosition === null ? $expr : self::queryRoot($expr);
+
+        if ($root === null) {
+            return null;
+        }
+
+        $resolved = $root instanceof StaticCall
+            ? self::staticReceiver($root, $lowerMethod, $source, $codebase)
+            : self::typeReceiver($source->getNodeTypeProvider()->getType($root->var), $lowerMethod, $codebase);
 
         if ($resolved === null) {
             return null;
@@ -342,7 +378,12 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         // Only a factory hands the keys to the constructor (`new $model($attributes)`); the other paths
         // construct the model empty and fill() it.
-        $fillMethods = $isFactory ? [...self::MODEL_FILL_METHODS, '__construct'] : self::MODEL_FILL_METHODS;
+        $fillMethods = match (true) {
+            $isFactory => [...self::MODEL_FILL_METHODS, '__construct'],
+            // `Setting::get($key)` declared by the model itself is not the query read.
+            $columnPosition !== null => [$lowerMethod],
+            default => self::MODEL_FILL_METHODS,
+        };
         $keyMethod = self::ATTRIBUTE_KEY_METHODS[$lowerMethod] ?? null;
 
         if (
@@ -404,7 +445,11 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             }
         }
 
-        $verb = $keyMethod !== null ? 'references' : 'is assigned';
+        $verb = match (true) {
+            $columnPosition !== null => 'selects',
+            $keyMethod !== null => 'references',
+            default => 'is assigned',
+        };
 
         foreach ($keys as $key) {
             if (
@@ -509,6 +554,48 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         }
 
         return $maps;
+    }
+
+    /**
+     * The static call on the model class a read is chained from, or null when any link may reshape the query.
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function queryRoot(StaticCall|MethodCall $call): ?StaticCall
+    {
+        while ($call instanceof MethodCall) {
+            $call = $call->var;
+
+            if (
+                (!$call instanceof MethodCall && !$call instanceof StaticCall)
+                || !$call->name instanceof Identifier
+                || !\in_array(\strtolower($call->name->name), self::QUERY_LINK_METHODS, true)
+            ) {
+                return null;
+            }
+        }
+
+        return $call;
+    }
+
+    /**
+     * Plain column names in a literal `$columns`; `*`, `t.col`, `a as b` and expressions are skipped.
+     *
+     * @return list<String_>
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function columnNames(?Expr $columns): array
+    {
+        $names = [];
+
+        foreach ($columns instanceof Array_ ? $columns->items : [] as $item) {
+            if ($item->key === null && $item->value instanceof String_ && \preg_match('/^\w+$/D', $item->value->value) === 1) {
+                $names[] = $item->value;
+            }
+        }
+
+        return $names;
     }
 
     /**
@@ -778,7 +865,9 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         // Other static calls only ever target a Model; `Model::make()` is ModelMakeHandler's.
         if ($lowerMethod !== 'factory') {
-            return isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod]) ? [$className, $className, false] : null;
+            return isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod]) || isset(self::COLUMN_METHODS[$lowerMethod])
+                ? [$className, $className, false]
+                : null;
         }
 
         // `Model::factory()` applies its map through `state()` on the factory it returns, which must be
