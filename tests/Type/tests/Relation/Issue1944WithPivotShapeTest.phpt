@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
 /**
- * `withPivot()` adds its literal columns to TPivotModel (#1944), so a declared pivot shape is
- * accepted. Inline models have no migration here: every column reads `mixed`.
+ * `withPivot()` adds its literal columns to TPivotModel (#1944). Inline models have no migration here: every
+ * column reads `mixed`, so a declared shape that types it is a coercion and not an invalid return type.
  */
 class User extends Model {}
 
@@ -102,6 +102,10 @@ function reselect_keeps_known_types(BelongsToMany $relation): void
 }
 ?>
 --EXPECTF--
+MixedReturnTypeCoercion on line %d: The declared return type '%sPivot&object{role:string}, 'pivot'>' for %sTeam::members is more specific than the inferred return type '%s'
+MixedReturnTypeCoercion on line %d: The type '%sPivot&object{role:mixed, created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null}, 'pivot'>' is more general than the declared return type '%s' for %sTeam::members
+MixedReturnTypeCoercion on line %d: The declared return type '%sMorphPivot&object{role:string}, 'pivot'>' for %sTeam::taggedUsers is more specific than the inferred return type '%s'
+MixedReturnTypeCoercion on line %d: The type '%sMorphPivot&object{role:mixed}, 'pivot'>' is more general than the declared return type '%s' for %sTeam::taggedUsers
 Trace on line %d: $relation: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithPivotShape\User, Tests\Psalm\LaravelPlugin\Sandbox\WithPivotShape\Team&static, Illuminate\Database\Eloquent\Relations\Pivot, 'pivot'>
 Trace on line %d: $_merged: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithPivotShape\User, Tests\Psalm\LaravelPlugin\Sandbox\WithPivotShape\Team, Illuminate\Database\Eloquent\Relations\Pivot&object{a:mixed, b:mixed, c:mixed}, 'pivot'>
 Trace on line %d: $_chained: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithPivotShape\User, Tests\Psalm\LaravelPlugin\Sandbox\WithPivotShape\Team, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed, created_at:mixed, updated_at:mixed}, 'pivot'>
