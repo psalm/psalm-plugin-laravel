@@ -973,6 +973,17 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 
 **Exception:** Psalm's `log` sink on the `Log` facade level methods, `logger()` and `info()`. It accepts only the personal data taint bit (`TaintKind::PII`, which the `pii` and `log` names both produce). Request input never carries that bit, only an explicit source does, so logging request input still reports nothing.
 
+### Timing-unsafe comparisons are left to Psalm (#2396)
+
+**Decision:** Psalm's `TaintedTimingComparison` owns CWE-208. The plugin only marks Laravel's secrets `secret_key` (`getAuthPassword()`, `getRememberToken()`), next to `user_secret`, which feeds the leak sinks. `decrypt()` needs no extra tag: `system_secret` implies `secret_key`.
+
+**Rejected:** a type gate in the plugin's former comparison handler.
+- It duplicates Psalm's operand check.
+- One `decrypt()` leak is reported three times: `TaintedTimingComparison`, `TaintedUserSecret` and `TaintedSystemSecret`.
+- It keeps the false positives of secrets pooled through properties. Psalm reports a secret that arrives through a property or an argument only against user input.
+
+**Backport:** Psalm 6 has no such rule, so `3.x` must keep its `TimingUnsafeComparisonHandler` and fixtures.
+
 ### Mail: only sender and recipient addresses are header sinks (#1958)
 
 **Decision:** `Mailable` `from()`, `to()`, `cc()`, `bcc()`, `replyTo()` and `MailMessage` `from()`, `cc()`, `bcc()`, `replyTo()` mark `$address` as a `header` sink. The display name (`$name`) and `subject()` are not sinks.

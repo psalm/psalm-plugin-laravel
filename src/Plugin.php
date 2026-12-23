@@ -767,13 +767,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Rules/UnknownModelAttributeHandler.php';
         $registration->registerHooksFromClass(Handlers\Rules\UnknownModelAttributeHandler::class);
 
-        // Detects timing-unsafe comparisons of secret-tainted values (CWE-208).
-        // The hook is a no-op outside `--taint-analysis` runs (early-exits when
-        // taint_flow_graph is null), so per-expression overhead in normal analysis
-        // is negligible.
-        require_once __DIR__ . '/Handlers/Rules/TimingUnsafeComparisonHandler.php';
-        $registration->registerHooksFromClass(Handlers\Rules\TimingUnsafeComparisonHandler::class);
-
         require_once __DIR__ . '/Handlers/Rules/UndefinedBuilderMethodHandler.php';
         $registration->registerHooksFromClass(Handlers\Rules\UndefinedBuilderMethodHandler::class);
 
