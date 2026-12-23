@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798058717552,
+  "lastUpdate": 1798062610174,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22430,6 +22430,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9b84c7733efa50dbaaeaafc874f1f65d20395b9d",
+          "message": "fix(collections): type `sum()` on collection subclasses (#2588)\n\n* fix(collections): type `sum()` on collection subclasses #2586\n\n- declare `sum()` on the EnumeratesValues trait stub, so Collection and LazyCollection subclasses inherit the return type\n- a callback returning int, bool or null now gives int instead of being rejected\n\n* test(relations): check declared pivot shapes against known columns #2581\n\n- assert that a matching declared shape is accepted and a mismatching column type is reported\n- drop the stale remark that Psalm compares object shapes in an intersection by name only",
+          "timestamp": "2026-12-23T22:45:50+01:00",
+          "tree_id": "1e357acff7f56ad0ede13a54e5c74c250895f3cc",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/9b84c7733efa50dbaaeaafc874f1f65d20395b9d"
+        },
+        "date": 1798062608341,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.93,
+            "range": "± 0.22",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
