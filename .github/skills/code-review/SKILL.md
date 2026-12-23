@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review pull requests in psalm-plugin-laravel (the Psalm plugin for Laravel). Use when reviewing any PR or diff that touches stubs/ (.phpstub), src/Handlers/, src/Issues/, tests/Type/ (.phpt), taint annotations (@psalm-taint-*), or composer.json version constraints. Adds the review-only checks that the repository guide does not spell out, and the list of things not to flag.
+description: Review pull requests in psalm-plugin-laravel (the Psalm plugin for Laravel). Use when reviewing any PR or diff that touches stubs/ (.phpstub), src/Handlers/, src/Issues/, tests/psalm/ (type tests), taint annotations (@psalm-taint-*), or composer.json version constraints. Adds the review-only checks that the repository guide does not spell out, and the list of things not to flag.
 ---
 
 # Code review for psalm-plugin-laravel
@@ -40,8 +40,8 @@ This branch is `4.x`: Psalm 7, Laravel 12 and 13 (exact constraints: `composer.j
 ## Type tests
 
 - `@psalm-check-type-exact` fires only as an inline statement-attached docblock. It is dead inside a method or class docblock.
-- Namespaced phpt code needs a leading backslash on class names, and every class used by `check-type-exact` must be imported.
-- `--EXPECTF--` with `%A` is a lower bound and cannot assert an exact count or absence. Negatives need a separate test with an empty `--EXPECTF--`.
+- Every class named in an `assertType()` string must be imported in the fixture or fully qualified.
+- A type test expects exactly its `// error:` markers. A fixture without markers proves absence only next to a positive control or in the suite that enables the check.
 - Reuse the model archetypes in `tests/Application/app/Models/` before declaring inline models; inline models break scope calls at `errorLevel=1`.
 
 ## Error handling

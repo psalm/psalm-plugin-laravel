@@ -25,22 +25,21 @@ COMPOSER_ROOT_VERSION=4.x-dev composer install
 
 ```bash
 composer test:unit   # PHPUnit unit tests
-composer test:type   # type tests (psalm-tester suites, then the remaining .phpt files)
+composer test:type   # type tests (psalm-tester suites)
 composer psalm       # self-analysis of the plugin source
 composer test:app    # create a fresh Laravel app, install the plugin, run Psalm on it
 LARAVEL_INSTALLER_VERSION=12.12.2 composer test:app
 
 # one test
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
-composer psalm-tester -- run tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
-./vendor/bin/phpunit --filter=CollectionMethodsTest tests/Type/   # a remaining .phpt
+composer test:type -- tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
 ```
 
 The `Base check` workflow runs the changed test files of a `fix` or `feat` PR against `src/` and `stubs/` of the base branch, and warns when none of them fails there. It never blocks a merge. Locally, after a commit: `PR_TITLE='fix: x' php bin/ci/base-check.php origin/4.x`.
 
 The `Silence check` workflow lists what a PR silences: suppressions, taint escapes, skipped or deleted tests, looser Psalm configs and grown baselines. It warns about a suppression without a reason, so write one behind the issue name: `@psalm-suppress MixedAssignment untyped data from an included file`. It never blocks a merge. Locally, after a commit: `php bin/ci/silence-check.php origin/4.x`.
 
-Which suite a test belongs to: [tests/README.md](../../tests/README.md). Type test format: [tests/psalm/README.md](../../tests/psalm/README.md), and [tests/Type/README.md](../../tests/Type/README.md) for the remaining `.phpt` files.
+Which suite a test belongs to: [tests/README.md](../../tests/README.md). Type test format: [tests/psalm/README.md](../../tests/psalm/README.md).
 
 ### Code style
 

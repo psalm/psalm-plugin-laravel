@@ -23,7 +23,7 @@ These documents are maintained and source-verified. Consult them before explorin
 
 | Topic | Where |
 |---|---|
-| How to add a stub or handler; boot flow, hook phases, stub layout/merging, version dirs, SKIPIF gating, experimental issue lifecycle | `docs/contributing/README.md` |
+| How to add a stub or handler; boot flow, hook phases, stub layout/merging, version dirs, version gating, experimental issue lifecycle | `docs/contributing/README.md` |
 | Strategy: principles, version policy, scope, stub or handler, taint philosophy, performance budget | `docs/contributing/decisions.md` |
 | How Laravel `__call` / `__callStatic` / macros / forwarding resolve, and the handlers modeling them | `docs/contributing/laravel-magic-call-patterns.md` |
 | Taint annotation authoring | `docs/contributing/taint-analysis.md` |
@@ -35,7 +35,6 @@ These documents are maintained and source-verified. Consult them before explorin
 | Keeping self-analysis at 100% type coverage | `docs/contributing/type-coverage.md` |
 | Handler, stub, and test authoring patterns | `docs/contributing/code-patterns.md` |
 | Type test format, suites, running and blessing one | `tests/psalm/README.md` |
-| Type tests that are still `.phpt` | `tests/Type/README.md` |
 | Application fixture and archetype models (reuse before adding) | `tests/Application/README.md` |
 | Custom issue documentation, one page per `src/Issues/` class | `docs/issues/<Name>.md` + `docs/issues/index.md` |
 | Plugin XML config flags (opt-in issues, `columnFallback`, ...) | `docs/config.md` |
@@ -49,7 +48,7 @@ Use these forms by default (verbose output only when debugging):
 
 ```bash
 composer test:unit -- --no-progress --colors=never --display-errors --display-warnings  # PHPUnit unit tests
-composer test:type -- --no-progress                                    # type tests (psalm-tester suites, then .phpt)
+composer test:type                                                     # type tests (psalm-tester suites)
 composer test:app                                                      # plugin on a fresh Laravel app
 composer psalm -- --no-progress --no-suggestions --output-format=compact  # self-analysis
 composer cs                                                            # auto-fix code style (quiet flags baked in)
@@ -58,8 +57,7 @@ vendor/bin/structarmed analyse --no-progress                           # archite
 
 # single test file, cheaper than the suite
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
-composer psalm-tester -- run tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
-./vendor/bin/phpunit --filter=CollectionMethodsTest tests/Type/           # a remaining .phpt
+composer test:type -- tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
 ```
 
 Gotchas:
@@ -153,7 +151,7 @@ Pattern catalog: `docs/contributing/code-patterns.md`. Non-negotiables:
 - `src/Stubs/` providers plus `stubs/` files. Layout and merging rules: contributing README.
 - `src/Cli/`: the `psalm-laravel` binary (init, add GitHub, diagnose, analyze). `<ignoreFiles>` skips analysis, not scanning: a dir listed in `<projectFiles>` under an ignored parent gets scanned but never analyzed and silently reports zero issues.
 - `src/Issues/`: custom issue classes, each paired with `docs/issues/<Name>.md` via `DOCUMENTATION_URL`.
-- `tests/psalm/` type test suites, `tests/Type/` the remaining phpt type tests, `tests/Unit/` PHPUnit, `tests/Application/` integration against a real app.
+- `tests/psalm/` type test suites, `tests/Type/` their support files, `tests/Unit/` PHPUnit, `tests/Application/` integration against a real app.
 
 ## Tests: where a regression goes
 

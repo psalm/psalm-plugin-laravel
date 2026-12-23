@@ -53,7 +53,7 @@ Without it, a stub with `@psalm-flow` shares one return node between all its cal
 - Add it to a stub that returns a concrete value (model, scalar, collection, `mixed`), also when the stub escapes a kind: the other kinds still pool.
 - Leave it off fluent builder methods such as `Query\Builder::where()`. There it breaks the flow of non-SQL kinds through the value arguments.
 - `@psalm-flow ($this) -> return` needs it on the **class** (`Stringable.phpstub`).
-- It can silently stop the flow inside one call. Pin both directions with a test: a `Tainted*` test for a kind the stub does not escape, and a `Safe*SpecializePerCallsite` test for the isolation (model: `SafeJsEncodeSpecializePerCallsite.phpt`). When the first one stops reporting, remove the annotation.
+- It can silently stop the flow inside one call. Pin both directions with a test: a `Tainted*` test for a kind the stub does not escape, and a `Safe*SpecializePerCallsite` test for the isolation (model: `SafeJsEncodeSpecializePerCallsite.php`). When the first one stops reporting, remove the annotation.
 
 ## SQL: bound values versus identifiers
 
@@ -131,7 +131,7 @@ $request->validate([
 The self-analysis `psalm.xml` does not cover taint stubs. Add a fixture under `tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/` (see the [type test guide](../../tests/psalm/README.md)). In another suite it passes without checking anything:
 
 ```bash
-composer psalm-tester -- run tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/TaintedHtmlUrlEDoesNotEscape.php
+composer test:type -- tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/TaintedHtmlUrlEDoesNotEscape.php
 ```
 
 - Cover the reported flow, the safe flow, and for an escape one kind it must **not** remove.
