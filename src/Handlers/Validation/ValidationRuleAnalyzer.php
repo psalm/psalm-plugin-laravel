@@ -1945,8 +1945,7 @@ final class ValidationRuleAnalyzer
      * honours only the built-in `TaintKind::TAINT_NAMES` set. A mistyped kind
      * (e.g. `heder` instead of `header`) contributes no escape and therefore
      * leaves taint intact, which produces extra reports (the false-positive
-     * direction) — double-check spellings against the kind table in
-     * `docs/contributing/taint-analysis.md`.
+     * direction).
      */
     private static function escapeBitsFromDoc(\PhpParser\Comment\Doc $docComment): int
     {

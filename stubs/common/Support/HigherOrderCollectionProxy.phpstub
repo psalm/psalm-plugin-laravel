@@ -12,7 +12,7 @@ namespace Illuminate\Support;
  * stubs' `@property-read` blocks spell the receiver class out (`Collection<TKey, TValue>`) because a
  * `static` there stays an unparameterized `Collection&static`. TCollection is bounded by bare `Enumerable`:
  * the `Enumerable<array-key, TValue>` bound Laravel declares rejects `Collection<int, X>` (TKey is
- * invariant), and TCollection is covariant so `Enumerable<int, X>` accepts it too (see decisions.md).
+ * invariant), and TCollection is covariant so `Enumerable<int, X>` accepts it too.
  *
  * The @mixin TValue annotation from the Laravel source causes Psalm to resolve method
  * calls on the proxy through the item type, returning the item method's return type

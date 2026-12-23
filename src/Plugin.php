@@ -476,7 +476,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // walker. Register this after ModelRegistrationHandler so relation metadata is complete
         // before it queues synthetic edges for replay after incremental invalidation. Reference
         // collection is only useful for dead-code reporting; collect_references is also enabled
-        // by unused-variable-only mode.
+        // by unused-variable-only mode. Do not skip it for partial runs too: they persist the
+        // reference graph, so a later run could report a false UnusedMethod.
         if (!($registration instanceof \Psalm\PluginRegistrationSocket)
             || $registration->codebase->find_unused_code !== null
         ) {

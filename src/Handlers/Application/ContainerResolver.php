@@ -53,6 +53,11 @@ final class ContainerResolver
      * each visit (2-5 times per run) and queued classes while stubs were registering, so Psalm scanned
      * them as stubs.
      *
+     * Do not drop or narrow the pass (probed, #1797). Nothing else scans 152 of 201 bound concretes, so
+     * `app('cache')` and other string aliases become `mixed`. Reading `$concrete` off the bindings without
+     * `make()` covers 75 of them, as core services are bound with closures. Queuing only the abstracts the
+     * project names from a scan hook misses file-scope files and goes stale on cache replay.
+     *
      * A binding closure can register further bindings while it runs, so the keys are re-read until a
      * round visits nothing new; each abstract is still resolved once within the pass.
      *
@@ -281,6 +286,7 @@ final class ContainerResolver
         if ($concreteClass !== null) {
             // Collision and Testbench bind the exception handler contract to a class `@internal` to them: code that
             // asks for the contract may not call its methods, and an app in production runs another handler.
+            // Other bindings keep the concrete: packages call HTTP kernel methods its contract does not declare.
             $storage = ClassLineage::storage($codebase, $concreteClass);
             $contract = $storage->class_implements[\strtolower($abstract)] ?? null;
 

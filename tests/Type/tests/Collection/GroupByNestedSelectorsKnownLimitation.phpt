@@ -19,8 +19,7 @@ final class Row
 class BoundedRows extends Collection {}
 
 /**
- * Known limitations of CollectionGroupByKeyByHandler, see docs/contributing/decisions.md, "`groupBy()` on
- * template-less collections and selector lists".
+ * Known limitations of CollectionGroupByKeyByHandler.
  *
  * The levels are rebuilt as the receiver class without checking its template bounds, like the stub's `static<...>`:
  * `TKey of string` gets `array-key` and `int` keys, `TValue of Row` gets the groups.

@@ -32,8 +32,7 @@ final class SprocketFactory extends Factory
  * `@extends Factory<Sprocket>` leaves `TCount` at its `int|null` default, but every way a count reaches
  * the factory is typed: `new SprocketFactory()` and `SprocketFactory::new()` are `SprocketFactory<null>`,
  * so these answer the single model Laravel returns. Only a factory whose count is not visible keeps the
- * default `int|null` and the union, which is the sound answer (see the parameter below). #2188;
- * "Factories" in docs/contributing/decisions.md.
+ * default `int|null` and the union, which is the sound answer (see the parameter below). #2188
  */
 $_new = (new SprocketFactory())->create();
 /** @psalm-check-type-exact $_new = \App\Sandbox\UnboundCount\Sprocket */;

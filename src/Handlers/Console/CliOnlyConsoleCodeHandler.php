@@ -35,7 +35,8 @@ use Psalm\Plugin\EventHandler\Event\BeforeFileAnalysisEvent;
  *   lives in (`loadMigrationsFrom()`, `--path`, module layouts). The migrator is its only loader, and without
  *   the mark the instantiation of the CLI-only anonymous class reports CliOnlyCall;
  * - `routes/console.php`, which the console kernel alone loads. A file with another name passed to
- *   `withRouting(commands: ...)` is not recognized.
+ *   `withRouting(commands: ...)` is not recognized. Matched by path, not by its `Artisan::command()` calls: a
+ *   `routes/web.php` that registers a command would lose its TaintedHtml.
  * The functions and classes such a file declares are not covered (Psalm's rule for marked files).
  *
  * Known gap: a command run through `Artisan::call()` inside an HTTP request writes raw `echo` output into the

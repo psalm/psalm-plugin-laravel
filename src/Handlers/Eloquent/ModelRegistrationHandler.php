@@ -475,6 +475,9 @@ final class ModelRegistrationHandler implements AfterCodebasePopulatedInterface
      * Populates pseudo_property_set_types on the model's ClassLikeStorage for each
      * migration-inferred column that doesn't already have a user-defined @property-write.
      *
+     * Never answer `true` from `doesPropertyExist()` for a write instead: Psalm's assignment analyzer
+     * then expects a `PropertyStorage`, which a provider-backed property lacks, and crashes.
+     *
      * @param class-string<Model> $className
      * @see https://github.com/psalm/psalm-plugin-laravel/issues/446
      */

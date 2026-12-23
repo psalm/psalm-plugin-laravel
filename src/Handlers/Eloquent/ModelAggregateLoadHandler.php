@@ -55,7 +55,8 @@ use Psalm\Type\Union;
  *   `loadExists('a as t')` then `loadCount('b as t')` reads `int<0, max>` although the bool cast persists.
  *
  * Carrying the fact in an intersection type (`M&object{x_count: int}`) was probed and rejected:
- * decisions.md, "Aggregate accessor proof".
+ * `Collection<int, M&object{...}>` is not assignable to `Collection<int, M>`, so `->get()` results would fail
+ * every parameter typed with the plain model.
  *
  * @internal
  */

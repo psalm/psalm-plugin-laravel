@@ -57,7 +57,7 @@ final class WidgetFactory extends BaseFactory
  * A factory that overrides a Laravel method owns its count, and `@extends Factory<Widget>` leaves `TCount`
  * at the default, so there is no count to narrow: a receiver proven to be that class is the answer, keeping its
  * class (so `admin()` stays callable) and, in a generic base, its `TModel`.
- * #2313; "Factories" in docs/contributing/decisions.md.
+ * #2313
  */
 function leaf(WidgetFactory $factory): void
 {

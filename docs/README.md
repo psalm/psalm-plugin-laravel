@@ -22,13 +22,13 @@ There are 2 main ways how it does it:
 - [Upgrading to v4](upgrade-v4.md): migration guide from v3
 - Contribution:
     - [Overview](contributing/README.md): how the plugin works, getting started, adding stubs and handlers
-    - [Architecture Decisions](contributing/decisions.md): key design decisions and rationale
+    - [Architecture Decisions](contributing/decisions.md): the principles that set the plugin's strategy
     - [Debugging with Xdebug](contributing/xdebug.md): stepping through plugin code
     - [Laravel Magic Call Patterns](contributing/laravel-magic-call-patterns.md): how `__call`/`__callStatic` chains resolve, and how Psalm sees them
     - [Taint Analysis](contributing/taint-analysis.md): authoring taint stubs
-    - [Type Syntax](contributing/types.md): every Psalm type expression
-    - [Docblock Annotations](contributing/annotations.md): every Psalm docblock tag and its spellings
-    - [Purity and Capabilities](contributing/purity.md): Psalm 7 capability model and purity policy
+    - [Type Syntax](contributing/types.md): what upstream Psalm docs do not say about types
+    - [Docblock Annotations](contributing/annotations.md): silently ignored tags and sealing in stubs
+    - [Purity and Capabilities](contributing/purity.md): capability traps and purity policy
 
 ## Troubleshooting
 

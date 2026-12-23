@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
 /**
- * Known limitation (#1944, decisions.md "`withPivot()` columns refine TPivotModel"): `when()` returns the receiver's previous static type, so the date
+ * Known limitation (#1944): `when()` returns the receiver's previous static type, so the date
  * types the first `withTimestamps()` inferred survive a `using()` the callback adds, although at runtime the
  * `using()` pivot hydrates them as plain strings. The plugin cannot tell its own earlier inference from a
  * user-declared shape. Today's output is pinned; the dates should be `mixed`.

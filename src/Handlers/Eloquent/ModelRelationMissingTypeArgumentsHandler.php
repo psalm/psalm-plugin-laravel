@@ -26,6 +26,9 @@ use Psalm\Type\Union;
 /**
  * Drops MissingTypeArguments only when the relation provider can fill in a bare relation return.
  *
+ * A trait method has one diagnostic for all its consumers, so every effective host and alias must pass the
+ * same proof. A forwarded builder call proves nothing: a relation macro can intercept it.
+ *
  * @internal
  */
 final class ModelRelationMissingTypeArgumentsHandler implements BeforeAddIssueInterface

@@ -191,6 +191,9 @@ final class ModelRelationReturnTypeHandler
      * `self::morphTo()`, `static::morphTo()` and `Reaction::morphTo()` inside Reaction as a virtual
      * `$this->morphTo()`, so those get the declared type too.
      *
+     * Accepted gaps: another `$this->morphTo()` in the same body that is not returned takes the same declaration, and
+     * a model or base model overriding `morphTo()` is never asked about here, so its narrowed `@return` still fails.
+     *
      * Called from {@see ModelMethodHandler::getMethodReturnType()}. `morphTo()` is declared on the
      * `HasRelationships` trait, and Psalm reports a trait-declared method under the trait, so the provider is
      * registered for the trait as well as for Model.

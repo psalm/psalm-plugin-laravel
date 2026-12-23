@@ -10,7 +10,9 @@ use Illuminate\Contracts\Support\CanBeEscapedWhenCastToString;
  * must be repeated verbatim or callers typed on the contracts break.
  *
  * TValue is covariant like Laravel's, so a helper typed on a wider TValue can mutate the caller's
- * narrower paginator in place (getCollection()/through()/setCollection()); see decisions.md.
+ * narrower paginator in place (getCollection()/through()/setCollection()), pinned by
+ * PaginatorCovarianceKnownLimitationTest.phpt. Do not copy this to Support\Collection, which is
+ * routinely written through.
  *
  * @template TKey of array-key
  * @template-covariant TValue
@@ -40,7 +42,8 @@ abstract class AbstractPaginator implements CanBeEscapedWhenCastToString, \Illum
 
     /**
      * Keep `@return $this`: `@return static<TSetKey, TSetValue>` breaks subclasses that reshape the
-     * template list. If an analyzer doesn't rebind a chained call, assign in a separate statement
+     * template list, and a userland `@return $this` override then reports ImplementedReturnTypeMismatch.
+     * If an analyzer doesn't rebind a chained call, assign in a separate statement
      * (`$p->setCollection($c); $p->items()`) so it applies `@psalm-this-out` to the receiver.
      *
      * @template TSetKey of array-key

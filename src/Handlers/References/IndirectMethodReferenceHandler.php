@@ -57,6 +57,13 @@ use Psalm\Type\Union;
  * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
  * derived method name, so an unreferenced class stays dead.
  *
+ * Do not declare the hooks in stubs of the framework parents instead: valid hooks with injected parameters
+ * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
+ * dead classes get rooted.
+ *
+ * Accepted gaps: the methods of a policy, view composer or event subscriber registered only in `boot()` are
+ * reported, and so are non-resource actions of a controller that does not extend Illuminate's base class.
+ *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
  * @internal
@@ -289,6 +296,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
      * Laravel calls these methods by convention, so Psalm sees no caller. Each edge is sourced at the
      * class, never at an entry method: a method-sourced edge would need the (equally unseen) entry
      * method to be alive first, and a class-sourced one still lets an unreferenced class stay dead.
+     * Not a suppression, which adds no edge and leaves the method's private dependencies reported, and
+     * not `MethodStorage::$public_api`, which also roots the methods of dead classes.
      */
     private static function queueConventionReferences(Codebase $codebase, ClassLikeStorage $storage): void
     {

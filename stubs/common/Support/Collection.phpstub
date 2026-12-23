@@ -22,6 +22,10 @@ use Illuminate\Support\Traits\EnumeratesValues;
  * The third proxy argument spells the receiver class out instead of Laravel's `static`: a stub
  * `@property-read` keeps `static` unparameterized (`Collection&static`), losing TKey/TValue.
  *
+ * toArray() is not declared on purpose. A conditional return mapping Arrayable items to arrays keeps the raw
+ * Arrayable for a generic item or an item union, and a narrower Eloquent return makes a subclass that declares
+ * `array<TKey, TValue>` report LessSpecificImplementedReturnType (both probed).
+ *
  * @property-read HigherOrderCollectionProxy<'average', TValue, Collection<TKey, TValue>> $average
  * @property-read HigherOrderCollectionProxy<'avg', TValue, Collection<TKey, TValue>> $avg
  * @property-read HigherOrderCollectionProxy<'contains', TValue, Collection<TKey, TValue>> $contains
@@ -233,6 +237,10 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * Both fluent chains (`collect()->push($x)->push($y)`) and the mutable accumulator
      * pattern (`$c = collect(); $c->push($x); $c->each(...)`) propagate types correctly.
      * `@psalm-this-out` updates the variable type for the mutable accumulator pattern.
+     *
+     * Accepted limitation of every `@psalm-this-out` here: Psalm applies `static<...>` by position, so a subclass
+     * with its own template list (`Bag<T> extends Collection<int, T>`) gets wrong arguments, and a receiver that is
+     * a union of collection classes collapses to one of them.
      *
      * @template TPushValue
      *
@@ -481,13 +489,15 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      */
     public function chunkWhile(callable $callback) {}
 
-    // @todo-by https://github.com/vimeo/psalm/issues/12158 let these overrides reach subclasses and drop the Eloquent Collection tap()/pipe() redeclarations
+    // @todo-by https://github.com/vimeo/psalm/issues/12158 let these overrides reach subclasses, drop the Eloquent Collection tap()/pipe() redeclarations and check the subclass() case of CollectionCallbackParamsTest.phpt
     /**
      * Laravel's `callable($this)` gives an untyped closure param the unresolved `static` (the
      * enclosing class inside a class body), so every untyped closure was rejected. The callbacks
      * below name the class with its templates instead. These stubs reach `Collection` itself only:
      * a subclass keeps the `EnumeratesValues` declaration, whose `callable($this)` params resolve to
      * the subclass (`tap()`/`pipe()` since Psalm 7.3, the `whenEmpty()` family since Psalm 7.13).
+     * Changing the trait does not work: `callable(static<TKey, TValue>)` still infers an unresolved `static`,
+     * and `callable(Enumerable<TKey, TValue>)` rejects `fn (Collection $c)`.
      *
      * @param  callable(\Illuminate\Support\Collection<TKey, TValue>): mixed  $callback
      * @return $this

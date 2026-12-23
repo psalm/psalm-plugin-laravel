@@ -139,7 +139,7 @@ use Psalm\Storage\MethodStorage;
  *   narrowing path here. Through a relation, a bound macro declared to return
  *   its host (or any `Query\Builder` macro) is typed as the receiver relation by
  *   {@see MethodForwardingHandler::resolveMacroOnRelation()}; untyped ones stay
- *   `mixed` there too (docs/contributing/laravel-magic-call-patterns.md §1).
+ *   `mixed` there too.
  * - **Memory footprint**: each propagated macro materialises two `MethodStorage`
  *   instances on every descendant class (one per `pseudo_methods` array). Scales
  *   roughly as `descendants × macros × 2`. Acceptable for the foundation's typical

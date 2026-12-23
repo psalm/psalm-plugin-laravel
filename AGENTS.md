@@ -24,15 +24,16 @@ These documents are maintained and source-verified. Consult them before explorin
 | Topic | Where |
 |---|---|
 | How to add a stub or handler; boot flow, hook phases, stub layout/merging, version dirs, SKIPIF gating, experimental issue lifecycle | `docs/contributing/README.md` |
-| Design rationale: handler loading, producer narrowing, suppression, version policy, taint philosophy, performance budget | `docs/contributing/decisions.md` |
+| Strategy: principles, version policy, scope, stub or handler, taint philosophy, performance budget | `docs/contributing/decisions.md` |
 | How Laravel `__call` / `__callStatic` / macros / forwarding resolve, and the handlers modeling them | `docs/contributing/laravel-magic-call-patterns.md` |
 | Taint annotation authoring | `docs/contributing/taint-analysis.md` |
 | Blade template analysis: pipeline, handler registration, shadow cache, typing, contracts, taint bridge, remapping, limits | `docs/contributing/blade.md` (user guide: `docs/blade.md`) |
-| Psalm type syntax (every type expression, accepted-but-misleading forms) | `docs/contributing/types.md` |
-| Psalm docblock tags and their accepted spellings | `docs/contributing/annotations.md` |
-| Psalm 7 purity capabilities, legacy tag mapping, purity policy | `docs/contributing/purity.md` |
+| Type and docblock syntax | Psalm's own docs, `vendor/vimeo/psalm/docs/annotating_code/` |
+| Type forms that Psalm accepts but reads differently | `docs/contributing/types.md` |
+| Docblock tags that Psalm ignores silently, sealing in stubs | `docs/contributing/annotations.md` |
+| Purity policy and capability traps | `docs/contributing/purity.md` |
 | Keeping self-analysis at 100% type coverage | `docs/contributing/type-coverage.md` |
-| Handler, stub, and test authoring patterns (mined from this codebase, with evidence) | `docs/contributing/code-patterns.md` |
+| Handler, stub, and test authoring patterns | `docs/contributing/code-patterns.md` |
 | Type test (.phpt) format and assertions | `tests/Type/README.md` |
 | Application fixture and archetype models (reuse before adding) | `tests/Application/README.md` |
 | Custom issue documentation, one page per `src/Issues/` class | `docs/issues/<Name>.md` + `docs/issues/index.md` |
@@ -131,9 +132,9 @@ At 1.5 times the expected size, stop: look for a smaller design (a stub, an exis
 
 ## Writing code
 
-Pattern catalog with evidence: `docs/contributing/code-patterns.md`. Non-negotiables:
+Pattern catalog: `docs/contributing/code-patterns.md`. Non-negotiables:
 
-- Pick the mechanism by failure shape, stubs first: docblock-expressible semantics = stub; newer-Laravel-only behavior = `stubs/<version>/`; call-site or flow context = handler; whole-codebase per-model facts = `ModelMetadataRegistry`. Record probed dead ends in decisions.md.
+- Pick the mechanism by failure shape, stubs first: docblock-expressible semantics = stub; newer-Laravel-only behavior = `stubs/<version>/`; call-site or flow context = handler; whole-codebase per-model facts = `ModelMetadataRegistry`. Record a probed dead end in the docblock of the handler or stub it concerns, in one to four lines; `decisions.md` holds strategy only.
 - Handlers decline with `null`, never a guessed type: a non-null answer permanently overrides Psalm's own inference and issues.
 - Method providers register per CLASS: gate on the method name first, order bails cheapest first, touch `$codebase` last. Taint handlers bail when `$source->taint_flow_graph` is absent.
 - Narrow only a receiver resolved to exactly one known class; unions and userland subclasses turn narrowing into false positives. Taint strips and sinks gate on the receiver, not the argument shape.
@@ -176,7 +177,7 @@ Regression phpts use minimal abstracted fixtures (house style), but reduce towar
 
 ## Policies
 
-- Doc pairing: any change to `Plugin::registerHandlers()`, `Plugin::registerStubs()`, or the stub directory layout updates `docs/contributing/README.md` in the same PR. A change to which Blade handlers register, or on which gate, updates the handler table in `docs/contributing/blade.md` ("Handler registration").
+- Doc pairing: a change to the boot order, the way handlers register, the stub directory layout or an integration gate updates `docs/contributing/README.md` in the same PR. A single handler is described in its own docblock. A change to which Blade handlers register, or on which gate, updates the handler table in `docs/contributing/blade.md` ("Handler registration").
 - Every new class in `src/Issues/` ships its `docs/issues/<Name>.md` page plus an entry in `docs/issues/index.md` in the same PR. Opt-in issues also document their `PluginConfig` flag in `docs/config.md`; severity defaults go through the experimental lifecycle (contributing README).
 - Taint source/sink/escape changes update the detection table in `docs/security.md` in the same PR.
 - Code style is delegated to tooling: `composer rector` + `composer cs`.

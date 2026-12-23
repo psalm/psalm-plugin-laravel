@@ -16,8 +16,9 @@ use Psalm\Type\Atomic\TNamedObject;
  * (indirect prompt injection), so unsanitized flow into SQL, shell, HTML, header
  * or filesystem sinks should report the matching `Tainted*` issue.
  *
- * Psalm ignores `@psalm-taint-source` on properties, which is why this handler
- * exists. Psalm asks {@see AddTaintsInterface} on every property read, so a
+ * Psalm reads `@psalm-taint-source` on a declared property too, but one map here
+ * covers each property and the subclasses that inherit it. Psalm asks
+ * {@see AddTaintsInterface} on every property read, so a
  * repeated or scoped read of the same property is sourced too (vimeo/psalm#17460);
  * the response stubs annotate the method returns declaratively, and
  * their `offsetGet()` annotation also sources `$response['field']`.

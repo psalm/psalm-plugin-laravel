@@ -31,7 +31,11 @@ use Psalm\Type\Union;
  * non-final class). Any other form keeps Laravel's declared type: an instance or other expression operand, a dynamic
  * method name, a first-class callable. So does a call whose `collection()` or whose late static class's
  * `newCollection()` is not Laravel's. Not a `JsonResource` stub, which would disable Psalm's inheritance checks on
- * every resource subclass. Rationale and known gaps: decisions.md.
+ * every resource subclass.
+ *
+ * Do not extend it to instance, class-string or first-class-callable receivers: each was probed and can name a class
+ * the runtime does not use (a template bound by several classes, `class-string<T>` narrowed by `is_a()`).
+ * Known gaps: JsonResourceCollectionKnownLimitation.phpt.
  *
  * @internal
  */
@@ -113,7 +117,8 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
     /**
      * `static::`, `self::` and `parent::` forward the late static class, which is `self` only while Psalm has not
      * narrowed `$this` to a subclass (`$this instanceof Child`, which Psalm also dispatches `static::` on). In a
-     * non-final class, `static` may still be a subclass this check never sees (decisions.md).
+     * non-final class, `static` may still be a subclass this check never sees
+     * (JsonResourceCollectionKnownLimitation.phpt).
      */
     private static function lateStaticResource(
         Codebase $codebase,

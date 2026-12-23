@@ -5,7 +5,7 @@ namespace App\Sandbox\RedirectResponseDynamicWithKnownLimitation;
 
 use Illuminate\Http\RedirectResponse;
 
-// Gaps of RedirectWithMethodProvider (its docblock and docs/contributing/decisions.md).
+// Gaps of RedirectWithMethodProvider (see its docblock).
 
 /** `__call` receives `['value' => 1]`, so `$parameters[0]` is undefined at runtime: accepted here. */
 function named_argument(RedirectResponse $r): RedirectResponse

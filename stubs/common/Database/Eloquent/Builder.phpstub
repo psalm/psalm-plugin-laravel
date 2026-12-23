@@ -101,6 +101,11 @@ class Builder implements BuilderContract
     /**
      * Add a basic where clause to the query.
      *
+     * The closure takes the base `self<TModel>` here and in firstWhere() / whereNot() / orWhereNot(), so code in a
+     * Builder subclass types it `Builder`, not `self` (#815). Every other form breaks more: `static<TModel>` turns an
+     * untyped `$q` into `mixed` (#776), a union of both reports UndefinedClass, and `self<TModel>&static` rejects
+     * `fn (Builder $q)` on a subclass receiver.
+     *
      * @param  (\Closure(self<TModel>): mixed)|string|array|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  mixed   $operator
      * @param  mixed   $value

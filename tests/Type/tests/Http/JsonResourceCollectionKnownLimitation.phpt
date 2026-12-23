@@ -1,7 +1,7 @@
 --FILE--
 <?php declare(strict_types=1);
 
-// Gaps of JsonResourceCollectionHandler (decisions.md).
+// Gaps of JsonResourceCollectionHandler.
 
 namespace App\Http\Resources\Gaps;
 

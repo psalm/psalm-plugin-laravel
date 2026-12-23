@@ -34,7 +34,13 @@ use Psalm\Type\Union;
  * receiver's exact class). A call is claimed only when the class has no real method and no pseudo-method (`@method`,
  * boot macro) of that name, `__call` is Laravel's own, every receiver binds `TModel` to one model, and that model's
  * method is a relation ({@see RelationResolver::isRelationMethod()}). The answer is the receiver itself, at the unknown
- * count when a known descendant owns its count, as for Laravel's own `has()`. Rationale and known gaps: decisions.md.
+ * count when a known descendant owns its count, as for Laravel's own `has()`.
+ *
+ * Not a `MethodExistenceProvider`: it gets no receiver and makes `methodExists()` true for every caller.
+ *
+ * Known gaps: any relation kind passes (`forLinks()` on a `HasMany` throws at runtime), as does a non-public relation
+ * or one with required parameters; named and unpacked arguments go unchecked; a macro registered after boot under such
+ * a name, and a descendant's own method or `__call` behind a parent-typed receiver, are not seen.
  *
  * @internal
  */

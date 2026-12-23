@@ -27,7 +27,7 @@ use Illuminate\Support\Traits\Macroable;
  * that declares ANY method this class (or its traits) declares, other than `definition()` and a
  * `configure()` that only returns a count-keeping chain (its count is unknown, the default
  * `int|null`); a descendant that does so makes every definite answer for its ancestors the
- * union. See "Factories" in docs/contributing/decisions.md and #2188.
+ * union (#2188).
  *
  * `TCount` is covariant so a provider-built `Factory<User, null>` is accepted where
  * `Factory<User>` (= `Factory<User, int|null>`) is declared; `TCount` appears only in

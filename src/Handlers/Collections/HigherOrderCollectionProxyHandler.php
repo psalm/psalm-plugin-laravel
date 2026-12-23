@@ -440,6 +440,10 @@ final class HigherOrderCollectionProxyHandler implements
      * Wraps the item-level type Psalm gave a fresh `$x->{proxy}->{prop}` fetch with the proxy's mapping, keeping
      * its taint `parent_nodes`, and stores the result in scope so re-reads and narrowings see the wrapped type.
      * Records the type of every `$x->{proxy}` fetch holding a proxy, see {@see PROXY_TYPE_ATTRIBUTE}.
+     *
+     * The scope write is mandatory: Psalm caches the item-level type under the fetch's scope key, and a chained
+     * `$c->map->id->all()` would read it as its receiver and throw. A `PropertyTypeProvider` on the proxy cannot
+     * replace these hooks: its event has neither the fetch node nor the receiver's type params.
      */
     #[\Override]
     public static function afterExpressionAnalysis(AfterExpressionAnalysisEvent $event): ?bool

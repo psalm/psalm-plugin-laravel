@@ -14,8 +14,6 @@ use Illuminate\Pagination\LengthAwarePaginator;
  * own receiver variable, never the caller's alias. The caller keeps the narrow type. These
  * tests pin that nothing is reported.
  *
- * See docs/contributing/decisions.md, "Paginators are covariant in `TValue`".
- *
  * @param LengthAwarePaginator<int, Model> $paginator
  */
 function widen_via_live_collection(LengthAwarePaginator $paginator): void

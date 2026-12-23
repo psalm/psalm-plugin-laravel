@@ -56,8 +56,8 @@ use Psalm\Type\Union;
  *  - {@see withCount()}, the concrete factory class carrying a count.
  *
  * "Some non-null count" is the plural sentinel `int<2, max>`: Laravel returns a `Collection` for every
- * non-null count (0 and 1 included), and a literal sentinel trips a Psalm template rewrite bug
- * (see decisions.md "Factories").
+ * non-null count (0 and 1 included). A literal sentinel (`2`) fails: once `UserFactory<3>` is passed to a
+ * `Factory<User, int>` parameter, Psalm's `GenericTypeComparator` rewrites the variable to `UserFactory<3, int>`.
  *
  * Per-run state (the descendant index, the per-method proofs) is rebuilt by {@see indexDescendants()} and
  * cleared by {@see reset()}, registered in `Plugin::resetInvocationState()`.

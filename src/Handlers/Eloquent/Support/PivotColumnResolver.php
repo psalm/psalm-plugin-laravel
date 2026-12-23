@@ -251,7 +251,9 @@ final class PivotColumnResolver
     /**
      * Each column's type, first hit wins: the custom `using()` pivot's own answer, the date type of the parent's
      * created/updated column when the pivot's hydration provably casts it, the relation table's schema type,
-     * `mixed` (rationale: decisions.md, "`withPivot()` columns refine TPivotModel").
+     * `mixed`.
+     *
+     * Accepted gap: inside a `Model::withoutTimestamps()` callback a proven date column reads as a string.
      *
      * @param list<string> $columns
      * @param ?string $parentClass the model the relation is called on

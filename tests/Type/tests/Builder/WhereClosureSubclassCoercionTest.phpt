@@ -55,7 +55,7 @@ final class Issue815FooBuilder extends Builder
 
 /**
  * Same closure shape from an external caller against a subclass-typed receiver.
- * Covers column 3 of the trade-off table in `docs/contributing/decisions.md`.
+ * A `self<TModel>&static` closure parameter in the Builder::where() stub would reject this call.
  *
  * @param Issue815FooBuilder<Issue815Foo> $b
  * @return Issue815FooBuilder<Issue815Foo>
