@@ -152,6 +152,7 @@ Pattern catalog: `docs/contributing/code-patterns.md`. Non-negotiables:
 - `src/Cli/`: the `psalm-laravel` binary (init, add GitHub, diagnose, analyze). `<ignoreFiles>` skips analysis, not scanning: a dir listed in `<projectFiles>` under an ignored parent gets scanned but never analyzed and silently reports zero issues.
 - `src/Issues/`: custom issue classes, each paired with `docs/issues/<Name>.md` via `DOCUMENTATION_URL`.
 - `tests/Type/` phpt type tests, `tests/Unit/` PHPUnit, `tests/Application/` integration against a real app.
+- `.agents/skills/`: public agent skills. Each one needs a symlink in `.claude/skills/` and its own two lines in `.gitignore`, which ignores every skill it does not name.
 
 ## Tests: where a regression goes
 
