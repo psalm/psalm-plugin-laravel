@@ -72,8 +72,9 @@ namespace TaintedNamedArgumentFixedParamReports {
             self::relay(path: 'safe', label: tainted());
         }
 
-        // Psalm 7.48 reports the sink of `relay()` twice for this call: at the call, and at its dispatch to `Child`,
-        // which inherits the method and runs the same code.
+        // Psalm reports the sink of `relay()` twice for this call: `Child` inherits the method, so its dispatch is the
+        // same sink.
+        // @todo-by https://github.com/vimeo/psalm/issues/18152 drop the second TaintedHtml from the expectation
         public static function viaStatic(): void
         {
             static::relay(path: 'safe', label: tainted());
