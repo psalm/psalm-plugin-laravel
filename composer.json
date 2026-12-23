@@ -38,7 +38,7 @@
         "vimeo/psalm": "^7.48.0@stable"
     },
     "require-dev": {
-        "alies-dev/psalm-tester": "^0.4",
+        "alies-dev/psalm-tester": "dev-feat/tester-1.1-adoption as 1.0.0",
         "boundwize/structarmed": "^0.24",
         "brianium/paratest": "^7.7",
         "friendsofphp/php-cs-fixer": "^3.94",
@@ -54,6 +54,12 @@
         "laravel/framework": "<12.27 || 13.0.0 || >=13.1 <13.20",
         "orchestra/testbench-core": "<10.0"
     },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/alies-dev/psalm-tester"
+        }
+    ],
     "minimum-stability": "dev",
     "prefer-stable": true,
     "autoload": {
