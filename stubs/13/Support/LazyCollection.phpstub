@@ -1,0 +1,36 @@
+<?php
+
+namespace Illuminate\Support;
+
+use Illuminate\Contracts\Support\CanBeEscapedWhenCastToString;
+use Illuminate\Support\Traits\EnumeratesValues;
+use Illuminate\Support\Traits\Macroable;
+
+/**
+ * Laravel 13 (from 13.2.0) calls the `sum()` callback with `($item, $key)`; every
+ * 12.x release passes the item only. Only `sum()` is declared: the rest merges from `common`.
+ *
+ * @template TKey of array-key
+ * @template-covariant TValue
+ * @implements \Illuminate\Support\Enumerable<TKey, TValue>
+ */
+class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
+{
+    /**
+     * @use \Illuminate\Support\Traits\EnumeratesValues<TKey, TValue>
+     */
+    use EnumeratesValues, Macroable;
+
+    /**
+     * Same contract as the `common` declaration, with the key passed to the callback.
+     *
+     * @template TCallbackReturn of int|float|numeric-string
+     *
+     * @param  (callable(TValue, TKey): TCallbackReturn)|string|null  $callback
+     * @return ($callback is null
+     *  ? (TValue is int ? int : int|float)
+     *  : ($callback is string ? int|float : (TCallbackReturn is int ? int : int|float))
+     * )
+     */
+    public function sum($callback = null) {}
+}

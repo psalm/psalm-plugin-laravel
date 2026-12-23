@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\HigherOrderCollectionProxy;
+use Illuminate\Support\LazyCollection;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\Empty_;
 use PhpParser\Node\Expr\Isset_;
@@ -780,11 +781,16 @@ final class HigherOrderCollectionProxyHandler implements
                 new TGenericObject(self::toBaseClass($collectionClass, $codebase), [Type::getArrayKey(), Type::getMixed()]),
             ]),
             // groupBy — outer key is the group value as an array key (`int` only when provable, like the direct
-            // `groupBy('field')` form), inner is re-indexed (preserveKeys defaults to false)
+            // `groupBy('field')` form), inner is re-indexed (preserveKeys defaults to false).
+            // LazyCollection groups through collect(), so its inner groups are base Collections.
             'groupby' => new Union([
                 new TGenericObject($collectionClass, [
                     self::groupKeyType($tValue, $proxied, $codebase),
-                    new Union([GenericReceiver::rebuild(self::reshapedFrom($collection, $codebase), $collectionClass, [Type::getInt(), $tValue])]),
+                    new Union([GenericReceiver::rebuild(
+                        self::reshapedFrom($collection, $codebase),
+                        ClassLineage::isA($codebase, $collectionClass, LazyCollection::class) ? Collection::class : $collectionClass,
+                        [Type::getInt(), $tValue],
+                    )]),
                 ]),
             ]),
             // partition — always two buckets (truthy/falsy), keyed 0 and 1. EloquentCollection::partition() calls
