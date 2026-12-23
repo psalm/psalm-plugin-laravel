@@ -61,7 +61,8 @@ use Psalm\Type\Union;
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
  * dead classes get rooted.
  *
- * Accepted gap: methods of listeners, policies and view composers registered only in `boot()` are reported.
+ * Accepted gaps: the methods of a policy, view composer or event subscriber registered only in `boot()` are
+ * reported, and so are non-resource actions of a controller that does not extend Illuminate's base class.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
