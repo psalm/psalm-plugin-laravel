@@ -1011,7 +1011,7 @@ final class ModelMetadataRegistryBuilder
      * all-lowercase `scopepublished()` is therefore NOT classified, whereas the old
      * `methodExists('scope'.ucfirst($name))` was case-insensitive and matched it. This is
      * vanishingly rare (it violates the universal `scopeStudly` convention) and aligns scope
-     * detection with the emit-consumers (SuppressHandler / PublicScopeAccessorVisibilityHandler),
+     * detection with its other consumers (IndirectMethodReferenceHandler / PublicScopeAccessorVisibilityHandler),
      * which already key off the same predicate. Verified zero-movement on the acceptance delta.
      *
      * Identity only: the {@see ScopeInfo} carries the declaring MethodStorage and the caller-facing

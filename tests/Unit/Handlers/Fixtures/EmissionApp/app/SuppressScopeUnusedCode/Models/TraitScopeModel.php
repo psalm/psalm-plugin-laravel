@@ -15,9 +15,8 @@ use ScopeUnusedCodeFixture\Concerns\HasInlineScopes;
  *  - trait legacy     -> HasInlineScopes::scopeFlagged
  *  - direct #[Scope]  -> self::published
  *  - direct legacy    -> self::scopeArchived
- * None are dispatched anywhere, so without SuppressHandler each would surface as
- * PossiblyUnusedMethod. `helperNonScope` is the surgical control: a non-scope method that MUST
- * stay reported, proving the suppressor only touches genuine scopes.
+ * None are dispatched anywhere, so without IndirectMethodReferenceHandler each would surface as
+ * PossiblyUnusedMethod. `helperNonScope` is the control: a non-scope method that MUST stay reported.
  */
 final class TraitScopeModel extends Model
 {
@@ -46,7 +45,7 @@ final class TraitScopeModel extends Model
 
     /**
      * Direct legacy accessor (no-regression control for the accessor path). Dispatched via __get
-     * ($model->display_name), so it must stay suppressed.
+     * ($model->display_name), so it must not be reported.
      */
     protected function getDisplayNameAttribute(): string
     {

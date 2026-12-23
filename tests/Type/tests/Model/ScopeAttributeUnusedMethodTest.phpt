@@ -12,20 +12,14 @@ use Illuminate\Database\Eloquent\Model;
  *
  * Eloquent dispatches modern scopes through Builder::callNamedScope() / Builder::__call()
  * via reflection, so Psalm cannot link the `$builder->published()` call site back to the
- * model method declaration. Without SuppressHandler::suppressEloquentScopeMethods(), every
- * #[Scope] method on a user model would surface as PossiblyUnusedMethod (or UnusedMethod
- * under findUnusedCode=true).
+ * model method declaration. IndirectMethodReferenceHandler records the call instead.
  *
- * The type-test config has `findUnusedCode` off, so this fixture exercises only the plugin
- * code path today; it becomes a real regression guard once #869's findUnusedCode lock-in
- * lands. Smoke pattern matches NotificationTest.phpt / MailableTest.phpt.
+ * `findUnusedCode` is off here, EmissionAppTest covers dead code.
  *
  * Private negative case is omitted: Psalm's ClassLikes::checkMethodReferences() skips
  * unused-method emission entirely for private methods on classes whose declaring class
  * has __call (see vendor/vimeo/psalm/src/Psalm/Internal/Codebase/ClassLikes.php:1994).
- * Eloquent\Model declares __call, so a private #[Scope] is structurally unflaggable —
- * the handler still routes private through suppressInternalDispatchMethod() defensively
- * (it would fatal at runtime, so silencing it would mask the bug).
+ * Eloquent\Model declares __call, so a private #[Scope] is structurally unflaggable.
  */
 final class ScopeAttributeModel extends Model
 {

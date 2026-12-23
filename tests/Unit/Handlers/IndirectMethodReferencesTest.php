@@ -42,7 +42,7 @@ final class IndirectMethodReferencesTest extends TestCase
 
     /**
      * One cold and one warm run over a private fixture copy cover everything: the cold run asserts the
-     * dead-code report, the warm run (after touching three files) asserts the references replay from cache.
+     * dead-code report, the warm run (after touching four files) asserts the references replay from cache.
      *
      * The config sets `findUnusedCode="false"` and the run passes `--find-dead-code`: the flag turns
      * reference collection on after the config is parsed, so the plugin must gate handler registration on
@@ -59,7 +59,7 @@ final class IndirectMethodReferencesTest extends TestCase
         try {
             $this->assertColdReport($this->runPsalm($fixtureDir));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -87,6 +87,16 @@ final class IndirectMethodReferencesTest extends TestCase
                 'Conventions\SendReportJob',
                 $deadCode,
                 'Expected the class-sourced job edges (method and hook property) to be replayed after the job file changed.',
+            );
+            $this->assertStringNotContainsString(
+                'HookedMail::$readByEnvelope',
+                $deadCode,
+                'Expected the class-sourced hook edges to be replayed after the mailable file changed.',
+            );
+            $this->assertStringContainsString(
+                'HookedMail::$unusedMailProperty',
+                $deadCode,
+                'Expected the changed mailable to stay checked on the incremental run.',
             );
             // The relationship edge is anchored to the plugin file (recordFileReference()), which is
             // never re-analyzed, so its "return value used" half must survive the model file's own
@@ -138,6 +148,30 @@ final class IndirectMethodReferencesTest extends TestCase
             'Conventions\PrivateConstructorJob',      // dispatch() runs `new static` in class scope: a private ctor is fine
             'Conventions\PrivateConstructorEvent::__construct', // events dispatch() runs `new static` in class scope: a private ctor is fine
             'Conventions\QueuedListener::',           // ShouldQueue alone roots handle(), so the private property it reads is alive
+            // Framework base classes: what only a hook uses is alive with the hook.
+            'HookedMail::$readByBuild',               // build()
+            'HookedMail::$readByEnvelope',            // protected envelope(), called on $this
+            'HookedMail::__construct',                // the `new` often sits in code Laravel calls unseen
+            'HookedNotification::$readByToMail',      // toMail(), a channel name
+            'HookedNotification::calledByVia',        // via()
+            'HookedNotification::__construct',
+            'HookedQueuedNotification::viaQueues',
+            'PrivateConstructorEvent::broadcastOn',
+            'HookedProvider::calledByBoot',           // boot()
+            'HookedProvider::__construct',
+            'HookedSeeder::calledByRun',              // run()
+            'HookedMigrationBase::calledByUp',        // up() on an abstract base
+            'Conventions\InjectedIntoAuthorize',      // parameter of a static authorize()
+            'Conventions\OnlyFromRules',              // rules()
+            'HookedRequest::withValidator',           // protected, called on $this
+            'Conventions\OnlyFromScope',              // scopePaid() and #[Scope] overdue()
+            'Conventions\OnlyFromAccessor',           // getLabelAttribute()
+            'Conventions\OnlyFromTraitBoot',          // bootHasHookedNumber()
+            'HookedObserver::created',                // observer registered in boot()
+            'HookedObserver::calledByCreated',
+            'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
+            'HookedRequestBase::rules',
+            'HookedCommandBase::handle',
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -157,6 +191,18 @@ final class IndirectMethodReferencesTest extends TestCase
             'PrivateConstructorEvent::handle',                   // an event is not a bus job: handle() is no entry point
             'NonUniqueQueuedJob::uniqueId',                      // uniqueness hooks are read only for ShouldBeUnique
             'QueuedListenerEvent::__construct',                  // ShouldQueue-only handle() parameters are not injected
+            'HookedMail::$unusedMailProperty',
+            'PassedToMail::__construct',                         // a typed constructor parameter of a mailable is not injected
+            'ProtectedBuildMail::build',                         // the container calls build() from outside
+            'ProtectedBuildMail::__construct',
+            'HookedNotification::unusedNotificationHelper',
+            'HookedNotification::viaQueues',                     // read for ShouldQueue only
+            'HookedProvider::unusedProviderHelper',
+            'HookedObserver::unusedObserverMethod',
+            'HookedJob::viaQueues',                              // a notification hook
+            'HookedJob::broadcastOn',                            // an event hook
+            'HookedRequest::unusedRequestHelper',
+            'HookedModel::unusedModelHelper',
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -182,6 +228,10 @@ final class IndirectMethodReferencesTest extends TestCase
         foreach ([
             'Conventions\DeadJob',                // an edge from a dead class never fires
             'Conventions\DemotedPipeDependency',  // `handle as protected` on the parent demotes the inherited pipe handle()
+            'Conventions\UnreferencedMail',
+            'Conventions\NamedMigration',         // discovered by Laravel, but no edge roots a class
+            'Conventions\UnreferencedSeeder',
+            'Conventions\UnregisteredObserver',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
         }
@@ -195,6 +245,7 @@ final class IndirectMethodReferencesTest extends TestCase
         $this->assertStringNotContainsString('function __invoke(InvokeParamDependency', $deadReturns, 'Expected the invokable return value to read as used.');
         $this->assertStringNotContainsString('function handle(string $request, \Closure $next)', $deadReturns, 'Expected the middleware return value to read as used.');
         $this->assertStringNotContainsString('function uniqueId(): string', $deadReturns, 'Expected a queue hook return value to read as used.');
+        $this->assertStringNotContainsString('function build(): static', $deadReturns, 'Expected the fluent return value of build() to read as used.');
         $this->assertStringContainsString('function discarded(', $deadReturns, 'Expected a discarded return value to remain reportable.');
 
         // A custom builder is mutable, so its builder-returning methods read as fluent (#1448).

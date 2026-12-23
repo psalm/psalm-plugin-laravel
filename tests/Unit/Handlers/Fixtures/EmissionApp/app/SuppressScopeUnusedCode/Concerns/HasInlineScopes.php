@@ -16,7 +16,7 @@ trait HasInlineScopes
 {
     /**
      * Trait-hosted #[Scope] (protected). Dispatched via Builder::__call, never referenced
-     * directly, so it must be suppressed rather than reported PossiblyUnusedMethod.
+     * directly, so it must not be reported PossiblyUnusedMethod.
      *
      * @param Builder<self> $query
      */
@@ -38,7 +38,7 @@ trait HasInlineScopes
 
     /**
      * Trait-hosted legacy accessor. Dispatched via __get magic ($model->computed), never referenced
-     * directly, so it must be suppressed rather than reported PossiblyUnusedMethod — exercises the
+     * directly, so it must not be reported PossiblyUnusedMethod. Exercises the
      * accessor branch of the same trait-resolution path.
      */
     protected function getComputedAttribute(): string
@@ -48,19 +48,19 @@ trait HasInlineScopes
 
     /**
      * Trait boot hook: Model::bootTraits() invokes `boot` . basename(self) statically by reflection,
-     * so it has no visible caller and must be suppressed rather than reported. See #1069.
+     * so it has no visible caller and must not be reported. See #1069.
      */
     protected static function bootHasInlineScopes(): void {}
 
     /**
      * Trait initialize hook: Model::initializeTraits() invokes `initialize` . basename(self) on the
-     * instance by reflection. Same suppression requirement as the boot hook above. See #1069.
+     * instance by reflection. Same requirement as the boot hook above. See #1069.
      */
     public function initializeHasInlineScopes(): void {}
 
     /**
-     * Private #[Scope]: never a usable scope (Eloquent cannot dispatch it), so the handler does
-     * NOT suppress it. It produces no output here regardless — Psalm only emits UnusedMethod for a
+     * Private #[Scope]: never a usable scope (Eloquent cannot dispatch it), so the handler
+     * records no call. It produces no output here regardless — Psalm only emits UnusedMethod for a
      * private method when the class has no __call, and every Model declares __call. Present to
      * document that the visibility carve-out is intact, not to assert a report.
      *

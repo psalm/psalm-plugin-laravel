@@ -11,7 +11,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Psalm\LaravelPlugin\Handlers\Diagnostics\SuppressHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistryBuilder;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelAggregateLoadHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler;
@@ -19,6 +18,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\CastResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
 use Psalm\LaravelPlugin\Handlers\Filesystem\StorageHandler;
+use Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceHandler;
 use Psalm\LaravelPlugin\Handlers\Rules\UndefinedModelRelationHandler;
 use Psalm\LaravelPlugin\Handlers\Rules\UnknownModelAttributeHandler;
 use Psalm\LaravelPlugin\Handlers\Rules\UnregisteredRouteNameHandler;
@@ -48,7 +48,7 @@ use Symfony\Component\Process\Process;
 #[CoversClass(CastResolver::class)]
 #[CoversClass(ModelMetadataRegistryBuilder::class)]
 #[CoversClass(SchemaAggregator::class)]
-#[CoversClass(SuppressHandler::class)]
+#[CoversClass(IndirectMethodReferenceHandler::class)]
 #[CoversClass(DynamicWhereResolver::class)]
 #[CoversClass(UnresolvableAppendedModelAttributeHandler::class)]
 #[CoversClass(StorageHandler::class)]
@@ -191,12 +191,12 @@ final class EmissionAppTest extends TestCase
     ];
 
     /**
-     * SuppressScopeUnusedCode: methods Eloquent dispatches indirectly, so each MUST be suppressed
-     * (absent from the report). Covers the trait-hosted forms (the regression) and the direct forms
+     * SuppressScopeUnusedCode: methods Eloquent dispatches indirectly, so each MUST be
+     * absent from the report. Covers the trait-hosted forms (the regression) and the direct forms
      * (no-regression controls). `secret` is deliberately NOT here: a private #[Scope] is structurally
      * unflaggable on a Model, so asserting its absence would prove nothing.
      */
-    private const SUPPRESSED_MARKERS = [
+    private const DISPATCHED_MARKERS = [
         '::scopeFlagged',         // trait legacy
         '::getComputedAttribute', // trait legacy accessor
         '::bootHasInlineScopes',       // trait boot hook (#1069)
@@ -347,19 +347,19 @@ final class EmissionAppTest extends TestCase
     }
 
     #[Test]
-    public function indirectly_dispatched_eloquent_methods_are_suppressed_but_a_plain_unused_method_is_not(): void
+    public function indirectly_dispatched_eloquent_methods_are_not_reported_but_a_plain_unused_method_is(): void
     {
         // The plain control method is genuinely never called and must stay reported, proving the
-        // suppressor narrows to indirectly-dispatched methods rather than silencing every unused method
-        // on the model. The exact count also guarantees nothing else leaks.
+        // handler roots indirectly-dispatched methods rather than every method on the model. The exact
+        // count also guarantees nothing else leaks.
         $messages = $this->messages($this->scenarioFindings('SuppressScopeUnusedCode', 'PossiblyUnusedMethod', 'UnusedMethod'));
         $joined = \implode("\n", $messages);
 
         $this->assertCount(1, $messages, "Expected exactly one unused-method finding, got:\n{$joined}");
         $this->assertStringContainsString('TraitScopeModel::helperNonScope', $joined);
 
-        foreach (self::SUPPRESSED_MARKERS as $marker) {
-            $this->assertStringNotContainsString($marker, $joined, "Indirectly-dispatched method {$marker} must be suppressed, not reported as unused.");
+        foreach (self::DISPATCHED_MARKERS as $marker) {
+            $this->assertStringNotContainsString($marker, $joined, "Indirectly-dispatched method {$marker} must not be reported as unused.");
         }
     }
 
