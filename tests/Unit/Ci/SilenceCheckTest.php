@@ -31,6 +31,7 @@ final class SilenceCheckTest extends TestCase
             'psalm-baseline.xml' => self::BASELINE,
             'src/A.php' => "<?php\n/** @psalm-suppress MixedAssignment */\n\$a = b();\n",
             'tests/Unit/ATest.php' => "<?php\n",
+            'tests/psalm/default/fixtures/Safe.php' => "<?php\necho 1;\n",
         ]);
     }
 
@@ -66,6 +67,7 @@ final class SilenceCheckTest extends TestCase
         yield 'taint escape' => [['stubs/a.phpstub' => "<?php\n/** @psalm-taint-escape html */\n"], 'taint escape', false];
         yield 'skipped test' => [['tests/Unit/ATest.php' => "<?php\n\$this->markTestSkipped('x');\n"], 'skipped test', false];
         yield 'deleted test' => [['tests/Unit/ATest.php' => null], 'deleted test', false];
+        yield 'deleted suite fixture' => [['tests/psalm/default/fixtures/Safe.php' => null], 'deleted test', false];
 
         $config = static fn(string $from, string $to): array => ['psalm.xml' => \str_replace($from, $to, self::CONFIG)];
 

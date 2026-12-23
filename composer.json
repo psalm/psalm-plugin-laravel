@@ -115,6 +115,10 @@
         "php-cs-fixer:dry": "php-cs-fixer fix --no-interaction --ansi --verbose --dry-run",
         "php-cs-fixer:run": "php-cs-fixer fix --no-interaction --ansi --quiet",
         "psalm": "psalm --find-dead-code --find-unused-psalm-suppress --long-progress",
+        "psalm-tester": [
+            "Composer\\Config::disableProcessTimeout",
+            "COMPOSER=composer.fixture.json ASSET_URL='(null)' psalm-tester"
+        ],
         "rector": "./vendor/bin/rector",
         "rector:dry": "./vendor/bin/rector --dry-run",
         "sa": "@psalm",
@@ -134,6 +138,11 @@
         ],
         "test:app": "./tests/Application/laravel-test.sh",
         "test:type": [
+            "Composer\\Config::disableProcessTimeout",
+            "@psalm-tester run @no_additional_args",
+            "@test:type:phpt"
+        ],
+        "test:type:phpt": [
             "Composer\\Config::disableProcessTimeout",
             "./bin/ci/check-phpt-conventions.sh",
             "phpunit --testsuite=type"
