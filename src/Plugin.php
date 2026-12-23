@@ -255,7 +255,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         Handlers\Eloquent\ModelRelationshipPropertyHandler::reset();
         Handlers\Eloquent\RelationCallbackParamsHandler::reset();
         Handlers\Eloquent\ModelRegistrationHandler::reset();
-        Handlers\References\IndirectMethodReferenceHandler::reset();
         Handlers\Eloquent\RelationMethodParser::reset();
         Handlers\Eloquent\Support\FactoryCount::reset();
         Handlers\Eloquent\Support\RelationResolver::reset();
@@ -473,9 +472,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $registration->registerHooksFromClass(Handlers\Magic\FluentDescendantUnsealHandler::class);
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRegistrationHandler::class);
         // Laravel's container and Eloquent relationship dispatch are invisible to Psalm's syntax
-        // walker. Register this after ModelRegistrationHandler so relation metadata is complete
-        // before it queues synthetic edges for replay after incremental invalidation. Reference
-        // collection is only useful for dead-code reporting; collect_references is also enabled
+        // walker. Reference collection is only useful for dead-code reporting; collect_references is also enabled
         // by unused-variable-only mode. Do not skip it for partial runs too: they persist the
         // reference graph, so a later run could report a false UnusedMethod.
         if (!($registration instanceof \Psalm\PluginRegistrationSocket)

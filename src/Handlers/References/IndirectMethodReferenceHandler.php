@@ -21,6 +21,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\ServiceProvider;
 use Psalm\Codebase;
+use Psalm\Context;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
@@ -46,10 +47,10 @@ use Psalm\Type\Union;
  * container. Eloquent's metadata parser provides a separate proof for relationship methods,
  * which Laravel dispatches through property access and eager-loading magic.
  *
- * The codebase event queues edges after ModelRegistrationHandler has warmed the model metadata.
- * The file-analysis event replays them after Psalm has invalidated incremental references but before
- * dead-code consolidation. It never boots or queries Laravel's container, and only writes through
- * Codebase's supported reference API ({@see Codebase::addReferenceToFunctionLike()}).
+ * The edges of a class are recorded when Psalm analyses its file: Psalm drops the edges of a file before that, and
+ * merges the new ones from the analysis workers. A class that Psalm only scans (`<extraFiles>`, a run on some paths)
+ * keeps the edges recorded before the analysis. It never boots or queries Laravel's container, and only writes
+ * through Codebase's supported reference API ({@see Codebase::addReferenceToFunctionLike()}).
  *
  * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
@@ -72,7 +73,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
 {
     /**
      * Convention rules, applied in order for every class that extends or implements the key, or whose
-     * predicate holds when the key is no class name (see queueConventionReferences()). `entries`: public
+     * predicate holds when the key is no class name (see recordConventionReferences()). `entries`: public
      * method => [Laravel uses its return value, Laravel injects its parameters]; the first flag is also
      * true where a discarded return value is idiomatic (`build()` returns `$this`).
      * `hooks`/`properties`: what Laravel reads off the object itself. `selfHooks`: hooks the parent calls
@@ -149,57 +150,22 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         ],
     ];
 
-    /** @var array<string, array{calling: MethodIdentifier, target: MethodIdentifier}> */
-    private static array $methodReferences = [];
-
-    /** @var array<string, MethodIdentifier> */
-    private static array $fileReferences = [];
-
-    /** @var array<string, array{class: string, target: MethodIdentifier|array{0: string, 1: string}, returnUsed: bool}> */
-    private static array $classReferences = [];
-
-    private static bool $recorded = false;
-
-    public static function reset(): void
-    {
-        self::$methodReferences = [];
-        self::$fileReferences = [];
-        self::$classReferences = [];
-        self::$recorded = false;
-    }
-
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
-        self::reset();
         $codebase = $event->getCodebase();
         if ($codebase->find_unused_code === null) {
             return;
         }
 
         foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
-            if (!$storage->user_defined || $storage->is_interface || $storage->is_trait) {
-                continue;
+            $filePath = $storage->location?->file_path;
+            if ($filePath !== null) {
+                self::recordReferences($codebase, $storage, $filePath);
             }
-
-            // Laravel instantiates only a concrete class, but it calls the hooks an abstract one declares.
-            $framework = $storage->abstract ? null : self::entrypointFramework($storage);
-            if ($framework !== null) {
-                self::recordContainerReferences($codebase, $storage, $framework);
-            }
-
-            self::queueConventionReferences($codebase, $storage);
         }
-
-        self::queueRelationReferences($codebase);
     }
 
-    /**
-     * Replays queued references after Psalm has invalidated changed methods. The event is emitted
-     * once for every analyzed file, but the queue is drained only once per process. In a forked
-     * analysis worker this hook runs after the worker's reference-provider reset and its result is
-     * merged by Psalm's normal worker consolidation.
-     */
     #[\Override]
     public static function afterAnalyzeFile(AfterFileAnalysisEvent $event): void
     {
@@ -208,32 +174,29 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             return;
         }
 
-        if (self::$recorded) {
+        $file = $event->getFileStorage();
+        foreach ($file->classlikes_in_file as $className) {
+            $storage = ClassLineage::storage($codebase, $className);
+            if ($storage instanceof ClassLikeStorage) {
+                self::recordReferences($codebase, $storage, $file->file_path);
+            }
+        }
+    }
+
+    private static function recordReferences(Codebase $codebase, ClassLikeStorage $storage, string $filePath): void
+    {
+        if (!$storage->user_defined || $storage->is_interface || $storage->is_trait) {
             return;
         }
 
-        self::$recorded = true;
-
-        foreach (self::$methodReferences as $reference) {
-            IndirectMethodReferenceRecorder::record(
-                $codebase,
-                $reference['calling'],
-                $reference['target'],
-            );
+        // Laravel instantiates only a concrete class, but it calls the hooks an abstract one declares.
+        $framework = $storage->abstract ? null : self::entrypointFramework($storage);
+        if ($framework !== null) {
+            self::recordContainerReferences($codebase, $storage, $framework, $filePath);
         }
 
-        foreach (self::$classReferences as $reference) {
-            IndirectMethodReferenceRecorder::recordClassReference(
-                $codebase,
-                $reference['class'],
-                $reference['target'],
-                $reference['returnUsed'],
-            );
-        }
-
-        foreach (self::$fileReferences as $methodId) {
-            IndirectMethodReferenceRecorder::recordFileReference($codebase, $methodId);
-        }
+        self::recordConventionReferences($codebase, $storage);
+        self::recordRelationReferences($codebase, $storage, $filePath);
     }
 
     /**
@@ -261,8 +224,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         Codebase $codebase,
         ClassLikeStorage $storage,
         string $framework,
+        string $filePath,
     ): void {
-        $entrypoint = null;
+        $hasEntrypoint = false;
         foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
             // Do not treat framework plumbing (callAction/middleware, etc.) as route actions;
             // application-declared inherited and trait methods remain eligible below.
@@ -276,19 +240,18 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 continue;
             }
 
-            $entrypoint = $method['appearing'];
+            $hasEntrypoint = true;
             // Psalm consolidates calls against the declaring ID (a trait method keeps its
             // trait declaration even though its appearing ID is the consuming class).
-            self::$fileReferences[strtolower((string) $method['declaring'])] = $method['declaring'];
+            IndirectMethodReferenceRecorder::record($codebase, $filePath, $method['declaring'], true);
 
-            self::queueInjectedConstructors($codebase, $entrypoint, $method['storage']);
+            self::recordInjectedConstructors($codebase, $filePath, $method['storage']);
         }
 
-        // A concrete class is constructed only as part of a discoverable entrypoint. Use that
-        // actual method as the synthetic caller, so this edge remains in Psalm's method graph.
+        // A concrete class is constructed only as part of a discoverable entrypoint.
         $constructor = self::publicMethod($codebase, $storage, '__construct');
-        if ($constructor instanceof \Psalm\Internal\MethodIdentifier && $entrypoint !== null) {
-            self::queueConstructorReference($codebase, $entrypoint, $constructor);
+        if ($constructor instanceof \Psalm\Internal\MethodIdentifier && $hasEntrypoint) {
+            self::recordConstructorReference($codebase, $filePath, $constructor);
         }
     }
 
@@ -299,8 +262,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
      * Not a suppression, which adds no edge and leaves the method's private dependencies reported, and
      * not `MethodStorage::$public_api`, which also roots the methods of dead classes.
      */
-    private static function queueConventionReferences(Codebase $codebase, ClassLikeStorage $storage): void
+    private static function recordConventionReferences(Codebase $codebase, ClassLikeStorage $storage): void
     {
+        $class = new Context($storage->name);
         $ancestors = $storage->parent_classes + $storage->class_implements;
         $isModel = isset($ancestors[\strtolower(Model::class)]);
         $isNotification = isset($ancestors[\strtolower(Notification::class)]);
@@ -325,7 +289,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                     && EloquentModelMethods::isConventionHook($method['name'], $method['storage'], $method['appearing'], $method['declaring']))
                 || ($isNotification && $isPublic && \preg_match('/^to./', $method['name']) === 1)
             ) {
-                self::queueClassReference($storage->name, $method['declaring'], true);
+                IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
             }
 
             // Entry points must be public, static ones included: PHP calls them through an instance too.
@@ -371,9 +335,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
 
             foreach ($entries as $name => [$returnUsed, $injected]) {
                 if (isset($methods[$name])) {
-                    self::queueClassReference($storage->name, $methods[$name]['declaring'], $returnUsed);
+                    IndirectMethodReferenceRecorder::record($codebase, $class, $methods[$name]['declaring'], $returnUsed);
                     if ($injected) {
-                        self::queueInjectedConstructors($codebase, $methods[$name]['declaring'], $methods[$name]['storage']);
+                        self::recordInjectedConstructors($codebase, $class, $methods[$name]['storage']);
                     }
                 }
             }
@@ -382,7 +346,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 $name = \strtolower($hook);
                 $method = $methods[$name] ?? $protected[$name] ?? null;
                 if ($method !== null) {
-                    self::queueClassReference($storage->name, $method['declaring'], true);
+                    IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
                 }
             }
 
@@ -394,7 +358,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 if ($declaring instanceof \Psalm\Storage\ClassLikeStorage && $property !== null
                     && $property->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC && !$property->is_static
                 ) {
-                    self::queueClassReference($storage->name, [$declaring->name, $name], false);
+                    IndirectMethodReferenceRecorder::record($codebase, $class, [$declaring->name, $name], false);
                 }
             }
 
@@ -402,33 +366,22 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             if (($config['container'] ?? false) && !$storage->abstract
                 && ($methods['__construct']['visibility'] ?? null) === ClassLikeAnalyzer::VISIBILITY_PUBLIC
             ) {
-                self::queueConstructorReference($codebase, $storage->name, $methods['__construct']['declaring']);
+                self::recordConstructorReference($codebase, $class, $methods['__construct']['declaring']);
             }
         }
     }
 
-    private static function queueInjectedConstructors(
+    private static function recordInjectedConstructors(
         Codebase $codebase,
-        MethodIdentifier $calling,
+        Context|string $caller,
         MethodStorage $method,
     ): void {
         foreach ($method->params as $parameter) {
             $constructor = self::injectedConstructor($codebase, $parameter);
             if ($constructor instanceof MethodIdentifier) {
-                self::queueConstructorReference($codebase, $calling, $constructor);
+                self::recordConstructorReference($codebase, $caller, $constructor);
             }
         }
-    }
-
-    /** @param MethodIdentifier|array{0: string, 1: string} $target a method, or [declaring class, property] */
-    private static function queueClassReference(string $className, MethodIdentifier|array $target, bool $returnUsed): void
-    {
-        $key = $target instanceof MethodIdentifier ? strtolower((string) $target) : \implode('::$', $target);
-        self::$classReferences[strtolower($className) . '>' . $key] = [
-            'class' => $className,
-            'target' => $target,
-            'returnUsed' => $returnUsed,
-        ];
     }
 
     /** @psalm-mutation-free */
@@ -531,48 +484,37 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         return $methodId;
     }
 
-    private static function queueRelationReferences(Codebase $codebase): void
+    private static function recordRelationReferences(Codebase $codebase, ClassLikeStorage $storage, string $filePath): void
     {
-        foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
-            if (!$storage->user_defined
-                || !isset($storage->parent_classes[\strtolower(Model::class)])
+        if (!isset($storage->parent_classes[\strtolower(Model::class)])) {
+            return;
+        }
+
+        foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
+            if ($method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PUBLIC
+                || !self::isRelationMethod($codebase, $method['declaring'], $method['storage'])
             ) {
                 continue;
             }
 
-            foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
-                if ($method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PUBLIC
-                    || !self::isRelationMethod($codebase, $method['declaring'], $method['storage'])
-                ) {
-                    continue;
-                }
-
-                // Relation dispatch is property/magic based, so there is no real calling method.
-                // A file-member edge is the supported Psalm representation and avoids a bogus
-                // relation::relation self-edge. It is replayed after incremental invalidation.
-                self::$fileReferences[strtolower((string) $method['declaring'])] = $method['declaring'];
-            }
+            // Relation dispatch is property/magic based, so there is no real calling method.
+            // A file-member edge is the supported Psalm representation and avoids a bogus
+            // relation::relation self-edge.
+            IndirectMethodReferenceRecorder::record($codebase, $filePath, $method['declaring'], true);
         }
     }
 
-    private static function queueMethodReference(MethodIdentifier $calling, MethodIdentifier $target): void
-    {
-        self::$methodReferences[strtolower((string) $calling) . '>' . strtolower((string) $target)] = [
-            'calling' => $calling,
-            'target' => $target,
-        ];
-    }
-
     /**
-     * Queue a container construction and the native-signature dependencies of its constructor.
+     * Record a container construction and the native-signature dependencies of its constructor.
      * Laravel resolves constructor dependencies recursively, so stopping at the first edge would
-     * leave valid nested autowired constructors reported as dead.
+     * leave valid nested autowired constructors reported as dead. The caller is that of the entry method, not
+     * the method itself: a class that Psalm only scans may inherit it from a file that Psalm analyses later.
      *
      * @param array<string, bool> $seen
      */
-    private static function queueConstructorReference(
+    private static function recordConstructorReference(
         Codebase $codebase,
-        MethodIdentifier|string $calling,
+        Context|string $caller,
         MethodIdentifier $target,
         array &$seen = [],
     ): void {
@@ -582,11 +524,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         $seen[$targetKey] = true;
-        if ($calling instanceof MethodIdentifier) {
-            self::queueMethodReference($calling, $target);
-        } else {
-            self::queueClassReference($calling, $target, false);
-        }
+        IndirectMethodReferenceRecorder::record($codebase, $caller, $target, false);
 
         try {
             $classStorage = $codebase->classlike_storage_provider->get($target->fq_class_name);
@@ -602,7 +540,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         foreach ($constructorStorage->params as $parameter) {
             $dependency = self::injectedConstructor($codebase, $parameter);
             if ($dependency instanceof \Psalm\Internal\MethodIdentifier) {
-                self::queueConstructorReference($codebase, $target, $dependency, $seen);
+                self::recordConstructorReference($codebase, $caller, $dependency, $seen);
             }
         }
     }
