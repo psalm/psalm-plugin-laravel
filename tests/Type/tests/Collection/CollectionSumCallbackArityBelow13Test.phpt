@@ -9,6 +9,14 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
 
+/** @extends Collection<string, int> */
+final class ArityInts extends Collection {}
+
+function subclass_sum_callback_receives_item_only_on_12(ArityInts $items): void
+{
+    $items->sum(fn (int $item, string $key): int => $item + \strlen($key));
+}
+
 /**
  * Every 12.x sum() calls `$callback($item)` with one argument, so a callback that requires the
  * key would fatal with ArgumentCountError.
@@ -43,5 +51,6 @@ function lazy_sum_callback_receives_item_only_on_12(LazyCollection $items): void
 }
 ?>
 --EXPECTF--
-InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::sum expects callable[impure](int):(float|int|numeric-string)|null|string, but Closure[pure](int, string):int%S provided
-InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\LazyCollection::sum expects callable[impure](int):(float|int|numeric-string)|null|string, but Closure[pure](int, string):int%S provided
+InvalidScalarArgument on line %d: Argument 1 of ArityInts::sum expects callable[impure](int):(bool|float|int|null|numeric-string)|null|string, but Closure[pure](int, string):int%S provided
+InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::sum expects callable[impure](int):(bool|float|int|null|numeric-string)|null|string, but Closure[pure](int, string):int%S provided
+InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\LazyCollection::sum expects callable[impure](int):(bool|float|int|null|numeric-string)|null|string, but Closure[pure](int, string):int%S provided

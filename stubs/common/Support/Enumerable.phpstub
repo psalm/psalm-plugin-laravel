@@ -42,12 +42,12 @@ interface Enumerable extends \Illuminate\Contracts\Support\Arrayable, \Illuminat
      * The callback is called with the item only on every 12.x release; 13.x also passes the key
      * (`stubs/13/`).
      *
-     * @template TCallbackReturn of int|float|numeric-string
+     * @template TCallbackReturn of int|float|numeric-string|bool|null
      *
      * @param  (callable(TValue): TCallbackReturn)|string|null  $callback
      * @return ($callback is null
      *  ? (TValue is int ? int : int|float)
-     *  : ($callback is string ? int|float : (TCallbackReturn is int ? int : int|float))
+     *  : ($callback is string ? int|float : (TCallbackReturn is int|bool|null ? int : int|float))
      * )
      */
     public function sum($callback = null);

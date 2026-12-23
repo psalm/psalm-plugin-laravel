@@ -210,20 +210,6 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
     public function select($keys) {}
 
     /**
-     * Same contract as `Collection::sum()`: an empty collection sums to int 0, so only an int source narrows.
-     * 13.x also passes the key to the callback (`stubs/13/`).
-     *
-     * @template TCallbackReturn of int|float|numeric-string
-     *
-     * @param  (callable(TValue): TCallbackReturn)|string|null  $callback
-     * @return ($callback is null
-     *  ? (TValue is int ? int : int|float)
-     *  : ($callback is string ? int|float : (TCallbackReturn is int ? int : int|float))
-     * )
-     */
-    public function sum($callback = null) {}
-
-    /**
      * Pad collection to the specified length with a value.
      *
      * The generator re-yields every item under its own key, so string keys are kept (a negative

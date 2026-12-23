@@ -1,10 +1,6 @@
 <?php
 
-namespace Illuminate\Support;
-
-use Illuminate\Contracts\Support\CanBeEscapedWhenCastToString;
-use Illuminate\Support\Traits\EnumeratesValues;
-use Illuminate\Support\Traits\Macroable;
+namespace Illuminate\Support\Traits;
 
 /**
  * Laravel 13 (from 13.2.0) calls the `sum()` callback with `($item, $key)`; every
@@ -12,24 +8,20 @@ use Illuminate\Support\Traits\Macroable;
  *
  * @template TKey of array-key
  * @template-covariant TValue
- * @implements \Illuminate\Support\Enumerable<TKey, TValue>
  */
-class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
+trait EnumeratesValues
 {
-    /**
-     * @use \Illuminate\Support\Traits\EnumeratesValues<TKey, TValue>
-     */
-    use EnumeratesValues, Macroable;
+    use Conditionable;
 
     /**
      * Same contract as the `common` declaration, with the key passed to the callback.
      *
-     * @template TCallbackReturn of int|float|numeric-string
+     * @template TCallbackReturn of int|float|numeric-string|bool|null
      *
      * @param  (callable(TValue, TKey): TCallbackReturn)|string|null  $callback
      * @return ($callback is null
      *  ? (TValue is int ? int : int|float)
-     *  : ($callback is string ? int|float : (TCallbackReturn is int ? int : int|float))
+     *  : ($callback is string ? int|float : (TCallbackReturn is int|bool|null ? int : int|float))
      * )
      */
     public function sum($callback = null) {}
