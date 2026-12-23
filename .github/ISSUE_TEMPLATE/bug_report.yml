@@ -79,6 +79,14 @@ body:
       required: true
 
   - type: textarea
+    id: real-code
+    attributes:
+      label: Where did you find it?
+      description: |
+        Link to the public code that shows the problem, or say how often it occurs in your application.
+        If you found it by reading the plugin's source or with a constructed example, say so.
+
+  - type: textarea
     id: diagnose
     attributes:
       label: Output of `vendor/bin/psalm-laravel diagnose`

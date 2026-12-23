@@ -15,6 +15,12 @@ This branch is `4.x`: Psalm 7, Laravel 12 and 13 (exact constraints: `composer.j
 2. Verify every claim about Laravel or Psalm behavior against `vendor/laravel/framework/` or `vendor/vimeo/psalm/` source, never against memory or Laravel's own PHPDoc.
 3. Report a finding only when you can name the concrete input that breaks and the smallest fix.
 
+## Size
+
+- Compare the added lines in `src/` and `stubs/` with the expected size in the linked issue, or with the usual sizes in `AGENTS.md`, "Before writing code". Above 1.5 times without a stated reason, name the smaller design.
+- Flag a guard or branch for a shape that neither the issue nor an app in `bin/ci/test-apps.yml` contains.
+- A zero `/psalm-delta` is evidence only if the measured apps call the changed feature.
+
 ## Stubs
 
 - A method typed in `stubs/common/` must exist with that signature on every supported Laravel major (12, 13). Newer-only behavior belongs in `stubs/<version>/`.
