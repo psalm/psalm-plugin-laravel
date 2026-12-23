@@ -180,6 +180,23 @@ final class ViewContractValidationTest extends TestCase
         );
     }
 
+    /**
+     * Laravel 13.36+ types `belongsToMany()->get()` items with their pivot, which an invariant
+     * `Collection<int, Tag>` rejects; a view accepts them by declaring `covariant Tag` (#1860).
+     */
+    #[Test]
+    public function a_pivot_collection_satisfies_a_covariant_declaration(): void
+    {
+        $reported = $this->forFile([...$this->contractIssues(), ...$this->partialIssues()], 'PivotCollection.php');
+
+        $this->assertSame([self::WRONG_TYPE], \array_column($reported, 'type'), \var_export($reported, true));
+        $this->assertStringContainsString('ViewContractFixture\PivotAuthor', $reported[0]['message']);
+
+        // The template passes an item back to `contains()` of the projected collection.
+        $inTemplate = \array_filter($this->allIssues(), static fn(array $issue): bool => \basename((string) $issue['file_name']) === 'pivot-tags.blade.php');
+        $this->assertSame([], \array_column($inTemplate, 'message'));
+    }
+
     #[Test]
     public function a_printed_type_carries_no_late_static_marker(): void
     {

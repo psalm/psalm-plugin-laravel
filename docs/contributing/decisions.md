@@ -35,6 +35,8 @@ The decisions that set the strategy of the plugin. A decision belongs here only 
 - **Static inference first.** The booted application is read only for what the code does not show: table names, casts, container bindings, facade aliases, macros.
 - **Narrow by provenance, never by contract.** A method that always builds one concrete class may return that class. A value typed as a contract keeps the contract's surface.
 - **Psalm decides reachability.** Entry points that Laravel calls by convention become references from their class, not suppressions, so dead classes are still reported.
+- **Mutable collections stay invariant, paginators are covariant.** A collection is routinely written through, and an upcast to `Collection<int, Model>` would let the callee write another model into the caller's collection. Users declare `Collection<int, covariant Tag>` for a pivot result and `Collection<*, *>` for any collection. Covariant stubs were measured on 11 public apps: the value slot alone removed 32 reports and added 6, key and value removed 313 and added 15. Almost all of the difference is bare `Collection` parameters, which are Psalm's to accept (vimeo/psalm#13078).
+- **Eloquent `diff()` and `intersect()` accept any model.** They match by primary key only, so comparing two different models is no longer reported.
 
 ## Taint
 
