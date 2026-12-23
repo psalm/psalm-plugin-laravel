@@ -49,13 +49,6 @@ final class CiTargetRegistry
             $byId[$id] = $target;
         }
 
-        if ($byId === []) {
-            // PHP type system can't enforce non-empty-list on runtime input, so
-            // a defensive check surfaces misconfiguration clearly rather than
-            // letting `ci` fall through to an undefined array key later.
-            throw new \RuntimeException('CiTargetRegistry requires at least one target.');
-        }
-
         if (isset($byId['ci'])) {
             // `ci` is reserved for the auto-detect alias in resolve(); an
             // adapter advertising that id would be silently unreachable.
@@ -125,7 +118,7 @@ final class CiTargetRegistry
             }
         }
 
-        // Guaranteed non-empty by the constructor invariant. We use array_values()
+        // Non-empty because the constructor takes a non-empty list. We use array_values()
         // rather than reset() because the latter mutates the array's internal
         // pointer, which PHP rejects on readonly properties.
         return \array_values($this->targetsById)[0];

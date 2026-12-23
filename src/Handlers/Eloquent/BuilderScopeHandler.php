@@ -469,16 +469,15 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
             final: true,
         );
 
+        // Declared `null`-only: always falls back to $this.
+        if ($declared->isNull()) {
+            return $fallback;
+        }
+
         $isNullable = $declared->isNullable();
 
         $nonNull = $declared->getBuilder();
         $nonNull->removeType('null');
-
-        // Declared `null`-only (nothing left after dropping null): always falls back to $this.
-        if ($nonNull->getAtomicTypes() === []) {
-            return $fallback;
-        }
-
         $nonNullType = $nonNull->freeze();
 
         // A builder-returning scope (the fluent common case): its declared Builder carries no

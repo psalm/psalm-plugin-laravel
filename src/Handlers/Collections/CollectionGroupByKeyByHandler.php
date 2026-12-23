@@ -376,8 +376,8 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
      * A template-bound receiver declines: Psalm (7.18+, vimeo/psalm#14579) keeps the stub's `static<...>` arguments
      * on it, so the stub already answers.
      *
-     * Known limitation: for any other template list we decline, so Psalm resolves the stub's `static<array-key, TValue>`
-     * positionally against the subclass's own templates and the `array-key` can land on a non-key slot; see
+     * Known limitation: for any other template list we decline, so Psalm projects the stub's `static<array-key, TValue>`
+     * through `@extends`. A subclass template that no parent template binds makes it drop all type arguments; see
      * Issue2005KeyByForeignTemplateListKnownLimitation.phpt.
      *
      * `$dispatched` lists the methods the answered shape runs through at runtime: a subclass must inherit each from

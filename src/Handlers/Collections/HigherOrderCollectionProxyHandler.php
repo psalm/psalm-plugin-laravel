@@ -498,12 +498,12 @@ final class HigherOrderCollectionProxyHandler implements
         $shortCircuit = $receiverState !== NullsafeChainState::None && $proxyType->isNullable();
         $itemType = $psalmType;
         if ($shortCircuit && NullsafeChainState::of($fetch) === NullsafeChainState::ShortCircuit) {
-            $item = $psalmType->getBuilder();
-            $item->removeType('null');
-            if ($item->getAtomicTypes() === []) {
+            if ($psalmType->isNull()) {
                 return;
             }
 
+            $item = $psalmType->getBuilder();
+            $item->removeType('null');
             $itemType = $item->freeze();
         }
 

@@ -416,7 +416,7 @@ final class ViewCallChain
     }
 
     /**
-     * @return FunctionLikeAnalyzer<Expr\Closure|Stmt\Function_|Stmt\ClassMethod|Expr\ArrowFunction>|null
+     * @psalm-return FunctionLikeAnalyzer<Expr\Closure|Stmt\Function_|Stmt\ClassMethod|Expr\ArrowFunction>|null
      *
      * @psalm-pure
      */

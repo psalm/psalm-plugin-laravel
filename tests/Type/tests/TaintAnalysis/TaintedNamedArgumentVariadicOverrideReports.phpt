@@ -38,11 +38,9 @@ class Base
 
 class Child extends Base
 {
-    /** @psalm-suppress ParamNameMismatch */
     #[\Override]
     public function go(string $sink = '', string ...$rest): void { system($sink); }
 
-    /** @psalm-suppress ParamNameMismatch */
     #[\Override]
     public static function s(string $sink = '', string ...$rest): void { system($sink); }
 

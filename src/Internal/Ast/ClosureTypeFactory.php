@@ -582,10 +582,6 @@ final class ClosureTypeFactory
             return null;
         }
 
-        if ($properties === []) {
-            return Type::getEmptyArray();
-        }
-
         $isList = !$anyExplicitKey;
 
         // `from_docblock=false`: matches Psalm's own source-literal convention
