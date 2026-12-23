@@ -15,8 +15,12 @@ To go deeper with PHPT syntax, please check [PHPT](https://qa.php.net/phpt_detai
   `--no-progress --no-diff --config=./tests/Type/psalm-with-optin-custom-issues.xml` for opt-in rules and the other
   non-default plugin settings. Without it the test runs under plain defaults, where a negative
   (empty-`--EXPECTF--`) taint or opt-in-rule test passes vacuously.
+- A test of what the plugin reads from the user's own application (the auth user model, the `api` guard, settings
+  whose default depends on the boot) uses `--no-progress --no-diff --config=./tests/Type/app/psalm.xml`: it boots
+  `tests/Type/app/bootstrap/app.php`. Every other config boots the Testbench fallback, as a package does, with
+  `resolveConfigReturnTypes` turned on in `psalm.xml` and left unset in `psalm-with-optin-custom-issues.xml`.
 - Every distinct `--ARGS--` string (and every `--CONFLICTS--` fixture) is its own Psalm process, and each one pays a
-  full Laravel boot (about 8 seconds of CPU, which dominates a small CI runner). Copy one of the two strings above
+  full Laravel boot (about 8 seconds of CPU, which dominates a small CI runner). Copy one of the three strings above
   verbatim instead of inventing a variant, and add a setting to `psalm-with-optin-custom-issues.xml` rather than
   creating another `psalm-*.xml`. `--threads=1` is shared by every taint fixture because Psalm's parallel workers
   can drop cross-method taint edges when they merge their graphs.

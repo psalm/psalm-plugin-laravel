@@ -27,8 +27,6 @@ final class ApplicationProvider
      * Values: 'bootstrap' | 'testbench_fallback'. The two `bootstrap/app.php`
      * lookups (cwd-relative and vendor-parent-relative) collapse into one mode
      * since {@see $bootPath} already discloses *which* file was loaded.
-     * Kept as a plain string (not an enum) since it's only read by
-     * `bin/psalm-laravel diagnose` and never compared against typed cases.
      *
      * @psalm-var 'bootstrap'|'testbench_fallback'|null
      */
@@ -363,9 +361,6 @@ final class ApplicationProvider
         $config = $app['config'];
 
         // The encrypter only treats non-empty strings as a real key, so any non-string is "empty".
-        // The plugin types config values from the booted app, whose app.key this method backfills,
-        // so it sees `string`; at this point the key can still be null.
-        /** @psalm-suppress RedundantCast */
         $current = (string) $config->get('app.key', '');
 
         if ($current !== '') {

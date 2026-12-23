@@ -27,7 +27,8 @@ final readonly class PluginConfig
         public ColumnFallback $modelPropertiesColumnFallback,
         public array $configDirectories,
         public bool $resolveDynamicWhereClauses,
-        public bool $resolveConfigReturnTypes,
+        /** Tri-state: null = on, except on the Testbench fallback, where the config is not the one apps run with. */
+        public ?bool $resolveConfigReturnTypes,
         public bool $reportImplicitQueryBuilderCalls,
         public bool $findMissingTranslations,
         public TranslationKeys $findMissingTranslationsKeys,
@@ -119,7 +120,7 @@ final readonly class PluginConfig
         $findOctaneIncompatibleBinding = self::xmlOptionalBoolAttr($config?->findOctaneIncompatibleBinding, 'findOctaneIncompatibleBinding');
         $findPromptInjection = self::xmlPromptInjectionAttr($config);
         $resolveDynamicWhereClauses = self::xmlBoolAttr($config?->resolveDynamicWhereClauses, 'resolveDynamicWhereClauses', true);
-        $resolveConfigReturnTypes = self::xmlBoolAttr($config?->resolveConfigReturnTypes, 'resolveConfigReturnTypes', true);
+        $resolveConfigReturnTypes = self::xmlOptionalBoolAttr($config?->resolveConfigReturnTypes, 'resolveConfigReturnTypes');
         $configDirectories = self::xmlNameList($config, 'configDirectory');
         [$xmlBladeEnabled, $bladePlainTextViews] = self::xmlBladeSettings($config);
         $deprecations = [];

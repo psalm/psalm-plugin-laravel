@@ -672,8 +672,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // Opt-out via `<resolveConfigReturnTypes value="false" />` for apps that
         // construct ad-hoc Repository instances (false positives possible — the
         // handler can't tell a fresh `new Repository([])` apart from the booted
-        // singleton at analysis time).
-        if ($pluginConfig->resolveConfigReturnTypes) {
+        // singleton at analysis time). Off by default on the Testbench fallback: the
+        // app that uses a package overrides the package's config, so its values prove nothing (#2152).
+        if ($pluginConfig->resolveConfigReturnTypes ?? ApplicationProvider::getBootMode() !== 'testbench_fallback') {
             require_once __DIR__ . '/Handlers/Config/ConfigValueReflector.php';
             require_once __DIR__ . '/Handlers/Config/ThrowingConfigRepository.php';
             require_once __DIR__ . '/Handlers/Config/ConfigKeyResolver.php';

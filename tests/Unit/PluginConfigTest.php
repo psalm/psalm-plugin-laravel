@@ -56,7 +56,7 @@ final class PluginConfigTest extends TestCase
         $this->assertNull($config->findOctaneIncompatibleBinding);
         $this->assertNull($config->findPromptInjection);
         $this->assertTrue($config->resolveDynamicWhereClauses);
-        $this->assertTrue($config->resolveConfigReturnTypes);
+        $this->assertNull($config->resolveConfigReturnTypes);
         $this->assertSame([], $config->configDirectories);
     }
 
