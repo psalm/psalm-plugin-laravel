@@ -154,6 +154,18 @@ Registration order is preserved (relationship > factory > accessor > column).
   - Cost: about 250 src and 350 test lines. Revisit only if PhpStorm warm-cache runs show a real cost (#1797 reports 574-668 extra classes per single-file run on a 19k-file app).
 - **Rejected, non-instantiating discovery** (`getClosure()`'s captured `$concrete`, `$instances`): covers only 75 of 201 concretes. Core services (cache, encrypter, log) are bound with provider closures and need `make()`.
 
+### A package boot types no config values and no user model (#2152)
+
+**Decision:** On the Testbench fallback, config values keep Laravel's declared types unless `resolveConfigReturnTypes` is `true`, and the auth user is typed as the `Authenticatable` contract instead of a model (`Request::user()` stays `mixed`). In every boot mode, `ContainerResolver` names the contract when the container returns a class that is `@internal` to another vendor.
+
+- **Why:** the skeleton's values and the package's workbench model are not those of the app that uses the package. They gave false `TypeDoesNotContainType`, `RedundantCast`, `NoValue` and `UndefinedClass`.
+- **Why the container rule is not limited to the fallback:** where Collision is installed, it replaces the exception handler in console boots, so real applications got its `@internal` decorator too.
+- **Rejected, key existence only** (type a key as `mixed` when it exists): an absent key still got the default's type, so an optional key that only the app sets stayed a false positive (`config('sanctum.routes') === false` in laravel/sanctum).
+- **Rejected, `isProjectBootTrusted()` as the condition:** it is also false after a swallowed bootstrap error, where a real application still has its own config and user model.
+- **Rejected, keeping `Illuminate\Foundation\Auth\User`** unless the package has a workbench model: packages would be typed differently for a small gain (3 issues in laravel-permission, which Psalm also reports without the plugin).
+- **Rejected, unwrapping Collision's decorator:** it reads a protected property of one vendor's class.
+- **Rejected, gating all container answers:** packages call methods of the concrete HTTP kernel that its contract does not declare (`prependToMiddlewarePriority()`).
+
 ### `Request::user()` overrides: per-subclass registration, explicit guard only
 
 **Decision:** `RequestHandler::afterCodebasePopulated()` registers the `Request::user()` return-type closure on every `Request` subclass whose `user()` resolves to an override (own, inherited from an overriding parent, or trait-imported), e.g. Laravel Nova's `NovaRequest`.
