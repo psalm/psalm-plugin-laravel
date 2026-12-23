@@ -51,7 +51,7 @@ use Psalm\Type\Union;
  * dead-code consolidation. It never boots or queries Laravel's container, and only writes through
  * Codebase's supported reference API ({@see Codebase::addReferenceToFunctionLike()}).
  *
- * Controller and Command discovery is limited to Illuminate's base classes: an arbitrary
+ * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
  * registration, because doing so would broadly hide genuine dead-code findings. Every other
  * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
@@ -78,6 +78,15 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
      */
     private const RULES = [
         'invokable' => ['entries' => ['__invoke' => [true, true]], 'container' => true],
+        // ResourceRegistrar::$resourceDefaults, for a controller without Illuminate's base class (the
+        // `laravel/laravel` skeleton since 11).
+        'resourceController' => [
+            'entries' => [
+                'index' => [true, true], 'create' => [true, true], 'store' => [true, true], 'show' => [true, true],
+                'edit' => [true, true], 'update' => [true, true], 'destroy' => [true, true],
+            ],
+            'container' => true,
+        ],
         'pipe' => ['entries' => ['handle' => [true, false], 'terminate' => [false, false]], 'container' => true],
         'queued' => [
             'entries' => ['handle' => [true, false], 'failed' => [false, false]],
@@ -313,6 +322,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
 
         $active = [
             'invokable' => isset($methods['__invoke']),
+            'resourceController' => \str_ends_with($storage->name, 'Controller')
+                && !isset($storage->parent_classes[\strtolower(Controller::class)]),
             // A native `Closure` on `$next` is all that tells a pipe from any other class with a
             // public handle(); a docblock does not count.
             'pipe' => isset($methods['handle']) && self::isNativeClosure($methods['handle']['storage']->params[1] ?? null),

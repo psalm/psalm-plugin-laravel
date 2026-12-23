@@ -137,6 +137,8 @@ final class IndirectMethodReferencesTest extends TestCase
             'Dependencies\NestedDependency',    // resolved recursively out of OwnerDependency
             'Dependencies\InheritedActionDependency', // parameter of an inherited action
             'Dependencies\TraitActionDependency',     // parameter of a trait-provided action
+            'PlainResourceController::$readByShow',   // resource action of a controller without a base class
+            'Controllers\InjectedIntoPlainController', // its constructor parameter
             // Convention entry points (#1779): Laravel calls these without a Psalm-visible call, so
             // everything below is reachable only through the class-conditional edges.
             'Conventions\PlainInvokable',             // invokable: promoted dep, __construct, __invoke
@@ -183,6 +185,8 @@ final class IndirectMethodReferencesTest extends TestCase
             'Dependencies\ProtectedDependency::__construct',     // non-public constructor
             'Dependencies\AbstractDependency::__construct',      // abstract type hint
             'Dependencies\DocblockOnlyDependency::__construct',  // docblock-only type: invisible to the container
+            'PlainResourceController::export',                   // no resource action
+            'ResourceWithoutSuffix::index',                      // only the Controller suffix tells a plain controller
             'Commands\ReferenceCommand::helper',                 // public command method other than handle()
             'Models\User::privateTeam',                          // non-public relationship
             'Models\User::ordinaryUnused',                       // plain model method
@@ -226,6 +230,7 @@ final class IndirectMethodReferencesTest extends TestCase
 
         $unusedClasses = $this->report($findings, ['UnusedClass']);
         foreach ([
+            'Controllers\UnroutedController',     // the suffix alone does not make a class alive
             'Conventions\DeadJob',                // an edge from a dead class never fires
             'Conventions\DemotedPipeDependency',  // `handle as protected` on the parent demotes the inherited pipe handle()
             'Conventions\UnreferencedMail',

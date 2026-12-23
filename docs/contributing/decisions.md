@@ -1131,6 +1131,7 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 - No rules for listeners, policies, view composers and Fortify or Jetstream actions registered only in `boot()`. Their methods are reported, where a wrong `UnusedClass` used to hide them. The observer row covers event methods only.
 - A `ShouldQueue`-only class (no bus trait) gets no `handle` parameter injection: it may be a listener, and `CallQueuedListener` passes the event positionally. `make:job` always adds `Queueable`.
 - Used traits are read from the class and its parents only, not from traits composed of other traits, and a `class_alias()`ed trait is not recognised.
+- A controller without Illuminate's base class, recognised by its `Controller` name suffix, gets only the seven resource actions, also when no route uses them. Registrations through `Route::controller()` or `'Controller@method'` are not read, so other actions there are still reported.
 
 
 ## Blade Template Analysis
