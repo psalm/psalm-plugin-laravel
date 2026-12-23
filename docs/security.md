@@ -44,7 +44,7 @@ Recommendations:
 | Open Redirect   | A01:2021 | `redirect()`, `Redirect::to()`, `away()`, `intended()` and `response()->redirectTo()` with user-controlled URLs, reported as `TaintedRedirect` |
 | Insecure Cookie | A05:2021 | `cookie()`, `Cookie::make()`, `forever()` and `$response->cookie()` with `secure: false`, reported as `InsecureCookie` |
 | Crypto misuse   | A02:2021 | Tracks encryption/hashing taint escape and unescape           |
-| Timing attack   | A02:2021 | Secret compared with `===`, `<=>`, `strcmp()` (CWE-208)       |
+| Timing attack   | A02:2021 | Secret compared with `===`, `<=>`, `strcmp()` (CWE-208), reported as `TaintedTimingComparison`. See [Timing-safe comparisons](#timing-safe-comparisons-cwe-208) |
 | Personal data in logs | A09:2021 | Opt-in: Eloquent attributes marked with `@psalm-taint-source pii $attribute` reaching `Log::info()` and the other `Log` level methods, `logger()`, `info()`, a PSR-3 logger or `error_log()`, reported as `TaintedPii` (CWE-532). See [Personal data in logs](#personal-data-in-logs-cwe-532) |
 | Prompt injection | LLM01:2025 | `laravel/ai` prompt sinks: agent prompts, messages, media, documents, reranking, classification, and tool descriptions. See [LLM integration](#llm-integration) |
 | LLM output reuse | LLM01:2025 | `laravel/ai` model-output and tool-result sources: response text, reasoning, structured output, streamed deltas, transcripts, and classification answers |
@@ -162,27 +162,26 @@ no coverage relative to running without the plugin.
 
 ## Timing-safe comparisons (CWE-208)
 
-Comparing a secret (a password hash, remember-token, or decrypted value) with a
-variable-time operator leaks it byte-by-byte to an attacker who can measure
-response time. The plugin flags secret-tainted values that flow into `===`, `==`,
-`!==`, `!=`, `<=>`, or the `strcmp()` / `strcasecmp()` / `strncmp()` /
-`strncasecmp()` / `substr_compare()` family. Use `hash_equals()` for a
-constant-time comparison instead.
+Comparing a secret with `===`, `strcmp()`, `in_array()` or another variable-time
+comparison leaks it byte by byte to an attacker who can measure response time.
+Psalm reports it as [`TaintedTimingComparison`](https://psalm.dev/docs/running_psalm/issues/TaintedTimingComparison/);
+the plugin tells Psalm which Laravel values are secrets. Fix it with `hash_equals()`.
 
 ```php
-$user->getAuthPassword() === $given;            // flagged
-hash_equals($user->getAuthPassword(), $given);  // safe
+$user->getAuthPassword() === $given;            // TaintedTimingComparison
+hash_equals($user->getAuthPassword(), $given);  // no issue
 ```
 
-Comparisons against a literal (`$token === null`, `$key === ''`) are not flagged:
-the literal is the known half, so nothing about the secret leaks.
+* **Laravel sources.** `getAuthPassword()`, `getRememberToken()` and the `decrypt()` helper. `Crypt::decrypt*()` and `Encrypter::decrypt*()` are not sources.
+* **Your own secrets.** Add `secret_key` next to `user_secret`: `@psalm-taint-source secret_key` on a function, `@psalm-taint-source secret_key $attribute` on a model (tag rules: [Personal data in logs](#personal-data-in-logs-cwe-532)). `user_secret` alone is not timing-checked, and `secret_key` alone is not reported at `echo` or `md5()`.
 
-The finding is reported as `TaintedUserSecret` or `TaintedSystemSecret`, and the
-flagged location is the comparison itself. The message text is the generic
-`Detected tainted user secret leaking` rather than a CWE-208-specific one, because
-Psalm hardcodes taint messages per kind ([vimeo/psalm#11762](https://github.com/vimeo/psalm/issues/11762)).
-Treat any such finding from this plugin as a timing issue and fix it with
-`hash_equals()`. <!-- @todo-by https://github.com/vimeo/psalm/issues/11762 drop the generic-message caveat once plugins can set taint issue messages -->
+Not reported:
+
+* An operand that holds no string (`decrypt($payload) === []`, `(int) $data['id'] === $id`), or a literal (`$token === null`, `$type === Foo::class`): nothing about the secret leaks byte by byte.
+* A secret that arrives through an argument or a property, unless it is compared with user input.
+* Ordering with `<`, `<=`, `>` and `>=`.
+
+Upgrading: earlier plugin versions reported these comparisons as `TaintedUserSecret` or `TaintedSystemSecret`. Baseline entries and suppressions of those issues at a comparison are stale: remove them, then fix the comparison or suppress `TaintedTimingComparison`. Psalm can also report `TaintedStackTrace` when `hash('sha256', $user->getAuthPassword())` reaches a parameter that stack traces print, and `TaintedTimingComparison` at comparisons the plugin did not watch before (`in_array()`, `str_starts_with()`, `switch`).
 
 ## Personal data in logs (CWE-532)
 
@@ -205,7 +204,7 @@ The `Log` facade and PSR-3 logger sinks come from Psalm's library stubs, so they
 * **Any attribute.** Schema columns, accessors, casts and `@property` attributes all count: the mark names the attribute, whatever its type.
 * **Inheritance.** A subclass inherits its parents' marks. `@psalm-taint-source none $phone` on a subclass opts it and its own subclasses out of an inherited mark; the nearest declaration wins. A kind tagged for the same attribute in the same docblock wins over `none`, in either order.
 * **Models only.** The tag is read on classes extending `Illuminate\Database\Eloquent\Model`. On any other class or on a trait it has no effect.
-* **Tag syntax.** One tag per line, `@psalm-taint-source <kind> $attribute`, where the kind is a single taint name (`pii`, `user_secret`, or a custom name such as `user-data`). Complements (`~html`) and conditional taints are not read. A tag quoted in prose is ignored.
+* **Tag syntax.** One tag per line, `@psalm-taint-source <kind> $attribute`, where the kind is a single taint name (`pii`, `user_secret`, `secret_key`, or a custom name such as `user-data`). Complements (`~html`) and conditional taints are not read. A tag quoted in prose is ignored.
 * **Function arguments.** Psalm also reports a marked value passed to a parameter of your own functions and methods, because PHP 8.2+ stack traces print arguments. Mark such a parameter `#[\SensitiveParameter]` to keep it out of traces and the report.
 
 Not sources, so a log reached through them is not reported:

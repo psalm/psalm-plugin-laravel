@@ -5,9 +5,8 @@
 
 /**
  * Comparing a secret against a literal scalar (null, '', 'string', 42, false)
- * carries no information about the secret's content — the literal IS the
- * known half. The handler must skip these defensive shapes to avoid
- * false-positive TaintedUserSecret on idiomatic null/empty checks.
+ * carries no information about the secret's content: the literal IS the
+ * known half. Idiomatic null/empty checks must not be reported.
  */
 function rememberTokenIsNull(\Illuminate\Foundation\Auth\User $user): bool {
     $token = $user->getRememberToken();
