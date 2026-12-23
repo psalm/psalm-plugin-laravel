@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797969388279,
+  "lastUpdate": 1797988199195,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -21905,6 +21905,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 977,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8efe9102324ef4c6c032a3aa6133c6aae5f0dc5f",
+          "message": "ci: bump step-security/harden-runner from 2.23.0 to 2.24.0 (#2545)\n\nBumps [step-security/harden-runner](https://github.com/step-security/harden-runner) from 2.23.0 to 2.24.0.\n- [Release notes](https://github.com/step-security/harden-runner/releases)\n- [Commits](https://github.com/step-security/harden-runner/compare/aebdcf6156ab6691adf63218240e476564a1ed4c...a0aec960f8e7f7f2a0335a089fb53d28a4bedeab)\n\n---\nupdated-dependencies:\n- dependency-name: step-security/harden-runner\n  dependency-version: 2.24.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-23T02:05:20+01:00",
+          "tree_id": "14ef75fc9f16a5ed342be8ce472f43b123239841",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8efe9102324ef4c6c032a3aa6133c6aae5f0dc5f"
+        },
+        "date": 1797988197530,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.22,
+            "range": "± 0.64",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 975,
             "unit": "MB"
           }
         ]
