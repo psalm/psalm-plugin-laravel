@@ -1,0 +1,42 @@
+name: Release Drafter
+
+# Keeps a draft of the next release of each line up to date as pull requests are merged.
+# Config: .github/config/release_drafter.yml
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "4.x"
+      - "3.x"
+
+permissions: {}
+
+# Two merges in a row must not both create a draft.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update_release_draft:
+    name: Update the release draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # create and update the draft release
+      pull-requests: read # read titles and labels of merged pull requests
+    steps:
+      - name: Harden the runner (Block all outbound calls except allowlist)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      - uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7.11.0
+        with:
+          config-name: config/release_drafter.yml
+          # The branch names are SemVer ranges, so each line only sees its own releases.
+          filter-by-range: ${{ github.ref_name }}
+          # A 3.x release is published after its 4.x counterpart and must not take over "Latest".
+          latest: ${{ github.ref_name == github.event.repository.default_branch }}

@@ -1,4 +1,7 @@
 <!--
+Title: `<type>(<scope>): <description>`, for example `fix(collections): keep the remaining keys after Arr::pull()`.
+Types and rules: CONTRIBUTING.md, "Pull requests".
+
 Keep the description short: what changes for plugin users, shown with code.
 
 1. One sentence naming the change as a user sees it (false positive, missed issue, wrong inferred type, crash).
