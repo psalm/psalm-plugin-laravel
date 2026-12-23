@@ -2,9 +2,8 @@
 <?php declare(strict_types=1);
 
 /**
- * Known limitation of the `union()`/`replace()` conditional return in stubs/common/Support/Collection.phpstub
- * (see docs/contributing/decisions.md, "`diff()`/`intersect()` inputs are widened; `union()`/`replace()` widen
- * the result"). This pins today's Psalm behaviour; update it when it changes.
+ * Known limitation of the `union()`/`replace()` conditional return in stubs/common/Support/Collection.phpstub.
+ * This pins today's Psalm behaviour; update it when it changes.
  *
  * A collection built from literals (`collect(['abc'])`) holds open type variables, and Psalm accepts any input
  * as fitting one, so the condition picks `static` and the foreign value is lost: Laravel returns [1] (replace()

@@ -18,7 +18,15 @@ use Psalm\Plugin\EventHandler\Event\BeforeFileAnalysisEvent;
 use Psalm\Plugin\EventHandler\RemoveCallTaintsInterface;
 use Psalm\Type\TaintKind;
 
-/** @internal */
+/**
+ * Masks HTML and quote taints at the `echo` / `print` operands of the templates `<plainTextView>` selects.
+ *
+ * Do not replace it with `markFileAsCliOnly()` (hides `CliOnlyCall` and propagates through `include`), or
+ * with `RemoveTaintsInterface` (can edit a return edge shared with unrelated callers, vimeo/psalm#11924).
+ * A text mail call does not prove a text-only view: `Mailer::render()` returns the text view for previews.
+ *
+ * @internal
+ */
 final class PlainTextViewHandler implements BeforeFileAnalysisInterface, RemoveCallTaintsInterface
 {
     /** @var list<string> */

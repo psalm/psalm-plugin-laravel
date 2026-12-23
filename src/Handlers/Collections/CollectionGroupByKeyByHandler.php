@@ -147,6 +147,9 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
      * its two innermost levels keep the receiver class. A subclass without templates cannot carry the nesting: its
      * levels are the family base class, and only the innermost groups are the subclass.
      *
+     * Probed dead ends: the intersection `Rules&Collection<array-key, Rules>` (Psalm intersects both TValue into
+     * `never`), and a fake call of the base method (every argument issue is reported twice).
+     *
      * @param non-empty-list<Union> $selectors
      * @param list<\PhpParser\Node\Arg> $args
      */

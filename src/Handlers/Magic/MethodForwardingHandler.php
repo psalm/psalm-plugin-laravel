@@ -529,6 +529,10 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * The answer is the receiver atomic itself (intersections, `*` markers and pivot shapes kept), never the
      * declared type: a provider answer skips Psalm's type expansion, so a declared union (`?Builder`) is left to
      * Psalm. A template receiver declines.
+     *
+     * Dead ends: rewriting the macro's stored return to `static` (Psalm asks this provider before the pseudo-method,
+     * and may bind `static` to the mixin), and looking a Builder macro up before the real methods (an untyped
+     * `whereLike`-style macro turns from the relation into `mixed`).
      */
     private static function resolveMacroOnRelation(
         Codebase $codebase,

@@ -28,6 +28,9 @@ use Psalm\Storage\MethodStorage;
  * must carry that metadata itself: once its pseudo-method is removed,
  * {@see FacadeTaintForwardingHandler} deliberately has no pseudo target to decorate.
  *
+ * Do not promote the root's signature over every `mixed` tag instead (#1737): root params are often
+ * narrower than the tag's (`Cache::get()`), which reports valid calls. Add a stub method per facade method.
+ *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1368
  */
 final class FacadeStubPrecedenceHandler implements AfterCodebasePopulatedInterface

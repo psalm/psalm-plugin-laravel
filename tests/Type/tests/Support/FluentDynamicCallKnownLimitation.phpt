@@ -13,9 +13,8 @@ function static_call(): mixed
     return Fluent::undeclared();
 }
 
-// Costs of the stub re-declaration, as for every stubbed Laravel class (docs/contributing/decisions.md, `Fluent`
-// known gaps): Psalm skips signature checks against a stubbed parent and `UnsafeInstantiation` for a class that is not
-// user-defined.
+// Costs of the stub re-declaration, as for every stubbed Laravel class: Psalm skips signature checks against a
+// stubbed parent and `UnsafeInstantiation` for a class that is not user-defined.
 
 /**
  * A native type on a parameter Laravel leaves untyped is a fatal error in PHP.

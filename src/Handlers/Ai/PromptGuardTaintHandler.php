@@ -30,7 +30,8 @@ use Psalm\Type\Union;
  * Trust model: a declaration, not a proof. The middleware list is read from `middleware()`'s
  * DECLARED return type, never its body, and the receiver and guard are bounds checked against every
  * analysed subclass (not against subclasses outside the project). Closure entries carry no
- * annotatable method and contribute nothing ({@see middlewareCandidates()}).
+ * annotatable method and contribute nothing ({@see middlewareCandidates()}). Proving the body instead was
+ * rejected: it hardcodes one vendor's class and cannot tell a blocking guard from a logging one.
  *
  * Only `handle()` is read: laravel/ai 1.x dispatches `handle()` on every non-Closure middleware
  * entry, never `__invoke()` (`vendor/laravel/ai/src/Gateway/TextGenerationLoop.php`, `runStep()`).
@@ -39,8 +40,9 @@ use Psalm\Type\Union;
  * raw prompt to the model with no agent middleware, so the guard does not cover that second call.
  *
  * Every gate misses toward `null` (finding retained). Applied at issue emission, never by editing
- * the taint graph (`docs/contributing/decisions.md`, "Call-site sink exemptions..."); stateless, so
- * no `reset()` registration.
+ * the taint graph, for the reason given on
+ * {@see \Psalm\LaravelPlugin\Handlers\Http\ResponseFactoryTaintHandler}; stateless, so no `reset()`
+ * registration.
  *
  * @psalm-api
  */

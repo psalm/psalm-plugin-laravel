@@ -5,7 +5,7 @@ namespace App\Sandbox\FluentDescendantDynamicCallKnownLimitation;
 
 use Illuminate\Support\Fluent;
 
-// Gaps of FluentDescendantUnsealHandler (its docblock and docs/contributing/decisions.md).
+// Gaps of FluentDescendantUnsealHandler (see its docblock).
 
 /** @extends Fluent<string, int> */
 final class Plain extends Fluent {}

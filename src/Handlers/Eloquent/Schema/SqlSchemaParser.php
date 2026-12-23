@@ -13,6 +13,12 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent\Schema;
  * they are parsed before PHP migration files so that subsequent migrations
  * can alter the base schema.
  *
+ * Accepted gaps (#2512):
+ * - SQLite: a primary key is always non-null; `[ident]` and a `--` comment without whitespace are not recognized.
+ * - Without the `-- PostgreSQL database dump` header, `#` starts a comment and a backslash escapes a quote.
+ * - Same-named tables of different schemas share one entry.
+ * - Column swaps and primary key changes inside ALTER TABLE are approximated.
+ *
  * @internal
  */
 final class SqlSchemaParser

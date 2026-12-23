@@ -119,6 +119,8 @@ final class PreludeBuilder
      * `@component`, or both — {@see \Illuminate\View\Concerns\ManagesComponents::componentData()}
      * gives both render paths the same ComponentSlot for `$slot`; only `$attributes` is
      * render-path-sensitive, and that distinction cannot be told apart statically here).
+     * Not from the view's name or directory: class component views live outside `components/` too,
+     * and the view roots are not part of the shadow cache fingerprint.
      *
      * `@props([...])` runs `$attributes ??= new ComponentAttributeBag(...)`
      * (`Concerns/CompilesComponents.php::compileProps()`), so only that branch may see the

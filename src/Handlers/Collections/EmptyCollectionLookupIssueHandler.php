@@ -31,7 +31,12 @@ use Psalm\Type\Union;
  * expects `never` (`array<array-key, never>`, `callable(never, never): bool|string`, ...) and rejects any
  * argument, although looking something up in an empty collection is valid and just returns the default.
  * No stub can express "any key when TKey is never" without also accepting wrong keys on populated
- * collections (decisions.md, "Lookups on an empty collection"), so the issue is dropped at emission.
+ * collections, so the issue is dropped at emission. Probed dead ends: a conditional param
+ * `(TKey is never ? array-key : TKey)` (Psalm unions both branches), `@template T super TKey` (ignored by the
+ * argument check), a `MethodParamsProvider` (its event carries no receiver).
+ *
+ * Not covered: a typed closure argument on an empty receiver still reports `ParadoxicalCondition`, because Psalm
+ * narrows the closure's parameter to `never`.
  *
  * The issue is dropped only when the expected type quoted in its message is exactly a declared parameter
  * of the declaring method with every class template replaced by `never` (every parameter is tried, because

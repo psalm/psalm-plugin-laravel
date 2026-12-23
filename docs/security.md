@@ -301,7 +301,7 @@ guard blocks rather than logs. It is bounded by what the analysis can see: the m
 from the declared `@return` type, not the method body (so an empty-array body still exempts, and a
 template bound such as `class-string<T>` names no guard and does not), and subclasses outside the
 analysed project (a library consumer's own) or container bindings that swap a class-string entry are
-invisible. Mechanics: [`docs/contributing/taint-analysis.md`](contributing/taint-analysis.md).
+invisible. Mechanics: the docblock of `src/Handlers/Ai/PromptGuardTaintHandler.php`.
 
 ### Limitations
 

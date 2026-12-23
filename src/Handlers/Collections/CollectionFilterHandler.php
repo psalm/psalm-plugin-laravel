@@ -104,8 +104,9 @@ use Psalm\Type\Union;
  *   coerces an object into a class type, so any non-instance throws TypeError. TValue is
  *   therefore narrowed to the parameter's class (`fn (Dog $d)` on `Collection<int, Animal>`
  *   returns `Collection<int, Dog>`), also from `mixed`. Only class/interface/enum names and
- *   null (`?Dog`) qualify; scalar params decline (Laravel runs callbacks in coercive mode, so
- *   "5" passes `int` and stays a string), and so does a param unrelated to TValue (Psalm's
+ *   null (`?Dog`) qualify; scalar params decline (Laravel runs callbacks in coercive mode, whatever
+ *   `strict_types` the user's file declares: the calling file decides, so "5" passes `int` and
+ *   stays a string), and so does a param unrelated to TValue (Psalm's
  *   InvalidArgument stays). For filter/where the predicate matcher above then runs on the
  *   narrowed TValue; reject() gets only the param narrowing. Closure and arrow-fn literals
  *   only. Return type only: ArgumentTypeCoercion is still reported. Param narrowing also needs

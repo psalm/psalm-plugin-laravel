@@ -99,7 +99,7 @@ final class Controller
 /**
  * ACCEPTED LOSS (silent, plain Psalm reports each): the strip drops the whole flow, so a genuine
  * sink behind the re-spread (`$page`'s `html` sink) or in the variadic's own body (`zzz:` or the
- * variadic's own name, at and after the variadic's offset) is missed. See decisions.md.
+ * variadic's own name, at and after the variadic's offset) is missed. See NamedArgumentTaintHandler.
  */
 function genuineSinksAreMissed(): void
 {

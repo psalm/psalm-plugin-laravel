@@ -25,7 +25,11 @@ use Psalm\Type\Union;
  * template on every user subclass, so `count(3)` on a `UserFactory` is `UserFactory<int<2, max>>`
  * and custom methods like `admin()` stay callable. "Some non-null count" is the plural sentinel
  * `int<2, max>`: Laravel returns a `Collection` for every non-null count (0 and 1 included), and a
- * literal sentinel trips a Psalm template rewrite bug (see decisions.md "Factories").
+ * literal sentinel trips a Psalm template rewrite bug (see {@see FactoryCount}).
+ *
+ * Rejected (probed): a provider on `make()` / `create()` that walks the chain back to the count loses it once the
+ * factory is held in a variable. The intersection `UserFactory&Factory<User, int<2, max>>` gives a false
+ * `InvalidArgument` against a `Factory<User, null>` parameter and drops the closure param type in `when()`.
  *
  * Declines (null, so the stub's declared return stands) when the called method is not Laravel's own:
  * a user override of `count()` / `times()` / `new()` / `forEachSequence()` owns its return type.

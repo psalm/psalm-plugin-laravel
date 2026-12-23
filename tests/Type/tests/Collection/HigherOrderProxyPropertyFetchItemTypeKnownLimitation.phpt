@@ -16,8 +16,7 @@ final class PropFetchLimitOtherItem
 
 /**
  * Known limitation: a property fetch through the proxy wraps the item-level type Psalm computed for the fetch,
- * so the wrap is only as precise as that type (see HigherOrderCollectionProxyHandler::afterExpressionAnalysis()
- * and decisions.md "Property fetch through HigherOrderCollectionProxy").
+ * so the wrap is only as precise as that type (see HigherOrderCollectionProxyHandler::afterExpressionAnalysis()).
  */
 final class HigherOrderProxyPropertyFetchItemTypeKnownLimitation
 {

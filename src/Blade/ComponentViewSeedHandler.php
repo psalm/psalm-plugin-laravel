@@ -22,6 +22,10 @@ use Psalm\Plugin\EventHandler\Event\AfterStatementAnalysisEvent;
  * Seeded names are never ones the template declares itself (the registry leaves them out), so a
  * template's contract still wins.
  *
+ * Never written into the prelude text instead: the shadow's fingerprint covers its own template and
+ * the compiler environment only, so a changed class would leave a stale shadow. Known gap: the
+ * language server re-analyzes a view only when its template changes, so a class edit leaves its seed stale.
+ *
  * Types only: a seeded value carries no taint data-flow node. A component's properties reach the
  * template's taint graph through {@see ViewTaintBridge}, registered after this handler.
  *

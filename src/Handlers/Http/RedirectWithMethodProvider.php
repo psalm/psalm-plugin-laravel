@@ -31,7 +31,12 @@ use Psalm\Type\Union;
  * registered on `RedirectResponse` and every descendant (providers dispatch on the receiver's exact class). A call is
  * claimed only when {@see MagicCallSlot::isFree()} holds and no `@mixin` is in reach (Psalm resolves mixin members
  * before the magic path); the answer is the receiver itself, an intersection only when no other part owns the name.
- * Rationale and known gaps: decisions.md.
+ *
+ * Not a `MethodExistenceProvider` (it gets the lowercased name and no call node) nor injected pseudo-methods (the names
+ * are open-ended, and the keys are lowercase).
+ *
+ * Known gaps: RedirectResponseDynamicWithKnownLimitation.phpt. Also not seen: a subclass that overrides `with()`, and
+ * a descendant's own `with*` method or `__call` behind a parent-typed receiver.
  *
  * @internal
  */

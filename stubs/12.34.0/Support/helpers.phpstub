@@ -6,6 +6,10 @@
  *
  * Both functions repeat the whole `stubs/common` declaration (a re-declared free function
  * replaces the earlier one, annotations included), changing only the `$exception` type.
+ *
+ * `\Closure(mixed...)`, not Laravel's `\Closure(TParams)`: that form fits exactly one forwarded parameter and
+ * rejects `fn (string $m, int $c)`. A bare `\Closure` would drop the check of the closure's return type.
+ * Accepted gap: the closure's parameters are not checked against `...$parameters`.
  */
 
 /**

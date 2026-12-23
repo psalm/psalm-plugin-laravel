@@ -24,6 +24,9 @@ use JsonSerializable;
  * that a static `Fluent::undeclared()` is no longer reported: Psalm keeps one seal flag for `__call` and
  * `__callStatic` (FluentDynamicCallKnownLimitation.phpt).
  *
+ * Not a return-type + params provider pair, as RedirectResponse has: it freezes an inferred `Fluent<'a', 1>` after
+ * `->b('x')`, so the next `->get('b')` is a false InvalidArgument, and it loses the TValue check.
+ *
  * @template TKey of array-key
  * @template TValue
  *

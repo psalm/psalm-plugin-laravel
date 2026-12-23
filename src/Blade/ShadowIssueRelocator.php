@@ -79,8 +79,9 @@ final class ShadowIssueRelocator
     /**
      * Exact classes Psalm locates on the whole expression it faults, whose fix is an edit inside that
      * text or project config, so text the template lacks is text the author cannot edit
-     * ({@see self::isGeneratedExpression()}). Rationale and rejected designs:
-     * docs/contributing/decisions.md.
+     * ({@see self::isGeneratedExpression()}). Do not extend the rule to every class: `ParseError`,
+     * `TooFewArguments` on an empty bound attribute and `ContinueTargetingSwitch` on `@continue` also
+     * select text the template lacks, and those are the author's bugs.
      */
     private const SPELLING_ISSUES = [
         // FunctionCallAnalyzer::checkStrictParameter(), on the whole FuncCall
@@ -308,9 +309,8 @@ final class ShadowIssueRelocator
         // from an author's OWN `@if (isset($attributes))`/`instanceof`/`@php $component = ...` check
         // written inside their own template — that guard is silenced too, with no trace, because it
         // names one of the same three ambient variables. `PossiblyNullReference` on a subsequent
-        // `$attributes->` read is a separate, NOT-gated consequence of the inferred-branch
-        // reconciliation above (Psalm keeps the reconciled null in the never-taken arm and re-unions
-        // it at the guard's `endif`) and stays visible; see docs/contributing/blade.md known limits.
+        // `$attributes->` read needs no gate: since Psalm 7.24.1 the never-taken arm no longer
+        // merges its reconciled null back in at the guard's `endif`.
         //
         // These five classes render the checked name in one of TWO positions, never anywhere else
         // (`Reconciler::triggerIssueForImpossible()` and `AssertionReconciler`/
@@ -741,7 +741,8 @@ final class ShadowIssueRelocator
      * or `ImplicitToStringCast` on `$__value` in the list-form call, or `NoValue` on `$__key` in the
      * keyed call. The call text cut out of the shadow must be absent from the template, the same
      * discriminator {@see self::isGeneratedEchoArgument()} uses, so an author's own call with the
-     * same arguments inside `@php` keeps reporting.
+     * same arguments inside `@php` keeps reporting. Not a `string|null $key` stub: it would hide a
+     * real `null` in a hand-written call and leave the other non-string defaults reported.
      *
      * Caveat (#1725), a deliberately accepted gap: the gate keys on the generated call text, never
      * on the literal list item behind it, so it cannot tell the #1695 artifact (a keyed non-string

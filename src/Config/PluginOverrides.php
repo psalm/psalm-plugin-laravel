@@ -22,6 +22,10 @@ final readonly class PluginOverrides
     /**
      * Overridable keys (XML names, nested ones dotted) and their accepted values. Only bool and enum
      * settings, so no value contains whitespace; paths (`configDirectory`, `<blade cacheDir>`) stay XML-only.
+     *
+     * An override does not change Psalm's cache key. A key that changes what Psalm persists at scan time (stub
+     * selection, a storage write in `AfterClassLikeVisit`) or the analyzed file set needs a cache flag in
+     * `AnalyzeCommand`, as `blade` has.
      */
     public const KEYS = [
         'modelProperties.columnFallback' => ['migrations', 'none'],

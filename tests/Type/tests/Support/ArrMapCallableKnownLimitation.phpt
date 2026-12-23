@@ -10,9 +10,7 @@ use Illuminate\Support\Arr;
  * ArgumentCountError on extra arguments. Closures and other first-class callables are accepted. At runtime Laravel
  * catches that ArgumentCountError and retries `Arr::map()` with the value alone, so all of these work. A union
  * `(callable(TValue, TKey): TMapValue)|(callable(TValue): TMapValue)` param loses the closure param inference.
- * `Collection::map` has the same limitation; see decisions.md, "Conditionable
- * `when()`/`unless()` callback params via a params provider" ("A passed-through callable that declares fewer params
- * is rejected against a 2-param `callable`").
+ * `Collection::map` has the same limitation, and ConditionableCallbackParamsHandler types only closure literals for it.
  */
 final class ArrMapLimitFixture
 {

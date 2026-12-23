@@ -130,7 +130,9 @@ final class AnalyzeCommand extends Command
 
         $forwarded = $scan['forwarded'];
 
-        // Toggling Blade leaves stale file references in psalm's cache, see decisions.md "Per-Run Overrides".
+        // A Blade run persists the references its shadows make, and a run without Blade would still count them
+        // as uses. Added even next to a user's `--no-cache`: psalm's getopt stops at the first positional, so we
+        // cannot tell which later flags it reads, and it accepts the duplicate.
         if ($cli->has('blade')) {
             \array_unshift($forwarded, '--no-reference-cache');
         }

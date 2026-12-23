@@ -40,9 +40,14 @@ use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
  *
  * The exemption is applied when the issue is emitted and the taint graph is never edited, so no
  * decision made here can reach another flow. Nothing is carried over from the analysis phase
- * either: every fact is re-derived from the issue plus a fresh look at the sink's file. Rationale
- * for both, and the dead end they replace, in `docs/contributing/decisions.md` under "Call-site
- * sink exemptions are applied at issue emission" (vimeo/psalm#11924).
+ * either: every fact is re-derived from the issue plus a fresh look at the sink's file, because
+ * taint findings are resolved in the main process after the analysis workers exit.
+ *
+ * Do not move it to `RemoveTaintsInterface` (tried in #1348): `AddRemoveTaintsEvent` names neither the
+ * method nor the argument, and Psalm dispatches it for the same node again while fetching the node's
+ * own return type, so the removal can land on a callee's edge that unrelated calls share
+ * (vimeo/psalm#11924). vimeo/psalm#17895 keeps it on one call, but the event still cannot tell the
+ * `make()` argument from the other dispatches (rechecked on Psalm 7.47).
  *
  * The proof stays deliberately syntactic, never control-flow aware. The headers argument must
  * either be an array literal at the call site, or a local variable proven to hold exactly one

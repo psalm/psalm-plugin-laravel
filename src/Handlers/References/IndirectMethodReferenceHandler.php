@@ -289,6 +289,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
      * Laravel calls these methods by convention, so Psalm sees no caller. Each edge is sourced at the
      * class, never at an entry method: a method-sourced edge would need the (equally unseen) entry
      * method to be alive first, and a class-sourced one still lets an unreferenced class stay dead.
+     * Not a suppression, which adds no edge and leaves the method's private dependencies reported, and
+     * not `MethodStorage::$public_api`, which also roots the methods of dead classes.
      */
     private static function queueConventionReferences(Codebase $codebase, ClassLikeStorage $storage): void
     {

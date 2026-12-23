@@ -42,7 +42,8 @@ use Psalm\Type\Atomic\TNamedObject;
  *
  * Accepted trade: the strip drops the argument's whole input flow ({@see \Psalm\Codebase::getInputTaints()}), so a
  * genuine sink in the variadic's body or behind the re-spread is lost versus plain Psalm (pinned
- * by `TaintedNamedArgumentVariadicKnownLimitation.phpt`; rationale in decisions.md).
+ * by `TaintedNamedArgumentVariadicKnownLimitation.phpt`). Stripping only when the written offset
+ * collides with a fixed parameter was tried (#1579) and brings the #1395 false positive back.
  */
 final class NamedArgumentTaintHandler implements BeforeExpressionAnalysisInterface, RemoveTaintsInterface
 {

@@ -53,6 +53,11 @@ final class ContainerResolver
      * each visit (2-5 times per run) and queued classes while stubs were registering, so Psalm scanned
      * them as stubs.
      *
+     * Do not drop or narrow the pass (probed, #1797). Nothing else scans 152 of 201 bound concretes, so
+     * `app('cache')` and other string aliases become `mixed`. Reading `$concrete` off the bindings without
+     * `make()` covers 75 of them, as core services are bound with closures. Queuing only the abstracts the
+     * project names from a scan hook misses file-scope files and goes stale on cache replay.
+     *
      * A binding closure can register further bindings while it runs, so the keys are re-read until a
      * round visits nothing new; each abstract is still resolved once within the pass.
      *
