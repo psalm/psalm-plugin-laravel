@@ -282,4 +282,4 @@ $_magicOverridden = MagicOnly::new()->viaMagic()->make();
 /** @psalm-check-type-exact $_magicOverridden = User|Collection<int, User> */;
 ?>
 --EXPECTF--
-LessSpecificReturnStatement on line %d: The type %s is more general than the declared return type %s
+

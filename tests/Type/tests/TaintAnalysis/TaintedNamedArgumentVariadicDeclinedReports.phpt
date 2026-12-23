@@ -19,9 +19,8 @@ abstract class AbstractHandler
 
 final class ConcreteHandler extends AbstractHandler
 {
-    /** @psalm-suppress ParamNameMismatch */
     #[\Override]
-    public function go(string $sink = ''): void { system($sink); }
+    public function go(string $sink = '', string ...$rest): void { system($sink); }
 }
 
 interface HandlerContract
@@ -32,9 +31,8 @@ interface HandlerContract
 
 final class ConcreteContract implements HandlerContract
 {
-    /** @psalm-suppress ParamNameMismatch */
     #[\Override]
-    public function dispatch(string $sink = ''): void { system($sink); }
+    public function dispatch(string $sink = '', string ...$rest): void { system($sink); }
 }
 
 interface HtmlWriter

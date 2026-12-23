@@ -274,6 +274,8 @@ final class PreludeBuilder
      * leading `\` does. Any other qualified or short name is resolved through the template's own
      * `use` imports (`Models\User` under `use App\Models as Models`), which a type string cannot
      * carry; PHP's own classes (`Closure`, `stdClass`) are global and need none.
+     *
+     * @psalm-pure
      */
     public static function resolvesWithoutImport(string $className): bool
     {

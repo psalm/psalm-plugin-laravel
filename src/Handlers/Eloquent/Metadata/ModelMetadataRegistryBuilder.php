@@ -1591,6 +1591,8 @@ final class ModelMetadataRegistryBuilder
      * The target class is stored under its canonical name, the key its storage is read back by.
      *
      * @return array{0: CastShape, 1: class-string|null, 2: string|null}
+     *
+     * @psalm-capabilities read-props
      */
     private static function classifyCast(Codebase $codebase, string $castString): array
     {
@@ -1651,6 +1653,8 @@ final class ModelMetadataRegistryBuilder
     /**
      * Psalm's storage first; the runtime only for a class Psalm never scanned, and only if already
      * loaded (never autoloads: an unscanned target was loaded, if at all, by {@see CastResolver::resolve}).
+     *
+     * @psalm-capabilities read-props
      */
     private static function isEnumClass(Codebase $codebase, string $class): bool
     {
@@ -1668,6 +1672,8 @@ final class ModelMetadataRegistryBuilder
      * Storage and runtime tiers as in {@see isEnumClass()}.
      *
      * @psalm-assert-if-true class-string $class
+     *
+     * @psalm-capabilities read-props
      */
     private static function isClassCastable(Codebase $codebase, string $class): bool
     {

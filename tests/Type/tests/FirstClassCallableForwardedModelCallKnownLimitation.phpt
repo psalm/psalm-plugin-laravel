@@ -13,15 +13,12 @@ use Illuminate\Database\Eloquent\Builder;
  * - `Customer::where(...)` is a closure over `Model::__callStatic('where', ...)`: variadic, returning the
  *   Builder. Psalm infers the Builder method's own signature and `Customer` as the return.
  * - `Customer::verified(...)` is a PUBLIC #[Scope]: PHP throws `Error` (non-static method) when the closure is
- *   created. Psalm infers the scope's own signature without an issue.
+ *   created. Psalm reports InvalidStaticInvocation and infers the scope's own signature.
  * - `DirectScopeModel::active(...)` (protected #[Scope]) is a `__callStatic` closure returning the Builder.
  *   Psalm infers `(Builder<DirectScopeModel>): void`, the signature of the scope method.
  * - `$model->active(...)` from outside the class reports UndefinedMagicMethod: Psalm's first-class-callable path
  *   for an inaccessible method only consults `@method` pseudo-methods. The same call written as
  *   `$model->active()` is forwarded and typed (see ProtectedScopeSurfacesTest).
- *
- * A dynamic `Customer::whereEmailVerifiedAt(...)` and a legacy `Customer::ofName(...)` still crash Psalm and
- * are not covered here.
  */
 function where_callable(): void
 {
@@ -48,4 +45,5 @@ function protected_attribute_scope_instance_callable(DirectScopeModel $model): v
 }
 ?>
 --EXPECTF--
+InvalidStaticInvocation on line %d: Method App\Models\Customer::verified is not static, but is called statically
 UndefinedMagicMethod on line %d: Magic method App\Models\DirectScopeModel::active does not exist
