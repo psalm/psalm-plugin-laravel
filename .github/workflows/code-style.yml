@@ -38,7 +38,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      changed: ${{ steps.diff.outputs.changed }}
+      patch_id: ${{ steps.upload.outputs.artifact-id }} # empty when there is nothing to fix
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -69,28 +69,27 @@ jobs:
         run: composer cs
 
       - name: Create a patch
-        id: diff
         env:
           PATCH_FILE: ${{ runner.temp }}/code-style.patch
         run: |
           git diff --binary -- '*.php' > "$PATCH_FILE"
-          if [ -s "$PATCH_FILE" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
+          if [ ! -s "$PATCH_FILE" ]; then
+            rm "$PATCH_FILE"
           fi
 
       - name: Upload the patch
-        if: steps.diff.outputs.changed == 'true'
+        id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: code-style-patch
           path: ${{ runner.temp }}/code-style.patch
-          if-no-files-found: error
+          if-no-files-found: ignore
           retention-days: 1
 
   push_fix:
     name: Push code style fixes
     needs: fix
-    if: needs.fix.outputs.changed == 'true'
+    if: needs.fix.outputs.patch_id != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Holds the write token, so it must not run anything from the checkout or from Composer.
