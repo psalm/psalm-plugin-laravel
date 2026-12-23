@@ -107,8 +107,7 @@ use Psalm\Type\Union;
  * builder (an unknown one, see {@see hasUnknownBuilder()}, or one overriding any method of BUILDER_EAGER_PATH), the model
  * (MODEL_QUERY_PATH, or an unknown collection for `loadMissing()`, see {@see hasUnknownCollection()}) and the collection
  * (COLLECTION_EAGER_PATH), for the receiver, a forwarded receiver and every intermediate model of a dot path. The params
- * answer mirrors the literal and Psalm infers the closure params from it (vimeo/psalm#17293); every pass first restores
- * a closure param to its declaration ({@see beforeExpressionAnalysis()}), so a declined pass revokes earlier inference.
+ * answer mirrors the literal and Psalm infers the closure params from it (vimeo/psalm#17293).
  *
  * Aggregate constraints (#1778): a closure value of a literal `withCount()`/`withSum()`/.../`loadCount()`/... relations
  * array is typed as the related model's builder ({@see aggregateProperties()}), behind the same receiver gates.
@@ -303,20 +302,10 @@ final class RelationCallbackParamsHandler implements
      */
     private static array $registered = [];
 
-    /**
-     * The declared `[type, type_inferred]` of every eager-load closure param seen, taken before Psalm first writes the
-     * type it infers from the params answer into the closure's storage. The param object itself is the key, so storage
-     * Psalm replaced on a file reload is a new param with its own declaration.
-     *
-     * @psalm-var \WeakMap<FunctionLikeParameter, array{?Union, bool}>|null
-     */
-    private static ?\WeakMap $declared = null;
-
     public static function reset(): void
     {
         self::$calls = null;
         self::$registered = [];
-        self::$declared = null;
     }
 
     #[\Override]
@@ -368,20 +357,6 @@ final class RelationCallbackParamsHandler implements
             }
 
             self::$calls->offsetSet($args[0], \WeakReference::create($expr));
-        }
-
-        // Psalm keeps a closure param type it inferred on an earlier pass (a loop pass, another consumer of a trait
-        // body) when this pass supplies none, so every pass starts from the declaration. This runs before any params
-        // provider can dispatch, also for receivers the provider is not registered on.
-        $source = $event->getStatementsSource();
-        if ($source instanceof StatementsAnalyzer
-            && $args !== []
-            && $expr->name instanceof Identifier
-            && isset(self::EAGER_LOAD[$expr->name->toLowerString()])
-        ) {
-            foreach (self::eagerLoadClosures(\array_values($args), $expr->name->toLowerString()) as $closure) {
-                self::restoreClosureParam($source, $closure);
-            }
         }
 
         return null;
@@ -532,7 +507,7 @@ final class RelationCallbackParamsHandler implements
      * The params answer mirrors the literal (`array{posts?: Closure(HasMany<..>): mixed, ...}`): Psalm infers an
      * untyped closure param from it and reports a declared type that is not that Relation like a direct closure
      * argument. `with('relation', fn)` types the second argument as a plain slot. Declines (null) as the class
-     * docblock lists; {@see beforeExpressionAnalysis()} revokes what an earlier pass inferred.
+     * docblock lists.
      *
      * @return list<FunctionLikeParameter>|null
      */
@@ -550,27 +525,6 @@ final class RelationCallbackParamsHandler implements
         }
 
         return self::eagerLoadParams($event, $args, $source);
-    }
-
-    /**
-     * The closure literals an eager-load call may constrain: those in a literal relations array (nested arrays
-     * included) and the callback of `with('relation', fn)`.
-     *
-     * @param list<Arg> $args
-     * @return list<Closure|ArrowFunction>
-     * @psalm-capabilities read-props
-     */
-    private static function eagerLoadClosures(array $args, string $method): array
-    {
-        $relations = ArgUtil::boundTo($args, self::EAGER_LOAD[$method][1], 0)?->value;
-        $callback = ArgUtil::boundTo($args, 'callback', 1)?->value;
-
-        $closures = $relations instanceof Array_ ? self::closureLiterals($relations) : [];
-        if ($relations instanceof String_ && $method === 'with' && ($callback instanceof Closure || $callback instanceof ArrowFunction)) {
-            $closures[] = $callback;
-        }
-
-        return $closures;
     }
 
     /**
@@ -1056,77 +1010,6 @@ final class RelationCallbackParamsHandler implements
             null,
             [Type::getArrayKey(), $element],
         )]);
-    }
-
-    /**
-     * The closure literals anywhere in a relations array, nested arrays included.
-     *
-     * @return list<Closure|ArrowFunction>
-     * @psalm-capabilities read-props
-     */
-    private static function closureLiterals(Array_ $array): array
-    {
-        $closures = [];
-
-        foreach ($array->items as $item) {
-            if ($item->value instanceof Closure || $item->value instanceof ArrowFunction) {
-                $closures[] = $item->value;
-            } elseif ($item->value instanceof Array_) {
-                \array_push($closures, ...self::closureLiterals($item->value));
-            }
-        }
-
-        return $closures;
-    }
-
-    /**
-     * Records a closure param's declaration on first sight and puts it back on every later pass. Psalm writes the type
-     * it infers from the params answer (and narrows a declared type to it) into the closure's storage, which outlives
-     * the pass, and keeps it when a later pass supplies no closure type: a loop that widens the receiver to a union,
-     * a trait body analyzed again for a consumer the handler declines.
-     * Psalm 7.45 fixed the trait case (vimeo/psalm#17413) and 7.46 a loop pass for a closure passed directly
-     * (vimeo/psalm#17655), but a loop pass still keeps the earlier type of a closure inside an array argument.
-     *
-     * @todo-by https://github.com/vimeo/psalm/issues/18076 drop this restore once a loop pass forgets the type for a closure inside an array argument too
-     */
-    private static function restoreClosureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): void
-    {
-        $param = self::closureParam($source, $closure);
-
-        if (!$param instanceof FunctionLikeParameter) {
-            return;
-        }
-
-        if (!self::$declared instanceof \WeakMap) {
-            /** @psalm-var \WeakMap<FunctionLikeParameter, array{?Union, bool}> $fresh */
-            $fresh = new \WeakMap();
-            self::$declared = $fresh;
-        }
-
-        $declared = self::$declared;
-        $original = $declared[$param] ?? null;
-
-        if ($original === null) {
-            $declared[$param] = [$param->type, $param->type_inferred];
-
-            return;
-        }
-
-        [$param->type, $param->type_inferred] = $original;
-    }
-
-    /** The first param of a closure literal's storage, unless it is variadic. */
-    private static function closureParam(StatementsAnalyzer $source, Closure|ArrowFunction $closure): ?FunctionLikeParameter
-    {
-        $closureId = \strtolower($source->getFilePath()) . ':' . $closure->getLine() . ':' . (int) $closure->getAttribute('startFilePos') . ':-:closure';
-
-        try {
-            $param = $source->getCodebase()->getClosureStorage($source->getFilePath(), $closureId)->params[0] ?? null;
-        } catch (\UnexpectedValueException) {
-            return null;
-        }
-
-        return $param instanceof FunctionLikeParameter && !$param->is_variadic ? $param : null;
     }
 
     /**

@@ -15,6 +15,7 @@ class User extends Model {}
 
 class Team extends Model
 {
+    // Without a migration the inferred `role` is `mixed`, so the declared `string` is a coercion.
     /** @return BelongsToMany<User, $this, Pivot&object{role: string}, 'pivot'> */
     public function members(): BelongsToMany
     {
@@ -49,6 +50,8 @@ function with_pivot_columns(WorkOrder $order): void
 }
 ?>
 --EXPECTF--
+MixedReturnTypeCoercion on line %d: The declared return type '%sPivot&object{role:string}, 'pivot'>' for %sTeam::members is more specific than the inferred return type '%s'
+MixedReturnTypeCoercion on line %d: The type '%sPivot&object{role:mixed, created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null}, 'pivot'>' is more general than the declared return type '%s' for %sTeam::members
 Trace on line %d: $role: string
 Trace on line %d: $role: string
 Trace on line %d: $pivot: Illuminate\Database\Eloquent\Relations\Pivot&object{quantity:mixed, unit_price:mixed}

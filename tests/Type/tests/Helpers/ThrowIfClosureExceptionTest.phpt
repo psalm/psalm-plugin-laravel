@@ -86,6 +86,7 @@ function throw_unless_first_class_callable_with_param(bool $ok): void
     throw_unless($ok, throw_if_make_with_message(...), 'msg');
 }
 
+// @todo-by https://github.com/vimeo/psalm/issues/18264 drop the false ImplicitToStringCast from the expectation
 /** @param RuntimeException|(\Closure(): RuntimeException) $exception */
 function throw_if_throwable_or_closure_union(bool $failed, RuntimeException|\Closure $exception): void
 {
@@ -196,6 +197,7 @@ function throw_if_array_exception(bool $failed): void
 }
 ?>
 --EXPECTF--
+ImplicitToStringCast on line %d: Argument 2 of throw_if expects %s, but Closure[impure]():RuntimeException|RuntimeException provided with a __toString method
 ImpureFunctionCall on line %d: The context is read-props but function call on throw_if requires read-props|write-props
 ImpureFunctionCall on line %d: The context is read-props but function call on throw_unless requires read-props|write-props
 InvalidArgument on line %d: Argument 2 of throw_if expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but Closure[pure]():1 provided
