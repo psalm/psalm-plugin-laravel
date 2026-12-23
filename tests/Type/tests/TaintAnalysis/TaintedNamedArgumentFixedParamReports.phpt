@@ -71,17 +71,21 @@ namespace TaintedNamedArgumentFixedParamReports {
         {
             self::relay(path: 'safe', label: tainted());
         }
+    }
 
-        // Psalm reports the sink of `relay()` twice for this call: `Child` inherits the method, so its dispatch is the
-        // same sink.
-        // @todo-by >v7.49.0 drop the second TaintedHtml from the expectation (vimeo/psalm#18152)
+    final class Child extends Base {}
+
+    // No subclass: Psalm up to 7.49.0 repeats the report for each class that inherits the method (vimeo/psalm#18152).
+    abstract class LateStatic
+    {
+        /** @psalm-taint-sink html $label */
+        public static function relay(string $path = 'safe', string $label = 'x'): void { echo $label; }
+
         public static function viaStatic(): void
         {
             static::relay(path: 'safe', label: tainted());
         }
     }
-
-    final class Child extends Base {}
 
     final class Writer
     {
@@ -120,7 +124,7 @@ namespace TaintedNamedArgumentFixedParamReports {
         Base::report(path: 'safe', label: tainted());
         Child::report(path: 'safe', label: tainted());
         Base::viaSelf();
-        Base::viaStatic();
+        LateStatic::viaStatic();
     }
 }
 ?>
@@ -162,6 +166,7 @@ TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
+TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
