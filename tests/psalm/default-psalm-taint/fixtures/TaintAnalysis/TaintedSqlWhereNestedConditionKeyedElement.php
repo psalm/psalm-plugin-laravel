@@ -12,7 +12,7 @@
  *
  * Runs in the separate `--threads=1` ARGS group: the default taint group already holds five
  * keep-taint tests competing for the same where/whereNot/orWhereNot sink nodes, and the upstream
- * batch artifact (see TaintedSqlWhereWholeArrayInput.phpt) swallows one of the two findings below
+ * batch artifact (see TaintedSqlWhereWholeArrayInput.php) swallows one of the two findings below
  * once they join it. Both flag reliably in a process that is not saturated. #1300
  *
  * @psalm-suppress TooFewArguments, InvalidArrayOffset

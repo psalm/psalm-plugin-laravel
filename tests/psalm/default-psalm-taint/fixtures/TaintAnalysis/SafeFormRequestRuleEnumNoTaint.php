@@ -12,7 +12,7 @@ use Illuminate\Validation\Rules\Enum;
  * developer-declared case backing values (source-code constants), so the trust
  * model matches `Rule::in([$whitelist])` which is already at ALL_INPUT.
  *
- * Sibling of {@see SafeFormRequestRuleInFluentNoTaint.phpt}.
+ * Sibling of {@see SafeFormRequestRuleInFluentNoTaint.php}.
  */
 enum SafeRole: string
 {

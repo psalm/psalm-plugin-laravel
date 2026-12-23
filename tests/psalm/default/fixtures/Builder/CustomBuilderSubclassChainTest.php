@@ -4,6 +4,7 @@ use App\Builders\ArtistBuilder;
 use App\Builders\FavoriteableBuilder;
 use App\Models\Artist;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 /**
  * Issue #1216 — custom builder SUBCLASS methods lost through a fluent chain.
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Model;
 function step1_accessible(): void
 {
     $_a = Artist::query()->accessible();
-                                                       \Psalm\Testing\assertType('ArtistBuilder', $_a);
+    assertType('ArtistBuilder', $_a);
 }
 
 /** Symptom regression: a PUBLIC subclass method at the end of the chain resolves (no UndefinedMagicMethod). */
@@ -30,7 +31,7 @@ function step2_subclass_method(): void
         ->accessible()
         ->when(true, static fn (ArtistBuilder $q): ArtistBuilder => $q)
         ->withPublicRating();
-                                                       \Psalm\Testing\assertType('ArtistBuilder', $_r);
+    assertType('ArtistBuilder', $_r);
 }
 
 /**
@@ -42,20 +43,20 @@ function step2_subclass_method(): void
 function guard_declaring_generic_receiver(FavoriteableBuilder $b): void
 {
     $_g = $b->accessible();
-                                                                     \Psalm\Testing\assertType('FavoriteableBuilder<Artist>', $_g);
+    assertType('FavoriteableBuilder<Artist>', $_g);
 }
 
 /** Guard: a nullable native `?static` return keeps its null atom while the static atom rewrites. */
 function guard_nullable_native_static(): void
 {
     $_n = Artist::query()->accessibleOrNull();
-                                                            \Psalm\Testing\assertType('ArtistBuilder|null', $_n);
+    assertType('ArtistBuilder|null', $_n);
 }
 
 /** Guard: a native `: self` return is NEVER rewritten to `static` — it stays the declaring parent. */
 function guard_self_not_rewritten(): void
 {
     $_s = Artist::query()->notLateStaticBound();
-                                                                    \Psalm\Testing\assertType('FavoriteableBuilder<Model>', $_s);
+    assertType('FavoriteableBuilder<Model>', $_s);
 }
 ?>

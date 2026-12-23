@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 // Boundary tests: producer narrowing must never leak onto bare contract-typed values
 // (parameters, factory results, custom implementations) — only the producer class, its
 // canonical facade, and root aliases are registered, never the PasswordBroker /
@@ -9,14 +11,14 @@ function _bareContractBroker(\Illuminate\Contracts\Auth\PasswordBroker $broker, 
     $broker->createToken($user); // error: UndefinedInterfaceMethod
 
     $_sendResetLink = $broker->sendResetLink([]);
-                                                            \Psalm\Testing\assertType('string', $_sendResetLink);
+    assertType('string', $_sendResetLink);
 }
 
 function _bareFactoryBroker(\Illuminate\Contracts\Auth\PasswordBrokerFactory $factory, \Illuminate\Contracts\Auth\CanResetPassword $user): void {
     $_broker = $factory->broker();
-                                                                                       
 
-    $_broker->createToken($user); \Psalm\Testing\assertType('\\Illuminate\\Contracts\\Auth\\PasswordBroker', $_broker); // error: UndefinedInterfaceMethod
+    $_broker->createToken($user); // error: UndefinedInterfaceMethod
+    assertType('\\Illuminate\\Contracts\\Auth\\PasswordBroker', $_broker);
 }
 
 // A hand-rolled implementation of the contract is not the producer — its own concrete
@@ -42,5 +44,5 @@ function _customImplementationBoundary(CustomPasswordBroker $broker, \Illuminate
 // Untouched pseudo-method guard: sendResetLink is not in the narrowed method list, so the
 // facade's own @method pseudo-tag return type (string) still applies unmodified.
 $_sendResetLink = \Illuminate\Support\Facades\Password::sendResetLink([]);
-                                                        \Psalm\Testing\assertType('string', $_sendResetLink);
+assertType('string', $_sendResetLink);
 ?>

@@ -24,6 +24,6 @@ namespace App\Sandbox\Unresolvable {
     use Database\Factories\PhantomFactory;
 
     $_one = (new PhantomFactory())->create();
-                                                                               \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_one);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_one); ;
 }
 ?>

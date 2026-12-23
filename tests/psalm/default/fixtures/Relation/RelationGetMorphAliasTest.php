@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use function Psalm\Testing\assertType;
 
 /**
  * Laravel declares `@return int|string`, but the body is `array_search(...) ?: $className`:
@@ -12,6 +13,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 function test_get_morph_alias(): void
 {
     $_alias = Relation::getMorphAlias(Customer::class);
-                                                                  \Psalm\Testing\assertType('int|non-empty-string', $_alias);
+    assertType('int|non-empty-string', $_alias);
 }
 ?>

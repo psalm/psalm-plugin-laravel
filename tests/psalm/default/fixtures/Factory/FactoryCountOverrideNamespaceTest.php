@@ -35,6 +35,6 @@ namespace Illuminate\Database\Eloquent\Factories {
     }
 
     $_sneaky = SneakyFactory::new()->count(3)->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_sneaky);;
+    \Psalm\Testing\assertType('User|Collection<int, User>', $_sneaky); ;
 }
 ?>

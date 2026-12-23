@@ -6,14 +6,15 @@ use App\Facades\ForwardingFacade;
 use App\Facades\MacroableDispatchFacade;
 use App\Facades\ReversedForwardingFacade;
 use App\Facades\StubbedMacroableFacade;
+use function Psalm\Testing\assertType;
 
 /** A facade without `@method` tags accepts calls its root forwards through `__call` (#2138). */
 function test_forwarding_root(): int
 {
     ForwardingFacade::anything();
 
-                                               
-    $known = ForwardingFacade::known(); \Psalm\Testing\assertType('int', $known);
+    $known = ForwardingFacade::known();
+    assertType('int', $known);
 
     return $known;
 }

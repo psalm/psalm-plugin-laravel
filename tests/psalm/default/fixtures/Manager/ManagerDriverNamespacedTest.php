@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * Every other fixture in this suite lives in the global namespace, so
@@ -31,6 +32,6 @@ class NamespacedManager extends Manager
 function namespaced_default_driver_resolves(NamespacedManager $manager): void
 {
     $_default = $manager->driver();
-                                                                                 \Psalm\Testing\assertType('\\App\\Services\\NamespacedFooDriver', $_default);
+    assertType('\\App\\Services\\NamespacedFooDriver', $_default);
 }
 ?>

@@ -13,7 +13,7 @@ use Illuminate\View\Factory;
  * `renderEach()`'s `$empty` is a view name too: the no-rows branch calls `make($empty)`
  * unless the value uses the literal `raw|` form.
  *
- * View *data* stays un-sunk on all of them — see SafeViewFactoryUserInput.phpt, which
+ * View *data* stays un-sunk on all of them — see SafeViewFactoryUserInput.php, which
  * exercises these same methods with literal names.
  */
 

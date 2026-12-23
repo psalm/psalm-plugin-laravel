@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Models\Customer;
+use function Psalm\Testing\assertType;
 
 /**
  * Model::increment() and decrement() are protected in Laravel's source but
@@ -16,36 +17,36 @@ use App\Models\Customer;
 function test_increment(Customer $customer): void
 {
     $_result = $customer->increment('login_count');
-                                                        \Psalm\Testing\assertType('false|int', $_result);
+    assertType('false|int', $_result);
 }
 
 function test_decrement(Customer $customer): void
 {
     $_result = $customer->decrement('login_count');
-                                                        \Psalm\Testing\assertType('false|int', $_result);
+    assertType('false|int', $_result);
 }
 
 function test_increment_with_amount(Customer $customer): void
 {
     $_result = $customer->increment('login_count', 5);
-                                                        \Psalm\Testing\assertType('false|int', $_result);
+    assertType('false|int', $_result);
 }
 
 function test_increment_with_extra(Customer $customer): void
 {
     $_result = $customer->increment('login_count', 1, ['last_login' => now()]);
-                                                        \Psalm\Testing\assertType('false|int', $_result);
+    assertType('false|int', $_result);
 }
 
 function test_increment_quietly(Customer $customer): void
 {
     $_result = $customer->incrementQuietly('login_count');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 function test_decrement_quietly(Customer $customer): void
 {
     $_result = $customer->decrementQuietly('login_count');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 ?>

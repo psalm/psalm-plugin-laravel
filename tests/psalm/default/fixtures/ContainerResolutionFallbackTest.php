@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Validation\Rules\Enum;
+use function Psalm\Testing\assertType;
 
 // The plugin rebinds 'Illuminate\Foundation\Bootstrap\HandleExceptions' to an anonymous class while
 // booting its app, so make() returns an object whose class Psalm never scans (an anonymous class has
@@ -10,7 +11,7 @@ use Illuminate\Validation\Rules\Enum;
 function appHelperDeclinesAnonymousConcrete(): object
 {
     $bootstrapper = app('Illuminate\Foundation\Bootstrap\HandleExceptions');
-                                                                                                    \Psalm\Testing\assertType('Illuminate\\Foundation\\Bootstrap\\HandleExceptions', $bootstrapper);
+    assertType('Illuminate\\Foundation\\Bootstrap\\HandleExceptions', $bootstrapper);
     return $bootstrapper;
 }
 
@@ -23,7 +24,7 @@ function appHelperDeclinesLoadedButUnscannedClass(): mixed
 {
     /** @psalm-suppress MixedAssignment */
     $handler = app('Monolog\Handler\StreamHandler');
-                                                    \Psalm\Testing\assertType('mixed', $handler);
+    assertType('mixed', $handler);
     return $handler;
 }
 
@@ -35,7 +36,7 @@ function appHelperDoesNotMatchAliasClassCaseInsensitively(): mixed
 {
     /** @psalm-suppress MixedAssignment */
     $schema = app('schema');
-                                                   \Psalm\Testing\assertType('mixed', $schema);
+    assertType('mixed', $schema);
     return $schema;
 }
 
@@ -68,7 +69,7 @@ function appHelperKeepsMisCasedNamespacedClass(): object
 function appHelperResolvesUnboundClass(): Enum
 {
     $rule = app(Enum::class);
-                                                                            \Psalm\Testing\assertType('Illuminate\\Validation\\Rules\\Enum', $rule);
+    assertType('Illuminate\\Validation\\Rules\\Enum', $rule);
     return $rule;
 }
 

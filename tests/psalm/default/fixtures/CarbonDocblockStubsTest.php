@@ -10,14 +10,15 @@
 use Carbon\Carbon as BaseCarbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
+use function Psalm\Testing\assertType;
 
 function timestamp_read(Carbon $c, CarbonImmutable $i): string
 {
     $fromSupport = $c->timestamp;
-                                                     
 
-    $fromImmutable = $i->timestamp; \Psalm\Testing\assertType('int', $fromSupport);
-                                                        \Psalm\Testing\assertType('int', $fromImmutable);
+    $fromImmutable = $i->timestamp;
+    assertType('int', $fromSupport);
+    assertType('int', $fromImmutable);
 
     return 'k:' . $c->timestamp . $i->timestamp . $fromSupport . $fromImmutable;
 }
@@ -25,7 +26,7 @@ function timestamp_read(Carbon $c, CarbonImmutable $i): string
 function base_carbon(BaseCarbon $b): string
 {
     $fromBase = $b->timestamp;
-                                                   \Psalm\Testing\assertType('int', $fromBase);
+    assertType('int', $fromBase);
 
     return 'k:' . $b->timestamp . $fromBase;
 }

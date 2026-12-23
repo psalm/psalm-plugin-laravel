@@ -8,6 +8,7 @@ use App\Models\Vehicle;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use function Psalm\Testing\assertType;
 
 /**
  * The argument is only compared, never stored, so it need not be a `TModel` (#2363). The pivot shape is what
@@ -33,13 +34,13 @@ function lookups(
     $_ = $pivots->contains(static fn (MechanicSpecialization $s, int $key): bool => $key > 0 && $s->is($specialization));
 
     $_diff = $pivots->diff($plain);
-                                                                                                                
 
-    $_diffArray = $pivots->diff([$specialization]); \Psalm\Testing\assertType('EloquentCollection<int, MechanicSpecialization&object{pivot: Pivot}>', $_diff);
-                                                                                                                     
+    $_diffArray = $pivots->diff([$specialization]);
+    assertType('EloquentCollection<int, MechanicSpecialization&object{pivot: Pivot}>', $_diff);
 
-    $_intersect = $pivots->intersect([$specialization]); \Psalm\Testing\assertType('EloquentCollection<int, MechanicSpecialization&object{pivot: Pivot}>', $_diffArray);
-                                                                                                                      \Psalm\Testing\assertType('EloquentCollection<int, MechanicSpecialization&object{pivot: Pivot}>', $_intersect);
+    $_intersect = $pivots->intersect([$specialization]);
+    assertType('EloquentCollection<int, MechanicSpecialization&object{pivot: Pivot}>', $_diffArray);
+    assertType('EloquentCollection<int, MechanicSpecialization&object{pivot: Pivot}>', $_intersect);
 }
 
 /**

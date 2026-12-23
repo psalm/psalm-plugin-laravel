@@ -2,6 +2,7 @@
 
 use App\Models\CollidingScopeModel;
 use App\Models\Customer;
+use function Psalm\Testing\assertType;
 
 /**
  * Pins the scope-params hand-off cleanup: the producer must NOT write an entry when Psalm
@@ -30,7 +31,7 @@ function setup_leak(): void
 {
     // scopeCount shadows the passthru aggregate at runtime; return type is Builder<CollidingScopeModel>.
     $_result = CollidingScopeModel::query()->count();
-                                                                                                                   \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
 }
 
 /**
@@ -41,17 +42,17 @@ function setup_leak(): void
 function test_customer_count_not_shadowed_by_stale_handoff(): void
 {
     $_count = Customer::query()->count(columns: 'id');
-                                                         \Psalm\Testing\assertType('int<0, max>', $_count);
+    assertType('int<0, max>', $_count);
 }
 
 /** Reverse call order must also be clean (the handoff should never persist across models). */
 function test_reverse_order(): void
 {
     $_count = Customer::query()->count(columns: 'email');
-                                                        
 
-    $_result = CollidingScopeModel::query()->count(); \Psalm\Testing\assertType('int<0, max>', $_count);
-                                                                                                                   \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
+    $_result = CollidingScopeModel::query()->count();
+    assertType('int<0, max>', $_count);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
 }
 
 /**
@@ -64,7 +65,7 @@ function test_protected_method_collision_scope_wins(): void
 {
     // scopeEnforceOrderBy(int $priority) should be invoked, not the protected Builder method.
     $_result = CollidingScopeModel::query()->enforceOrderBy(1);
-                                                                                                                   \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
 }
 
 /** Passing wrong type to protected-collision scope should report against the SCOPE signature. */

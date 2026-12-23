@@ -6,6 +6,7 @@ use App\Models\WorkOrder;
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use function Psalm\Testing\assertType;
 
 /**
  * Issue #216: @psalm-variadic methods should accept variadic args when called
@@ -22,35 +23,35 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 function test_static_select_variadic(): void
 {
     $_result = Customer::select('name', 'email');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Static call with array arg. */
 function test_static_select_array(): void
 {
     $_result = Customer::select(['name', 'email']);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** addSelect() is also @psalm-variadic. */
 function test_static_addselect_variadic(): void
 {
     $_result = Customer::addSelect('name', 'email');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** distinct() has zero formal params — purely func_get_args(). */
 function test_static_distinct_variadic(): void
 {
     $_result = Customer::distinct('name');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Custom builder model returns WorkOrderBuilder<WorkOrder>, not base Builder. */
 function test_custom_builder_static_select_variadic(): void
 {
     $_result = WorkOrder::select('title', 'body');
-                                                                          \Psalm\Testing\assertType('WorkOrderBuilder<WorkOrder>', $_result);
+    assertType('WorkOrderBuilder<WorkOrder>', $_result);
 }
 
 // --- Arity preservation: required params still enforced ---
@@ -74,7 +75,7 @@ function test_non_variadic_too_many_args(): void
 function test_relation_select_variadic(HasOne $r): void
 {
     $_result = $r->select('name', 'email');
-                                                                         \Psalm\Testing\assertType('HasOne<Invoice, WorkOrder>', $_result);
+    assertType('HasOne<Invoice, WorkOrder>', $_result);
 }
 
 /** addSelect/distinct go through Path 2 (MethodForwardingHandler __call). */
@@ -82,13 +83,13 @@ function test_relation_select_variadic(HasOne $r): void
 function test_relation_addselect_variadic(HasOne $r): void
 {
     $_result = $r->addSelect('name', 'email');
-                                                                         \Psalm\Testing\assertType('HasOne<Invoice, WorkOrder>', $_result);
+    assertType('HasOne<Invoice, WorkOrder>', $_result);
 }
 
 /** @param HasOne<Invoice, WorkOrder> $r */
 function test_relation_distinct_variadic(HasOne $r): void
 {
     $_result = $r->distinct('name');
-                                                                         \Psalm\Testing\assertType('HasOne<Invoice, WorkOrder>', $_result);
+    assertType('HasOne<Invoice, WorkOrder>', $_result);
 }
 ?>

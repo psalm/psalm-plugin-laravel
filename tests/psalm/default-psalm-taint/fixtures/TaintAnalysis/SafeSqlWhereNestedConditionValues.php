@@ -7,7 +7,7 @@
  * PDO-bound, so a tainted value interpolated into the LIKE pattern must not be flagged.
  *
  * Teeth: verified RED before the fix by analysing this shape in a psalm process of its own. In the
- * batched suite it is a CANARY — the upstream artifact noted in TaintedSqlWhereWholeArrayInput.phpt
+ * batched suite it is a CANARY — the upstream artifact noted in TaintedSqlWhereWholeArrayInput.php
  * swallows the emission once these files share a process, so it stays green with the fix reverted.
  *
  * @psalm-suppress TooFewArguments

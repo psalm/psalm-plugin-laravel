@@ -2,6 +2,7 @@
 
 use App\Models\Invoice;
 use App\Models\WorkOrder;
+use function Psalm\Testing\assertType;
 
 /**
  * When resolveDynamicWhereClauses is enabled (default), a where{Column} call
@@ -17,6 +18,6 @@ function test_dynamic_where_unknown_column_falls_through_to_mixed(): void {
     // "nonexistent_column" is not a @property on Invoice — handler returns null,
     // Psalm falls to __call on the Relation, which returns mixed.
     $_ = $r->whereNonExistentColumn('x');
-                                              \Psalm\Testing\assertType('mixed', $_);
+    assertType('mixed', $_);
 }
 ?>

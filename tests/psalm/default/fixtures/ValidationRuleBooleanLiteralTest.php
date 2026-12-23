@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use function Psalm\Testing\assertType;
 
 /**
  * #1234 follow-up item 6: boolean() literal precision — an unconditional
@@ -35,34 +36,34 @@ class BooleanLiteralRequest extends FormRequest
     public function booleanNarrowing(): void
     {
         $_terms = $this->boolean('terms');
-                                                     
 
-        $_newsletter = $this->boolean('newsletter'); \Psalm\Testing\assertType('true', $_terms);
-                                                           
+        $_newsletter = $this->boolean('newsletter');
+        assertType('true', $_terms);
 
-        $_promo = $this->boolean('promo'); \Psalm\Testing\assertType('false', $_newsletter);
-                                                     
+        $_promo = $this->boolean('promo');
+        assertType('false', $_newsletter);
 
-        $_optionalTerms = $this->boolean('optional_terms'); \Psalm\Testing\assertType('bool', $_promo);
-                                                             
+        $_optionalTerms = $this->boolean('optional_terms');
+        assertType('bool', $_promo);
 
-        $_nullableTerms = $this->boolean('nullable_terms'); \Psalm\Testing\assertType('bool', $_optionalTerms);
-                                                             
+        $_nullableTerms = $this->boolean('nullable_terms');
+        assertType('bool', $_optionalTerms);
 
-        $_flag = $this->boolean('flag'); \Psalm\Testing\assertType('bool', $_nullableTerms);
-                                                    
+        $_flag = $this->boolean('flag');
+        assertType('bool', $_nullableTerms);
 
-        $_contradictory = $this->boolean('contradictory'); \Psalm\Testing\assertType('bool', $_flag);
-                                                             
+        $_contradictory = $this->boolean('contradictory');
+        assertType('bool', $_flag);
 
-        $_unknown = $this->boolean('does_not_exist'); \Psalm\Testing\assertType('bool', $_contradictory);
-                                                        \Psalm\Testing\assertType('bool', $_unknown);
+        $_unknown = $this->boolean('does_not_exist');
+        assertType('bool', $_contradictory);
+        assertType('bool', $_unknown);
     }
 
     public function dynamicKeyFallsThrough(string $key): bool
     {
         $_dynamic = $this->boolean($key);
-                                                        \Psalm\Testing\assertType('bool', $_dynamic);
+        assertType('bool', $_dynamic);
 
         return $_dynamic;
     }
@@ -72,9 +73,9 @@ function fromController(BooleanLiteralRequest $request): void
 {
     // External call — dispatch keys off the receiver's static type, not $this.
     $_terms = $request->boolean('terms');
-                                                 
 
-    $_newsletter = $request->boolean('newsletter'); \Psalm\Testing\assertType('true', $_terms);
-                                                        \Psalm\Testing\assertType('false', $_newsletter);
+    $_newsletter = $request->boolean('newsletter');
+    assertType('true', $_terms);
+    assertType('false', $_newsletter);
 }
 ?>

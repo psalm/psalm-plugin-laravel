@@ -4,39 +4,40 @@ namespace App;
 
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Auth;
+use function Psalm\Testing\assertType;
 
 function _if(): void
 {
     if (auth('web')->check()) {
         $_then = auth('web')->user();
-                                                     \Psalm\Testing\assertType('User', $_then);
+        assertType('User', $_then);
     } else {
         $_else = auth('web')->user();
-                                                          \Psalm\Testing\assertType('User|null', $_else);
+        assertType('User|null', $_else);
     }
 
     $_after = auth('web')->user();
-                                                      
 
     if (auth('web')->guest()) {
         $_guest = auth('web')->user();
-                                                           \Psalm\Testing\assertType('User|null', $_guest);
+        assertType('User|null', $_guest);
     } else {
         $_authenticated = auth('web')->user();
-                                                              \Psalm\Testing\assertType('User', $_authenticated);
-    } \Psalm\Testing\assertType('User|null', $_after);
+        assertType('User', $_authenticated);
+    }
+    assertType('User|null', $_after);
 
     if (!auth('web')->check()) {
         $_negated = auth('web')->user();
-                                                             \Psalm\Testing\assertType('User|null', $_negated);
+        assertType('User|null', $_negated);
     } else {
         $_negatedElse = auth('web')->user();
-                                                            \Psalm\Testing\assertType('User', $_negatedElse);
+        assertType('User', $_negatedElse);
     }
 
     if (auth('api')->check()) {
         $_otherGuard = auth('web')->user();
-                                                                \Psalm\Testing\assertType('User|null', $_otherGuard);
+        assertType('User|null', $_otherGuard);
     }
 }
 
@@ -45,17 +46,17 @@ function _compiledBlade(): void
 {
     if (auth()->guard('web')->check()) {
         $_auth = auth('web')->user();
-                                                     \Psalm\Testing\assertType('User', $_auth);
+        assertType('User', $_auth);
     }
 
     if (auth()->guard('web')->guest()) {
         $_guest = auth('web')->user();
-                                                           \Psalm\Testing\assertType('User|null', $_guest);
+        assertType('User|null', $_guest);
     } else {
         $_viaGuard = auth()->guard('web')->user();
-                                                        
-        $_viaFacade = Auth::guard('web')->user(); \Psalm\Testing\assertType('User', $_viaGuard);
-                                                          \Psalm\Testing\assertType('User', $_viaFacade);
+        $_viaFacade = Auth::guard('web')->user();
+        assertType('User', $_viaGuard);
+        assertType('User', $_viaFacade);
     }
 }
 
@@ -64,13 +65,13 @@ function _elseif(): void
 {
     if (auth('api')->guest()) {
         $_a = auth('api')->user();
-                                                       \Psalm\Testing\assertType('User|null', $_a);
+        assertType('User|null', $_a);
     } elseif (auth('api')->user()->getAuthIdentifierName() !== '' && auth('web')->check()) {
         $_b = [auth('api')->user(), auth('web')->user()];
-                                                              \Psalm\Testing\assertType('list{User, User}', $_b);
+        assertType('list{User, User}', $_b);
     } else {
         $_c = [auth('api')->user(), auth('web')->user()];
-                                                                   \Psalm\Testing\assertType('list{User, User|null}', $_c);
+        assertType('list{User, User|null}', $_c);
     }
 }
 
@@ -79,26 +80,26 @@ function _defaultGuard(): void
 {
     if (auth()->check()) {
         $_helper = auth()->user();
-                                                      
-        $_facade = Auth::user(); \Psalm\Testing\assertType('User', $_helper);
-                                                      
-        $_guard = auth()->guard()->user(); \Psalm\Testing\assertType('User', $_facade);
-                                                     
-        $_named = auth('web')->user(); \Psalm\Testing\assertType('User', $_guard);
-                                                           \Psalm\Testing\assertType('User|null', $_named);
+        $_facade = Auth::user();
+        assertType('User', $_helper);
+        $_guard = auth()->guard()->user();
+        assertType('User', $_facade);
+        $_named = auth('web')->user();
+        assertType('User', $_guard);
+        assertType('User|null', $_named);
     }
 
     if (Auth::guest()) {
         $_guest = auth()->user();
-                                                           \Psalm\Testing\assertType('User|null', $_guest);
+        assertType('User|null', $_guest);
     } else {
         $_else = auth()->user();
-                                                     \Psalm\Testing\assertType('User', $_else);
+        assertType('User', $_else);
     }
 
     if (auth('web')->check()) {
         $_default = auth()->user();
-                                                             \Psalm\Testing\assertType('User|null', $_default);
+        assertType('User|null', $_default);
     }
 }
 
@@ -106,7 +107,7 @@ function _defaultGuard(): void
 function _expressions(): void
 {
     $_ternary = auth('web')->check() ? auth('web')->user() : 'guest';
-                                                                 \Psalm\Testing\assertType('User|\'guest\'|null', $_ternary);
+    assertType('User|\'guest\'|null', $_ternary);
 }
 
 final class FeatureFlags
@@ -135,12 +136,12 @@ function _notProven(FeatureFlags $flags, Session $session): void
 {
     if ($flags->guard('web')->check()) {
         $_flag = auth('web')->user();
-                                                          \Psalm\Testing\assertType('User|null', $_flag);
+        assertType('User|null', $_flag);
     }
 
     if (auth('web')->check() && $session->logout()) {
         $_loggedOutInCondition = auth('web')->user();
-                                                                          \Psalm\Testing\assertType('User|null', $_loggedOutInCondition);
+        assertType('User|null', $_loggedOutInCondition);
     }
 }
 
@@ -150,21 +151,21 @@ function _invalidated(): void
     if (auth('web')->check()) {
         auth('web')->logout();
         $_afterLogout = auth('web')->user();
-                                                                 \Psalm\Testing\assertType('User|null', $_afterLogout);
+        assertType('User|null', $_afterLogout);
     }
 
     if (auth('web')->check()) {
         $_before = auth('web')->user();
-                                                      
-        auth('web')->setUser(new User()); \Psalm\Testing\assertType('User', $_before);
+        auth('web')->setUser(new User());
+        assertType('User', $_before);
         $_afterSetUser = auth('web')->user();
-                                                                  \Psalm\Testing\assertType('User|null', $_afterSetUser);
+        assertType('User|null', $_afterSetUser);
     }
 
     if (auth()->check()) {
         Auth::shouldUse('api');
         $_afterSwitch = auth()->user();
-                                                                 \Psalm\Testing\assertType('User|null', $_afterSwitch);
+        assertType('User|null', $_afterSwitch);
     }
 
     if (auth('web')->check()) {
@@ -175,8 +176,8 @@ function _invalidated(): void
     if (auth('web')->check()) {
         foreach ([1, 2] as $_i) {
             $_inLoop = auth('web')->user();
-                                                               
-            auth('web')->logout(); \Psalm\Testing\assertType('User|null', $_inLoop);
+            auth('web')->logout();
+            assertType('User|null', $_inLoop);
         }
     }
 
@@ -190,7 +191,7 @@ function _invalidated(): void
             auth('web')->logout();
         })();
         $_afterInvokedClosure = auth('web')->user();
-                                                                         \Psalm\Testing\assertType('User|null', $_afterInvokedClosure);
+        assertType('User|null', $_afterInvokedClosure);
     }
 }
 

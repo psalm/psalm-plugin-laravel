@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
+use function Psalm\Testing\assertType;
 
 /**
  * Every 12.x sum() calls `$callback($item)` with one argument, so a callback that requires the
@@ -14,9 +15,9 @@ use Illuminate\Support\Enumerable;
 function sum_callback_receives_item_only_on_12(Collection $items): void
 {
     $_sum = $items->sum(fn (int $item): int => $item);
-                                              
 
-    $items->sum(fn (int $item, string $key): int => $item + \strlen($key)); \Psalm\Testing\assertType('int', $_sum); // error: InvalidScalarArgument "Argument 1 of Illuminate\Support\Collection::sum expects callable[impure](int):(float|int|numeric-string)|null|string, but Closure[pure](int, string):int"
+    $items->sum(fn (int $item, string $key): int => $item + \strlen($key)); // error: InvalidScalarArgument "Argument 1 of Illuminate\Support\Collection::sum expects callable[impure](int):(float|int|numeric-string)|null|string, but Closure[pure](int, string):int"
+    assertType('int', $_sum);
 }
 
 /**
@@ -25,7 +26,7 @@ function sum_callback_receives_item_only_on_12(Collection $items): void
 function enumerable_sum_untyped_callback_on_12(Enumerable $items): void
 {
     $items->sum(function ($item) {
-                                                   \Psalm\Testing\assertType('int', $item);
+        assertType('int', $item);
         return $item;
     });
 }

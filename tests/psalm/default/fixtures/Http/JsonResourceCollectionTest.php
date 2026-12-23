@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
+use function Psalm\Testing\assertType;
 
 class UserResource extends JsonResource
 {
@@ -52,7 +53,7 @@ final class ChildResource extends PostResource
     public static function viaParent(mixed $items): void
     {
         $_viaParent = parent::collection($items);
-                                                                                                \Psalm\Testing\assertType('AnonymousResourceCollection<ChildResource>', $_viaParent);
+        assertType('AnonymousResourceCollection<ChildResource>', $_viaParent);
     }
 }
 
@@ -79,17 +80,17 @@ function wrongResource(mixed $posts): AnonymousResourceCollection
 function inference(mixed $users): void
 {
     $_direct = UserResource::collection($users);
-                                                                                       
-    $_inherited = ChildResource::collection($users); \Psalm\Testing\assertType('AnonymousResourceCollection<UserResource>', $_direct);
-                                                                                           
-    $_aliased = LegacyUserResource::collection($users); \Psalm\Testing\assertType('AnonymousResourceCollection<ChildResource>', $_inherited);
-                                                                                        
-    $_bare = JsonResource::collection($users); \Psalm\Testing\assertType('AnonymousResourceCollection<UserResource>', $_aliased);
-                                                                                     
-    $_hand = HandBuiltResource::collection($users); \Psalm\Testing\assertType('AnonymousResourceCollection<JsonResource>', $_bare);
-                                                                       
-    $_fluent = $_direct->additional([]); \Psalm\Testing\assertType('AnonymousResourceCollection', $_hand);
-                                                                                        \Psalm\Testing\assertType('AnonymousResourceCollection<UserResource>', $_fluent);
+    $_inherited = ChildResource::collection($users);
+    assertType('AnonymousResourceCollection<UserResource>', $_direct);
+    $_aliased = LegacyUserResource::collection($users);
+    assertType('AnonymousResourceCollection<ChildResource>', $_inherited);
+    $_bare = JsonResource::collection($users);
+    assertType('AnonymousResourceCollection<UserResource>', $_aliased);
+    $_hand = HandBuiltResource::collection($users);
+    assertType('AnonymousResourceCollection<JsonResource>', $_bare);
+    $_fluent = $_direct->additional([]);
+    assertType('AnonymousResourceCollection', $_hand);
+    assertType('AnonymousResourceCollection<UserResource>', $_fluent);
 }
 
 function sealed(JsonResource $resource, AnonymousResourceCollection $collection): void

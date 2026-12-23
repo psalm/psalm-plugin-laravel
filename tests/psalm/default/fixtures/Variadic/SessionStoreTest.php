@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Session\Store;
+use function Psalm\Testing\assertType;
 
 /**
  * Session Store::has(), hasAny(), exists(), keep() accept either a single key,
@@ -11,31 +12,31 @@ use Illuminate\Session\Store;
 function session_has_variadic(Store $session): void
 {
     $_single = $session->has('user_id');
-                                                  
 
-    $_variadic = $session->has('user_id', 'user_role', 'csrf_token'); \Psalm\Testing\assertType('bool', $_single);
-                                                    
+    $_variadic = $session->has('user_id', 'user_role', 'csrf_token');
+    assertType('bool', $_single);
 
-    $_array = $session->has(['user_id', 'user_role']); \Psalm\Testing\assertType('bool', $_variadic);
-                                                  \Psalm\Testing\assertType('bool', $_array);
+    $_array = $session->has(['user_id', 'user_role']);
+    assertType('bool', $_variadic);
+    assertType('bool', $_array);
 }
 
 function session_has_any_variadic(Store $session): void
 {
     $_single = $session->hasAny('user_id');
-                                                  
 
-    $_variadic = $session->hasAny('user_id', 'guest_id'); \Psalm\Testing\assertType('bool', $_single);
-                                                     \Psalm\Testing\assertType('bool', $_variadic);
+    $_variadic = $session->hasAny('user_id', 'guest_id');
+    assertType('bool', $_single);
+    assertType('bool', $_variadic);
 }
 
 function session_exists_variadic(Store $session): void
 {
     $_single = $session->exists('user_id');
-                                                  
 
-    $_variadic = $session->exists('user_id', 'user_role'); \Psalm\Testing\assertType('bool', $_single);
-                                                     \Psalm\Testing\assertType('bool', $_variadic);
+    $_variadic = $session->exists('user_id', 'user_role');
+    assertType('bool', $_single);
+    assertType('bool', $_variadic);
 }
 
 function session_keep_variadic(Store $session): void

@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Database\Connection;
+use function Psalm\Testing\assertType;
 
 /**
  * Connection::cursor() yields stdClass rows. The stub narrows the bare \Generator
@@ -11,7 +12,7 @@ final class ConnectionCursorTest
     public function cursorYieldsStdClassRows(Connection $connection): void
     {
         $_rows = $connection->cursor('select * from users');
-                                                                         \Psalm\Testing\assertType('Generator<int, stdClass>', $_rows);
+        assertType('Generator<int, stdClass>', $_rows);
     }
 }
 ?>

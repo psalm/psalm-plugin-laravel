@@ -137,14 +137,14 @@ namespace App\Sandbox\FactoryRelationMagic {
 
     // #2215: HasMany, BelongsTo, BelongsToMany (trait), HasOne (inherited), camelCase suffix.
     $_single = RelationMagicUser::factory()->hasLinks(2)->forTeam()->hasTags()->hasProfile()->hasQuestionsSent()->create();
-                                                                \Psalm\Testing\assertType('RelationMagicUser', $_single);;
+    \Psalm\Testing\assertType('RelationMagicUser', $_single); ;
 
     $_counted = RelationMagicUser::factory(3)->hasLinks()->create();
-                                                                                  \Psalm\Testing\assertType('Collection<int, RelationMagicUser>', $_counted);;
+    \Psalm\Testing\assertType('Collection<int, RelationMagicUser>', $_counted); ;
 
     // Self-referencing HasMany, and a relation read from an undeclared body.
     $_selfRef = RelationMagicQuestion::factory()->hasChildren(3)->forParent()->create();
-                                                                     \Psalm\Testing\assertType('RelationMagicQuestion', $_selfRef);;
+    \Psalm\Testing\assertType('RelationMagicQuestion', $_selfRef); ;
 
     $_args = RelationMagicUser::factory()
         ->hasLinks(['url' => 'a'])
@@ -157,10 +157,10 @@ namespace App\Sandbox\FactoryRelationMagic {
         ->forTeam(null)
         ->forTeam(['name' => 'x'])
         ->create();
-                                                              \Psalm\Testing\assertType('RelationMagicUser', $_args);;
+    \Psalm\Testing\assertType('RelationMagicUser', $_args); ;
 
     $_mixin = \App\Models\RelationMagicMixed::factory()->hasLinks(2)->create();
-                                                                            \Psalm\Testing\assertType('\\App\\Models\\RelationMagicMixed', $_mixin);;
+    \Psalm\Testing\assertType('\\App\\Models\\RelationMagicMixed', $_mixin); ;
 
     interface RelationMagicMarker {}
 
@@ -168,14 +168,14 @@ namespace App\Sandbox\FactoryRelationMagic {
     function union_with_intersection(RelationMagicUserFactory $factory): void
     {
         $_union = $factory->hasLinks(2);
-                                                                                    \Psalm\Testing\assertType('RelationMagicUserFactory<int|null>', $_union);;
+        \Psalm\Testing\assertType('RelationMagicUserFactory<int|null>', $_union); ;
     }
 
     /** @param Factory<RelationMagicUser> $factory */
     function bare(Factory $factory): void
     {
         $_bare = $factory->hasLinks()->create();
-                                                                                                     \Psalm\Testing\assertType('RelationMagicUser|Collection<int, RelationMagicUser>', $_bare);;
+        \Psalm\Testing\assertType('RelationMagicUser|Collection<int, RelationMagicUser>', $_bare); ;
     }
 }
 ?>

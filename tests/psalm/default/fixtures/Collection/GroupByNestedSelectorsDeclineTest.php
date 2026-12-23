@@ -6,6 +6,7 @@ use App\Models\CollectionGroupingModel;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Traits\EnumeratesValues;
+use function Psalm\Testing\assertType;
 
 final class Rule
 {
@@ -177,7 +178,7 @@ final class Reversed extends Collection
     {
         // The dispatched class is Reversed, the receiver a base collection: the levels are not rebuilt as Reversed.
         $_narrowed = $this->groupBy(['type', 'n']);
-                                                                                                        \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_narrowed);
+        assertType('Collection<array-key, Collection<array-key, mixed>>', $_narrowed);
     }
 }
 
@@ -191,30 +192,30 @@ final class Reversed extends Collection
 function callable_lists(Collection $rules, RuleCollection $custom, Selector $selector, callable $callable): void
 {
     $_static = $rules->groupBy([Selector::class, 'key']);
-                                                                                                 
 
-    $_object = $rules->groupBy([$selector, 'method']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_static);
-                                                                                                 
+    $_object = $rules->groupBy([$selector, 'method']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_static);
 
-    $_suffix = $rules->groupBy(['n', Selector::class, 'key']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_object);
-                                                                                                 
+    $_suffix = $rules->groupBy(['n', Selector::class, 'key']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_object);
 
-    $_closureMethod = $rules->groupBy([static fn (Rule $rule): int => $rule->n, 'call']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_suffix);
-                                                                                                        
+    $_closureMethod = $rules->groupBy([static fn (Rule $rule): int => $rule->n, 'call']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_suffix);
 
-    $_lateStatic = $rules->groupBy(['n', 'static', 'map']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_closureMethod);
-                                                                                                     
+    $_lateStatic = $rules->groupBy(['n', 'static', 'map']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_closureMethod);
 
     // `str` is the `Str` facade alias, so `['str', 'lower']` is a callable.
-    $_alias = $rules->groupBy(['type', 'str', 'lower']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_lateStatic);
-                                                                                                
+    $_alias = $rules->groupBy(['type', 'str', 'lower']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_lateStatic);
 
     // A `callable` value may be a string naming a method of `Closure`.
-    $_closureCallable = $rules->groupBy([static fn (Rule $rule): int => $rule->n, $callable]); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_alias);
-                                                                                                          
+    $_closureCallable = $rules->groupBy([static fn (Rule $rule): int => $rule->n, $callable]);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_alias);
 
-    $_customSuffix = $custom->groupBy(['n', Selector::class, 'key']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_closureCallable);
-                                                                                                        \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_customSuffix);
+    $_customSuffix = $custom->groupBy(['n', Selector::class, 'key']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_closureCallable);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_customSuffix);
 }
 
 /**
@@ -227,31 +228,31 @@ function callable_lists(Collection $rules, RuleCollection $custom, Selector $sel
 function unknown_lists(Collection $rules, RuleCollection $custom, array $list, array $map, array $optional, string $dynamic, array $args): void
 {
     $_list = $rules->groupBy($list);
-                                                                                               
 
-    $_customList = $custom->groupBy($list); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_list);
-                                                                                                     
+    $_customList = $custom->groupBy($list);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_list);
 
-    $_map = $rules->groupBy($map); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_customList);
-                                                                                              
+    $_map = $rules->groupBy($map);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_customList);
 
-    $_keyed = $rules->groupBy(['a' => 'type', 'b' => 'n']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_map);
-                                                                                                
+    $_keyed = $rules->groupBy(['a' => 'type', 'b' => 'n']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_map);
 
-    $_optional = $rules->groupBy($optional); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_keyed);
-                                                                                                   
+    $_optional = $rules->groupBy($optional);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_keyed);
 
-    $_dynamicFirst = $rules->groupBy([$dynamic, 'type']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_optional);
-                                                                                                       
+    $_dynamicFirst = $rules->groupBy([$dynamic, 'type']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_optional);
 
-    $_empty = $rules->groupBy([]); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_dynamicFirst);
-                                                                                                
+    $_empty = $rules->groupBy([]);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_dynamicFirst);
 
-    $_customEmpty = $custom->groupBy([]); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_empty);
-                                                                                                      
+    $_customEmpty = $custom->groupBy([]);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_empty);
 
-    $_unpacked = $custom->groupBy(...$args); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_customEmpty);
-                                                               \Psalm\Testing\assertType('RuleCollection', $_unpacked);
+    $_unpacked = $custom->groupBy(...$args);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_customEmpty);
+    assertType('RuleCollection', $_unpacked);
 }
 
 function overrides(
@@ -269,52 +270,52 @@ function overrides(
     OwnValueRetriever $retriever,
 ): void {
     $_own = $own->groupBy('type');
-                                                     
 
-    $_trait = $trait->groupBy('type'); \Psalm\Testing\assertType('OwnGroupBy', $_own);
-                                                         
+    $_trait = $trait->groupBy('type');
+    assertType('OwnGroupBy', $_own);
 
-    $_newInstance = $newInstance->groupBy('type'); \Psalm\Testing\assertType('TraitGroupBy', $_trait);
-                                                                 
+    $_newInstance = $newInstance->groupBy('type');
+    assertType('TraitGroupBy', $_trait);
 
     // A single level never runs through map(): only the nested form declines.
-    $_mapSingle = $map->groupBy('type'); \Psalm\Testing\assertType('OwnNewInstance', $_newInstance);
-                                                                              
+    $_mapSingle = $map->groupBy('type');
+    assertType('OwnNewInstance', $_newInstance);
 
-    $_mapNested = $map->groupBy(['type', 'n']); \Psalm\Testing\assertType('Collection<array-key, OwnMap>', $_mapSingle);
-                                                                                                    
+    $_mapNested = $map->groupBy(['type', 'n']);
+    assertType('Collection<array-key, OwnMap>', $_mapSingle);
 
     // Eloquent's nested map() decides `toBase()` through contains(), and `toBase()` reads all().
-    $_toBaseSingle = $toBase->groupBy('foreign_id'); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_mapNested);
-                                                                                      
+    $_toBaseSingle = $toBase->groupBy('foreign_id');
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_mapNested);
 
-    $_toBaseNested = $toBase->groupBy(['foreign_id', 'active']); \Psalm\Testing\assertType('EloquentCollection<int, OwnToBase>', $_toBaseSingle);
-                                                                                                       
+    $_toBaseNested = $toBase->groupBy(['foreign_id', 'active']);
+    assertType('EloquentCollection<int, OwnToBase>', $_toBaseSingle);
 
-    $_containsNested = $contains->groupBy(['foreign_id', 'active']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_toBaseNested);
-                                                                                                         
+    $_containsNested = $contains->groupBy(['foreign_id', 'active']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_toBaseNested);
 
-    $_allNested = $all->groupBy(['foreign_id', 'active']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_containsNested);
-                                                                                                    
+    $_allNested = $all->groupBy(['foreign_id', 'active']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_containsNested);
 
     // `$result->map->groupBy()` runs `__get()` and `map()`: an override, a `map` property or an alias of `map` changes it.
-    $_magicGetNested = $magicGet->groupBy(['type', 'n']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_allNested);
-                                                                                                         
+    $_magicGetNested = $magicGet->groupBy(['type', 'n']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_allNested);
 
-    $_aliasedMap = $aliasedMap->groupBy(['type', 'n']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_magicGetNested);
-                                                                                                     
+    $_aliasedMap = $aliasedMap->groupBy(['type', 'n']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_magicGetNested);
 
-    $_mapProperty = $mapProperty->groupBy(['type', 'n']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_aliasedMap);
-                                                                                                      
+    $_mapProperty = $mapProperty->groupBy(['type', 'n']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_aliasedMap);
 
-    $_mapPropertySingle = $mapProperty->groupBy('type'); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_mapProperty);
-                                                                                           
+    $_mapPropertySingle = $mapProperty->groupBy('type');
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_mapProperty);
 
-    $_useAsCallable = $useAsCallable->groupBy('type'); \Psalm\Testing\assertType('Collection<array-key, MapProperty>', $_mapPropertySingle);
-                                                                     
+    $_useAsCallable = $useAsCallable->groupBy('type');
+    assertType('Collection<array-key, MapProperty>', $_mapPropertySingle);
 
-    $_retriever = $retriever->groupBy('type'); \Psalm\Testing\assertType('OwnUseAsCallable', $_useAsCallable);
-                                                                   \Psalm\Testing\assertType('OwnValueRetriever', $_retriever);
+    $_retriever = $retriever->groupBy('type');
+    assertType('OwnUseAsCallable', $_useAsCallable);
+    assertType('OwnValueRetriever', $_retriever);
 }
 
 /**
@@ -330,25 +331,25 @@ function receivers(Collection $bound, Reversed $reversed, $intersection, $mixedU
 {
     // The provider runs for the mixin class, but `__call()` decides what comes back.
     $_mixin = $mixin->groupBy(['type', 'n']);
-                                                                                                
 
-    $_bound = $bound->groupBy(['type', 'n']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_mixin);
-                                                                                                
+    $_bound = $bound->groupBy(['type', 'n']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_mixin);
 
-    $_reversed = $reversed->groupBy(['type', 'n']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_bound);
-                                                                                                   
+    $_reversed = $reversed->groupBy(['type', 'n']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_bound);
 
-    $_intersection = $intersection->groupBy(['type', 'n']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_reversed);
-                                                                                                       
+    $_intersection = $intersection->groupBy(['type', 'n']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_reversed);
 
-    $_mixedUnion = $mixedUnion->groupBy(['type', 'n']); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_intersection);
-                                                                                                     
+    $_mixedUnion = $mixedUnion->groupBy(['type', 'n']);
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_intersection);
 
     // Each branch is answered for itself.
-    $_customUnion = $customUnion->groupBy('type'); \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, mixed>>', $_mixedUnion);
-                                                                                                                                     
+    $_customUnion = $customUnion->groupBy('type');
+    assertType('Collection<array-key, Collection<array-key, mixed>>', $_mixedUnion);
 
-    $_star = $star->groupBy(['type', 'n'], true); \Psalm\Testing\assertType('Collection<array-key, Collection<int, Rule>>|Collection<array-key, RuleCollection>', $_customUnion);
-                                                                                                              \Psalm\Testing\assertType('Collection<array-key, Collection<array-key, Collection<*, Rule>>>', $_star);
+    $_star = $star->groupBy(['type', 'n'], true);
+    assertType('Collection<array-key, Collection<int, Rule>>|Collection<array-key, RuleCollection>', $_customUnion);
+    assertType('Collection<array-key, Collection<array-key, Collection<*, Rule>>>', $_star);
 }
 ?>

@@ -3,6 +3,7 @@
 use App\Models\DirectScopeModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * Pins a PROTECTED #[Scope] (Laravel's documented convention) on every surface: a builder
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 function test_protected_scope_on_builder_instance(): void
 {
     $_result = DirectScopeModel::query()->active();
-                                                                        \Psalm\Testing\assertType('Builder<DirectScopeModel>', $_result);
+    assertType('Builder<DirectScopeModel>', $_result);
 }
 
 /** Negative: the scope takes no args after $query, so an extra argument is rejected. */
@@ -37,7 +38,7 @@ function test_protected_scope_rejects_extra_arg_on_builder(): void
 function test_protected_scope_on_relation_chain(DirectScopeModel $model): void
 {
     $_result = $model->children()->active();
-                                                                                          \Psalm\Testing\assertType('HasMany<DirectScopeModel, DirectScopeModel>', $_result);
+    assertType('HasMany<DirectScopeModel, DirectScopeModel>', $_result);
 }
 
 /** Negative: the same no-arg scope signature applies on the relation chain. */
@@ -55,6 +56,6 @@ function test_protected_scope_rejects_extra_arg_on_relation(DirectScopeModel $mo
 function test_protected_scope_direct_instance_call_is_forwarded(DirectScopeModel $model): void
 {
     $_result = $model->active();
-                                                                        \Psalm\Testing\assertType('Builder<DirectScopeModel>', $_result);
+    assertType('Builder<DirectScopeModel>', $_result);
 }
 ?>

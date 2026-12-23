@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * `$collection->groupBy->field` and `->keyBy->field` type the outer key like the direct `groupBy('field')` form:
@@ -42,45 +43,45 @@ final class HoGroupItem
 function test_group_by_property(Collection $items): void
 {
     $_bool = $items->groupBy->active;
-                                                                                         
 
-    $_int = $items->groupBy->count; \Psalm\Testing\assertType('Collection<int, Collection<int, HoGroupItem>>', $_bool);
-                                                                                        
+    $_int = $items->groupBy->count;
+    assertType('Collection<int, Collection<int, HoGroupItem>>', $_bool);
 
-    $_intEnum = $items->groupBy->level; \Psalm\Testing\assertType('Collection<int, Collection<int, HoGroupItem>>', $_int);
-                                                                                            
+    $_intEnum = $items->groupBy->level;
+    assertType('Collection<int, Collection<int, HoGroupItem>>', $_int);
 
-    $_method = $items->groupBy->level(); \Psalm\Testing\assertType('Collection<int, Collection<int, HoGroupItem>>', $_intEnum);
-                                                                                           
+    $_method = $items->groupBy->level();
+    assertType('Collection<int, Collection<int, HoGroupItem>>', $_intEnum);
 
-    $_string = $items->groupBy->name; \Psalm\Testing\assertType('Collection<int, Collection<int, HoGroupItem>>', $_method);
-                                                                                                 
+    $_string = $items->groupBy->name;
+    assertType('Collection<int, Collection<int, HoGroupItem>>', $_method);
 
-    $_stringEnum = $items->groupBy->status; \Psalm\Testing\assertType('Collection<array-key, Collection<int, HoGroupItem>>', $_string);
-                                                                                                     
+    $_stringEnum = $items->groupBy->status;
+    assertType('Collection<array-key, Collection<int, HoGroupItem>>', $_string);
 
-    $_nullable = $items->groupBy->nullable; \Psalm\Testing\assertType('Collection<array-key, Collection<int, HoGroupItem>>', $_stringEnum);
-                                                                                                   
+    $_nullable = $items->groupBy->nullable;
+    assertType('Collection<array-key, Collection<int, HoGroupItem>>', $_stringEnum);
 
-    $_mixed = $items->groupBy->anything; \Psalm\Testing\assertType('Collection<array-key, Collection<int, HoGroupItem>>', $_nullable);
-                                                                                                 \Psalm\Testing\assertType('Collection<array-key, Collection<int, HoGroupItem>>', $_mixed);
+    $_mixed = $items->groupBy->anything;
+    assertType('Collection<array-key, Collection<int, HoGroupItem>>', $_nullable);
+    assertType('Collection<array-key, Collection<int, HoGroupItem>>', $_mixed);
 }
 
 /** @param Collection<int, HoGroupItem> $items */
 function test_key_by_property(Collection $items): void
 {
     $_bool = $items->keyBy->active;
-                                                                        
 
-    $_int = $items->keyBy->count; \Psalm\Testing\assertType('Collection<int, HoGroupItem>', $_bool);
-                                                                       
+    $_int = $items->keyBy->count;
+    assertType('Collection<int, HoGroupItem>', $_bool);
 
-    $_intEnum = $items->keyBy->level; \Psalm\Testing\assertType('Collection<int, HoGroupItem>', $_int);
-                                                                           
+    $_intEnum = $items->keyBy->level;
+    assertType('Collection<int, HoGroupItem>', $_int);
 
-    $_string = $items->keyBy->name; \Psalm\Testing\assertType('Collection<int, HoGroupItem>', $_intEnum);
-                                                                                
+    $_string = $items->keyBy->name;
+    assertType('Collection<int, HoGroupItem>', $_intEnum);
 
-    $_mixed = $items->keyBy->anything; \Psalm\Testing\assertType('Collection<array-key, HoGroupItem>', $_string);
-                                                                                \Psalm\Testing\assertType('Collection<array-key, HoGroupItem>', $_mixed);
+    $_mixed = $items->keyBy->anything;
+    assertType('Collection<array-key, HoGroupItem>', $_string);
+    assertType('Collection<array-key, HoGroupItem>', $_mixed);
 }

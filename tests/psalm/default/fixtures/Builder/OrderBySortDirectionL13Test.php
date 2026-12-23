@@ -8,22 +8,23 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 function test_order_by(): void {
     // both string literals are accepted
     $_asc = Customer::query()->orderBy('name', 'asc');
-                                                            
 
-    $_desc = Customer::query()->orderBy('name', 'desc'); \Psalm\Testing\assertType('Builder<Customer>', $_asc);
-                                                             
+    $_desc = Customer::query()->orderBy('name', 'desc');
+    assertType('Builder<Customer>', $_asc);
 
     // the new PHP 8.6 enum is accepted
-    $_enum = Customer::query()->orderBy('name', \SortDirection::Ascending); \Psalm\Testing\assertType('Builder<Customer>', $_desc);
-                                                             
+    $_enum = Customer::query()->orderBy('name', \SortDirection::Ascending);
+    assertType('Builder<Customer>', $_desc);
 
     // From 13.8 the canonical non-lowercase form is the enum, so uppercase string literals
     // are rejected (use \SortDirection or lowercase). The common stub still tolerates these
     // on Laravel 12–13.7, which have no enum to canonicalize with.
-    Customer::query()->orderBy('name', 'DESC'); \Psalm\Testing\assertType('Builder<Customer>', $_enum); // error: InvalidArgument "Argument 2 of Illuminate\Database\Query\Builder::orderBy expects 'asc'|'desc'|SortDirection, but 'DESC' provided"
+    Customer::query()->orderBy('name', 'DESC'); // error: InvalidArgument "Argument 2 of Illuminate\Database\Query\Builder::orderBy expects 'asc'|'desc'|SortDirection, but 'DESC' provided"
+    assertType('Builder<Customer>', $_enum);
 }
 ?>

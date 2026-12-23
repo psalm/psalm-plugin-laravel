@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Artisan;
 /**
  * `Artisan::call()` forwards to `Illuminate\Foundation\Console\Kernel::call()`, whose
  * `$command` is a shell sink. The contract-typed receiver is covered by
- * TaintedShellArtisanCall.phpt; this pins the facade static form.
+ * TaintedShellArtisanCall.php; this pins the facade static form.
  */
 
 function facadeStaticCallIsTainted(Request $request): void

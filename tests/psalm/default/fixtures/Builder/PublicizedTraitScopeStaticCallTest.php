@@ -4,6 +4,7 @@ use App\Models\ProtectedizedScopeChild;
 use App\Models\ProtectedizedScopeModel;
 use App\Models\PublicizedScopeModel;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * `use HasFlaggedScope { active as public; }` makes the trait's protected #[Scope] accessible, so a static
@@ -21,9 +22,9 @@ function static_call_of_a_publicized_trait_scope(): void
 function static_call_of_a_protectedized_trait_scope(): void
 {
     $_model = ProtectedizedScopeModel::published();
-                                                                             
-    $_child = ProtectedizedScopeChild::published(); \Psalm\Testing\assertType('Builder<ProtectedizedScopeModel>', $_model);
-                                                                              \Psalm\Testing\assertType('Builder<ProtectedizedScopeChild>', $_child);
+    $_child = ProtectedizedScopeChild::published();
+    assertType('Builder<ProtectedizedScopeModel>', $_model);
+    assertType('Builder<ProtectedizedScopeChild>', $_child);
 }
 
 class UnrelatedCaller
@@ -31,7 +32,7 @@ class UnrelatedCaller
     public function callProtectedizedScope(ProtectedizedScopeModel $model): void
     {
         $_result = $model->published();
-                                                                                   \Psalm\Testing\assertType('Builder<ProtectedizedScopeModel>', $_result);
+        assertType('Builder<ProtectedizedScopeModel>', $_result);
     }
 }
 

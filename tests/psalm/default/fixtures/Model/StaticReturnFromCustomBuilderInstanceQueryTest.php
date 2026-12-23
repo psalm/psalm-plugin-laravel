@@ -4,6 +4,7 @@ use App\Builders\CovariantNonFinalCustomBuilder;
 use App\Builders\NonFinalCustomBuilder;
 use App\Models\CovariantNonFinalCustomBuilderModel;
 use App\Models\NonFinalCustomBuilderModel;
+use function Psalm\Testing\assertType;
 
 /**
  * @param NonFinalCustomBuilder<NonFinalCustomBuilderModel> $builder
@@ -11,7 +12,7 @@ use App\Models\NonFinalCustomBuilderModel;
 function accepts_invariant_builder_for_exact_model(NonFinalCustomBuilder $builder): void
 {
     $_model = $builder->getModel();
-                                                                        \Psalm\Testing\assertType('NonFinalCustomBuilderModel', $_model);
+    assertType('NonFinalCustomBuilderModel', $_model);
 }
 
 /**
@@ -21,12 +22,12 @@ function accepts_invariant_builder_for_exact_model(NonFinalCustomBuilder $builde
 function invariant_custom_builder_instance_query_methods_use_exact_model(NonFinalCustomBuilderModel $model): void
 {
     $_newQuery = $model->newQuery();
-                                                                                                 
 
-    $_scoped = $model->registerGlobalScopes($model->newModelQuery()); \Psalm\Testing\assertType('NonFinalCustomBuilder<NonFinalCustomBuilderModel>', $_newQuery);
-                                                                                               
+    $_scoped = $model->registerGlobalScopes($model->newModelQuery());
+    assertType('NonFinalCustomBuilder<NonFinalCustomBuilderModel>', $_newQuery);
 
-    accepts_invariant_builder_for_exact_model($model->newQuery()); \Psalm\Testing\assertType('NonFinalCustomBuilder<NonFinalCustomBuilderModel>', $_scoped);
+    accepts_invariant_builder_for_exact_model($model->newQuery());
+    assertType('NonFinalCustomBuilder<NonFinalCustomBuilderModel>', $_scoped);
 }
 
 /**
@@ -36,15 +37,15 @@ function invariant_custom_builder_instance_query_methods_use_exact_model(NonFina
 function covariant_custom_builder_instance_query_methods_preserve_static(CovariantNonFinalCustomBuilderModel $model): void
 {
     $_newQuery = $model->newQuery();
-                                                                                                                          
 
-    $_query = CovariantNonFinalCustomBuilderModel::query(); \Psalm\Testing\assertType('CovariantNonFinalCustomBuilder<CovariantNonFinalCustomBuilderModel&static>', $_newQuery);
-                                                                                                                       
+    $_query = CovariantNonFinalCustomBuilderModel::query();
+    assertType('CovariantNonFinalCustomBuilder<CovariantNonFinalCustomBuilderModel&static>', $_newQuery);
 
-    $_scoped = $model->registerGlobalScopes($model->newModelQuery()); \Psalm\Testing\assertType('CovariantNonFinalCustomBuilder<CovariantNonFinalCustomBuilderModel&static>', $_query);
-                                                                                                                        
+    $_scoped = $model->registerGlobalScopes($model->newModelQuery());
+    assertType('CovariantNonFinalCustomBuilder<CovariantNonFinalCustomBuilderModel&static>', $_query);
 
-    CovariantNonFinalCustomBuilderModel::viaQuery(); \Psalm\Testing\assertType('CovariantNonFinalCustomBuilder<CovariantNonFinalCustomBuilderModel&static>', $_scoped);
+    CovariantNonFinalCustomBuilderModel::viaQuery();
+    assertType('CovariantNonFinalCustomBuilder<CovariantNonFinalCustomBuilderModel&static>', $_scoped);
     $model->viaNewQuery();
     $model->viaNewModelQuery();
     $model->viaNewQueryWithoutRelationships();

@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Facades\App;
+use function Psalm\Testing\assertType;
 
 // Illuminate\Support\Facades\App declares a native, unconditional
 // `@method static string|bool environment(...)` tag, which shadows the correctly-conditional
@@ -11,24 +12,24 @@ use Illuminate\Support\Facades\App;
 
 function environment_check_narrows_to_bool(): bool
 {
-                                                 
-    $result = App::environment(['production', 'testing']); \Psalm\Testing\assertType('bool', $result);
+    $result = App::environment(['production', 'testing']);
+    assertType('bool', $result);
 
     return $result;
 }
 
 function environment_check_single_string_narrows_to_bool(): bool
 {
-                                                 
-    $result = App::environment('production'); \Psalm\Testing\assertType('bool', $result);
+    $result = App::environment('production');
+    assertType('bool', $result);
 
     return $result;
 }
 
 function environment_get_narrows_to_string(): string
 {
-                                                   
-    $result = App::environment(); \Psalm\Testing\assertType('string', $result);
+    $result = App::environment();
+    assertType('string', $result);
 
     return $result;
 }

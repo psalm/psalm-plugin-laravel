@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use function Psalm\Testing\assertType;
 
 /**
  * Locks in the conditional return on `Request::file($key)`:
@@ -19,21 +20,21 @@ final class RequestFileTest
     public function noArgFormReturnsArray(Request $request): void
     {
         $r = $request->file();
-                                                                                                       \Psalm\Testing\assertType('array<string, UploadedFile|array<array-key, UploadedFile>>', $r);;
+        assertType('array<string, UploadedFile|array<array-key, UploadedFile>>', $r); ;
         unset($r);
     }
 
     public function stringKeyFormReturnsNullableUnion(Request $request): void
     {
         $r = $request->file('avatar');
-                                                                                             \Psalm\Testing\assertType('UploadedFile|array<array-key, UploadedFile>|null', $r);;
+        assertType('UploadedFile|array<array-key, UploadedFile>|null', $r); ;
         unset($r);
     }
 
     public function foreachOverNoArgFormYieldsNonNullEntries(Request $request): void
     {
         foreach ($request->file() as $file) {
-                                                                                               \Psalm\Testing\assertType('UploadedFile|array<array-key, UploadedFile>', $file);;
+            assertType('UploadedFile|array<array-key, UploadedFile>', $file); ;
             unset($file);
         }
     }
@@ -41,7 +42,7 @@ final class RequestFileTest
     public function allFilesMatchesNoArgShape(Request $request): void
     {
         $r = $request->allFiles();
-                                                                                                       \Psalm\Testing\assertType('array<string, UploadedFile|array<array-key, UploadedFile>>', $r);;
+        assertType('array<string, UploadedFile|array<array-key, UploadedFile>>', $r); ;
         unset($r);
     }
 
@@ -53,11 +54,11 @@ final class RequestFileTest
     {
         if (null === $key) {
             $r = $request->file($key);
-                                                                                                           \Psalm\Testing\assertType('array<string, UploadedFile|array<array-key, UploadedFile>>', $r);;
+            assertType('array<string, UploadedFile|array<array-key, UploadedFile>>', $r); ;
             unset($r);
         } else {
             $r = $request->file($key);
-                                                                                                 \Psalm\Testing\assertType('UploadedFile|array<array-key, UploadedFile>|null', $r);;
+            assertType('UploadedFile|array<array-key, UploadedFile>|null', $r); ;
             unset($r);
         }
     }
@@ -70,11 +71,11 @@ final class RequestFileTest
     public function formRequestSubclassPreservesNarrowing(FormRequest $request): void
     {
         $all = $request->file();
-                                                                                                         \Psalm\Testing\assertType('array<string, UploadedFile|array<array-key, UploadedFile>>', $all);;
+        assertType('array<string, UploadedFile|array<array-key, UploadedFile>>', $all); ;
         unset($all);
 
         $single = $request->file('avatar');
-                                                                                                  \Psalm\Testing\assertType('UploadedFile|array<array-key, UploadedFile>|null', $single);;
+        assertType('UploadedFile|array<array-key, UploadedFile>|null', $single); ;
         unset($single);
     }
 
@@ -89,10 +90,10 @@ final class RequestFileTest
     {
         $f = $request->file('attachments');
         if (is_array($f)) {
-                                                                               \Psalm\Testing\assertType('array<array-key, UploadedFile>', $f);;
+            assertType('array<array-key, UploadedFile>', $f); ;
             unset($f);
         } else {
-                                                                  \Psalm\Testing\assertType('UploadedFile|null', $f);;
+            assertType('UploadedFile|null', $f); ;
             unset($f);
         }
     }
@@ -105,7 +106,7 @@ final class RequestFileTest
     public function nonNullDefaultTypeIsThreadedThrough(Request $request): void
     {
         $r = $request->file('avatar', 'no-file-uploaded');
-                                                                                                           \Psalm\Testing\assertType('\'no-file-uploaded\'|UploadedFile|array<array-key, UploadedFile>', $r);;
+        assertType('\'no-file-uploaded\'|UploadedFile|array<array-key, UploadedFile>', $r); ;
         unset($r);
     }
 }

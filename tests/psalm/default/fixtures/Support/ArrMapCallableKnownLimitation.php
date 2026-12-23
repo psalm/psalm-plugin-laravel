@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Arr;
+use function Psalm\Testing\assertType;
 
 /**
  * Known limitation: `Arr::map()` and `Arr::mapWithKeys()` take `callable(TValue, TKey)`, and Psalm rejects a
@@ -39,5 +40,5 @@ function string_and_array_callables(array $array): void
 function builtin_first_class_callable(array $list): void
 {
     $_result = Arr::map($list, strtoupper(...)); // error: InvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, int<0, max>):string, but Closure[pure](string):string provided"
-                                                                         \Psalm\Testing\assertType('array<int<0, max>, string>', $_result);
+    assertType('array<int<0, max>, string>', $_result);
 }

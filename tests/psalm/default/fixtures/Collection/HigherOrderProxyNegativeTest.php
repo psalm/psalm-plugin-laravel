@@ -4,6 +4,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 class AnyModel extends Model {}
 
@@ -12,21 +13,21 @@ class AnyModel extends Model {}
 /** @param Collection<int, stdClass> $collection */
 function testUndefinedProxyOnCollection(Collection $collection): void
 {
-                                                        
-    $_nonexistent = $collection->nonexistent; \Psalm\Testing\assertType('mixed', $_nonexistent);
+    $_nonexistent = $collection->nonexistent;
+    assertType('mixed', $_nonexistent);
 }
 
 /** @param LazyCollection<int, stdClass> $lazy */
 function testUndefinedProxyOnLazyCollection(LazyCollection $lazy): void
 {
-                                                        
-    $_nonexistent = $lazy->nonexistent; \Psalm\Testing\assertType('mixed', $_nonexistent);
+    $_nonexistent = $lazy->nonexistent;
+    assertType('mixed', $_nonexistent);
 }
 
 /** @param EloquentCollection<int, AnyModel> $eloquent */
 function testUndefinedProxyOnEloquentCollection(EloquentCollection $eloquent): void
 {
-                                                        
-    $_nonexistent = $eloquent->nonexistent; \Psalm\Testing\assertType('mixed', $_nonexistent);
+    $_nonexistent = $eloquent->nonexistent;
+    assertType('mixed', $_nonexistent);
 }
 ?>

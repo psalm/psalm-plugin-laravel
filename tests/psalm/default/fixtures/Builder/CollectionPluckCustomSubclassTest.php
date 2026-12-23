@@ -4,6 +4,7 @@ use App\Builders\InvoiceBuilder;
 use App\Collections\InvoiceCollection;
 use App\Models\Invoice;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * pluck() narrowing on custom Collection subclasses that are not themselves generic —
@@ -24,12 +25,12 @@ use Illuminate\Support\Collection;
 
 /**
  * Value+key form: InvoiceCollection narrows both from Invoice's @property annotations,
- * exactly like the direct-Builder case in BuilderPluckCustomBuilderTest.phpt.
+ * exactly like the direct-Builder case in BuilderPluckCustomBuilderTest.php.
  */
 function test_pluck_value_and_key_on_custom_collection_subclass(InvoiceCollection $collection): void
 {
     $_result = $collection->pluck('invoice_number', 'status');
-                                                                         \Psalm\Testing\assertType('Collection<string, string>', $_result);
+    assertType('Collection<string, string>', $_result);
 }
 
 /**
@@ -43,6 +44,6 @@ function test_pluck_value_and_key_on_custom_collection_subclass(InvoiceCollectio
 function test_pluck_on_custom_builder_subclass_unaffected_by_collection_fallback(InvoiceBuilder $builder): void
 {
     $_result = $builder->pluck('invoice_number', 'status');
-                                                                         \Psalm\Testing\assertType('Collection<string, string>', $_result);
+    assertType('Collection<string, string>', $_result);
 }
 ?>

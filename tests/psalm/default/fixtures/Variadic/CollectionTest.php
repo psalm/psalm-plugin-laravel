@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * Collection::has(), doesntContain(), doesntContainStrict(), zip() accept variadic
@@ -14,33 +15,33 @@ use Illuminate\Support\Collection;
 function collection_has_variadic(Collection $c): void
 {
     $_single = $c->has('name');
-                                                  
 
-    $_variadic = $c->has('name', 'email', 'missing'); \Psalm\Testing\assertType('bool', $_single);
-                                                    
+    $_variadic = $c->has('name', 'email', 'missing');
+    assertType('bool', $_single);
 
-    $_array = $c->has(['name', 'email']); \Psalm\Testing\assertType('bool', $_variadic);
-                                                  \Psalm\Testing\assertType('bool', $_array);
+    $_array = $c->has(['name', 'email']);
+    assertType('bool', $_variadic);
+    assertType('bool', $_array);
 }
 
 /** @param Collection<int, string> $c */
 function collection_doesnt_contain_variadic(Collection $c): void
 {
     $_single = $c->doesntContain('needle');
-                                                  
 
-    $_triple = $c->doesntContain('status', '=', 'active'); \Psalm\Testing\assertType('bool', $_single);
-                                                   \Psalm\Testing\assertType('bool', $_triple);
+    $_triple = $c->doesntContain('status', '=', 'active');
+    assertType('bool', $_single);
+    assertType('bool', $_triple);
 }
 
 /** @param Collection<int, string> $c */
 function collection_doesnt_contain_strict_variadic(Collection $c): void
 {
     $_single = $c->doesntContainStrict('needle');
-                                                  
 
-    $_triple = $c->doesntContainStrict('status', '=', 'active'); \Psalm\Testing\assertType('bool', $_single);
-                                                   \Psalm\Testing\assertType('bool', $_triple);
+    $_triple = $c->doesntContainStrict('status', '=', 'active');
+    assertType('bool', $_single);
+    assertType('bool', $_triple);
 }
 
 /**
@@ -50,12 +51,12 @@ function collection_doesnt_contain_strict_variadic(Collection $c): void
 function collection_zip_variadic(Collection $c, Collection $other): void
 {
     $_one = $c->zip($other);
-                                                                                        
 
-    $_two = $c->zip($other, ['x', 'y']); \Psalm\Testing\assertType('Collection<int, Collection<int, null|string>>', $_one);
-                                                                                        
+    $_two = $c->zip($other, ['x', 'y']);
+    assertType('Collection<int, Collection<int, null|string>>', $_one);
 
-    $_three = $c->zip($other, ['x', 'y'], ['a', 'b']); \Psalm\Testing\assertType('Collection<int, Collection<int, null|string>>', $_two);
-                                                                                           \Psalm\Testing\assertType('Collection<int, Collection<int, null|string>>', $_three);
+    $_three = $c->zip($other, ['x', 'y'], ['a', 'b']);
+    assertType('Collection<int, Collection<int, null|string>>', $_two);
+    assertType('Collection<int, Collection<int, null|string>>', $_three);
 }
 ?>

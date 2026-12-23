@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Str;
+use function Psalm\Testing\assertType;
 
 /**
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/717
@@ -10,14 +11,14 @@ use Illuminate\Support\Str;
 function test_str_replace_with_string_subject(string $subject): void
 {
     $_result = Str::replace('foo', 'bar', $subject);
-                                                     \Psalm\Testing\assertType('string', $_result);
+    assertType('string', $_result);
 }
 
 /** When $subject is a string with array search/replace, must still return string. */
 function test_str_replace_with_array_search_and_string_subject(string $subject): void
 {
     $_result = Str::replace(['foo', 'baz'], ['bar', 'qux'], $subject);
-                                                     \Psalm\Testing\assertType('string', $_result);
+    assertType('string', $_result);
 }
 
 /**
@@ -29,7 +30,7 @@ function test_str_replace_with_array_search_and_string_subject(string $subject):
 function test_str_replace_with_array_subject(array $subjects): void
 {
     $_result = Str::replace('foo', 'bar', $subjects);
-                                                                 \Psalm\Testing\assertType('array<int, string>', $_result);
+    assertType('array<int, string>', $_result);
 }
 
 /**
@@ -40,6 +41,6 @@ function test_str_replace_with_array_subject(array $subjects): void
 function test_str_replace_with_traversable_subject(\Traversable $subjects): void
 {
     $_result = Str::replace('foo', 'bar', $subjects);
-                                                                 \Psalm\Testing\assertType('array<int, string>', $_result);
+    assertType('array<int, string>', $_result);
 }
 ?>

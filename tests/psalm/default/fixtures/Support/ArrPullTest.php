@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Arr;
+use function Psalm\Testing\assertType;
 
 /**
  * Arr::pull($array, $key, $default) is `static::get()` followed by `static::forget()`:
@@ -16,42 +17,42 @@ use Illuminate\Support\Arr;
 function test_pull_known_key(array $data): void
 {
     $_name = Arr::pull($data, 'name');
-                                                   \Psalm\Testing\assertType('string', $_name);
+    assertType('string', $_name);
 }
 
 /** @param array{a?: int} $data */
 function test_pull_optional_key_no_default(array $data): void
 {
     $_value = Arr::pull($data, 'a');
-                                                      \Psalm\Testing\assertType('int|null', $_value);
+    assertType('int|null', $_value);
 }
 
 /** @param array{a?: int} $data */
 function test_pull_optional_key_with_default(array $data): void
 {
     $_value = Arr::pull($data, 'a', 'fallback');
-                                                            \Psalm\Testing\assertType('\'fallback\'|int', $_value);
+    assertType('\'fallback\'|int', $_value);
 }
 
 /** @param array{a: int} $data */
 function test_pull_absent_key_with_default(array $data): void
 {
     $_value = Arr::pull($data, 'z', 'fallback');
-                                                        \Psalm\Testing\assertType('\'fallback\'', $_value);
+    assertType('\'fallback\'', $_value);
 }
 
 /** @param array{user: array{name: string}} $data */
 function test_pull_dot_key(array $data): void
 {
     $_name = Arr::pull($data, 'user.name');
-                                                   \Psalm\Testing\assertType('string', $_name);
+    assertType('string', $_name);
 }
 
 /** @param array{'a.b': int, a: array{b: string}} $data */
 function test_pull_literal_dot_key_wins_over_walk(array $data): void
 {
     $_value = Arr::pull($data, 'a.b');
-                                                 \Psalm\Testing\assertType('int', $_value);
+    assertType('int', $_value);
 }
 
 /** A required key never reaches the default, so a Closure default does not matter. */
@@ -59,7 +60,7 @@ function test_pull_literal_dot_key_wins_over_walk(array $data): void
 function test_pull_required_key_ignores_closure_default(array $data, Closure $fallback): void
 {
     $_value = Arr::pull($data, 'a', $fallback);
-                                                 \Psalm\Testing\assertType('int', $_value);
+    assertType('int', $_value);
 }
 
 // --- return type: handler declines, Psalm's `mixed` survives ---
@@ -68,28 +69,28 @@ function test_pull_required_key_ignores_closure_default(array $data, Closure $fa
 function test_pull_closure_default_deferred(array $data): void
 {
     $_value = Arr::pull($data, 'z', static fn (): string => 'fallback');
-                                                   \Psalm\Testing\assertType('mixed', $_value);
+    assertType('mixed', $_value);
 }
 
 /** @param array{a: int} $data */
 function test_pull_dynamic_key(array $data, string $key): void
 {
     $_value = Arr::pull($data, $key);
-                                                   \Psalm\Testing\assertType('mixed', $_value);
+    assertType('mixed', $_value);
 }
 
 /** @param array<string, int> $data */
 function test_pull_generic_array(array $data): void
 {
     $_value = Arr::pull($data, 'a');
-                                                   \Psalm\Testing\assertType('mixed', $_value);
+    assertType('mixed', $_value);
 }
 
 /** @param array{a: int, ...<string, bool>} $data */
 function test_pull_unsealed_shape(array $data): void
 {
     $_value = Arr::pull($data, 'a');
-                                                   \Psalm\Testing\assertType('mixed', $_value);
+    assertType('mixed', $_value);
 }
 
 // --- by-ref shape: the pulled top-level key is removed ---
@@ -98,21 +99,21 @@ function test_pull_unsealed_shape(array $data): void
 function test_pull_removes_key_from_shape(array $data): void
 {
     $_name = Arr::pull($data, 'name');
-                                                           \Psalm\Testing\assertType('array{age: int}', $data);
+    assertType('array{age: int}', $data);
 }
 
 /** @param array{a?: int, b: string} $data */
 function test_pull_removes_optional_key(array $data): void
 {
     $_value = Arr::pull($data, 'a');
-                                                            \Psalm\Testing\assertType('array{b: string}', $data);
+    assertType('array{b: string}', $data);
 }
 
 /** @param array{only: int} $data */
 function test_pull_last_key_leaves_empty_array(array $data): void
 {
     $_value = Arr::pull($data, 'only');
-                                                               \Psalm\Testing\assertType('array<never, never>', $data);
+    assertType('array<never, never>', $data);
 }
 
 /** @param array{name: string, age: int} $data */
@@ -120,29 +121,29 @@ function test_pull_two_keys_in_a_row(array $data): void
 {
     $_name = Arr::pull($data, 'name');
     $_age = Arr::pull($data, 'age', 0);
-                                               \Psalm\Testing\assertType('int', $_age);
-                                                               \Psalm\Testing\assertType('array<never, never>', $data);
+    assertType('int', $_age);
+    assertType('array<never, never>', $data);
 }
 
 /** @param array{a: int} $data */
 function test_pull_absent_key_keeps_shape(array $data): void
 {
     $_value = Arr::pull($data, 'z', 'fallback');
-                                                         \Psalm\Testing\assertType('array{a: int}', $data);
+    assertType('array{a: int}', $data);
 }
 
 /** @param array{'a.b': int, c: string} $data */
 function test_pull_literal_dot_key_removed_whole(array $data): void
 {
     $_value = Arr::pull($data, 'a.b');
-                                                            \Psalm\Testing\assertType('array{c: string}', $data);
+    assertType('array{c: string}', $data);
 }
 
 function test_pull_from_array_literal(): void
 {
     $data = ['name' => 'x', 'age' => 1];
     $_name = Arr::pull($data, 'name');
-                                                         \Psalm\Testing\assertType('array{age: 1}', $data);
+    assertType('array{age: 1}', $data);
 }
 
 /** Psalm merges a union of shapes into one shape whose differing keys are optional. */
@@ -150,8 +151,8 @@ function test_pull_from_array_literal(): void
 function test_pull_union_of_shapes_is_one_merged_shape(array $data): void
 {
     $_value = Arr::pull($data, 'a');
-                                                      \Psalm\Testing\assertType('int|null', $_value);
-                                                                      \Psalm\Testing\assertType('array{b?: string, c?: int}', $data);
+    assertType('int|null', $_value);
+    assertType('array{b?: string, c?: int}', $data);
 }
 
 // --- by-ref shape: handler declines, Psalm's own by-ref result (`array`) survives ---
@@ -160,36 +161,36 @@ function test_pull_union_of_shapes_is_one_merged_shape(array $data): void
 function test_pull_dot_key_leaves_psalms_array(array $data): void
 {
     $_name = Arr::pull($data, 'user.name');
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** @param array{'a.b'?: int, a: array{b: string}} $data */
 function test_pull_optional_literal_dot_key_declines(array $data): void
 {
     $_value = Arr::pull($data, 'a.b');
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** @param array{a: int, ...<string, bool>} $data */
 function test_pull_unsealed_shape_keeps_psalms_array(array $data): void
 {
     $_value = Arr::pull($data, 'a');
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** @param array{a: int, b: string} $data */
 function test_pull_dynamic_key_keeps_psalms_array(array $data, string $key): void
 {
     $_value = Arr::pull($data, $key);
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** @param array{a: int, b: string} $data */
 function test_pull_named_arguments_out_of_order(array $data): void
 {
     $_value = Arr::pull(key: 'a', array: $data);
-                                                 \Psalm\Testing\assertType('int', $_value);
-                                                            \Psalm\Testing\assertType('array{b: string}', $data);
+    assertType('int', $_value);
+    assertType('array{b: string}', $data);
 }
 
 /** `unset()` keeps the next append index past a removed integer key, which a rebuilt shape cannot say. */
@@ -198,16 +199,16 @@ function test_pull_integer_like_key_declines(): void
     $data = ['x', 'y'];
     $_value = Arr::pull($data, '1');
     $data[] = 'z';
-                                                                            
-    $_appended = Arr::get($data, '2'); \Psalm\Testing\assertType('non-empty-array<array-key, mixed>', $data);
-                                                      \Psalm\Testing\assertType('mixed', $_appended);
+    $_appended = Arr::get($data, '2');
+    assertType('non-empty-array<array-key, mixed>', $data);
+    assertType('mixed', $_appended);
 }
 
 /** @param callable-list{object, string} $callback */
 function test_pull_from_callable_list_declines(array $callback): void
 {
     $_method = Arr::pull($callback, '1');
-                                                                       \Psalm\Testing\assertType('array<array-key, mixed>', $callback);
+    assertType('array<array-key, mixed>', $callback);
 }
 
 /** The remainder of a non-empty shape may be empty, so `b` stays optional. */
@@ -215,9 +216,9 @@ function test_pull_from_callable_list_declines(array $callback): void
 function test_pull_from_non_empty_shape_drops_the_guarantee(array $data): void
 {
     $_value = Arr::pull($data, 'a');
-                                                            
-    $_b = Arr::get($data, 'b'); \Psalm\Testing\assertType('array{b?: string}', $data);
-                                                     \Psalm\Testing\assertType('null|string', $_b);
+    $_b = Arr::get($data, 'b');
+    assertType('array{b?: string}', $data);
+    assertType('null|string', $_b);
 }
 
 /** On a miss Laravel invokes a Closure default before `forget()`, and it may write the array by reference. */
@@ -225,7 +226,7 @@ function test_pull_from_non_empty_shape_drops_the_guarantee(array $data): void
 function test_pull_closure_default_on_a_possible_miss_declines(array $data, Closure $fallback): void
 {
     $_value = Arr::pull($data, 'a', $fallback);
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** A present key never reaches the default. */
@@ -233,7 +234,7 @@ function test_pull_closure_default_on_a_possible_miss_declines(array $data, Clos
 function test_pull_closure_default_on_a_present_key_still_rewrites(array $data, Closure $fallback): void
 {
     $_value = Arr::pull($data, 'a', $fallback);
-                                                         \Psalm\Testing\assertType('array{b: int}', $data);
+    assertType('array{b: int}', $data);
 }
 
 /** `pull()` calls `static::forget()`, which a subclass may override. */
@@ -250,7 +251,7 @@ final class ForgetArr extends Arr
     public static function pullViaParent(array $data): void
     {
         $_value = parent::pull($data, 'a');
-                                                                       \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+        assertType('array<array-key, mixed>', $data);
     }
 }
 
@@ -258,7 +259,7 @@ final class ForgetArr extends Arr
 function test_pull_inherited_with_overridden_forget_declines(array $data): void
 {
     $_value = ForgetArr::pull($data, 'a');
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 // --- by-ref shape: later arguments that write the same variable invalidate the pre-call shape ---
@@ -267,21 +268,21 @@ function test_pull_inherited_with_overridden_forget_declines(array $data): void
 function test_pull_nested_pull_in_default_declines(array $data): void
 {
     $_value = Arr::pull($data, 'a', Arr::pull($data, 'b'));
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** @param array{a: int, b: string} $data */
 function test_pull_assignment_in_default_declines(array $data): void
 {
     $_value = Arr::pull($data, 'a', $data = ['a' => 1]);
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** @param array{a: int, b: string} $data */
 function test_pull_with_side_effect_free_arguments_still_rewrites(array $data, int $fallback): void
 {
     $_value = Arr::pull($data, 'a', $fallback);
-                                                            \Psalm\Testing\assertType('array{b: string}', $data);
+    assertType('array{b: string}', $data);
 }
 
 // --- by-ref shape: control-flow merges ---
@@ -291,10 +292,10 @@ function test_pull_in_one_branch_merges_to_optional_key(array $data, bool $cond)
 {
     if ($cond) {
         $_value = Arr::pull($data, 'a');
-                                                                \Psalm\Testing\assertType('array{b: string}', $data);
+        assertType('array{b: string}', $data);
     }
 
-                                                                     \Psalm\Testing\assertType('array{a?: int, b: string}', $data);
+    assertType('array{a?: int, b: string}', $data);
 }
 
 /** @param array{a: int, b: string} $data */
@@ -304,7 +305,7 @@ function test_pull_in_a_loop_merges_to_optional_key(array $data, int $times): vo
         $_value = Arr::pull($data, 'a');
     }
 
-                                                                     \Psalm\Testing\assertType('array{a?: int, b: string}', $data);
+    assertType('array{a?: int, b: string}', $data);
 }
 
 // --- by-ref shape: variables sharing storage keep Psalm's `array` ---
@@ -315,7 +316,7 @@ function test_pull_on_static_local_declines(): void
     static $data;
     $data = ['a' => 1, 'b' => 2];
     $_value = Arr::pull($data, 'a');
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** @param array{a: int, b: string} $data */
@@ -323,8 +324,8 @@ function test_pull_on_reference_source_declines(array $data): void
 {
     $alias = &$data;
     $_value = Arr::pull($data, 'a');
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
-                                                                    \Psalm\Testing\assertType('array<array-key, mixed>', $alias);
+    assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $alias);
 }
 
 /** @param array{a: int, b: string} $data */
@@ -332,7 +333,7 @@ function test_pull_on_reference_alias_declines(array $data): void
 {
     $alias = &$data;
     $_value = Arr::pull($alias, 'a');
-                                                                    \Psalm\Testing\assertType('array<array-key, mixed>', $alias);
+    assertType('array<array-key, mixed>', $alias);
 }
 
 function test_pull_on_variable_captured_by_reference(): void
@@ -342,7 +343,7 @@ function test_pull_on_variable_captured_by_reference(): void
         Arr::pull($data, 'a');
     };
     $pull();
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /**
@@ -352,8 +353,8 @@ function test_pull_on_variable_captured_by_reference(): void
 function test_pull_unpacked_arguments_decline(array $data, array $rest): void
 {
     $_value = Arr::pull($data, ...$rest);
-                                                   \Psalm\Testing\assertType('mixed', $_value);
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('mixed', $_value);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /**
@@ -366,7 +367,7 @@ function test_pull_unpacked_arguments_decline(array $data, array $rest): void
 function test_pull_on_by_reference_parameter_declines(array &$data): void
 {
     $_value = Arr::pull($data, 'a');
-                                                                   \Psalm\Testing\assertType('array<array-key, mixed>', $data);
+    assertType('array<array-key, mixed>', $data);
 }
 
 /** `is_object()` narrows `callable` to a callable object, which may be a Closure that `value()` invokes. */
@@ -375,7 +376,7 @@ function test_pull_callable_object_default_deferred(array $data, callable $fallb
 {
     if (is_object($fallback)) {
         $_value = Arr::pull($data, 'z', $fallback);
-                                                       \Psalm\Testing\assertType('mixed', $_value);
+        assertType('mixed', $_value);
     }
 }
 
@@ -384,7 +385,7 @@ function test_get_callable_object_default_deferred(array $data, callable $fallba
 {
     if (is_object($fallback)) {
         $_value = Arr::get($data, 'z', $fallback);
-                                                       \Psalm\Testing\assertType('mixed', $_value);
+        assertType('mixed', $_value);
     }
 }
 
@@ -402,7 +403,7 @@ final class PullArr extends Arr
     public static function pullViaParent(array $data): void
     {
         $_value = parent::pull($data, 'z');
-                                                       \Psalm\Testing\assertType('mixed', $_value);
+        assertType('mixed', $_value);
     }
 }
 
@@ -410,7 +411,7 @@ final class PullArr extends Arr
 function test_pull_inherited_with_overridden_get(array $data): void
 {
     $_value = PullArr::pull($data, 'z');
-                                                   \Psalm\Testing\assertType('mixed', $_value);
+    assertType('mixed', $_value);
 }
 
 /** The by-reference array is written by a later argument before Laravel reads it. */
@@ -418,6 +419,6 @@ function test_pull_inherited_with_overridden_get(array $data): void
 function test_pull_later_argument_writes_the_array(array $data): void
 {
     $_value = Arr::pull($data, 'z', $data = ['z' => 42]);
-                                                   \Psalm\Testing\assertType('mixed', $_value);
+    assertType('mixed', $_value);
 }
 ?>

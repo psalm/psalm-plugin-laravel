@@ -2,6 +2,7 @@
 
 use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag;
 use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
+use function Psalm\Testing\assertType;
 
 /**
  * Foundation tests for issue #758 (Strategy B — runtime reflection).
@@ -20,7 +21,7 @@ use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
 function test_instance_macro_return_type(): string
 {
     $_ = (new MacroFixtureBag())->shoutTest();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -34,7 +35,7 @@ function test_static_macro_return_type(): string
     // Macroable defines __callStatic too; the handler injects each macro into
     // both pseudo_methods AND pseudo_static_methods so both call shapes work.
     $_ = MacroFixtureBag::shoutTest();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -44,14 +45,14 @@ function test_subclass_inherits_parent_macros_instance_call(): string
     // does NOT walk parent_classes for pseudo-methods, so MacroHandler must
     // explicitly propagate the pseudo-methods to descendants.
     $_ = (new MacroFixtureChild())->shoutTest();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
 function test_subclass_inherits_parent_macros_static_call(): string
 {
     $_ = MacroFixtureChild::shoutTest();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 

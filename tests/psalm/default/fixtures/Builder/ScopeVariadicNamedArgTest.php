@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use App\Models\DirectScopeModel;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Pins variadic and named-argument scope-call handling on the forwarded path (where the plugin
@@ -22,28 +23,28 @@ use Illuminate\Database\Eloquent\Builder;
 function test_variadic_forwarded_multiple(): void
 {
     $_result = Customer::query()->ofNames('Ada', 'Bo');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Zero args: a variadic tail is optional, so no TooFewArguments. */
 function test_variadic_forwarded_zero_args(): void
 {
     $_result = Customer::query()->ofNames();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** More args than declared params: the variadic flag survives the $query slice — no TooManyArguments. */
 function test_variadic_forwarded_extra_args(): void
 {
     $_result = Customer::query()->ofNames('Ada', 'Bo', 'Cy');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Wrong element type is still checked against the variadic's `string`. */
 function test_variadic_forwarded_wrong_type(): void
 {
     $_result = Customer::query()->ofNames(1); // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::ofnames expects string, but 1 provided"
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /* -- Named args / spread on a forwarded scope (Customer::scopeOfName) -------- */
@@ -52,14 +53,14 @@ function test_variadic_forwarded_wrong_type(): void
 function test_named_arg_forwarded(): void
 {
     $_result = Customer::query()->ofName(name: 'Ada');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Spread of a positional list into a forwarded scope. */
 function test_spread_arg_forwarded(): void
 {
     $_result = Customer::query()->ofName(...['Ada']);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /* -- Forwarded variadic #[Scope] (DirectScopeModel::ofAnyName) --------------- */
@@ -68,14 +69,14 @@ function test_spread_arg_forwarded(): void
 function test_attribute_variadic_forwarded(): void
 {
     $_result = DirectScopeModel::query()->ofAnyName('a', 'b');
-                                                                        \Psalm\Testing\assertType('Builder<DirectScopeModel>', $_result);
+    assertType('Builder<DirectScopeModel>', $_result);
 }
 
 /** Forwarded #[Scope] variadic, zero args: still optional. */
 function test_attribute_variadic_forwarded_zero_args(): void
 {
     $_result = DirectScopeModel::query()->ofAnyName();
-                                                                        \Psalm\Testing\assertType('Builder<DirectScopeModel>', $_result);
+    assertType('Builder<DirectScopeModel>', $_result);
 }
 
 /* -- Direct call of a variadic #[Scope] (real signature applies) ------------- */

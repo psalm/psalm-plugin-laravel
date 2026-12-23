@@ -5,6 +5,7 @@ use App\Models\Invoice;
 use App\Models\Part;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Tests for dynamic where{Column} resolution on direct Model static / instance calls.
@@ -21,38 +22,38 @@ use Illuminate\Database\Eloquent\Builder;
 // Static call on a bare-Builder Model — Customer has @property string $id.
 function test_static_dynamic_where_single_column(): void {
     $_ = Customer::whereId('cust-1');
-                                                          \Psalm\Testing\assertType('Builder<Customer>', $_);
+    assertType('Builder<Customer>', $_);
 }
 
 // Instance call — same path via __call rather than __callStatic.
 function test_instance_dynamic_where_single_column(): void {
     $_ = (new Part())->whereName('Brake Pads');
-                                                      \Psalm\Testing\assertType('Builder<Part>', $_);
+    assertType('Builder<Part>', $_);
 }
 
 // Chained call — the returned Builder<TModel> must terminate with the model type.
 function test_static_dynamic_where_chain_first(): void {
     $_ = Part::wherePartNumber('BP-1234')->first();
-                                                  \Psalm\Testing\assertType('Part|null', $_);
+    assertType('Part|null', $_);
 }
 
 // Multi-segment And — Part has @property string $part_number and @property string $name.
 function test_static_dynamic_where_multi_segment_and(): void {
     $_ = Part::wherePartNumberAndName('BP-1234', 'Brake Pads');
-                                                      \Psalm\Testing\assertType('Builder<Part>', $_);
+    assertType('Builder<Part>', $_);
 }
 
 // Multi-segment Or — same coverage as And.
 function test_static_dynamic_where_multi_segment_or(): void {
     $_ = Part::wherePartNumberOrName('BP-1234', 'Brake Pads');
-                                                      \Psalm\Testing\assertType('Builder<Part>', $_);
+    assertType('Builder<Part>', $_);
 }
 
 // Custom builder via attribute — Invoice declares InvoiceBuilder via #[UseEloquentBuilder].
 // The dynamic-where path must return the custom builder type, not Builder<Invoice>.
 function test_static_dynamic_where_uses_attribute_custom_builder(): void {
     $_ = Invoice::whereStatus('paid');
-                                                                    \Psalm\Testing\assertType('App\\Builders\\InvoiceBuilder', $_);
+    assertType('App\\Builders\\InvoiceBuilder', $_);
 }
 
 // Custom builder via newEloquentBuilder() override — Vehicle declares VehicleBuilder
@@ -61,7 +62,7 @@ function test_static_dynamic_where_uses_attribute_custom_builder(): void {
 // independent coverage.
 function test_static_dynamic_where_uses_newEloquentBuilder_custom_builder(): void {
     $_ = Vehicle::whereMake('Toyota');
-                                                                             \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<Vehicle>', $_);
+    assertType('App\\Builders\\VehicleBuilder<Vehicle>', $_);
 }
 
 // Underscored multi-word column — Customer has @property non-empty-string
@@ -69,7 +70,7 @@ function test_static_dynamic_where_uses_newEloquentBuilder_custom_builder(): voi
 // to "firstnameusinglegacyaccessor" and must still resolve.
 function test_static_dynamic_where_underscored_multi_word_column(): void {
     $_ = Customer::whereFirstNameUsingLegacyAccessor('Alice');
-                                                          \Psalm\Testing\assertType('Builder<Customer>', $_);
+    assertType('Builder<Customer>', $_);
 }
 
 // The argument is mixed, whatever the column's type (see DynamicWhereArgumentTypingTest).
@@ -96,7 +97,7 @@ function test_static_dynamic_where_unknown_column_still_undefined(): void {
 // `!methodExists($builderClass, ...)` gate this would return Builder<Vehicle> generically.
 function test_static_custom_builder_where_method_not_shadowed(): void {
     $_ = Vehicle::whereByMake('Toyota');
-                                                                             \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<Vehicle>', $_);
+    assertType('App\\Builders\\VehicleBuilder<Vehicle>', $_);
 }
 
 // Lowercase non-splittable spelling (`whereid` vs `whereId`) still resolves to
@@ -104,7 +105,7 @@ function test_static_custom_builder_where_method_not_shadowed(): void {
 // `whereid` as the single-segment column `id`.
 function test_static_dynamic_where_lowercase_spelling(): void {
     $_ = Customer::whereid('cust-1');
-                                                          \Psalm\Testing\assertType('Builder<Customer>', $_);
+    assertType('Builder<Customer>', $_);
 }
 
 ?>

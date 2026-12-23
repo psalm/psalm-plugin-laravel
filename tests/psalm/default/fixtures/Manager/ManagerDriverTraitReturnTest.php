@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * Both the default-driver body and creator live on the trait. The shared AST
@@ -30,6 +31,6 @@ class TraitDriverManager extends Manager
 function trait_creator_resolves_to_the_composing_class(TraitDriverManager $manager): void
 {
     $_ups = $manager->driver();
-                                                              \Psalm\Testing\assertType('TraitDriverManager', $_ups);
+    assertType('TraitDriverManager', $_ups);
 }
 ?>

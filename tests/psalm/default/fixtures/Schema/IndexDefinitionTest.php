@@ -3,6 +3,7 @@
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\IndexDefinition;
 use Illuminate\Support\Facades\Schema;
+use function Psalm\Testing\assertType;
 
 // IndexDefinition fluent modifiers: verifies no UndefinedMagicMethod errors.
 // Blueprint::index()/fullText()/spatialIndex()/primary()/unique()/rawIndex() all
@@ -21,10 +22,10 @@ use Illuminate\Support\Facades\Schema;
 // https://github.com/psalm/psalm-plugin-laravel/issues/1217
 Schema::table('songs', function (Blueprint $table) {
     $_index = $table->fullText(['title', 'artist_name', 'album_name']);
-                                                            
 
     // Exact reproduction from koel/koel migration
-    $table->fullText(['title', 'artist_name', 'album_name'])->language('simple'); \Psalm\Testing\assertType('IndexDefinition', $_index);
+    $table->fullText(['title', 'artist_name', 'album_name'])->language('simple');
+    assertType('IndexDefinition', $_index);
 
     // Every @method fluent modifier documented on IndexDefinition (Laravel 13)
     $table->index(['a', 'b'])->algorithm('btree');

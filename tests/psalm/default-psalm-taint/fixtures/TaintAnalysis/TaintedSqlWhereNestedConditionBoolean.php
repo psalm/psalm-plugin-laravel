@@ -8,7 +8,7 @@
  * The shape cannot actually execute on any supported Laravel: addArrayOfWheres passes `boolean:` by
  * name, so a fourth positional element throws "Named parameter $boolean overwrites previous
  * argument". The test pins the strip's upper bound, not a live injection. Uses whereNot per the
- * batch-artifact guidance (see TaintedSqlWhereWholeArrayInput.phpt). #1300
+ * batch-artifact guidance (see TaintedSqlWhereWholeArrayInput.php). #1300
  *
  * @psalm-suppress TooFewArguments
  */

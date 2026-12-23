@@ -11,6 +11,7 @@ use Illuminate\Pagination\AbstractPaginator;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
+use function Psalm\Testing\assertType;
 
 // Laravel declares TValue as @template-covariant on all eight types; TKey stays invariant.
 
@@ -87,11 +88,11 @@ function unrelated_model_is_still_rejected(LengthAwarePaginator $paginator): voi
 function through_with_typed_closure(LengthAwarePaginator $lengthAware, Paginator $simple, CursorPaginator $cursor): void
 {
     $_lengthAware = $lengthAware->through(fn (MechanicSpecialization $s): int => \strlen($s->getTable()));
-                                                                                         
 
-    $_simple = $simple->through(fn (MechanicSpecialization $s): int => \strlen($s->getTable())); \Psalm\Testing\assertType('LengthAwarePaginator<int, int<0, max>>', $_lengthAware);
-                                                                         
+    $_simple = $simple->through(fn (MechanicSpecialization $s): int => \strlen($s->getTable()));
+    assertType('LengthAwarePaginator<int, int<0, max>>', $_lengthAware);
 
-    $_cursor = $cursor->through(fn (MechanicSpecialization $s): int => \strlen($s->getTable())); \Psalm\Testing\assertType('Paginator<int, int<0, max>>', $_simple);
-                                                                                \Psalm\Testing\assertType('CursorPaginator<int, int<0, max>>', $_cursor);
+    $_cursor = $cursor->through(fn (MechanicSpecialization $s): int => \strlen($s->getTable()));
+    assertType('Paginator<int, int<0, max>>', $_simple);
+    assertType('CursorPaginator<int, int<0, max>>', $_cursor);
 }

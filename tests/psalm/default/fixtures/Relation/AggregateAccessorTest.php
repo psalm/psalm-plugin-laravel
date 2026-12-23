@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use App\Models\Shop;
+use function Psalm\Testing\assertType;
 
 /**
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/503
@@ -25,22 +26,22 @@ use App\Models\Shop;
 
 function test_count_camelCase_relation(Shop $shop): ?int
 {
-                                                    
-    $count = $shop->work_orders_count; \Psalm\Testing\assertType('int|null', $count);
+    $count = $shop->work_orders_count;
+    assertType('int|null', $count);
     return $count;
 }
 
 function test_count_direct_relation(Shop $shop): ?int
 {
-                                                    
-    $count = $shop->parts_count; \Psalm\Testing\assertType('int|null', $count);
+    $count = $shop->parts_count;
+    assertType('int|null', $count);
     return $count;
 }
 
 function test_count_single_relation(Shop $shop): ?int
 {
-                                                    
-    $count = $shop->owner_count; \Psalm\Testing\assertType('int|null', $count);
+    $count = $shop->owner_count;
+    assertType('int|null', $count);
     return $count;
 }
 
@@ -49,15 +50,15 @@ function test_count_single_relation(Shop $shop): ?int
 
 function test_exists_camelCase_relation(Shop $shop): ?bool
 {
-                                                      
-    $exists = $shop->work_orders_exists; \Psalm\Testing\assertType('bool|null', $exists);
+    $exists = $shop->work_orders_exists;
+    assertType('bool|null', $exists);
     return $exists;
 }
 
 function test_exists_single_relation(Shop $shop): ?bool
 {
-                                                      
-    $exists = $shop->owner_exists; \Psalm\Testing\assertType('bool|null', $exists);
+    $exists = $shop->owner_exists;
+    assertType('bool|null', $exists);
     return $exists;
 }
 
@@ -66,15 +67,15 @@ function test_exists_single_relation(Shop $shop): ?bool
 
 function test_min_camelCase_relation(Shop $shop): string|null
 {
-                                                     
-    $min = $shop->work_orders_min_price; \Psalm\Testing\assertType('string|null', $min);
+    $min = $shop->work_orders_min_price;
+    assertType('string|null', $min);
     return $min;
 }
 
 function test_max_camelCase_relation(Shop $shop): string|null
 {
-                                                     
-    $max = $shop->work_orders_max_price; \Psalm\Testing\assertType('string|null', $max);
+    $max = $shop->work_orders_max_price;
+    assertType('string|null', $max);
     return $max;
 }
 
@@ -83,15 +84,15 @@ function test_max_camelCase_relation(Shop $shop): string|null
 
 function test_sum_camelCase_relation(Shop $shop): float|int|string|null
 {
-                                                                       
-    $sum = $shop->work_orders_sum_amount; \Psalm\Testing\assertType('float|int|numeric-string|null', $sum);
+    $sum = $shop->work_orders_sum_amount;
+    assertType('float|int|numeric-string|null', $sum);
     return $sum;
 }
 
 function test_avg_camelCase_relation(Shop $shop): float|string|null
 {
-                                                                   
-    $avg = $shop->work_orders_avg_rating; \Psalm\Testing\assertType('float|numeric-string|null', $avg);
+    $avg = $shop->work_orders_avg_rating;
+    assertType('float|numeric-string|null', $avg);
     return $avg;
 }
 
@@ -101,15 +102,15 @@ function test_avg_camelCase_relation(Shop $shop): float|string|null
 
 function test_count_snake_named_relation(Shop $shop): ?int
 {
-                                                    
-    $count = $shop->damage_reports_count; \Psalm\Testing\assertType('int|null', $count);
+    $count = $shop->damage_reports_count;
+    assertType('int|null', $count);
     return $count;
 }
 
 function test_sum_snake_named_relation(Shop $shop): float|int|string|null
 {
-                                                                       
-    $sum = $shop->damage_reports_sum_amount; \Psalm\Testing\assertType('float|int|numeric-string|null', $sum);
+    $sum = $shop->damage_reports_sum_amount;
+    assertType('float|int|numeric-string|null', $sum);
     return $sum;
 }
 
@@ -119,8 +120,8 @@ function test_sum_snake_named_relation(Shop $shop): float|int|string|null
 
 function test_min_multi_word_column(Shop $shop): string|null
 {
-                                                     
-    $min = $shop->work_orders_min_unit_price; \Psalm\Testing\assertType('string|null', $min);
+    $min = $shop->work_orders_min_unit_price;
+    assertType('string|null', $min);
     return $min;
 }
 
@@ -129,15 +130,15 @@ function test_min_multi_word_column(Shop $shop): string|null
 
 function test_count_body_parsed_relation(Shop $shop): ?int
 {
-                                                    
-    $count = $shop->supplier_list_count; \Psalm\Testing\assertType('int|null', $count);
+    $count = $shop->supplier_list_count;
+    assertType('int|null', $count);
     return $count;
 }
 
 function test_sum_body_parsed_relation(Shop $shop): float|int|string|null
 {
-                                                                       
-    $sum = $shop->supplier_list_sum_amount; \Psalm\Testing\assertType('float|int|numeric-string|null', $sum);
+    $sum = $shop->supplier_list_sum_amount;
+    assertType('float|int|numeric-string|null', $sum);
     return $sum;
 }
 
@@ -146,8 +147,8 @@ function test_sum_body_parsed_relation(Shop $shop): float|int|string|null
 
 function test_property_annotation_overrides_aggregate_type(Customer $customer): int
 {
-                                                       
-    $count = $customer->vehicles_count; \Psalm\Testing\assertType('int<0, max>', $count);
+    $count = $customer->vehicles_count;
+    assertType('int<0, max>', $count);
     return $count;
 }
 

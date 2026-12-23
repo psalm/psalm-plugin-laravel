@@ -35,6 +35,6 @@ namespace App\Sandbox\Property {
     use Database\Factories\PomeloFactory;
 
     $_one = (new PomeloFactory())->create();
-                                                              \Psalm\Testing\assertType('\\App\\Models\\Widget', $_one);;
+    \Psalm\Testing\assertType('\\App\\Models\\Widget', $_one); ;
 }
 ?>

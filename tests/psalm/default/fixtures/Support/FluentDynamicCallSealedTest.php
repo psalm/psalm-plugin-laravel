@@ -1,4 +1,3 @@
---FILE--
 <?php declare(strict_types=1);
 
 namespace App\Sandbox\FluentDynamicCallSealed;
@@ -42,21 +41,12 @@ final class OwnCall extends Fluent
 /** @param Fluent<string, int> $f */
 function rejected(Fluent $f, Tagged $t, ChildOfTagged $ct, ExplicitSeal $e, OwnCall $o, ColumnDefinition $c, IndexDefinition $i): void
 {
-    $f->wrongValue('x');
-    $t->undeclared();
-    $ct->undeclared();
-    $e->undeclared();
-    $o->undeclared();
-    $c->indexed();
-    $i->bogus();
+    $f->wrongValue('x'); // error: InvalidArgument "Argument 2 of Illuminate\Support\Fluent::__call expects array{0?: int|null, ...<array-key, mixed>}, but list{'x'} provided"
+    $t->undeclared(); // error: UndefinedMagicMethod "Magic method App\Sandbox\FluentDynamicCallSealed\Tagged::undeclared does not exist"
+    $ct->undeclared(); // error: UndefinedMagicMethod "Magic method App\Sandbox\FluentDynamicCallSealed\ChildOfTagged::undeclared does not exist"
+    $e->undeclared(); // error: UndefinedMagicMethod "Magic method App\Sandbox\FluentDynamicCallSealed\ExplicitSeal::undeclared does not exist"
+    $o->undeclared(); // error: UndefinedMagicMethod "Magic method App\Sandbox\FluentDynamicCallSealed\OwnCall::undeclared does not exist"
+    $c->indexed(); // error: UndefinedMagicMethod "Magic method Illuminate\Database\Schema\ColumnDefinition::indexed does not exist"
+    $i->bogus(); // error: UndefinedMagicMethod "Magic method Illuminate\Database\Schema\IndexDefinition::bogus does not exist"
 }
 ?>
---EXPECTF--
-InvalidArgument on line %d: Argument 2 of Illuminate\Support\Fluent::__call expects array{0?: int|null, ...<array-key, mixed>}, but list{'x'} provided
-  offset 0 expects int|null, 'x' provided
-UndefinedMagicMethod on line %d: Magic method App\Sandbox\FluentDynamicCallSealed\Tagged::undeclared does not exist
-UndefinedMagicMethod on line %d: Magic method App\Sandbox\FluentDynamicCallSealed\ChildOfTagged::undeclared does not exist
-UndefinedMagicMethod on line %d: Magic method App\Sandbox\FluentDynamicCallSealed\ExplicitSeal::undeclared does not exist
-UndefinedMagicMethod on line %d: Magic method App\Sandbox\FluentDynamicCallSealed\OwnCall::undeclared does not exist
-UndefinedMagicMethod on line %d: Magic method Illuminate\Database\Schema\ColumnDefinition::indexed does not exist
-UndefinedMagicMethod on line %d: Magic method Illuminate\Database\Schema\IndexDefinition::bogus does not exist

@@ -18,7 +18,7 @@ use Illuminate\Foundation\Http\FormRequest;
  *   2. Apply the rule's `removedTaints` mask so the same per-rule escape
  *      that fires on `$this->input('email')` also fires on `$this->email`.
  *
- * Mirrors {@see SafeFormRequestSelfInputEmailEscapesHeader.phpt} for the
+ * Mirrors {@see SafeFormRequestSelfInputEmailEscapesHeader.php} for the
  * method-call shape so a regression in the property path can't masquerade
  * as a generic taint engine change.
  *

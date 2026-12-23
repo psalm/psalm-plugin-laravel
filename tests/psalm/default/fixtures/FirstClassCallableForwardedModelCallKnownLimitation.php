@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use App\Models\DirectScopeModel;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * A first-class callable of a call Laravel forwards through `__callStatic` / `__call` (#1660). Psalm 7.0
@@ -22,24 +23,24 @@ use Illuminate\Database\Eloquent\Builder;
 function where_callable(): void
 {
     $_callable = Customer::where(...);
-                                                                                                                                                                                                                                           \Psalm\Testing\assertType('Closure[impure](Closure[impure](Builder<Customer&static>):mixed|Illuminate\\Contracts\\Database\\Query\\Expression|array<array-key, mixed>|string, mixed|null=, mixed|null=, string=):Customer', $_callable);
+    assertType('Closure[impure](Closure[impure](Builder<Customer&static>):mixed|Illuminate\\Contracts\\Database\\Query\\Expression|array<array-key, mixed>|string, mixed|null=, mixed|null=, string=):Customer', $_callable);
 }
 
 function public_attribute_scope_callable(): void
 {
     $_callable = Customer::verified(...); // error: InvalidStaticInvocation "Method App\Models\Customer::verified is not static, but is called statically"
-                                                                              \Psalm\Testing\assertType('Closure[impure](Builder):void', $_callable);
+    assertType('Closure[impure](Builder):void', $_callable);
 }
 
 function protected_attribute_scope_static_callable(): void
 {
     $_callable = DirectScopeModel::active(...);
-                                                                                                \Psalm\Testing\assertType('Closure[impure](Builder<DirectScopeModel>):void', $_callable);
+    assertType('Closure[impure](Builder<DirectScopeModel>):void', $_callable);
 }
 
 function protected_attribute_scope_instance_callable(DirectScopeModel $model): void
 {
     $_callable = $model->active(...); // error: UndefinedMagicMethod "Magic method App\Models\DirectScopeModel::active does not exist"
-                                                                \Psalm\Testing\assertType('Closure[impure]', $_callable);
+    assertType('Closure[impure]', $_callable);
 }
 ?>

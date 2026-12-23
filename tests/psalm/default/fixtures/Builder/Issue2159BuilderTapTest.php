@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for https://github.com/psalm/psalm-plugin-laravel/issues/2159.
@@ -23,7 +24,7 @@ function tap_accepts_typed_closure(): void
     $_builder = Customer::query()->tap(static function (Builder $query): void {
         $query->where('id', 1);
     });
-                                                                 \Psalm\Testing\assertType('Builder<Customer>', $_builder);
+    assertType('Builder<Customer>', $_builder);
 }
 
 function tap_accepts_docblock_typed_closure(): void

@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-// CWE-470 negative cases for the relation-name sinks (see TaintedCallableRelationName.phpt).
+// CWE-470 negative cases for the relation-name sinks (see TaintedCallableRelationName.php).
 // A relation name the code wrote, or request input narrowed to an allowlist, must not raise
 // TaintedCallable: Psalm drops input taint from a value typed as literal strings, and the
 // validation `in:` rule escapes it. Request input elsewhere in the call (a constraint closure

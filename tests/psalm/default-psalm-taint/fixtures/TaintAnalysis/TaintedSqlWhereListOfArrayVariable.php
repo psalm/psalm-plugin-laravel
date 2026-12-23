@@ -6,7 +6,7 @@
  * element itself is a variable, not an array literal, so the AST cannot see the nesting directly. The
  * strip is therefore gated on the element's inferred type being scalar-or-null, and an array-typed
  * element must still flag. Uses whereNot per the batch-artifact guidance (see
- * TaintedSqlWhereWholeArrayInput.phpt). #1300
+ * TaintedSqlWhereWholeArrayInput.php). #1300
  *
  * @psalm-suppress TooFewArguments
  */

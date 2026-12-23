@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // A variable argument is inert only when it is a parameter with a DECLARED type that cannot run factory code:
 // scalars, null, arrays of them, `Closure`, or a `Model`. Anything else may call back into the factory.
@@ -117,51 +118,51 @@ class F extends Factory
 }
 
 $_forProject = F::new()->forProject(null)->make();
-                                                   \Psalm\Testing\assertType('User', $_forProject);;
+assertType('User', $_forProject); ;
 
 $_forProjectMany = F::new()->count(3)->forProject(null)->make();
-                                                                        \Psalm\Testing\assertType('Collection<int, User>', $_forProjectMany);;
+assertType('Collection<int, User>', $_forProjectMany); ;
 
 $_name = F::new()->withName('a')->make();
-                                             \Psalm\Testing\assertType('User', $_name);;
+assertType('User', $_name); ;
 
 $_shape = F::new()->withShape(['a' => 1])->make();
-                                              \Psalm\Testing\assertType('User', $_shape);;
+assertType('User', $_shape); ;
 
 $_keyed = F::new()->withKeyed(['a' => 1])->make();
-                                              \Psalm\Testing\assertType('User', $_keyed);;
+assertType('User', $_keyed); ;
 
 $_closure = F::new()->withClosure(static fn (): array => [])->make();
-                                                \Psalm\Testing\assertType('User', $_closure);;
+assertType('User', $_closure); ;
 
 $_docblock = F::new()->withDocblock(1)->make();
-                                                 \Psalm\Testing\assertType('User', $_docblock);;
+assertType('User', $_docblock); ;
 
 $_untyped = F::new()->untyped([])->make();
-                                                                      \Psalm\Testing\assertType('User|Collection<int, User>', $_untyped);;
+assertType('User|Collection<int, User>', $_untyped); ;
 
 $_mixed = F::new()->mixedParam([])->make();
-                                                                    \Psalm\Testing\assertType('User|Collection<int, User>', $_mixed);;
+assertType('User|Collection<int, User>', $_mixed); ;
 
 $_iterable = F::new()->iterableParam([])->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_iterable);;
+assertType('User|Collection<int, User>', $_iterable); ;
 
 $_reused = F::new()->reused(new \Illuminate\Support\Collection())->make();
-                                                                     \Psalm\Testing\assertType('User|Collection<int, User>', $_reused);;
+assertType('User|Collection<int, User>', $_reused); ;
 
 $_other = F::new()->otherObject(new \ArrayObject())->make();
-                                                                    \Psalm\Testing\assertType('User|Collection<int, User>', $_other);;
+assertType('User|Collection<int, User>', $_other); ;
 
 $_self = F::new()->self()->make();
-                                                                   \Psalm\Testing\assertType('User|Collection<int, User>', $_self);;
+assertType('User|Collection<int, User>', $_self); ;
 
 $_callable = F::new()->callableParam(static fn (): array => [])->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_callable);;
+assertType('User|Collection<int, User>', $_callable); ;
 
 $_arr = [];
 $_byRef = F::new()->byRef($_arr)->make();
-                                                                    \Psalm\Testing\assertType('User|Collection<int, User>', $_byRef);;
+assertType('User|Collection<int, User>', $_byRef); ;
 
 $_variadic = F::new()->variadic('a')->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_variadic);;
+assertType('User|Collection<int, User>', $_variadic); ;
 ?>

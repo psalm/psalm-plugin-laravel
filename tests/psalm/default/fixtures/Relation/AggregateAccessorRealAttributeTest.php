@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Models\Shop;
+use function Psalm\Testing\assertType;
 
 /**
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1623
@@ -15,30 +16,30 @@ use App\Models\Shop;
 
 function test_attribute_accessor_shadows_count_aggregate(Shop $shop): void
 {
-                                                  
-    $value = $shop->mechanics_count; \Psalm\Testing\assertType('string', $value);
+    $value = $shop->mechanics_count;
+    assertType('string', $value);
     echo $value;
 }
 
 function test_legacy_accessor_shadows_exists_aggregate(Shop $shop): void
 {
-                                                  
-    $value = $shop->vehicle_owner_exists; \Psalm\Testing\assertType('string', $value);
+    $value = $shop->vehicle_owner_exists;
+    assertType('string', $value);
     echo $value;
 }
 
 function test_unrelated_count_is_still_an_aggregate(Shop $shop): void
 {
-                                                    
-    $value = $shop->suppliers_count; \Psalm\Testing\assertType('int|null', $value);
+    $value = $shop->suppliers_count;
+    assertType('int|null', $value);
     echo $value;
 }
 
 function test_proven_load_still_wins_over_the_accessor_type(Shop $shop): void
 {
     $shop->loadCount('mechanics');
-                                                       
-    $value = $shop->mechanics_count; \Psalm\Testing\assertType('int<0, max>', $value);
+    $value = $shop->mechanics_count;
+    assertType('int<0, max>', $value);
     echo $value;
 }
 ?>

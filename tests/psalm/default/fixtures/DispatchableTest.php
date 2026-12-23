@@ -5,6 +5,7 @@ namespace App\Jobs;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
 use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
+use function Psalm\Testing\assertType;
 
 class User extends Model {}
 
@@ -60,10 +61,10 @@ function test_dispatch_validation(User $user): void
 {
     // OK — correct args; dispatch() returns PendingDispatch
     $_pending = SendEmail::dispatch($user, 'Hello');
-                                                                                         
 
     // Error — missing $subject
-    SendEmail::dispatch($user); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Bus\\PendingDispatch', $_pending); // error: TooFewArguments "Too few arguments for App\Jobs\SendEmail::__construct - expecting subject to be passed"
+    SendEmail::dispatch($user); // error: TooFewArguments "Too few arguments for App\Jobs\SendEmail::__construct - expecting subject to be passed"
+    assertType('\\Illuminate\\Foundation\\Bus\\PendingDispatch', $_pending);
 
     // Error — too many args
     SendEmail::dispatch($user, 'Hello', 'extra'); // error: TooManyArguments "Too many arguments for App\Jobs\SendEmail::__construct - expecting 2 but saw 3"

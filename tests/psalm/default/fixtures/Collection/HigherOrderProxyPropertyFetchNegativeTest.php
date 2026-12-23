@@ -3,6 +3,7 @@
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 final class PropFetchNegItem
 {
@@ -43,7 +44,7 @@ final class HigherOrderProxyPropertyFetchNegativeTest
     public function templateReceiver($t): void
     {
         $_n = $t->map->n;
-                                                                  \Psalm\Testing\assertType('Enumerable<int, int>', $_n);
+        assertType('Enumerable<int, int>', $_n);
     }
 
     /**
@@ -57,11 +58,11 @@ final class HigherOrderProxyPropertyFetchNegativeTest
     public function templateUnionReceiver($t, $a): void
     {
         $_map = $t->map->n;
-                                                                                           
-        $_filter = $t->filter->n; \Psalm\Testing\assertType('Enumerable<int, int>|Enumerable<string, int>', $_map);
-                                                                                                                        
-        $_arrayMap = $a->map->n; \Psalm\Testing\assertType('Enumerable<int, PropFetchNegItem>|Enumerable<string, PropFetchNegItem>', $_filter);
-                                                                                                               \Psalm\Testing\assertType('Enumerable<int, int|string>|Enumerable<string, int|string>', $_arrayMap);
+        $_filter = $t->filter->n;
+        assertType('Enumerable<int, int>|Enumerable<string, int>', $_map);
+        $_arrayMap = $a->map->n;
+        assertType('Enumerable<int, PropFetchNegItem>|Enumerable<string, PropFetchNegItem>', $_filter);
+        assertType('Enumerable<int, int|string>|Enumerable<string, int|string>', $_arrayMap);
     }
 
     /**
@@ -71,29 +72,29 @@ final class HigherOrderProxyPropertyFetchNegativeTest
     public function reshapedTemplateSubclasses(PropFetchNegReversed $reversed, PropFetchNegExtra $extra): void
     {
         $_reversed = $reversed->map->n;
-                                                                              
-        $_extra = $extra->map->n; \Psalm\Testing\assertType('Enumerable<array-key, int>', $_reversed);
-                                                                            \Psalm\Testing\assertType('Enumerable<array-key, int>', $_extra);
+        $_extra = $extra->map->n;
+        assertType('Enumerable<array-key, int>', $_reversed);
+        assertType('Enumerable<array-key, int>', $_extra);
     }
 
     public function ownMapProperty(PropFetchNegOwnMap $own): void
     {
         $_n = $own->map->n;
-                                                 \Psalm\Testing\assertType('int', $_n);
+        assertType('int', $_n);
     }
 
     /** @param Collection<int, PropFetchNegItem>|PropFetchNegOwnMap $mixed */
     public function receiverWithNonCollectionBranch($mixed): void
     {
         $_n = $mixed->map->n;
-                                                 \Psalm\Testing\assertType('int', $_n);
+        assertType('int', $_n);
     }
 
     /** @param Collection<int, PropFetchNegItem> $p */
     public function unmodelledProxy(Collection $p): void
     {
         $_when = $p->when->n;
-                                                    \Psalm\Testing\assertType('int', $_when);
+        assertType('int', $_when);
     }
 
     /**
@@ -105,7 +106,7 @@ final class HigherOrderProxyPropertyFetchNegativeTest
     {
         $proxy = $p->map;
         $_n = $proxy->n;
-                                                 \Psalm\Testing\assertType('int', $_n);
+        assertType('int', $_n);
     }
 
     /**
@@ -117,7 +118,7 @@ final class HigherOrderProxyPropertyFetchNegativeTest
     {
         $proxy = $p->map;
         $_undefined = $proxy->undefined_thing;
-                                                           \Psalm\Testing\assertType('mixed', $_undefined);
+        assertType('mixed', $_undefined);
     }
 }
 ?>

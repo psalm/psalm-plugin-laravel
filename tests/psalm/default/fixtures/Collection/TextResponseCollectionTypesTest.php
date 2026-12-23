@@ -12,6 +12,7 @@ use Laravel\Ai\Responses\Data\Step;
 use Laravel\Ai\Responses\Data\ToolCall;
 use Laravel\Ai\Responses\Data\ToolResult;
 use Laravel\Ai\Responses\StructuredAgentResponse;
+use function Psalm\Testing\assertType;
 
 function attachInferredStep(StructuredAgentResponse $response, Step $step): void
 {
@@ -44,18 +45,18 @@ function attachResponseContext(
         ->withPendingApprovals($pendingApprovals);
 
     $_messages = $response->messages;
-                                                                        
 
-    $_toolCalls = $response->toolCalls; \Psalm\Testing\assertType('Collection<int, Message>', $_messages);
-                                                                          
+    $_toolCalls = $response->toolCalls;
+    assertType('Collection<int, Message>', $_messages);
 
-    $_toolResults = $response->toolResults; \Psalm\Testing\assertType('Collection<int, ToolCall>', $_toolCalls);
-                                                                              
+    $_toolResults = $response->toolResults;
+    assertType('Collection<int, ToolCall>', $_toolCalls);
 
-    $_steps = $response->steps; \Psalm\Testing\assertType('Collection<int, ToolResult>', $_toolResults);
-                                                                  
+    $_steps = $response->steps;
+    assertType('Collection<int, ToolResult>', $_toolResults);
 
-    $_pendingApprovals = $response->pendingApprovals; \Psalm\Testing\assertType('Collection<int, Step>', $_steps);
-                                                                                         \Psalm\Testing\assertType('Collection<int, PendingApproval>', $_pendingApprovals);
+    $_pendingApprovals = $response->pendingApprovals;
+    assertType('Collection<int, Step>', $_steps);
+    assertType('Collection<int, PendingApproval>', $_pendingApprovals);
 }
 ?>

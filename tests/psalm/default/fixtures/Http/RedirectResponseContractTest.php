@@ -6,6 +6,7 @@ namespace App;
 
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Http\RedirectResponse;
+use function Psalm\Testing\assertType;
 
 /**
  * Laravel 13.37 made RedirectResponse implement Responsable. The stub re-declares the class, so
@@ -14,7 +15,7 @@ use Illuminate\Http\RedirectResponse;
 function redirect_response_as_contract(RedirectResponse $r): Responsable
 {
     $_kept = $r->onlyInput('email');
-                                                             \Psalm\Testing\assertType('RedirectResponse', $_kept);
+    assertType('RedirectResponse', $_kept);
 
     return $r;
 }

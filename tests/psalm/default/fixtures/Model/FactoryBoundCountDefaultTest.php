@@ -4,6 +4,7 @@ namespace App\Sandbox\UnboundCount;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 final class Sprocket extends Model
 {
@@ -34,22 +35,22 @@ final class SprocketFactory extends Factory
  * default `int|null` and the union, which is the sound answer (see the parameter below). #2188
  */
 $_new = (new SprocketFactory())->create();
-                                                                          \Psalm\Testing\assertType('\\App\\Sandbox\\UnboundCount\\Sprocket', $_new);;
+assertType('\\App\\Sandbox\\UnboundCount\\Sprocket', $_new); ;
 
 $_make = SprocketFactory::new()->make();
-                                                                           \Psalm\Testing\assertType('\\App\\Sandbox\\UnboundCount\\Sprocket', $_make);;
+assertType('\\App\\Sandbox\\UnboundCount\\Sprocket', $_make); ;
 
 $_quiet = SprocketFactory::new()->state(['a' => 1])->createQuietly();
-                                                                            \Psalm\Testing\assertType('\\App\\Sandbox\\UnboundCount\\Sprocket', $_quiet);;
+assertType('\\App\\Sandbox\\UnboundCount\\Sprocket', $_quiet); ;
 
 $factory = new SprocketFactory();
 $_held = $factory->create();
-                                                                           \Psalm\Testing\assertType('\\App\\Sandbox\\UnboundCount\\Sprocket', $_held);;
+assertType('\\App\\Sandbox\\UnboundCount\\Sprocket', $_held); ;
 
 // A factory received through a parameter may have been counted by the caller: the default stays the union.
 function receivedFactory(SprocketFactory $factory): void
 {
     $_received = $factory->create();
-                                                                                                                                                                     \Psalm\Testing\assertType('\\App\\Sandbox\\UnboundCount\\Sprocket|\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\UnboundCount\\Sprocket>', $_received);;
+    assertType('\\App\\Sandbox\\UnboundCount\\Sprocket|\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\UnboundCount\\Sprocket>', $_received); ;
 }
 ?>

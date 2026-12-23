@@ -4,6 +4,7 @@ namespace App;
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Model::with() is a static method that accepts variadic relation names via
@@ -13,18 +14,18 @@ use Illuminate\Database\Eloquent\Builder;
 function model_with_single_string(): void
 {
     $_result = Customer::with('primaryVehicle');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 function model_with_variadic_strings(): void
 {
     $_result = Customer::with('primaryVehicle', 'vehicles');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 function model_with_array_form(): void
 {
     $_result = Customer::with(['primaryVehicle', 'vehicles']);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 ?>

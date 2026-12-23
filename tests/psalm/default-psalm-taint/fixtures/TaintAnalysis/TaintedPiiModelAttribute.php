@@ -128,7 +128,7 @@ class MarkedDeclaredEmail extends Model
     public string $email = '';
 }
 
-/** Control for `SafeModelAttributeWriteKeepsChildOptOut.phpt`: a read on the marked parent reports. */
+/** Control for `SafeModelAttributeWriteKeepsChildOptOut.php`: a read on the marked parent reports. */
 function ordinaryDeclaredRead(MarkedDeclaredEmail $user): void {
     error_log($user->email); // error: TaintedPii "Detected personal data written to a log, a debug output or another sink of personal data"
 }

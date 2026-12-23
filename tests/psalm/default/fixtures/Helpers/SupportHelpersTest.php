@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Support\Optional;
+use function Psalm\Testing\assertType;
 
 function test_optional(\Throwable $throwable): string
 {
@@ -87,14 +88,14 @@ function class_basename_allows_passing_object(): string
 function class_basename_allows_passing_plain_string(string $class): string
 {
     $result = class_basename($class);
-                                                    \Psalm\Testing\assertType('string', $result);;
+    assertType('string', $result); ;
     return $result;
 }
 
 function class_basename_keeps_non_empty_for_class_string(): string
 {
     $result = class_basename(\App\Models\Customer::class);
-                                                              \Psalm\Testing\assertType('non-empty-string', $result);;
+    assertType('non-empty-string', $result); ;
     return $result;
 }
 
@@ -176,35 +177,35 @@ function non_empty_string_is_unknown_filled_or_not(): bool
 function nullable_string_is_unknown_filled_or_not(?string $value): bool
 {
     $result = filled($value);
-                                                  \Psalm\Testing\assertType('bool', $result);;
+    assertType('bool', $result); ;
     return $result;
 }
 
 function nullable_string_is_unknown_blank_or_not(?string $value): bool
 {
     $result = blank($value);
-                                                  \Psalm\Testing\assertType('bool', $result);;
+    assertType('bool', $result); ;
     return $result;
 }
 
 function string_is_unknown_filled_or_not(string $value): bool
 {
     $result = filled($value);
-                                                  \Psalm\Testing\assertType('bool', $result);;
+    assertType('bool', $result); ;
     return $result;
 }
 
 function array_is_unknown_blank_or_not(array $value): bool
 {
     $result = blank($value);
-                                                  \Psalm\Testing\assertType('bool', $result);;
+    assertType('bool', $result); ;
     return $result;
 }
 
 function mixed_is_unknown_filled_or_not(mixed $value): bool
 {
     $result = filled($value);
-                                                  \Psalm\Testing\assertType('bool', $result);;
+    assertType('bool', $result); ;
     return $result;
 }
 
@@ -218,7 +219,7 @@ function mixed_is_unknown_filled_or_not(mixed $value): bool
 function string_or_array_union_is_unknown_filled_or_not($value): bool
 {
     $result = filled($value);
-                                                  \Psalm\Testing\assertType('bool', $result);;
+    assertType('bool', $result); ;
     return $result;
 }
 
@@ -263,7 +264,7 @@ function blank_narrows_nullable_string_to_non_null(?string $value): string
 function filled_narrows_nullable_string_to_string(?string $value): string
 {
     if (filled($value)) {
-                                                       \Psalm\Testing\assertType('string', $value);;
+        assertType('string', $value); ;
         return $value;
     }
     return 'fallback';
@@ -275,7 +276,7 @@ function filled_narrows_nullable_string_to_string(?string $value): string
 function filled_does_not_over_narrow_mixed(mixed $value): mixed
 {
     if (filled($value)) {
-                                                      \Psalm\Testing\assertType('mixed', $value);;
+        assertType('mixed', $value); ;
         return $value;
     }
     return null;
@@ -294,7 +295,7 @@ function filled_does_not_over_narrow_mixed(mixed $value): mixed
 function filled_narrows_union_input($value)
 {
     if (filled($value)) {
-                                                                                   \Psalm\Testing\assertType('array<array-key, mixed>|int|string', $value);;
+        assertType('array<array-key, mixed>|int|string', $value); ;
         return $value;
     }
     return 0;
@@ -306,7 +307,7 @@ function filled_narrows_union_input($value)
 function blank_narrows_nullable_string_to_string(?string $value): string
 {
     if (! blank($value)) {
-                                                       \Psalm\Testing\assertType('string', $value);;
+        assertType('string', $value); ;
         return $value;
     }
     return 'fallback';
@@ -324,7 +325,7 @@ function blank_narrows_nullable_string_to_string(?string $value): string
 function filled_preserves_class_string_template_in_guard(?string $fqcn): void
 {
     if (filled($fqcn)) {
-                                                                       \Psalm\Testing\assertType('class-string<Throwable>', $fqcn);;
+        assertType('class-string<Throwable>', $fqcn); ;
     }
 }
 

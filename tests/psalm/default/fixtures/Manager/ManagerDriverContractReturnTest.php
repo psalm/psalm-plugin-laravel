@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * A creator method's DECLARED return type may be a contract, wider than the
@@ -32,6 +33,6 @@ class ContractManager extends Manager
 function contract_injected(ContractManager $manager): void
 {
     $_foo = $manager->driver('foo');
-                                                       \Psalm\Testing\assertType('FooContract', $_foo);
+    assertType('FooContract', $_foo);
 }
 ?>

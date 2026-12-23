@@ -5,6 +5,7 @@ namespace App\Sandbox\CountOwning;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 final class Widget extends Model
 {
@@ -61,13 +62,13 @@ final class WidgetFactory extends BaseFactory
 function leaf(WidgetFactory $factory): void
 {
     $_counted = $factory->count(2);
-                                                             \Psalm\Testing\assertType('WidgetFactory', $_counted);;
+    assertType('WidgetFactory', $_counted); ;
     $factory->count(2)->admin();
 
     $_times = WidgetFactory::times(2);
-                                                           \Psalm\Testing\assertType('WidgetFactory', $_times);;
+    assertType('WidgetFactory', $_times); ;
     $_sequenced = $factory->forEachSequence([]);
-                                                               \Psalm\Testing\assertType('WidgetFactory', $_sequenced);;
+    assertType('WidgetFactory', $_sequenced); ;
     $factory->times(2)->admin();
 }
 
@@ -94,7 +95,7 @@ final class SingleWidgetFactory extends Factory
 function explicitContract(SingleWidgetFactory $factory): void
 {
     $_created = $factory->count(3)->create();
-                                                                                                            \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, Widget>|Widget', $_created);;
+    assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, Widget>|Widget', $_created); ;
 }
 
 /** @extends Factory<Widget, int|null> */
@@ -115,10 +116,10 @@ final class DefaultContractWidgetFactory extends Factory
 function explicitDefaultWithoutOverride(DefaultContractWidgetFactory $factory, $intersection): void
 {
     $_created = $factory->count(2)->make();
-                                                                                                     \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, Widget>', $_created);;
+    assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, Widget>', $_created); ;
 
     // A receiver intersection is not proven to be the class, so the base `Factory<Widget, count>` answers: never `mixed`.
     $_counted = $intersection->count(2);
-                                                                                                                    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Factories\\Factory<Widget, int<2, max>>', $_counted);;
+    assertType('\\Illuminate\\Database\\Eloquent\\Factories\\Factory<Widget, int<2, max>>', $_counted); ;
 }
 ?>

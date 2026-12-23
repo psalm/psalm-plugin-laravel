@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for the dispatch-truth classifier (replacing BuilderScopeHandler's old
@@ -49,6 +50,6 @@ function test_legacy_optional_param_with_builder_first_arg(): void
 function test_legacy_static_valid_arg(): void
 {
     $_result = Customer::ofName('Ada');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 ?>

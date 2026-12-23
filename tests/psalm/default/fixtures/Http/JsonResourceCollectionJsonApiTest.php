@@ -9,12 +9,13 @@ namespace App\Http\Resources\JsonApi;
 
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\JsonApi\JsonApiResource;
+use function Psalm\Testing\assertType;
 
 final class PostResource extends JsonApiResource {}
 
 function jsonApi(mixed $items): void
 {
     $_posts = PostResource::collection($items);
-                                                                                       \Psalm\Testing\assertType('AnonymousResourceCollection<PostResource>', $_posts);
+    assertType('AnonymousResourceCollection<PostResource>', $_posts);
 }
 ?>

@@ -4,6 +4,7 @@ use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Part;
 use App\Models\WorkOrder;
+use function Psalm\Testing\assertType;
 
 /**
  * When resolveDynamicWhereClauses is disabled (<resolveDynamicWhereClauses value="false" />),
@@ -23,7 +24,7 @@ function test_dynamic_where_not_resolved_when_disabled(): void {
     // whereInvoiceNumber IS a valid @property on Invoice, but the feature is off —
     // must fall through to mixed instead of preserving the relation generic type.
     $_ = $r->whereInvoiceNumber('INV-2024-001');
-                                              \Psalm\Testing\assertType('mixed', $_);
+    assertType('mixed', $_);
 }
 
 // Multi-segment dynamic where (issue #927) must respect the disabled flag too.
@@ -32,7 +33,7 @@ function test_dynamic_where_not_resolved_when_disabled(): void {
 function test_dynamic_where_multi_segment_not_resolved_when_disabled(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->whereInvoiceNumberAndStatus('INV-2024-001', 'paid');
-                                              \Psalm\Testing\assertType('mixed', $_);
+    assertType('mixed', $_);
 }
 
 // Issue #1000: a direct Model static call MUST raise UndefinedMagicMethod when the

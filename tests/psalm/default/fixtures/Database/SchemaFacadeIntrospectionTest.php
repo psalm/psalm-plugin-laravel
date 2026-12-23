@@ -3,6 +3,7 @@
 use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Schema;
+use function Psalm\Testing\assertType;
 
 function consume_string(string $value): void { echo $value; }
 
@@ -48,15 +49,15 @@ function schema_facade_get_columns_follows_the_processors(): void
         consume_string($column['name']);
 
         $_collation = $column['collation'];
-                                                                
-        echo $_collation; \Psalm\Testing\assertType('null|string', $_collation);
+        echo $_collation;
+        assertType('null|string', $_collation);
 
         $generation = $column['generation'];
 
         if ($generation !== null) {
             $_generationType = $generation['type'];
-                                                                         
-            echo $_generationType; \Psalm\Testing\assertType('null|string', $_generationType);
+            echo $_generationType;
+            assertType('null|string', $_generationType);
         }
     }
 }
@@ -65,12 +66,12 @@ function schema_facade_get_columns_follows_the_processors(): void
 function schema_facade_get_indexes_follows_the_processors(): void
 {
     $_indexes = Schema::getIndexes('users');
-                                                                                                                                                     
 
     foreach ($_indexes as $index) {
         consume_string($index['name']);
         consume_string_list($index['columns']);
-    } \Psalm\Testing\assertType('array<int, array{columns: list<string>, name: string, primary: bool, type: null|string, unique: bool}>', $_indexes);
+    }
+    assertType('array<int, array{columns: list<string>, name: string, primary: bool, type: null|string, unique: bool}>', $_indexes);
 }
 
 /** Laravel 12.x and 13.0-13.6 document a bare `array`; SQLite emits a null constraint name. */
@@ -80,8 +81,8 @@ function schema_facade_get_foreign_keys_is_typed_on_every_line(): void
         consume_string_list($foreignKey['columns']);
 
         $_name = $foreignKey['name'];
-                                                           
-        echo $_name; \Psalm\Testing\assertType('null|string', $_name);
+        echo $_name;
+        assertType('null|string', $_name);
     }
 }
 
@@ -93,12 +94,12 @@ function schema_facade_get_types_follows_the_processors(): void
         consume_string($type['schema_qualified_name']);
 
         $_category = $type['category'];
-                                                               
-        echo $_category; \Psalm\Testing\assertType('null|string', $_category);
+        echo $_category;
+        assertType('null|string', $_category);
 
         $_kind = $type['type'];
-                                                           
-        echo $_kind; \Psalm\Testing\assertType('null|string', $_kind);
+        echo $_kind;
+        assertType('null|string', $_kind);
     }
 }
 
@@ -110,8 +111,8 @@ function schema_connection_instance_calls_share_the_corrected_types(): void
 
         if ($generation !== null) {
             $_generationType = $generation['type'];
-                                                                         
-            echo $_generationType; \Psalm\Testing\assertType('null|string', $_generationType);
+            echo $_generationType;
+            assertType('null|string', $_generationType);
         }
     }
 }
@@ -126,20 +127,20 @@ function schema_facade_column_lists_keep_the_facade_param_types(): void
     Schema::dropColumns('users', [new Expression('obsolete')]);
 
     $_hasColumns = Schema::hasColumns('users', [Str::of('id')]);
-                                                      
-    echo $_hasColumns; \Psalm\Testing\assertType('bool', $_hasColumns);
+    echo $_hasColumns;
+    assertType('bool', $_hasColumns);
 }
 
 /** Methods Builder does not type more precisely keep their facade types. */
 function schema_facade_other_methods_keep_facade_types(): void
 {
     $_hasColumn = Schema::hasColumn('users', 'id');
-                                                     
 
-    $_columnListing = Schema::getColumnListing('users'); \Psalm\Testing\assertType('bool', $_hasColumn);
-                                                                 
+    $_columnListing = Schema::getColumnListing('users');
+    assertType('bool', $_hasColumn);
 
-    $_schemaName = Schema::getCurrentSchemaName(); \Psalm\Testing\assertType('list<string>', $_columnListing);
-                                                              \Psalm\Testing\assertType('null|string', $_schemaName);
+    $_schemaName = Schema::getCurrentSchemaName();
+    assertType('list<string>', $_columnListing);
+    assertType('null|string', $_schemaName);
 }
 ?>

@@ -6,6 +6,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Promises\LazyPromise;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use function Psalm\Testing\assertType;
 
 /**
  * `query()` (HTTP QUERY, Laravel 13.19.0+) is typed like the other verbs on the instance, async and
@@ -16,15 +17,15 @@ use Illuminate\Support\Facades\Http;
 function test_pending_request_query(PendingRequest $r, string $u): void
 {
     $_instance = $r->query($u, null);
-                                                        
 
-    $_async = $r->async()->query($u); \Psalm\Testing\assertType('Response', $_instance);
-                                                        
+    $_async = $r->async()->query($u);
+    assertType('Response', $_instance);
 
-    $_facade = Http::query($u, new \stdClass()); \Psalm\Testing\assertType('LazyPromise', $_async);
-                                                      
+    $_facade = Http::query($u, new \stdClass());
+    assertType('LazyPromise', $_async);
 
-    $_facadeAsync = Http::async()->query($u); \Psalm\Testing\assertType('Response', $_facade);
-                                                               \Psalm\Testing\assertType('LazyPromise', $_facadeAsync);
+    $_facadeAsync = Http::async()->query($u);
+    assertType('Response', $_facade);
+    assertType('LazyPromise', $_facadeAsync);
 }
 ?>

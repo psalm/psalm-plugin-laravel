@@ -5,6 +5,7 @@ use App\Models\Customer;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use App\Models\Receipt;
+use function Psalm\Testing\assertType;
 
 /**
  * Trait-hosted #[Scope]-attributed methods must resolve on all four call surfaces:
@@ -35,14 +36,14 @@ use App\Models\Receipt;
 function test_base_builder_instance_call(): void
 {
     $_result = Contract::query()->active();
-                                                                                                        \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
 }
 
 /** Positive: legacy trait scope still resolves (regression guard). */
 function test_base_builder_legacy_trait_scope(): void
 {
     $_result = Contract::query()->flagged();
-                                                                                                        \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
 }
 
 /* -- Custom-builder instance call (Vehicle::query()) --------------------------------------- */
@@ -51,14 +52,14 @@ function test_base_builder_legacy_trait_scope(): void
 function test_custom_builder_instance_call(): void
 {
     $_result = Vehicle::query()->active();
-                                                                                              \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<App\\Models\\Vehicle>', $_result);
+    assertType('App\\Builders\\VehicleBuilder<App\\Models\\Vehicle>', $_result);
 }
 
 /** Positive: legacy trait scope on custom builder still resolves (regression guard). */
 function test_custom_builder_legacy_trait_scope(): void
 {
     $_result = Vehicle::query()->flagged();
-                                                                                              \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<App\\Models\\Vehicle>', $_result);
+    assertType('App\\Builders\\VehicleBuilder<App\\Models\\Vehicle>', $_result);
 }
 
 /* -- Static model call (Model::scope()) ---------------------------------------------------- */
@@ -67,19 +68,19 @@ function test_custom_builder_legacy_trait_scope(): void
  * A protected trait-hosted #[Scope] is runtime-valid on the static surface (inaccessible method →
  * __callStatic → static::query()->active()). Psalm 7.2 models that forward, so the call resolves
  * like the builder-instance form. Same behavior as class-hosted protected #[Scope] methods (see
- * StaticBuilderMethodsTest.phpt).
+ * StaticBuilderMethodsTest.php).
  */
 function test_static_model_call(): void
 {
     $_result = Contract::active();
-                                                                                                        \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
 }
 
 /** Same on a model with a custom builder. */
 function test_static_model_call_custom_builder(): void
 {
     $_result = Vehicle::active();
-                                                                                              \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<App\\Models\\Vehicle>', $_result);
+    assertType('App\\Builders\\VehicleBuilder<App\\Models\\Vehicle>', $_result);
 }
 
 /* -- Relation chain ($model->relation()->scope()) ------------------------------------------ */
@@ -92,7 +93,7 @@ function test_static_model_call_custom_builder(): void
 function test_relation_chain(Customer $customer): void
 {
     $_result = $customer->vehicles()->active();
-                                                                                                                                      \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Relations\\HasMany<App\\Models\\Vehicle, App\\Models\\Customer>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Relations\\HasMany<App\\Models\\Vehicle, App\\Models\\Customer>', $_result);
 }
 
 /* -- #[Scope] with self param: self-pin applies the same as for legacy scopes -------------- */
@@ -104,7 +105,7 @@ function test_relation_chain(Customer $customer): void
 function test_attributed_scope_self_param_accepts_model(WorkOrder $workOrder): void
 {
     $_result = WorkOrder::query()->outranks($workOrder);
-                                                                                                  \Psalm\Testing\assertType('App\\Builders\\WorkOrderBuilder<App\\Models\\WorkOrder>', $_result);
+    assertType('App\\Builders\\WorkOrderBuilder<App\\Models\\WorkOrder>', $_result);
 }
 
 /** Negative: non-model arg rejected — verifies argument-type checking works for attributed scopes. */
@@ -121,7 +122,7 @@ function test_attributed_scope_self_param_is_type_checked(): void
 function test_attributed_scope_sibling_accepted(Receipt $receipt): void
 {
     $_result = Contract::query()->outranks($receipt);
-                                                                                                        \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
 }
 
 /** Negative: non-model is rejected even in the parent-composing case. */

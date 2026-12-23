@@ -2,6 +2,8 @@
 
 namespace App;
 
+use function Psalm\Testing\assertType;
+
 /**
  * Regression for #1499: Blade's @lang('key') compiles to
  * app('translator')->get('key'), which without this handler falls back to
@@ -10,7 +12,6 @@ namespace App;
  * same fallback the __()/trans() function surface already uses.
  */
 $_get = app('translator')->get('some.unresolvable.literal.key');
-                                             
 
 /**
  * Named arguments can reorder the key out of position 0 (`$replace` first here).
@@ -19,16 +20,16 @@ $_get = app('translator')->get('some.unresolvable.literal.key');
  * misread as the key and the call falls through to the vendor docblock's
  * `string|array` union instead of narrowing.
  */
-$_replace = []; \Psalm\Testing\assertType('string', $_get);
+$_replace = [];
+assertType('string', $_get);
 $_namedKey = app('translator')->get(replace: $_replace, key: 'some.unresolvable.literal.key');
-                                                  
 
 /**
  * Pin: the function surface also resolves the key by name, not position, when an
  * earlier parameter (here $replace) is named ahead of it.
  */
-$_transNamedReplace = trans(replace: [], key: 'some.unresolvable.literal.key'); \Psalm\Testing\assertType('string', $_namedKey);
-                                                           
+$_transNamedReplace = trans(replace: [], key: 'some.unresolvable.literal.key');
+assertType('string', $_namedKey);
 
 /**
  * A trailing unpack can smuggle a $replace into the call without the
@@ -38,12 +39,12 @@ $_transNamedReplace = trans(replace: [], key: 'some.unresolvable.literal.key'); 
  * interpolation can empty a resolved string. Any unpack anywhere in the
  * argument list declines the lookup entirely.
  */
-$rest = [['name' => '']]; \Psalm\Testing\assertType('string', $_transNamedReplace);
+$rest = [['name' => '']];
+assertType('string', $_transNamedReplace);
 $_trailingUnpack = app('translator')->get('some.other.unresolvable.key', ...$rest);
-                                                                                
 
-$_transTrailingUnpack = trans('some.other.unresolvable.key', ...$rest); \Psalm\Testing\assertType('array<array-key, mixed>|string', $_trailingUnpack);
-                                                                                     
+$_transTrailingUnpack = trans('some.other.unresolvable.key', ...$rest);
+assertType('array<array-key, mixed>|string', $_trailingUnpack);
 
 /**
  * Provenance: the method surface must narrow only the container-fetched
@@ -76,9 +77,9 @@ $_loader = new class implements \Illuminate\Contracts\Translation\Loader {
     {
         return [];
     }
-}; \Psalm\Testing\assertType('array<array-key, mixed>|string', $_transTrailingUnpack);
+};
+assertType('array<array-key, mixed>|string', $_transTrailingUnpack);
 $_provenance = (new \Illuminate\Translation\Translator($_loader, 'fr'))->get('some.other.unresolvable.key');
-                                                                            
 
 /**
  * A `$replace` argument runs the resolved value through Laravel's
@@ -89,13 +90,14 @@ $_provenance = (new \Illuminate\Translation\Translator($_loader, 'fr'))->get('so
  * pre-existing hole on the __()/trans() function surface, which shares the
  * same lookup path.
  */
-$_replaceWidensString = app('translator')->get('auth.throttle', ['seconds' => 5]); \Psalm\Testing\assertType('array<array-key, mixed>|string', $_provenance);
-                                                             
+$_replaceWidensString = app('translator')->get('auth.throttle', ['seconds' => 5]);
+assertType('array<array-key, mixed>|string', $_provenance);
 
-$_transReplaceWidensString = trans('auth.throttle', ['seconds' => 5]); \Psalm\Testing\assertType('string', $_replaceWidensString);
-                                                                  
+$_transReplaceWidensString = trans('auth.throttle', ['seconds' => 5]);
+assertType('string', $_replaceWidensString);
 
 // No replace argument: still precise (group/array results are also unaffected by replace).
-$_noReplaceStaysNonEmpty = app('translator')->get('auth.throttle'); \Psalm\Testing\assertType('string', $_transReplaceWidensString);
-                                                                           \Psalm\Testing\assertType('non-empty-string', $_noReplaceStaysNonEmpty);
+$_noReplaceStaysNonEmpty = app('translator')->get('auth.throttle');
+assertType('string', $_transReplaceWidensString);
+assertType('non-empty-string', $_noReplaceStaysNonEmpty);
 ?>

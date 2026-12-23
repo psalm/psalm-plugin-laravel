@@ -10,17 +10,18 @@ use App\Models\UlidModel;
 use App\Models\UuidModel;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 /**
  * Standard auto-incrementing int primary key narrows getKey() from the stub's
  * `int|string` to `int`. Uses Vehicle, not Customer — Customer declares
- * `@property string $id` (see PropertyAnnotationPrecedenceTest.phpt), which would assert a
+ * `@property string $id` (see PropertyAnnotationPrecedenceTest.php), which would assert a
  * conflicting type for the same runtime value on the property-read path.
  */
 function test_get_key_int(Vehicle $vehicle): int
 {
     $key = $vehicle->getKey();
-                                              \Psalm\Testing\assertType('int', $key);
+    assertType('int', $key);
 
     return $key;
 }
@@ -29,7 +30,7 @@ function test_get_key_int(Vehicle $vehicle): int
 function test_get_key_uuid(UuidModel $model): string
 {
     $key = $model->getKey();
-                                                 \Psalm\Testing\assertType('string', $key);
+    assertType('string', $key);
 
     return $key;
 }
@@ -38,7 +39,7 @@ function test_get_key_uuid(UuidModel $model): string
 function test_get_key_ulid(UlidModel $model): string
 {
     $key = $model->getKey();
-                                                 \Psalm\Testing\assertType('string', $key);
+    assertType('string', $key);
 
     return $key;
 }
@@ -47,7 +48,7 @@ function test_get_key_ulid(UlidModel $model): string
 function test_get_key_string_property(StringKeyModel $model): string
 {
     $key = $model->getKey();
-                                                 \Psalm\Testing\assertType('string', $key);
+    assertType('string', $key);
 
     return $key;
 }
@@ -59,7 +60,7 @@ function test_get_key_string_property(StringKeyModel $model): string
 function test_get_key_keyless(KeylessPermission $model): int|string
 {
     $key = $model->getKey();
-                                                     \Psalm\Testing\assertType('int|string', $key);
+    assertType('int|string', $key);
 
     return $key;
 }
@@ -74,7 +75,7 @@ function test_get_key_keyless(KeylessPermission $model): int|string
 function test_get_key_abstract_uuid(AbstractUuidKeyModel $model): int|string
 {
     $key = $model->getKey();
-                                                     \Psalm\Testing\assertType('int|string', $key);
+    assertType('int|string', $key);
 
     return $key;
 }
@@ -86,7 +87,7 @@ function test_get_key_abstract_uuid(AbstractUuidKeyModel $model): int|string
 function test_get_key_override(GetKeyOverrideModel $model): int|string
 {
     $key = $model->getKey();
-                                                     \Psalm\Testing\assertType('int|string', $key);
+    assertType('int|string', $key);
 
     return $key;
 }
@@ -99,7 +100,7 @@ function test_get_key_override(GetKeyOverrideModel $model): int|string
 function test_get_key_conflicting_cast(ConflictingKeyCastModel $model): int|string
 {
     $key = $model->getKey();
-                                                     \Psalm\Testing\assertType('int|string', $key);
+    assertType('int|string', $key);
 
     return $key;
 }
@@ -111,7 +112,7 @@ function test_get_key_conflicting_cast(ConflictingKeyCastModel $model): int|stri
 function test_get_key_non_final_framework_user(\Illuminate\Foundation\Auth\User $user): int|string
 {
     $key = $user->getKey();
-                                                     \Psalm\Testing\assertType('int|string', $key);
+    assertType('int|string', $key);
 
     return $key;
 }
@@ -120,7 +121,7 @@ function test_get_key_non_final_framework_user(\Illuminate\Foundation\Auth\User 
 function test_get_key_app_model_extending_framework_user(Admin $admin): int
 {
     $key = $admin->getKey();
-                                              \Psalm\Testing\assertType('int', $key);
+    assertType('int', $key);
 
     return $key;
 }
@@ -133,7 +134,7 @@ function test_get_key_unregistered(): int|string
 {
     $model = new class extends Model {};
     $key = $model->getKey();
-                                                     \Psalm\Testing\assertType('int|string', $key);
+    assertType('int|string', $key);
 
     return $key;
 }

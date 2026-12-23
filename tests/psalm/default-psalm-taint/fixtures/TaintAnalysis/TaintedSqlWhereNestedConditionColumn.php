@@ -6,7 +6,7 @@
  * tainted column here must still flag. Uses whereNot, not where(): whereNot's array form still
  * delegates to addArrayOfWheres with identical dispatch (see Builder::whereNot()), but an upstream
  * batch artifact suppresses the where() variant when many taint tests run in one psalm process (see
- * the note in TaintedSqlWhereWholeArrayInput.phpt). #1300
+ * the note in TaintedSqlWhereWholeArrayInput.php). #1300
  *
  * @psalm-suppress TooFewArguments
  */

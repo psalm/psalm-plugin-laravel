@@ -7,7 +7,7 @@ use Illuminate\Routing\ResponseFactory;
 // application/json, which browsers do not render as HTML. Reaching XSS would need legacy
 // content-sniffing AND the app dropping nosniff, too weak a chain for a default-on sink.
 // Empty --EXPECTF-- so a re-added sink fails loudly. jsonp() stays a sink and is pinned in
-// TaintedHtmlResponseFactory.phpt: that response IS executed as script.
+// TaintedHtmlResponseFactory.php: that response IS executed as script.
 function jsonViaContract(Request $request): void
 {
     response()->json($request->input('data'));

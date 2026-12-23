@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression: static calls to query-forwarding Builder methods on a bare Model.
@@ -25,7 +26,7 @@ use Illuminate\Support\LazyCollection;
 function test_static_cursor(): void
 {
     $_result = Customer::cursor();
-                                                                                   \Psalm\Testing\assertType('LazyCollection<int, Customer&static>', $_result);
+    assertType('LazyCollection<int, Customer&static>', $_result);
 }
 
 // Dynamic where{Column}: Customer has @property string $id, so whereId() must resolve
@@ -35,27 +36,27 @@ function test_static_cursor(): void
 function test_static_dynamic_where_column(): void
 {
     $_result = Customer::whereId('cust-1');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 // QueriesRelationships::whereDoesntHave called statically. Maps to Builder::whereDoesntHave.
 function test_static_where_doesnt_have(): void
 {
     $_result = Customer::whereDoesntHave('vehicles');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 // Multi-arg where: the 2- and 3-arg forms of Builder::where called statically.
 function test_static_where_two_args(): void
 {
     $_result = Customer::where('email', 'foo@example.com');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 function test_static_where_three_args(): void
 {
     $_result = Customer::where('id', '!=', 0);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 // Chained cursor: each() callback parameter must be the model, not stdClass.
@@ -66,10 +67,10 @@ function test_static_where_three_args(): void
 function test_static_cursor_chain_each(): void
 {
     $_result = Customer::cursor()->each(function (Customer $customer): bool {
-                                                                   \Psalm\Testing\assertType('Customer&static', $customer);
+        assertType('Customer&static', $customer);
         return $customer->exists;
     });
-                                                                                   \Psalm\Testing\assertType('LazyCollection<int, Customer&static>', $_result);
+    assertType('LazyCollection<int, Customer&static>', $_result);
 }
 
 ?>

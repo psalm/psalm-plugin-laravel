@@ -7,7 +7,7 @@ class NestedConditionArticle extends \Illuminate\Database\Eloquent\Model {}
  * Query\Builder::where() stub through `@mixin`, so the nested-condition value must stay unflagged
  * there too, not just on a bare Query\Builder instance.
  *
- * Same canary caveat as SafeSqlWhereNestedConditionValues.phpt: teeth-verified in an isolated psalm
+ * Same canary caveat as SafeSqlWhereNestedConditionValues.php: teeth-verified in an isolated psalm
  * process, batch-swallowed in the suite.
  */
 function safeEloquentNestedConditionWhere(\Illuminate\Http\Request $request): void {

@@ -9,7 +9,7 @@
  * siteA() sends SQL taint through each helper to an echo, which no SQL kind reaches. Without
  * specialization that taint reaches the shared return node and fires TaintedSql at siteB()'s
  * sinks, whose arguments are literals. The secret kind `decrypt()` unescapes is
- * pinned in TaintedEscapeHelpersSpecializedKeepFlow.phpt, since echoing it is a true positive.
+ * pinned in TaintedEscapeHelpersSpecializedKeepFlow.php, since echoing it is a true positive.
  */
 function siteA_EscapeHelpers(\Illuminate\Http\Request $request): void {
     $input = (string) $request->input('q');

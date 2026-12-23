@@ -2,6 +2,7 @@
 
 use App\Models\CollectionGroupingModel;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * @template V
@@ -22,6 +23,6 @@ final class Issue2005WithMeta extends Collection {}
 function different_template_list_is_not_rewritten(Issue2005WithMeta $c): void
 {
     $_keyed = $c->keyBy('foreign_id');
-                                                               \Psalm\Testing\assertType('Issue2005WithMeta', $_keyed);
+    assertType('Issue2005WithMeta', $_keyed);
 }
 ?>

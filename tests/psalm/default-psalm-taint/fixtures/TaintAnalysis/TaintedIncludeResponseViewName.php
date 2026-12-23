@@ -12,7 +12,7 @@ use Illuminate\Routing\ResponseFactory;
  * `Illuminate\Contracts\Routing\ResponseFactory` contract, and the concrete class. Sinks do
  * not cross the interface boundary, so each one needs its own stub declaration.
  *
- * View *data* stays un-sunk — see SafeResponseFactoryViewUserInput.phpt.
+ * View *data* stays un-sunk — see SafeResponseFactoryViewUserInput.php.
  */
 
 function responseHelperViewNameIsTainted(Request $request): void

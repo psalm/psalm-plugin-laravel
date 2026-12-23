@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\ViewErrorBag;
+use function Psalm\Testing\assertType;
 
 /**
  * `ViewErrorBag::__call()` forwards everything not declared on the class itself to the
@@ -13,29 +14,29 @@ use Illuminate\Support\ViewErrorBag;
 function view_error_bag_has_any_variadic(ViewErrorBag $errors): void
 {
     $_single = $errors->hasAny('a');
-                                                  
 
-    $_variadic = $errors->hasAny('a', 'b'); \Psalm\Testing\assertType('bool', $_single);
-                                                    
+    $_variadic = $errors->hasAny('a', 'b');
+    assertType('bool', $_single);
 
-    $_array = $errors->hasAny(['a', 'b']); \Psalm\Testing\assertType('bool', $_variadic);
-                                                  \Psalm\Testing\assertType('bool', $_array);
+    $_array = $errors->hasAny(['a', 'b']);
+    assertType('bool', $_variadic);
+    assertType('bool', $_array);
 }
 
 function view_error_bag_missing(ViewErrorBag $errors): void
 {
     $_ = $errors->missing('a');
-                                            
 
-    $_multi = $errors->missing('a', 'b'); \Psalm\Testing\assertType('bool', $_);
-                                                 
+    $_multi = $errors->missing('a', 'b');
+    assertType('bool', $_);
 
     // Runtime-valid per the concrete MessageBag: is_array(null) is false, so func_get_args()
     // is used and $key stays null, which has(null) below resolves via any(). Vendor's own
     // @param is `array<string>|string|null $key`, so the stub's first param must accept null
     // too, not just the tail.
-    $_null = $errors->missing(null); \Psalm\Testing\assertType('bool', $_multi);
-                                                 \Psalm\Testing\assertType('bool', $_null);
+    $_null = $errors->missing(null);
+    assertType('bool', $_multi);
+    assertType('bool', $_null);
 }
 
 // Negative: unlike hasAny(), missing() is NOT variadic with a default on the concrete

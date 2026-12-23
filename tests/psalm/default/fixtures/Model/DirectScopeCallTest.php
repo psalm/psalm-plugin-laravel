@@ -4,6 +4,7 @@ use App\Models\Customer;
 use App\Models\DirectScopeModel;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression test for psalm/psalm-plugin-laravel#1034.
@@ -76,14 +77,14 @@ function test_direct_scope_call_nullable_query_arg(DirectScopeModel $model, ?Bui
 function test_forwarded_scope_call_still_strips_query(): void
 {
     $_result = DirectScopeModel::query()->hasAnyName(['a', 'b']);
-                                                                        \Psalm\Testing\assertType('Builder<DirectScopeModel>', $_result);
+    assertType('Builder<DirectScopeModel>', $_result);
 }
 
 /** Forwarded call with a wrong arg keeps stripped positions: reported as argument 1. */
 function test_forwarded_scope_call_wrong_arg(): void
 {
     $_result = DirectScopeModel::query()->hasAnyName('not-a-list'); // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::hasanyname expects list<string>, but 'not-a-list' provided"
-                                                                        \Psalm\Testing\assertType('Builder<DirectScopeModel>', $_result);
+    assertType('Builder<DirectScopeModel>', $_result);
 }
 
 /**
@@ -106,6 +107,6 @@ function test_direct_legacy_scope_call(Customer $customer): void
 {
     $query = Customer::query();
     $_result = $customer->scopeOfName($query, 'Ada');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 ?>

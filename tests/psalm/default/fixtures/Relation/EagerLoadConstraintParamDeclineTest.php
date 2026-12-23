@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use function Psalm\Testing\assertType;
 
 /*
  * Eager-load constraint closures keep the stub's contract wherever the key or the receiver does not name exactly one
@@ -42,24 +43,24 @@ function takes_mixed(mixed $_value): void {}
 function test_unresolvable_keys_decline(string $key): void
 {
     Customer::query()->with([$key => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->with(['missingRelation' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->with(['vehicles.missingRelation' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->with(['vehicles..workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->with(['vehicles' => ['missingRelation' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]]);
 }
 
@@ -67,16 +68,16 @@ function test_unresolvable_keys_decline(string $key): void
 function test_morph_to_declines(): void
 {
     DamageReport::query()->with(['reportable.workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     DamageReport::query()->with(['reportable' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     DamageReport::query()->with(['reportable' => ['workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]]);
 }
 
@@ -85,12 +86,12 @@ function test_union_receivers_decline(bool $flag, Customer|Supplier $either): vo
 {
     $builder = $flag ? Customer::query() : Supplier::query();
     $builder->with(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     $either->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
@@ -104,20 +105,20 @@ function test_union_receivers_decline(bool $flag, Customer|Supplier $either): vo
 function test_unknown_models_decline(Model $model, Collection $models, Collection $bare, Collection $either): void
 {
     $model->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $models->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $bare->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $either->loadMissing(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
@@ -125,8 +126,8 @@ function test_unknown_models_decline(Model $model, Collection $models, Collectio
 function test_unpacked_arguments_decline(): void
 {
     Customer::query()->with(...[['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]]);
 }
 
@@ -134,16 +135,16 @@ function test_unpacked_arguments_decline(): void
 function test_string_and_callback_declines(string $name): void
 {
     Customer::query()->with($name, function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     });
     Customer::query()->with('missingRelation', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     });
     Customer::with('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     });
 }
 
@@ -153,12 +154,12 @@ class EagerStaticCallCustomer extends Customer
     public function staticCalls(): void
     {
         static::with(['vehicles' => function ($q): void {
-                                                                             
-            takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+            takes_mixed($q);
+            assertType('Relation<Model, Model, mixed>', $q);
         }]);
         self::with(['vehicles' => function ($q): void {
-                                                                             
-            takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+            takes_mixed($q);
+            assertType('Relation<Model, Model, mixed>', $q);
         }]);
     }
 }
@@ -185,12 +186,12 @@ final class OverridingBuilder extends Builder
 function test_userland_overrides_decline(OverridingBuilder $builder, LoadOverridingModel $model): void
 {
     $builder->with(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     $model->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
@@ -203,12 +204,12 @@ function test_userland_overrides_decline(OverridingBuilder $builder, LoadOverrid
 function test_partially_dynamic_literal(array $extra, string $key): void
 {
     Customer::query()->with(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }, ...$extra]);
     Customer::query()->with(['vehicles' => ['customer' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }], ...$extra]);
     Customer::query()->with([$key => 'x', 'vehicles' => function (BelongsTo $q): void {
         takes_mixed($q);
@@ -248,28 +249,28 @@ function test_loop_widening_revokes_earlier_inference(bool $flag): void
 function test_delegated_overrides_decline(WrappedModel $model, Collection $models, CallbackWrappingBuilder $builder): void
 {
     WrappedModel::with(['parts' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $model->load(['parts' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $model->loadMissing(['parts' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $models->load(['parts' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $models->loadMissing(['parts' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $builder->withOnly(['parts' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
@@ -281,8 +282,8 @@ function test_delegated_overrides_decline(WrappedModel $model, Collection $model
 function test_builder_intersection_declines(Builder $builder): void
 {
     $builder->with(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 
@@ -291,12 +292,12 @@ function test_colliding_flattened_paths_decline(): void
 {
     Customer::query()->with([
         'vehicles' => ['customer' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                     
-            takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+            takes_mixed($q);
+            assertType('mixed', $q);
         }],
         'vehicles.customer' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                     
-            takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+            takes_mixed($q);
+            assertType('mixed', $q);
         },
     ]);
 }
@@ -305,12 +306,12 @@ function test_colliding_flattened_paths_decline(): void
 function test_load_missing_nested_arrays_decline(Customer $customer): void
 {
     $customer->loadMissing(['vehicles' => ['workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]]);
     $customer->loadMissing(['vehicles.workOrders' => function ($q): void {
-                                                                       
-        takes_mixed($q); \Psalm\Testing\assertType('HasMany<WorkOrder, Vehicle>', $q);
+        takes_mixed($q);
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     }]);
 }
 
@@ -318,12 +319,12 @@ function test_load_missing_nested_arrays_decline(Customer $customer): void
 function test_columns_on_closure_key_declines(): void
 {
     Customer::query()->with(['vehicles:id' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->with('vehicles:id', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     });
 }
 
@@ -346,12 +347,12 @@ function test_loop_widening_revokes_string_callback_inference(bool $flag): void
 function test_nested_constraint_on_overridden_related_builder_declines(): void
 {
     WrappedParent::query()->with(['wrapped.parts' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     WrappedParent::query()->with(['wrapped' => ['parts' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]]);
 }
 
@@ -378,20 +379,20 @@ final class OverridingCollection extends Collection
 function test_collection_override_declines(OverridingCollection $customers): void
 {
     $customers->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $customers->loadMissing(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
 function test_string_callback_through_overridden_related_builder_declines(): void
 {
     WrappedParent::query()->with('wrapped.parts', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     });
 }
 
@@ -399,8 +400,8 @@ function test_string_callback_through_overridden_related_builder_declines(): voi
 function test_load_missing_dynamic_nested_key_declines(Customer $customer, string $key): void
 {
     $customer->loadMissing(['vehicles.workOrders' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }, 'vehicles' => ['customer' => [$key => 'x']]]);
 }
 
@@ -413,40 +414,40 @@ function test_load_missing_dynamic_nested_key_declines(Customer $customer, strin
 function test_unknown_builder_declines(DocblockBuilderChild $child, Collection $children, DocblockBuilderOwner $owner): void
 {
     DocblockBuilderChild::with(['grandchildren' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     DocblockBuilderChild::query()->with(['grandchildren' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     $child->load(['grandchildren' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $child->loadMissing(['grandchildren' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $children->load(['grandchildren' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $owner->children()->with(['grandchildren' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     DocblockBuilderOwner::query()->with(['children.grandchildren' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     DocblockBuilderOwner::query()->with(['children' => ['grandchildren' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]]);
     DocblockBuilderOwner::query()->with('children.grandchildren', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     });
 }
 
@@ -461,8 +462,8 @@ function test_loop_widening_restores_declared_callback_type(bool $flag): void
 
     while ($flag) {
         $builder->with('parts', function (Relation $q): void {
-                                                                             
-            takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+            takes_mixed($q);
+            assertType('Relation<Model, Model, mixed>', $q);
             if ($q instanceof BelongsTo) {
                 takes_mixed($q);
             }
@@ -501,12 +502,12 @@ final class EagerTraitUnrelatedConsumer
 function test_generic_model_owner_declines(Builder $builder): void
 {
     $builder->with(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     GenericEagerOwner::with(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
@@ -514,28 +515,28 @@ function test_generic_model_owner_declines(Builder $builder): void
 function test_overridden_builder_delegate_declines(CombiningBuilder $builder, CombiningModel $model): void
 {
     $builder->with(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     CombiningModel::with(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $model->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     CombiningOwner::query()->with(['children.vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 
 function test_overridden_model_query_method_declines(OwnQueryModel $model): void
 {
     $model->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
@@ -543,16 +544,16 @@ function test_overridden_model_query_method_declines(OwnQueryModel $model): void
 function test_overridden_collection_delegate_and_unknown_collection_decline(ChainOverridingCollection $customers, UnknownCollectionModel $model): void
 {
     $customers->loadMissing(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $model->loadMissing(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $model->load(['vehicles' => function ($q): void {
-                                                                                    
-        takes_mixed($q); \Psalm\Testing\assertType('HasMany<Vehicle, UnknownCollectionModel>', $q);
+        takes_mixed($q);
+        assertType('HasMany<Vehicle, UnknownCollectionModel>', $q);
     }]);
 }
 
@@ -574,8 +575,8 @@ final class ForwardingHasMany extends HasMany
 function test_overridden_relation_forwarding_declines(ForwardingHasMany $relation): void
 {
     $relation->with(['workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 
@@ -591,16 +592,16 @@ interface EagerMarker {}
 function test_model_intersections_decline(Builder $builder, Collection $customers): void
 {
     $builder->with(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     $customers->load(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
     $customers->loadMissing(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
@@ -614,28 +615,28 @@ function test_by_reference_param_declines(): void
         takes_mixed($q);
     }]);
     Customer::query()->with(['vehicles' => function (&$q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 
 function test_overridden_model_static_forwarding_declines(): void
 {
     ForwardingModel::withOnly(['vehicles' => function ($q): void {
-                                                                         
-        takes_mixed($q); \Psalm\Testing\assertType('Relation<Model, Model, mixed>', $q);
+        takes_mixed($q);
+        assertType('Relation<Model, Model, mixed>', $q);
     }]);
 }
 
 function test_custom_relation_classes_on_the_path_decline(): void
 {
     CustomRelationOwner::query()->with(['vehicles.workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     CustomRelationOwner::query()->with(['swapped.workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 ?>

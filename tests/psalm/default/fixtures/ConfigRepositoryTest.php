@@ -1,12 +1,13 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Config\Repository;
+use function Psalm\Testing\assertType;
 
 // Valid: no default (null implied)
 function test_array_no_default(Repository $config): void
 {
     $_result = $config->array('foo');
-                                                                      \Psalm\Testing\assertType('array<array-key, mixed>', $_result);
+    assertType('array<array-key, mixed>', $_result);
 }
 
 // Valid: explicit null default
@@ -37,7 +38,7 @@ function test_array_closure_null_default(Repository $config): array
 function test_collection_no_default(Repository $config): void
 {
     $_result = $config->collection('foo');
-                                                                                              \Psalm\Testing\assertType('Illuminate\\Support\\Collection<array-key, mixed>', $_result);
+    assertType('Illuminate\\Support\\Collection<array-key, mixed>', $_result);
 }
 
 // Valid: collection, null default

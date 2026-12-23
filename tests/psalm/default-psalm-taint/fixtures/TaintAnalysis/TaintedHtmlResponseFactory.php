@@ -8,7 +8,7 @@
  * response is served as, and executed as, script.
  *
  * `json()` is deliberately absent: it is served as application/json and is pinned clean in
- * SafeResponseFactoryJsonNoHtmlTaint.phpt.
+ * SafeResponseFactoryJsonNoHtmlTaint.php.
  */
 
 function responseMake(\Illuminate\Http\Request $request, \Illuminate\Routing\ResponseFactory $response): void {

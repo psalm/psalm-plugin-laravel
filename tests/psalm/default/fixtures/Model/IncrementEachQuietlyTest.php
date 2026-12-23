@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Customer;
+use function Psalm\Testing\assertType;
 
 /**
  * Model::__call() forwards incrementEachQuietly()/decrementEachQuietly() from Laravel 13.20.0.
@@ -12,12 +13,12 @@ use App\Models\Customer;
 function test_increment_each_quietly(Customer $customer): void
 {
     $_result = $customer->incrementEachQuietly(['login_count' => 1, 'view_count' => 5]);
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 function test_decrement_each_quietly(Customer $customer): void
 {
     $_result = $customer->decrementEachQuietly(['login_count' => 1], ['last_login' => now()]);
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 ?>

@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * The creator method name is `create` . Str::studly($driver) . `Driver`, matching
@@ -28,9 +29,9 @@ class StudlyManager extends Manager
 function studly_injected(StudlyManager $manager): void
 {
     $_underscored = $manager->driver('my_thing');
-                                                                
 
-    $_kebab = $manager->driver('my-thing'); \Psalm\Testing\assertType('MyThingDriver', $_underscored);
-                                                           \Psalm\Testing\assertType('MyThingDriver', $_kebab);
+    $_kebab = $manager->driver('my-thing');
+    assertType('MyThingDriver', $_underscored);
+    assertType('MyThingDriver', $_kebab);
 }
 ?>

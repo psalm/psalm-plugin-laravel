@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Carbon\CarbonInterval;
+use function Psalm\Testing\assertType;
 
 // Laravel 12.55+ retry() accepts a CarbonInterval as the sleep duration, directly or returned by
 // the closure, which receives the attempt number and the caught exception.
@@ -59,7 +60,7 @@ function retry_interval_union_variable(CarbonInterval|int $duration): int
 function retry_int_duration(string $value): string
 {
     $result = retry(3, fn (): string => $value, 100);
-                                                    \Psalm\Testing\assertType('string', $result);
+    assertType('string', $result);
 
     return $result;
 }

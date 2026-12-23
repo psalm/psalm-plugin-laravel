@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Http\Request;
+use function Psalm\Testing\assertType;
 
 /**
  * A keyed read is `mixed`: flashed input holds JSON scalars and anything `withInput(array)` was
@@ -11,19 +12,19 @@ use Illuminate\Http\Request;
 function test_old_keyed(Request $request): void
 {
     $_ = old('name');
-                                             
 
-    $_ = old('qty', 1); \Psalm\Testing\assertType('mixed', $_);
-                                             
+    $_ = old('qty', 1);
+    assertType('mixed', $_);
 
-    $_ = old('at', new \DateTimeImmutable()); \Psalm\Testing\assertType('mixed', $_);
-                                             
+    $_ = old('at', new \DateTimeImmutable());
+    assertType('mixed', $_);
 
-    $_ = old('customer', new Customer()); \Psalm\Testing\assertType('mixed', $_);
-                                             
+    $_ = old('customer', new Customer());
+    assertType('mixed', $_);
 
-    $_ = $request->old('name', 'anonymous'); \Psalm\Testing\assertType('mixed', $_);
-                                              \Psalm\Testing\assertType('mixed', $_);
+    $_ = $request->old('name', 'anonymous');
+    assertType('mixed', $_);
+    assertType('mixed', $_);
 }
 
 /**
@@ -33,10 +34,10 @@ function test_old_keyed(Request $request): void
 function test_old_without_key(Request $request): void
 {
     $_ = old();
-                                                                    
 
-    $_ = $request->old(); \Psalm\Testing\assertType('array<array-key, mixed>|null', $_);
-                                                                     \Psalm\Testing\assertType('array<array-key, mixed>|null', $_);
+    $_ = $request->old();
+    assertType('array<array-key, mixed>|null', $_);
+    assertType('array<array-key, mixed>|null', $_);
 }
 
 ?>

@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Issue #648 regression — Builder macros registered via `Builder::macro(...)`
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Builder;
 function test_builder_macro_resolves_via_query(): string
 {
     $_ = Customer::query()->testBuilderMacro();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -27,7 +28,7 @@ function test_builder_macro_resolves_via_query(): string
 function test_builder_macro_resolves_on_explicit_builder_param(Builder $builder): string
 {
     $_ = $builder->testBuilderMacro();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -40,7 +41,7 @@ function test_builder_macro_resolves_on_explicit_builder_param(Builder $builder)
 function test_builder_macro_resolves_through_relation_chain(Customer $customer): string
 {
     $_ = $customer->vehicles()->testBuilderMacro();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 ?>

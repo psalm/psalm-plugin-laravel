@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for https://github.com/psalm/psalm-plugin-laravel/issues/1051
@@ -28,42 +29,42 @@ use Illuminate\Pagination\Paginator;
 function relation_paginate_keeps_template(Customer $customer): void
 {
     $_paginator = $customer->vehicles()->paginate();
-                                                                                   
 
     // #1052/#978 — getCollection() lives on the concrete AbstractPaginator only.
     // #1384 — and narrows to Eloquent\Collection since TValue (Vehicle) is a Model.
-    $_collection = $customer->vehicles()->paginate()->getCollection(); \Psalm\Testing\assertType('LengthAwarePaginator<int, Vehicle>', $_paginator);
-                                                                           \Psalm\Testing\assertType('Collection<int, Vehicle>', $_collection);
+    $_collection = $customer->vehicles()->paginate()->getCollection();
+    assertType('LengthAwarePaginator<int, Vehicle>', $_paginator);
+    assertType('Collection<int, Vehicle>', $_collection);
 }
 
 function relation_simple_paginate_keeps_template(Customer $customer): void
 {
     $_paginator = $customer->vehicles()->simplePaginate();
-                                                                         \Psalm\Testing\assertType('Paginator<int, Vehicle>', $_paginator);
+    assertType('Paginator<int, Vehicle>', $_paginator);
 }
 
 function relation_cursor_paginate_keeps_template(Customer $customer): void
 {
     $_paginator = $customer->vehicles()->cursorPaginate();
-                                                                               \Psalm\Testing\assertType('CursorPaginator<int, Vehicle>', $_paginator);
+    assertType('CursorPaginator<int, Vehicle>', $_paginator);
 }
 
 function has_many_through_paginate_keeps_template(Customer $customer): void
 {
     $_paginator = $customer->workOrders()->paginate();
-                                                                                     
 
-    $_simple = $customer->workOrders()->simplePaginate(); \Psalm\Testing\assertType('LengthAwarePaginator<int, WorkOrder>', $_paginator);
-                                                                       
+    $_simple = $customer->workOrders()->simplePaginate();
+    assertType('LengthAwarePaginator<int, WorkOrder>', $_paginator);
 
-    $_cursor = $customer->workOrders()->cursorPaginate(); \Psalm\Testing\assertType('Paginator<int, WorkOrder>', $_simple);
-                                                                              \Psalm\Testing\assertType('CursorPaginator<int, WorkOrder>', $_cursor);
+    $_cursor = $customer->workOrders()->cursorPaginate();
+    assertType('Paginator<int, WorkOrder>', $_simple);
+    assertType('CursorPaginator<int, WorkOrder>', $_cursor);
 }
 
 function belongs_to_many_paginate_keeps_pivot(Mechanic $mechanic): void
 {
     $_paginator = $mechanic->specializations()->paginate();
-                                                                                                                        \Psalm\Testing\assertType('LengthAwarePaginator<int, MechanicSpecialization&object{pivot: Pivot}>', $_paginator);
+    assertType('LengthAwarePaginator<int, MechanicSpecialization&object{pivot: Pivot}>', $_paginator);
 }
 
 /**
@@ -74,7 +75,7 @@ function belongs_to_many_paginate_keeps_pivot(Mechanic $mechanic): void
 function belongs_to_paginate_keeps_template(Part $part): void
 {
     $_paginator = $part->supplier()->paginate();
-                                                                                     \Psalm\Testing\assertType('LengthAwarePaginator<int, Supplier>', $_paginator);
+    assertType('LengthAwarePaginator<int, Supplier>', $_paginator);
 }
 
 /**
@@ -84,13 +85,13 @@ function belongs_to_paginate_keeps_template(Part $part): void
 function has_one_through_paginate_keeps_template(Mechanic $mechanic): void
 {
     $_paginator = $mechanic->vehicleOwner()->paginate();
-                                                                                    
 
-    $_simple = $mechanic->vehicleOwner()->simplePaginate(); \Psalm\Testing\assertType('LengthAwarePaginator<int, Customer>', $_paginator);
-                                                                      
+    $_simple = $mechanic->vehicleOwner()->simplePaginate();
+    assertType('LengthAwarePaginator<int, Customer>', $_paginator);
 
-    $_cursor = $mechanic->vehicleOwner()->cursorPaginate(); \Psalm\Testing\assertType('Paginator<int, Customer>', $_simple);
-                                                                             \Psalm\Testing\assertType('CursorPaginator<int, Customer>', $_cursor);
+    $_cursor = $mechanic->vehicleOwner()->cursorPaginate();
+    assertType('Paginator<int, Customer>', $_simple);
+    assertType('CursorPaginator<int, Customer>', $_cursor);
 }
 
 /**
@@ -101,9 +102,9 @@ function has_one_through_paginate_keeps_template(Mechanic $mechanic): void
 function relation_paginate_accepts_total_and_closure(Customer $customer): void
 {
     $_total = $customer->vehicles()->paginate(total: 100);
-                                                                               
 
-    $_closure = $customer->vehicles()->paginate(perPage: fn (int $total): int => $total, total: fn (): int => 100); \Psalm\Testing\assertType('LengthAwarePaginator<int, Vehicle>', $_total);
-                                                                                  \Psalm\Testing\assertType('LengthAwarePaginator<int, Vehicle>', $_closure);
+    $_closure = $customer->vehicles()->paginate(perPage: fn (int $total): int => $total, total: fn (): int => 100);
+    assertType('LengthAwarePaginator<int, Vehicle>', $_total);
+    assertType('LengthAwarePaginator<int, Vehicle>', $_closure);
 }
 ?>

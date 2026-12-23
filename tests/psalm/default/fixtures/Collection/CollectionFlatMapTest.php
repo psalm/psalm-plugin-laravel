@@ -3,6 +3,7 @@
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * `flatMap()` binds the result key from the callback's array. A list-shaped literal result
@@ -18,16 +19,16 @@ final class CollectionFlatMapTest
     public function collection(Collection $rows, Collection $inner): void
     {
         $_literalList = $rows->flatMap(static fn (array $row): array => [$row['id']]);
-                                                                           
 
-        $_list = $rows->flatMap(static fn (array $row): array => $row['tags']); \Psalm\Testing\assertType('Collection<int, int>', $_literalList);
-                                                                       
+        $_list = $rows->flatMap(static fn (array $row): array => $row['tags']);
+        assertType('Collection<int, int>', $_literalList);
 
-        $_stringKeys = $rows->flatMap(static fn (array $row): array => $row['meta']); \Psalm\Testing\assertType('Collection<int, string>', $_list);
-                                                                              
+        $_stringKeys = $rows->flatMap(static fn (array $row): array => $row['meta']);
+        assertType('Collection<int, string>', $_list);
 
-        $_fromCollection = $rows->flatMap(static fn (): Collection => $inner); \Psalm\Testing\assertType('Collection<string, bool>', $_stringKeys);
-                                                                                    \Psalm\Testing\assertType('Collection<string, float>', $_fromCollection);
+        $_fromCollection = $rows->flatMap(static fn (): Collection => $inner);
+        assertType('Collection<string, bool>', $_stringKeys);
+        assertType('Collection<string, float>', $_fromCollection);
     }
 
     /**
@@ -46,10 +47,10 @@ final class CollectionFlatMapTest
     public function otherReceivers(LazyCollection $rows, Enumerable $enumerable): void
     {
         $_lazy = $rows->flatMap(static fn (array $row): array => $row);
-                                                                           
 
-        $_enumerable = $enumerable->flatMap(static fn (array $row): array => $row); \Psalm\Testing\assertType('LazyCollection<int, string>', $_lazy);
-                                                                              \Psalm\Testing\assertType('Enumerable<int, string>', $_enumerable);
+        $_enumerable = $enumerable->flatMap(static fn (array $row): array => $row);
+        assertType('LazyCollection<int, string>', $_lazy);
+        assertType('Enumerable<int, string>', $_enumerable);
     }
 }
 ?>

@@ -4,6 +4,7 @@ use App\Models\Mechanic;
 use App\Models\MechanicSpecialization;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 // Laravel bounds saveMany()'s container by Collection<array-key, TRelatedModel>. Collection's
 // TKey is invariant, so an int-keyed Eloquent collection used to fail that bound with
@@ -15,8 +16,8 @@ use Illuminate\Support\Collection;
  */
 function save_eloquent_collection(Mechanic $mechanic, EloquentCollection $specializations): EloquentCollection
 {
-                                                                                           
-    $saved = $mechanic->specializations()->saveMany($specializations); \Psalm\Testing\assertType('EloquentCollection<int, MechanicSpecialization>', $saved);
+    $saved = $mechanic->specializations()->saveMany($specializations);
+    assertType('EloquentCollection<int, MechanicSpecialization>', $saved);
 
     return $saved;
 }
@@ -27,8 +28,8 @@ function save_eloquent_collection(Mechanic $mechanic, EloquentCollection $specia
  */
 function save_quietly_string_keyed(Mechanic $mechanic, Collection $specializations): Collection
 {
-                                                                                      
-    $saved = $mechanic->specializations()->saveManyQuietly($specializations); \Psalm\Testing\assertType('Collection<string, MechanicSpecialization>', $saved);
+    $saved = $mechanic->specializations()->saveManyQuietly($specializations);
+    assertType('Collection<string, MechanicSpecialization>', $saved);
 
     return $saved;
 }
@@ -36,8 +37,8 @@ function save_quietly_string_keyed(Mechanic $mechanic, Collection $specializatio
 /** @return list{MechanicSpecialization} */
 function save_array(Mechanic $mechanic): array
 {
-                                                                        
-    $saved = $mechanic->specializations()->saveMany([new MechanicSpecialization()]); \Psalm\Testing\assertType('list{MechanicSpecialization}', $saved);
+    $saved = $mechanic->specializations()->saveMany([new MechanicSpecialization()]);
+    assertType('list{MechanicSpecialization}', $saved);
 
     return $saved;
 }

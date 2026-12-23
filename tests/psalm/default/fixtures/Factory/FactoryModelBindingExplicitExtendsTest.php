@@ -43,6 +43,6 @@ namespace App\Sandbox\Explicit {
     use Database\Factories\BeaconFactory;
 
     $_one = (new BeaconFactory())->create();
-                                                             \Psalm\Testing\assertType('\\App\\Models\\Pylon', $_one);;
+    \Psalm\Testing\assertType('\\App\\Models\\Pylon', $_one); ;
 }
 ?>

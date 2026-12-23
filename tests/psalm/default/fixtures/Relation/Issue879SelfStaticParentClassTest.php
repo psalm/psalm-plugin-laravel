@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for https://github.com/psalm/psalm-plugin-laravel/issues/879.
@@ -36,7 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 function issue879_hasMany_self_class_resolves_to_declaring(WorkOrderNote $parent): HasMany
 {
     $relation = $parent->replies();
-                                                                                     \Psalm\Testing\assertType('HasMany<WorkOrderNote, WorkOrderNote>', $relation);
+    assertType('HasMany<WorkOrderNote, WorkOrderNote>', $relation);
     return $relation;
 }
 
@@ -50,7 +51,7 @@ function issue879_hasMany_self_class_save_accepts_same_model(WorkOrderNote $pare
 function issue879_belongsTo_self_class_resolves_to_declaring(WorkOrderNote $reply): BelongsTo
 {
     $relation = $reply->parent();
-                                                                                       \Psalm\Testing\assertType('BelongsTo<WorkOrderNote, WorkOrderNote>', $relation);
+    assertType('BelongsTo<WorkOrderNote, WorkOrderNote>', $relation);
     return $relation;
 }
 
@@ -64,7 +65,7 @@ function issue879_belongsTo_self_class_associate_accepts_same_model(WorkOrderNot
 function issue879_self_class_on_base_resolves_to_declaring(Tool $tool): HasOne
 {
     $relation = $tool->replacementTool();
-                                                                  \Psalm\Testing\assertType('HasOne<Tool, Tool>', $relation);
+    assertType('HasOne<Tool, Tool>', $relation);
     return $relation;
 }
 
@@ -76,7 +77,7 @@ function issue879_self_class_on_base_resolves_to_declaring(Tool $tool): HasOne
 function issue879_static_class_resolves_to_declaring_conservatively(Tool $tool): HasOne
 {
     $relation = $tool->lateBoundReplacement();
-                                                                  \Psalm\Testing\assertType('HasOne<Tool, Tool>', $relation);
+    assertType('HasOne<Tool, Tool>', $relation);
     return $relation;
 }
 
@@ -85,7 +86,7 @@ function issue879_static_class_resolves_to_declaring_conservatively(Tool $tool):
 function issue879_parent_class_resolves_to_parent_fqcn(PowerTool $powerTool): HasMany
 {
     $relation = $powerTool->ancestorTools();
-                                                                        \Psalm\Testing\assertType('HasMany<Tool, PowerTool>', $relation);
+    assertType('HasMany<Tool, PowerTool>', $relation);
     return $relation;
 }
 
@@ -97,7 +98,7 @@ function issue879_parent_class_resolves_to_parent_fqcn(PowerTool $powerTool): Ha
 function issue879_through_intermediate_self_class(Tool $tool): HasManyThrough
 {
     $relation = $tool->successorMechanics();
-                                                                                    \Psalm\Testing\assertType('HasManyThrough<Mechanic, Tool, Tool>', $relation);
+    assertType('HasManyThrough<Mechanic, Tool, Tool>', $relation);
     return $relation;
 }
 
@@ -108,7 +109,7 @@ function issue879_through_intermediate_self_class(Tool $tool): HasManyThrough
 function issue879_through_intermediate_parent_class_named_arg(PowerTool $powerTool): HasManyThrough
 {
     $relation = $powerTool->lineageMechanics();
-                                                                                         \Psalm\Testing\assertType('HasManyThrough<Mechanic, Tool, PowerTool>', $relation);
+    assertType('HasManyThrough<Mechanic, Tool, PowerTool>', $relation);
     return $relation;
 }
 
@@ -117,7 +118,7 @@ function issue879_through_intermediate_parent_class_named_arg(PowerTool $powerTo
 function issue879_using_self_class_resolves_pivot(PartReplacement $replacement): BelongsToMany
 {
     $relation = $replacement->bundledReplacements();
-                                                                                                              \Psalm\Testing\assertType('BelongsToMany<Part, PartReplacement, PartReplacement, \'pivot\'>', $relation);
+    assertType('BelongsToMany<Part, PartReplacement, PartReplacement, \'pivot\'>', $relation);
     return $relation;
 }
 ?>

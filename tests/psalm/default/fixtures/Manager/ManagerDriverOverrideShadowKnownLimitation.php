@@ -12,6 +12,7 @@
  */
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 class OverriddenFoo
 {
@@ -42,6 +43,6 @@ class OverridingManager extends Manager
 function overridden_injected(OverridingManager $manager): void
 {
     $_driver = $manager->driver('foo');
-                                                    \Psalm\Testing\assertType('mixed', $_driver);
+    assertType('mixed', $_driver);
 }
 ?>

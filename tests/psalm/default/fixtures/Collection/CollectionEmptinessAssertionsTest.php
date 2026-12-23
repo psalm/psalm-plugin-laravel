@@ -4,6 +4,7 @@ use App\Models\Customer;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 final class IsNotEmptyBadge
 {
@@ -40,7 +41,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $first = $badges->first();
-                                                                \Psalm\Testing\assertType('IsNotEmptyBadge', $first);
+        assertType('IsNotEmptyBadge', $first);
 
         return $first->type;
     }
@@ -50,7 +51,7 @@ final class CollectionEmptinessAssertionsTest
     {
         if ($badges->isEmpty()) {
             $_first = $badges->first();
-                                                          \Psalm\Testing\assertType('null', $_first);
+            assertType('null', $_first);
         }
     }
 
@@ -59,7 +60,7 @@ final class CollectionEmptinessAssertionsTest
     {
         if ($classes->isEmpty()) {
             $_first = $classes->first();
-                                                          \Psalm\Testing\assertType('null', $_first);
+            assertType('null', $_first);
         }
     }
 
@@ -71,7 +72,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $badges->first();
-                                                                                      \Psalm\Testing\assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge', $_first);
+        assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge', $_first);
     }
 
     /** @param Collection<int, IsNotEmptyBadge|IsNotEmptyOtherBadge|null> $badges */
@@ -82,7 +83,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $badges->first();
-                                                                                           \Psalm\Testing\assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge|null', $_first);
+        assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge|null', $_first);
     }
 
     /** @param Collection<int, IsNotEmptyBadge> $badges */
@@ -90,7 +91,7 @@ final class CollectionEmptinessAssertionsTest
     {
         if ($badges->isNotEmpty()) {
             $count = $badges->count();
-                                                                \Psalm\Testing\assertType('int<1, max>', $count);
+            assertType('int<1, max>', $count);
 
             return $count;
         }
@@ -103,10 +104,10 @@ final class CollectionEmptinessAssertionsTest
     {
         if ($badges->isNotEmpty()) {
             $first = $badges->first();
-                                                                        
 
-            $last = $badges->last(); \Psalm\Testing\assertType('IsNotEmptyBadge|null', $first);
-                                                                        \Psalm\Testing\assertType('IsNotEmptyBadge|null', $last);
+            $last = $badges->last();
+            assertType('IsNotEmptyBadge|null', $first);
+            assertType('IsNotEmptyBadge|null', $last);
 
             return $first->type ?? $last->type ?? 0;
         }
@@ -119,7 +120,7 @@ final class CollectionEmptinessAssertionsTest
     {
         if ($badges->isNotEmpty()) {
             $_first = $badges->first();
-                                                                                               \Psalm\Testing\assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge|null', $_first);
+            assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge|null', $_first);
         }
     }
 
@@ -137,7 +138,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $badges->first();
-                                                                                           \Psalm\Testing\assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge|null', $_first);
+        assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge|null', $_first);
     }
 
     /** @param EloquentCollection<int, Customer> $customers */
@@ -148,7 +149,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $customers->first();
-                                                          \Psalm\Testing\assertType('Customer', $_first);
+        assertType('Customer', $_first);
     }
 
     /** @param Collection<int, IsNotEmptyBadge|null> $badges */
@@ -159,7 +160,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $badges->first();
-                                                                      \Psalm\Testing\assertType('IsNotEmptyBadge|null', $_first);
+        assertType('IsNotEmptyBadge|null', $_first);
     }
 
     /** @param Collection<int, int|null> $numbers */
@@ -170,7 +171,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $numbers->first();
-                                                          \Psalm\Testing\assertType('int|null', $_first);
+        assertType('int|null', $_first);
     }
 
     /** @param Collection<int, int|string|null> $values */
@@ -181,7 +182,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $values->first();
-                                                                 \Psalm\Testing\assertType('int|string|null', $_first);
+        assertType('int|string|null', $_first);
     }
 
     /** @param Collection<int, int|string> $values */
@@ -192,7 +193,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $values->first();
-                                                            \Psalm\Testing\assertType('int|string', $_first);
+        assertType('int|string', $_first);
     }
 
     /** @param Collection<int, IsNotEmptyBadge|null> $badges */
@@ -200,7 +201,7 @@ final class CollectionEmptinessAssertionsTest
     {
         if ($badges->isEmpty()) {
             $_first = $badges->first();
-                                                          \Psalm\Testing\assertType('null', $_first);
+            assertType('null', $_first);
         }
     }
 
@@ -212,7 +213,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $items->first();
-                                                                    \Psalm\Testing\assertType('array{x: int}|null', $_first);
+        assertType('array{x: int}|null', $_first);
     }
 
     /** @param Collection<int, 'a'|'b'|null> $items */
@@ -223,7 +224,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $items->first();
-                                                              \Psalm\Testing\assertType('\'a\'|\'b\'|null', $_first);
+        assertType('\'a\'|\'b\'|null', $_first);
     }
 
     /** @param Collection<int, class-string|null> $items */
@@ -234,7 +235,7 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $_first = $items->first();
-                                                                   \Psalm\Testing\assertType('class-string|null', $_first);
+        assertType('class-string|null', $_first);
     }
 
     /** @param Collection<int, class-string<Model>> $models */
@@ -245,9 +246,9 @@ final class CollectionEmptinessAssertionsTest
         }
 
         $model = $models->first();
-                                                                   
 
-        $model::query(); \Psalm\Testing\assertType('class-string<Model>', $model);
+        $model::query();
+        assertType('class-string<Model>', $model);
     }
 }
 ?>

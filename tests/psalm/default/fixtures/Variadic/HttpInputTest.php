@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Http\Request;
+use function Psalm\Testing\assertType;
 
 /**
  * Request::only()/except() come from Illuminate\Support\Traits\InteractsWithData
@@ -14,25 +15,25 @@ use Illuminate\Http\Request;
 function request_only_variadic(Request $request): void
 {
     $_single = $request->only('email');
-                                                   
 
-    $_variadic = $request->only('email', 'password', 'remember'); \Psalm\Testing\assertType('array', $_single);
-                                                     
+    $_variadic = $request->only('email', 'password', 'remember');
+    assertType('array', $_single);
 
-    $_array = $request->only(['email', 'password']); \Psalm\Testing\assertType('array', $_variadic);
-                                                   \Psalm\Testing\assertType('array', $_array);
+    $_array = $request->only(['email', 'password']);
+    assertType('array', $_variadic);
+    assertType('array', $_array);
 }
 
 function request_except_variadic(Request $request): void
 {
     $_single = $request->except('password');
-                                                   
 
-    $_variadic = $request->except('password', '_token', '_method'); \Psalm\Testing\assertType('array', $_single);
-                                                     
+    $_variadic = $request->except('password', '_token', '_method');
+    assertType('array', $_single);
 
-    $_array = $request->except(['password', '_token']); \Psalm\Testing\assertType('array', $_variadic);
-                                                   \Psalm\Testing\assertType('array', $_array);
+    $_array = $request->except(['password', '_token']);
+    assertType('array', $_variadic);
+    assertType('array', $_array);
 }
 
 function request_dump_variadic(Request $request): void

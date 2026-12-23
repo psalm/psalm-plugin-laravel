@@ -7,6 +7,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\HigherOrderCollectionProxy;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 class Customer extends Model
 {
@@ -44,7 +45,7 @@ final class HigherOrderCollectionProxyTest
     public function eachDeleteEloquent(EloquentCollection $users): void
     {
         $_result = $users->each->delete();
-                                                                                    \Psalm\Testing\assertType('EloquentCollection<int, Customer>', $_result);
+        assertType('EloquentCollection<int, Customer>', $_result);
     }
 
     /**
@@ -54,7 +55,7 @@ final class HigherOrderCollectionProxyTest
     public function eachReturnType(Collection $users): void
     {
         $_result = $users->each->delete();
-                                                                            \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+        assertType('Collection<int, Customer>', $_result);
     }
 
     /**
@@ -64,7 +65,7 @@ final class HigherOrderCollectionProxyTest
     public function eachLazyCollection(LazyCollection $users): void
     {
         $_result = $users->each->delete();
-                                                                                \Psalm\Testing\assertType('LazyCollection<int, Customer>', $_result);
+        assertType('LazyCollection<int, Customer>', $_result);
     }
 
     /**
@@ -74,7 +75,7 @@ final class HigherOrderCollectionProxyTest
     public function mapReturnType(Collection $users): void
     {
         $_result = $users->map->getKey();
-                                                                              \Psalm\Testing\assertType('Collection<int, int|string>', $_result);
+        assertType('Collection<int, int|string>', $_result);
     }
 
     /**
@@ -84,7 +85,7 @@ final class HigherOrderCollectionProxyTest
     public function mapLazyCollectionReturnType(LazyCollection $users): void
     {
         $_result = $users->map->getKey();
-                                                                                  \Psalm\Testing\assertType('LazyCollection<int, int|string>', $_result);
+        assertType('LazyCollection<int, int|string>', $_result);
     }
 
     /**
@@ -95,7 +96,7 @@ final class HigherOrderCollectionProxyTest
     public function mapEloquentCollectionReturnType(EloquentCollection $users): void
     {
         $_result = $users->map->getKey();
-                                                                              \Psalm\Testing\assertType('Collection<int, int|string>', $_result);
+        assertType('Collection<int, int|string>', $_result);
     }
 
     /**
@@ -105,7 +106,7 @@ final class HigherOrderCollectionProxyTest
     public function filterReturnType(Collection $users): void
     {
         $_result = $users->filter->isClean();
-                                                                            \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+        assertType('Collection<int, Customer>', $_result);
     }
 
     /**
@@ -115,7 +116,7 @@ final class HigherOrderCollectionProxyTest
     public function containsReturnType(Collection $users): void
     {
         $_result = $users->contains->trashed();
-                                                       \Psalm\Testing\assertType('bool', $_result);
+        assertType('bool', $_result);
     }
 
     /**
@@ -125,7 +126,7 @@ final class HigherOrderCollectionProxyTest
     public function everyReturnType(Collection $users): void
     {
         $_result = $users->every->getKey();
-                                                       \Psalm\Testing\assertType('bool', $_result);
+        assertType('bool', $_result);
     }
 
     /**
@@ -135,7 +136,7 @@ final class HigherOrderCollectionProxyTest
     public function someReturnType(Collection $users): void
     {
         $_result = $users->some->trashed();
-                                                       \Psalm\Testing\assertType('bool', $_result);
+        assertType('bool', $_result);
     }
 
     /**
@@ -147,7 +148,7 @@ final class HigherOrderCollectionProxyTest
     public function sumReturnType(Collection $users): void
     {
         $_result = $users->sum->getKey();
-                                                            \Psalm\Testing\assertType('float|int', $_result);
+        assertType('float|int', $_result);
     }
 
     /**
@@ -158,7 +159,7 @@ final class HigherOrderCollectionProxyTest
     public function sumWithNumericCalleeReturnType(Collection $users): void
     {
         $_result = $users->sum->getPrice();
-                                                            \Psalm\Testing\assertType('float|int', $_result);
+        assertType('float|int', $_result);
     }
 
     /**
@@ -168,7 +169,7 @@ final class HigherOrderCollectionProxyTest
     public function avgReturnType(Collection $users): void
     {
         $_result = $users->avg->getKey();
-                                                                 \Psalm\Testing\assertType('float|int|null', $_result);
+        assertType('float|int|null', $_result);
     }
 
     /**
@@ -178,7 +179,7 @@ final class HigherOrderCollectionProxyTest
     public function rejectReturnType(Collection $users): void
     {
         $_result = $users->reject->trashed();
-                                                                            \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+        assertType('Collection<int, Customer>', $_result);
     }
 
     /**
@@ -188,7 +189,7 @@ final class HigherOrderCollectionProxyTest
     public function sortByReturnType(Collection $users): void
     {
         $_result = $users->sortBy->getKey();
-                                                                            \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+        assertType('Collection<int, Customer>', $_result);
     }
 
     /**
@@ -198,7 +199,7 @@ final class HigherOrderCollectionProxyTest
     public function keyByReturnType(Collection $users): void
     {
         $_result = $users->keyBy->getKey();
-                                                                                  \Psalm\Testing\assertType('Collection<array-key, Customer>', $_result);
+        assertType('Collection<array-key, Customer>', $_result);
     }
 
     /**
@@ -208,7 +209,7 @@ final class HigherOrderCollectionProxyTest
     public function firstReturnType(Collection $users): void
     {
         $_result = $users->first->trashed();
-                                                                \Psalm\Testing\assertType('Customer|null', $_result);
+        assertType('Customer|null', $_result);
     }
 
     /**
@@ -218,7 +219,7 @@ final class HigherOrderCollectionProxyTest
     public function lastReturnType(Collection $users): void
     {
         $_result = $users->last->trashed();
-                                                                \Psalm\Testing\assertType('Customer|null', $_result);
+        assertType('Customer|null', $_result);
     }
 
     /**
@@ -228,7 +229,7 @@ final class HigherOrderCollectionProxyTest
     public function uniqueReturnType(Collection $users): void
     {
         $_result = $users->unique->getKey();
-                                                                            \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+        assertType('Collection<int, Customer>', $_result);
     }
 
     /**
@@ -238,7 +239,7 @@ final class HigherOrderCollectionProxyTest
     public function flatMapReturnType(Collection $users): void
     {
         $_result = $users->flatMap->getKey();
-                                                                               \Psalm\Testing\assertType('Collection<array-key, mixed>', $_result);
+        assertType('Collection<array-key, mixed>', $_result);
     }
 
     /**
@@ -248,7 +249,7 @@ final class HigherOrderCollectionProxyTest
     public function groupByReturnType(Collection $users): void
     {
         $_result = $users->groupBy->getKey();
-                                                                                                   \Psalm\Testing\assertType('Collection<array-key, Collection<int, Customer>>', $_result);
+        assertType('Collection<array-key, Collection<int, Customer>>', $_result);
     }
 
     /**
@@ -258,7 +259,7 @@ final class HigherOrderCollectionProxyTest
     public function groupByStringKeysReturnType(Collection $users): void
     {
         $_result = $users->groupBy->getKey();
-                                                                                                   \Psalm\Testing\assertType('Collection<array-key, Collection<int, Customer>>', $_result);
+        assertType('Collection<array-key, Collection<int, Customer>>', $_result);
     }
 
     /**
@@ -268,7 +269,7 @@ final class HigherOrderCollectionProxyTest
     public function partitionReturnType(Collection $users): void
     {
         $_result = $users->partition->trashed();
-                                                                                             \Psalm\Testing\assertType('Collection<int, Collection<int, Customer>>', $_result);
+        assertType('Collection<int, Collection<int, Customer>>', $_result);
     }
 
 
@@ -279,7 +280,7 @@ final class HigherOrderCollectionProxyTest
     public function maxReturnType(Collection $users): void
     {
         $_result = $users->max->getKey();
-                                                                  \Psalm\Testing\assertType('int|string|null', $_result);
+        assertType('int|string|null', $_result);
     }
 
     /**
@@ -289,7 +290,7 @@ final class HigherOrderCollectionProxyTest
     public function minReturnType(Collection $users): void
     {
         $_result = $users->min->getKey();
-                                                                  \Psalm\Testing\assertType('int|string|null', $_result);
+        assertType('int|string|null', $_result);
     }
 
     /**
@@ -300,7 +301,7 @@ final class HigherOrderCollectionProxyTest
     public function maxWithNumericCalleeReturnType(Collection $users): void
     {
         $_result = $users->max->getPrice();
-                                                             \Psalm\Testing\assertType('float|null', $_result);
+        assertType('float|null', $_result);
     }
 
     /**
@@ -310,7 +311,7 @@ final class HigherOrderCollectionProxyTest
     public function minWithNumericCalleeReturnType(Collection $users): void
     {
         $_result = $users->min->getPrice();
-                                                             \Psalm\Testing\assertType('float|null', $_result);
+        assertType('float|null', $_result);
     }
 
     /**
@@ -320,7 +321,7 @@ final class HigherOrderCollectionProxyTest
     public function averageReturnType(Collection $users): void
     {
         $_result = $users->average->getKey();
-                                                                 \Psalm\Testing\assertType('float|int|null', $_result);
+        assertType('float|int|null', $_result);
     }
 
     /**
@@ -330,7 +331,7 @@ final class HigherOrderCollectionProxyTest
     public function doesntContainReturnType(Collection $users): void
     {
         $_result = $users->doesntContain->trashed();
-                                                       \Psalm\Testing\assertType('bool', $_result);
+        assertType('bool', $_result);
     }
 
     /**
@@ -340,7 +341,7 @@ final class HigherOrderCollectionProxyTest
     public function hasSoleReturnType(Collection $users): void
     {
         $_result = $users->hasSole->trashed();
-                                                       \Psalm\Testing\assertType('bool', $_result);
+        assertType('bool', $_result);
     }
 
     /**
@@ -351,7 +352,7 @@ final class HigherOrderCollectionProxyTest
     public function partitionEloquentReturnType(EloquentCollection $users): void
     {
         $_result = $users->partition->trashed();
-                                                                                                     \Psalm\Testing\assertType('Collection<int, EloquentCollection<int, Customer>>', $_result);
+        assertType('Collection<int, EloquentCollection<int, Customer>>', $_result);
     }
 
     /**
@@ -361,7 +362,7 @@ final class HigherOrderCollectionProxyTest
     public function flatMapLazyCollectionReturnType(LazyCollection $users): void
     {
         $_result = $users->flatMap->getKey();
-                                                                                   \Psalm\Testing\assertType('LazyCollection<array-key, mixed>', $_result);
+        assertType('LazyCollection<array-key, mixed>', $_result);
     }
 
     /**
@@ -371,7 +372,7 @@ final class HigherOrderCollectionProxyTest
     public function hasManyReturnType(Collection $users): void
     {
         $_result = $users->hasMany->trashed();
-                                                       \Psalm\Testing\assertType('bool', $_result);
+        assertType('bool', $_result);
     }
 
     /**
@@ -382,7 +383,7 @@ final class HigherOrderCollectionProxyTest
     public function percentageReturnType(Collection $users): void
     {
         $_result = $users->percentage->getKey();
-                                                             \Psalm\Testing\assertType('float|null', $_result);
+        assertType('float|null', $_result);
     }
 
     /**
@@ -393,8 +394,8 @@ final class HigherOrderCollectionProxyTest
     public function sortByDescChaining(EloquentCollection $members): void
     {
         $_result = $members->sortByDesc->getKey();
-                                                                                   
-        $_result->values(); \Psalm\Testing\assertType('EloquentCollection<int, Customer>', $_result);
+        $_result->values();
+        assertType('EloquentCollection<int, Customer>', $_result);
     }
 
     /**
@@ -406,7 +407,7 @@ final class HigherOrderCollectionProxyTest
     {
         $_result = $users->each->getKey();
         $_count = $_result->count();
-                                                     \Psalm\Testing\assertType('int', $_count);
+        assertType('int', $_count);
     }
 
     /**
@@ -419,7 +420,7 @@ final class HigherOrderCollectionProxyTest
     public function reorderedTemplatesKeyComesFromAncestry(HigherOrderCollectionProxy $proxy): void
     {
         $_result = $proxy->getKey();
-                                                                               \Psalm\Testing\assertType('Enumerable<string, Customer>', $_result);
+        assertType('Enumerable<string, Customer>', $_result);
     }
 }
 

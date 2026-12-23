@@ -5,7 +5,7 @@
  * annotation on the Builder stub (stubs/common/Database/Schema/Builder.phpstub). Mirrors
  * sibling TaintedSqlSchemaDrop / Rename / Table tests in this directory.
  *
- * Facade variant lives in TaintedSqlSchemaHasTable.phpt.
+ * Facade variant lives in TaintedSqlSchemaHasTable.php.
  */
 function unsafeSchemaBuilderHasTable(\Illuminate\Http\Request $request): bool {
     /** @var \Illuminate\Database\Schema\Builder $schema */

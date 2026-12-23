@@ -11,6 +11,7 @@
  */
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 class AdaptedFooDriver
 {
@@ -62,12 +63,12 @@ class AdaptedPublicManager extends Manager
 function adapted_to_private(AdaptedPrivateManager $manager): void
 {
     $_private = $manager->driver();
-                                                                \Psalm\Testing\assertType('AdaptedFooDriver', $_private);
+    assertType('AdaptedFooDriver', $_private);
 }
 
 function adapted_to_public(AdaptedPublicManager $manager): void
 {
     $_public = $manager->driver();
-                                                    \Psalm\Testing\assertType('mixed', $_public);
+    assertType('mixed', $_public);
 }
 ?>

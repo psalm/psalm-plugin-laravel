@@ -3,6 +3,7 @@
 namespace App\Sandbox;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
+use function Psalm\Testing\assertType;
 
 /**
  * Direct exercise of FactoryCountTypeProvider's third-tier Model fallback
@@ -32,12 +33,12 @@ function bareFactoryReceiver(Factory $f): void
     // Tier 3 fallback gives `Factory<Model, 2>`, and `make()` picks the
     // collection branch from the conditional.
     $_collection = $f->count(5)->make();
-                                                                                                                                     \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\Illuminate\\Database\\Eloquent\\Model>', $_collection);;
+    assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\Illuminate\\Database\\Eloquent\\Model>', $_collection); ;
 
     // Foreach over the fallback collection result must not trigger
     // PossibleRawObjectIteration — the whole point of the fallback.
     foreach ($f->count(5)->make() as $_model) {
-                                                                                     \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_model);;
+        assertType('\\Illuminate\\Database\\Eloquent\\Model', $_model); ;
     }
 }
 

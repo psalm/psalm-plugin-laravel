@@ -9,6 +9,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
 use App\Models\Customer;
 use App\Models\Vehicle;
+use function Psalm\Testing\assertType;
 
 /**
  * @mixin Builder<Customer>
@@ -21,7 +22,7 @@ final class EloquentBuilderCustomerRepository
     public function getNewQuery(): Builder
     {
         $query = (new Customer())->newQuery();
-                                                                  \Psalm\Testing\assertType('Builder<Customer>', $query);
+        assertType('Builder<Customer>', $query);
         return $query;
     }
 
@@ -29,7 +30,7 @@ final class EloquentBuilderCustomerRepository
     public function getNewModelQuery(): Builder
     {
         $query = (new Customer())->newModelQuery();
-                                                                  \Psalm\Testing\assertType('Builder<Customer>', $query);
+        assertType('Builder<Customer>', $query);
         return $query;
     }
 
@@ -64,7 +65,7 @@ final class EloquentBuilderCustomerRepository
     /** @return Builder<Customer> */
     public function getWhereBuilderViaInstance(array $attributes): Builder {
         $query = (new Customer())->where($attributes);
-                                                                  \Psalm\Testing\assertType('Builder<Customer>', $query);
+        assertType('Builder<Customer>', $query);
         return $query;
     }
 
@@ -72,8 +73,8 @@ final class EloquentBuilderCustomerRepository
     {
         Customer::query()
             ->chunk(10, function (Collection $collection) {
-                                                                                                                                
-                echo $collection->count(); \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Customer>', $collection);
+                echo $collection->count();
+                assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Customer>', $collection);
             });
     }
 
@@ -82,14 +83,14 @@ final class EloquentBuilderCustomerRepository
     {
         Customer::query()
             ->chunkById(10, function (Collection $collection) {
-                                                                                                                                
-                echo $collection->count(); \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Customer>', $collection);
+                echo $collection->count();
+                assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Customer>', $collection);
             });
 
         Customer::query()
             ->chunkById(10, function ($collection) {
-                                                                                                                                
-                echo $collection->count(); \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Customer>', $collection);
+                echo $collection->count();
+                assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Customer>', $collection);
             });
     }
 
@@ -102,11 +103,11 @@ final class EloquentBuilderCustomerRepository
     public function testPaginate(): LengthAwarePaginator
     {
         $paginator = Customer::query()->paginate();
-                                                                                       
 
         // getCollection() narrows to Eloquent\Collection when TValue is a Model (issue #1384).
-        $_collection = $paginator->getCollection(); \Psalm\Testing\assertType('LengthAwarePaginator<int, Customer>', $paginator);
-                                                                                \Psalm\Testing\assertType('Collection<int, Customer>', $_collection);
+        $_collection = $paginator->getCollection();
+        assertType('LengthAwarePaginator<int, Customer>', $paginator);
+        assertType('Collection<int, Customer>', $_collection);
 
         return $paginator;
     }
@@ -115,7 +116,7 @@ final class EloquentBuilderCustomerRepository
     public function testSimplePaginate(): Paginator
     {
         $paginator = Customer::query()->simplePaginate();
-                                                                             \Psalm\Testing\assertType('Paginator<int, Customer>', $paginator);
+        assertType('Paginator<int, Customer>', $paginator);
 
         return $paginator;
     }
@@ -124,7 +125,7 @@ final class EloquentBuilderCustomerRepository
     public function testCursorPaginate(Builder $builder): CursorPaginator
     {
         $paginator = Customer::query()->cursorPaginate();
-                                                                                   \Psalm\Testing\assertType('CursorPaginator<int, Customer>', $paginator);
+        assertType('CursorPaginator<int, Customer>', $paginator);
 
         return $paginator;
     }
@@ -133,14 +134,14 @@ final class EloquentBuilderCustomerRepository
     public function getWhereBuilderViaStatic(array $attributes): Builder
     {
       $query = Customer::where($attributes);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $query);
+      assertType('Builder<Customer>', $query);
       return $query;
     }
 
     public function setModelChangesBuilderTemplate(): void
     {
         $_result = Customer::query()->setModel(new Vehicle());
-                                                                   \Psalm\Testing\assertType('Builder<Vehicle>', $_result);
+        assertType('Builder<Vehicle>', $_result);
     }
 
 //    /** @return Collection<int, Customer> */
@@ -209,13 +210,13 @@ function test_firstWhere_arrow_closure(): ?Customer
 function test_non_eloquent_mixin_does_not_use_model_builder_forwarding(): void
 {
     $_result = (new NonEloquentBuilderMixin())->where(['id' => 1]);
-                                                                      \Psalm\Testing\assertType('NonEloquentBuilderMixin', $_result);
+    assertType('NonEloquentBuilderMixin', $_result);
 }
 
 function test_scopes_on_builder_contract_preserves_concrete_builder_surface(BuilderContract $query): BuilderContract
 {
     $_result = $query->scopes(['active'])->whereNull('deleted_at');
-                                                             \Psalm\Testing\assertType('Builder<Model>', $_result);
+    assertType('Builder<Model>', $_result);
     return $_result;
 }
 
@@ -226,9 +227,9 @@ function test_scopes_on_builder_contract_preserves_concrete_builder_surface(Buil
 function test_paginate_accepts_total_and_closure(): void
 {
     $_total = Customer::query()->paginate(total: fn (): int => 100);
-                                                                                
 
-    $_closure = Customer::query()->paginate(perPage: fn (int $total): int => $total, total: 100); \Psalm\Testing\assertType('LengthAwarePaginator<int, Customer>', $_total);
-                                                                                   \Psalm\Testing\assertType('LengthAwarePaginator<int, Customer>', $_closure);
+    $_closure = Customer::query()->paginate(perPage: fn (int $total): int => $total, total: 100);
+    assertType('LengthAwarePaginator<int, Customer>', $_total);
+    assertType('LengthAwarePaginator<int, Customer>', $_closure);
 }
 ?>

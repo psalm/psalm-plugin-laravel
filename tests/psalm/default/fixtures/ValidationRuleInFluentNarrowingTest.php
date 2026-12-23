@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use function Psalm\Testing\assertType;
 
 /**
  * Issue #873: Rule::in(...) fluent builder must narrow to the same
@@ -25,10 +26,10 @@ class FluentInArrayLiteralRequest extends FormRequest
 function testFluentInArrayLiteral(FluentInArrayLiteralRequest $request): void
 {
     $_workday = $request->validated('workday');
-                                                            
 
-    $_all = $request->validated(); \Psalm\Testing\assertType('\'full\'|\'half\'', $_workday);
-                                                                         \Psalm\Testing\assertType('array{workday: \'full\'|\'half\'}', $_all);
+    $_all = $request->validated();
+    assertType('\'full\'|\'half\'', $_workday);
+    assertType('array{workday: \'full\'|\'half\'}', $_all);
 }
 
 class FluentInVariadicRequest extends FormRequest
@@ -44,7 +45,7 @@ class FluentInVariadicRequest extends FormRequest
 function testFluentInVariadic(FluentInVariadicRequest $request): void
 {
     $_workday = $request->validated('workday');
-                                                             \Psalm\Testing\assertType('\'full\'|\'half\'', $_workday);
+    assertType('\'full\'|\'half\'', $_workday);
 }
 
 class FluentInSingleStringRequest extends FormRequest
@@ -60,7 +61,7 @@ class FluentInSingleStringRequest extends FormRequest
 function testFluentInSingleString(FluentInSingleStringRequest $request): void
 {
     $_role = $request->validated('role');
-                                                    \Psalm\Testing\assertType('\'admin\'', $_role);
+    assertType('\'admin\'', $_role);
 }
 
 /**
@@ -83,7 +84,7 @@ class FluentInWithStringRuleRequest extends FormRequest
 function testFluentInWithStringRule(FluentInWithStringRuleRequest $request): void
 {
     $_workday = $request->validated('workday');
-                                                      \Psalm\Testing\assertType('string', $_workday);
+    assertType('string', $_workday);
 }
 
 class FluentInWithVariableRequest extends FormRequest
@@ -107,7 +108,7 @@ function testFluentInWithVariableArgsFallsBackToMixed(FluentInWithVariableReques
     // it falls back to the class: segment path. Type stays mixed; taint still
     // escapes via FIRST_PARTY_RULE_ESCAPES['…\\rules\\in'].
     $_workday = $request->validated('workday');
-                                                     \Psalm\Testing\assertType('mixed', $_workday);
+    assertType('mixed', $_workday);
 }
 
 enum SortOrder: string
@@ -134,7 +135,7 @@ function testFluentInWithEnumCasesFallsBackToMixed(FluentInWithEnumCasesRequest 
     // SortOrder::cases() is a method call, not an array literal, so the
     // analyzer bails to the class: path and the type stays mixed.
     $_order = $request->validated('order');
-                                                   \Psalm\Testing\assertType('mixed', $_order);
+    assertType('mixed', $_order);
 }
 
 class FluentInWithCommaInValueRequest extends FormRequest
@@ -154,7 +155,7 @@ class FluentInWithCommaInValueRequest extends FormRequest
 function testFluentInWithCommaInValueFallsBackToMixed(FluentInWithCommaInValueRequest $request): void
 {
     $_pair = $request->validated('pair');
-                                                  \Psalm\Testing\assertType('mixed', $_pair);
+    assertType('mixed', $_pair);
 }
 
 class FluentInWithLeadingWhitespaceRequest extends FormRequest
@@ -175,7 +176,7 @@ class FluentInWithLeadingWhitespaceRequest extends FormRequest
 function testFluentInWithLeadingWhitespaceFallsBackToMixed(FluentInWithLeadingWhitespaceRequest $request): void
 {
     $_token = $request->validated('token');
-                                                   \Psalm\Testing\assertType('mixed', $_token);
+    assertType('mixed', $_token);
 }
 
 class FluentInWithTrailingWhitespaceRequest extends FormRequest
@@ -192,7 +193,7 @@ class FluentInWithTrailingWhitespaceRequest extends FormRequest
 function testFluentInWithTrailingWhitespaceFallsBackToMixed(FluentInWithTrailingWhitespaceRequest $request): void
 {
     $_token = $request->validated('token');
-                                                   \Psalm\Testing\assertType('mixed', $_token);
+    assertType('mixed', $_token);
 }
 
 class FluentInWithEmptyStringRequest extends FormRequest
@@ -211,7 +212,7 @@ class FluentInWithEmptyStringRequest extends FormRequest
 function testFluentInWithEmptyStringFallsBackToMixed(FluentInWithEmptyStringRequest $request): void
 {
     $_opt = $request->validated('opt');
-                                                 \Psalm\Testing\assertType('mixed', $_opt);
+    assertType('mixed', $_opt);
 }
 
 class FluentNotInVariadicRequest extends FormRequest
@@ -231,7 +232,7 @@ function testFluentNotInVariadic(FluentNotInVariadicRequest $request): void
     // notIn branch of tryExtractInLikeRuleSegment behaves identically to
     // the previous class: path.
     $_role = $request->validated('role');
-                                                   \Psalm\Testing\assertType('string', $_role);
+    assertType('string', $_role);
 }
 
 /**
@@ -251,7 +252,7 @@ class FluentInOptionalRequest extends FormRequest
 function testFluentInOptional(FluentInOptionalRequest $request): void
 {
     $_all = $request->validated();
-                                                                          \Psalm\Testing\assertType('array{workday?: \'full\'|\'half\'}', $_all);
+    assertType('array{workday?: \'full\'|\'half\'}', $_all);
 }
 
 /**
@@ -266,6 +267,6 @@ function testInlineValidateWithFluentIn(\Illuminate\Http\Request $request): void
         'workday' => ['required', Rule::in(['half', 'full'])],
         'role' => ['required', Rule::in('admin', 'user')],
     ]);
-                                                                                                \Psalm\Testing\assertType('array{role: \'admin\'|\'user\', workday: \'full\'|\'half\'}', $_data);
+    assertType('array{role: \'admin\'|\'user\', workday: \'full\'|\'half\'}', $_data);
 }
 ?>

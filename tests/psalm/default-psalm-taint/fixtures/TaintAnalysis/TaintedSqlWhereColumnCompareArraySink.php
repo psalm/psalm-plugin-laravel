@@ -12,7 +12,7 @@
  * Runs in the separate `--threads=1` ARGS group: the default taint group already holds four direct
  * (non-array) sources reaching `whereColumn`'s `$first` sink node (this file's siblings plus the
  * Eloquent-chain test), and the nested-array source below is silently swallowed once it joins them —
- * same upstream batch-visitation artifact as `TaintedSqlWhereNestedConditionKeyedElement.phpt`. Both
+ * same upstream batch-visitation artifact as `TaintedSqlWhereNestedConditionKeyedElement.php`. Both
  * shapes flag reliably in a process that is not saturated. #1303
  *
  * @psalm-suppress TooFewArguments

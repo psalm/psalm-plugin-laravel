@@ -1,14 +1,16 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 // Boundary tests: producer narrowing must never leak onto bare contract-typed values —
 // only the producer class (Factory), its canonical facade (View), and root aliases are
 // registered, never the View/Factory contracts themselves.
 
 function _bareContractFactory(\Illuminate\Contracts\View\Factory $factory): void {
     $_view = $factory->make('welcome');
-                                                                           
 
-    $_view->fragment('x'); \Psalm\Testing\assertType('\\Illuminate\\Contracts\\View\\View', $_view); // error: UndefinedInterfaceMethod
+    $_view->fragment('x'); // error: UndefinedInterfaceMethod
+    assertType('\\Illuminate\\Contracts\\View\\View', $_view);
 }
 
 function _bareContractView(\Illuminate\Contracts\View\View $view): void {
@@ -55,12 +57,12 @@ final class OverridingFactory extends \Illuminate\View\Factory {
 
 function _factorySubclassBoundary(OverridingFactory $factory): void {
     $_view = $factory->make('welcome');
-                                                                 
 
     // The false-positive direction is masked here: badge() is a CustomView-only
     // method, but the narrowed stock View is Macroable, so its __call resolves the
     // unknown method (to a View) instead of raising UndefinedMethod.
-    $_masked = $_view->badge(); \Psalm\Testing\assertType('\\Illuminate\\View\\View', $_view);
-                                                                    \Psalm\Testing\assertType('\\Illuminate\\View\\View', $_masked);
+    $_masked = $_view->badge();
+    assertType('\\Illuminate\\View\\View', $_view);
+    assertType('\\Illuminate\\View\\View', $_masked);
 }
 ?>

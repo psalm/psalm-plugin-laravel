@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Arr;
+use function Psalm\Testing\assertType;
 
 /**
  * Arr::get() should infer the value type from a known, sealed array shape
@@ -17,7 +18,7 @@ use Illuminate\Support\Arr;
 function test_get_known_key(array $shape): void
 {
     $_result = Arr::get($shape, 'a');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 // --- positive: optional key, no $default -> value|null ---
@@ -26,7 +27,7 @@ function test_get_known_key(array $shape): void
 function test_get_optional_key_no_default(array $shape): void
 {
     $_result = Arr::get($shape, 'a');
-                                                       \Psalm\Testing\assertType('int|null', $_result);
+    assertType('int|null', $_result);
 }
 
 // --- positive: optional key, with $default -> value|typeof($default) ---
@@ -35,7 +36,7 @@ function test_get_optional_key_no_default(array $shape): void
 function test_get_optional_key_with_default(array $shape): void
 {
     $_result = Arr::get($shape, 'a', 'fallback');
-                                                             \Psalm\Testing\assertType('\'fallback\'|int', $_result);
+    assertType('\'fallback\'|int', $_result);
 }
 
 // --- positive: absent key on a sealed shape, with $default ---
@@ -44,7 +45,7 @@ function test_get_optional_key_with_default(array $shape): void
 function test_get_absent_key_with_default(array $shape): void
 {
     $_result = Arr::get($shape, 'z', 'fallback');
-                                                         \Psalm\Testing\assertType('\'fallback\'', $_result);
+    assertType('\'fallback\'', $_result);
 }
 
 // --- positive: absent key on a sealed shape, no $default -> null ---
@@ -53,7 +54,7 @@ function test_get_absent_key_with_default(array $shape): void
 function test_get_absent_key_no_default(array $shape): void
 {
     $_result = Arr::get($shape, 'z');
-                                                   \Psalm\Testing\assertType('null', $_result);
+    assertType('null', $_result);
 }
 
 // --- positive: nested dot path ---
@@ -62,7 +63,7 @@ function test_get_absent_key_no_default(array $shape): void
 function test_get_nested_dot_path(array $shape): void
 {
     $_result = Arr::get($shape, 'a.b');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 // --- positive: literal dot-containing key wins over the segment walk ---
@@ -76,7 +77,7 @@ function test_get_nested_dot_path(array $shape): void
 function test_get_literal_dot_key_wins(array $shape): void
 {
     $_result = Arr::get($shape, 'a.b');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 // --- positive: optional intermediate segment unions $default and keeps walking ---
@@ -85,7 +86,7 @@ function test_get_literal_dot_key_wins(array $shape): void
 function test_get_optional_intermediate_segment(array $shape): void
 {
     $_result = Arr::get($shape, 'a.b', 'fallback');
-                                                             \Psalm\Testing\assertType('\'fallback\'|int', $_result);
+    assertType('\'fallback\'|int', $_result);
 }
 
 /**
@@ -99,7 +100,7 @@ function test_get_optional_intermediate_segment(array $shape): void
 function test_get_optional_literal_dot_key_falls_through(array $shape): void
 {
     $_result = Arr::get($shape, 'a.b');
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 /** A required key never reaches the default, so a default that may be a Closure does not matter. */
@@ -107,7 +108,7 @@ function test_get_optional_literal_dot_key_falls_through(array $shape): void
 function test_get_required_key_ignores_object_default(array $shape, object $fallback): void
 {
     $_result = Arr::get($shape, 'a', $fallback);
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 // --- negative: handler declines, Psalm's default `mixed` survives ---
@@ -116,47 +117,47 @@ function test_get_required_key_ignores_object_default(array $shape, object $fall
 function test_get_dynamic_key(array $shape, string $key): void
 {
     $_result = Arr::get($shape, $key);
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 /** @param array<string, mixed> $map */
 function test_get_generic_array(array $map): void
 {
     $_result = Arr::get($map, 'a');
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 function test_get_plain_array(array $array): void
 {
     $_result = Arr::get($array, 'a');
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 /** @param array{a: int, ...<string, bool>} $shape */
 function test_get_unsealed_shape_absent_key(array $shape): void
 {
     $_result = Arr::get($shape, 'z');
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 /** @param list<int> $list */
 function test_get_list(array $list): void
 {
     $_result = Arr::get($list, 'a');
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 function test_get_arrayobject_receiver(\ArrayObject $receiver): void
 {
     $_result = Arr::get($receiver, 'a');
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 /** @param array{a: int} $shape */
 function test_get_closure_default(array $shape): void
 {
     $_result = Arr::get($shape, 'z', static fn (): string => 'fallback');
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 /** Dot path where an intermediate segment is missing entirely. */
@@ -164,7 +165,7 @@ function test_get_closure_default(array $shape): void
 function test_get_dot_path_missing_segment(array $shape): void
 {
     $_result = Arr::get($shape, 'x.y', 'fallback');
-                                                         \Psalm\Testing\assertType('\'fallback\'', $_result);
+    assertType('\'fallback\'', $_result);
 }
 
 /** Dot path where an intermediate segment exists but isn't itself a describable shape. */
@@ -172,6 +173,6 @@ function test_get_dot_path_missing_segment(array $shape): void
 function test_get_dot_path_non_shape_intermediate(array $shape): void
 {
     $_result = Arr::get($shape, 'a.b');
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 ?>

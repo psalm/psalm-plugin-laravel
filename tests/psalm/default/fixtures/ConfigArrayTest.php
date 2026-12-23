@@ -2,6 +2,7 @@
 
 use Illuminate\Config\Repository;
 use Illuminate\Support\Facades\Config;
+use function Psalm\Testing\assertType;
 
 /**
  * Repository::array()/Config::array()/config()->array() are typed from the reflected
@@ -20,19 +21,19 @@ function takes_string_list(array $_values): void {}
 function repo_array_keyed(Repository $config): void
 {
     $_result = $config->array('auth.defaults');
-                                                                                      \Psalm\Testing\assertType('array{guard: string, passwords: string}', $_result);
+    assertType('array{guard: string, passwords: string}', $_result);
 }
 
 function facade_array_keyed(): void
 {
     $_result = Config::array('auth.defaults');
-                                                                                      \Psalm\Testing\assertType('array{guard: string, passwords: string}', $_result);
+    assertType('array{guard: string, passwords: string}', $_result);
 }
 
 function helper_chained_array_keyed(): void
 {
     $_result = config()->array('auth.defaults');
-                                                                                      \Psalm\Testing\assertType('array{guard: string, passwords: string}', $_result);
+    assertType('array{guard: string, passwords: string}', $_result);
 }
 
 function repo_array_list_is_accepted_as_a_string_list(Repository $config): void
@@ -54,25 +55,25 @@ function array_non_array_leaf_defers_to_stub(Repository $config): void
 {
     // `app.name` is a string: array() would throw at runtime, so the handler declines.
     $_result = $config->array('app.name');
-                                                                      \Psalm\Testing\assertType('array<array-key, mixed>', $_result);
+    assertType('array<array-key, mixed>', $_result);
 }
 
 function facade_array_non_array_leaf_defers_to_stub(): void
 {
     $_result = Config::array('app.name');
-                                                                      \Psalm\Testing\assertType('array<array-key, mixed>', $_result);
+    assertType('array<array-key, mixed>', $_result);
 }
 
 function array_unknown_key_defers_to_stub(Repository $config): void
 {
     $_result = $config->array('no.such.key', ['fallback']);
-                                                                      \Psalm\Testing\assertType('array<array-key, mixed>', $_result);
+    assertType('array<array-key, mixed>', $_result);
 }
 
 function array_dynamic_key_defers_to_stub(Repository $config, string $key): void
 {
     $_result = $config->array($key);
-                                                                      \Psalm\Testing\assertType('array<array-key, mixed>', $_result);
+    assertType('array<array-key, mixed>', $_result);
 }
 
 function facade_array_rejects_scalar_default(): void

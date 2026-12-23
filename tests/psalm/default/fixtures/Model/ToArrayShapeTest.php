@@ -4,6 +4,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use App\Models\SerializableModel;
 use Carbon\CarbonInterface;
+use function Psalm\Testing\assertType;
 
 /**
  * Real serialized shape for attributesToArray()/toArray(), driven by $appends.
@@ -20,8 +21,8 @@ use Carbon\CarbonInterface;
  */
 function test_to_array_infers_the_appended_shape(SerializableModel $model): array
 {
-                                                                                                                                                                                                                                                                                    
-    $shape = $model->toArray(); \Psalm\Testing\assertType('array{badge_number?: int, full_name?: string, permissions?: array<int, array<array-key, mixed>>, published_at?: string, registered_at?: CarbonInterface, roles?: array<int, string>, tags?: array<array-key, mixed>, ...<string, mixed>}', $shape);
+    $shape = $model->toArray();
+    assertType('array{badge_number?: int, full_name?: string, permissions?: array<int, array<array-key, mixed>>, published_at?: string, registered_at?: CarbonInterface, roles?: array<int, string>, tags?: array<array-key, mixed>, ...<string, mixed>}', $shape);
 
     return $shape;
 }
@@ -31,8 +32,8 @@ function test_to_array_infers_the_appended_shape(SerializableModel $model): arra
  */
 function test_attributes_to_array_infers_the_appended_shape(SerializableModel $model): array
 {
-                                                                                                                                                                                                                                                                                    
-    $shape = $model->attributesToArray(); \Psalm\Testing\assertType('array{badge_number?: int, full_name?: string, permissions?: array<int, array<array-key, mixed>>, published_at?: string, registered_at?: CarbonInterface, roles?: array<int, string>, tags?: array<array-key, mixed>, ...<string, mixed>}', $shape);
+    $shape = $model->attributesToArray();
+    assertType('array{badge_number?: int, full_name?: string, permissions?: array<int, array<array-key, mixed>>, published_at?: string, registered_at?: CarbonInterface, roles?: array<int, string>, tags?: array<array-key, mixed>, ...<string, mixed>}', $shape);
 
     return $shape;
 }

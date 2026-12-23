@@ -5,6 +5,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 use Illuminate\Http\Request;
 use Illuminate\Routing\RouteCollectionInterface;
 use Illuminate\Routing\UrlGenerator;
+use function Psalm\Testing\assertType;
 
 // $rootNamespace, $sessionResolver, $keyResolver, $missingNamedRouteResolver, $formatHostUsing
 // and $formatPathUsing stay unset until their setters run, so they are nullable and a subclass
@@ -31,8 +32,8 @@ final class OwnConstructorUrlGenerator extends UrlGenerator
 
     public function hasRootNamespace(): bool
     {
-                                                               
-        $namespace = $this->rootNamespace; \Psalm\Testing\assertType('null|string', $namespace);
+        $namespace = $this->rootNamespace;
+        assertType('null|string', $namespace);
 
         return $namespace !== null;
     }

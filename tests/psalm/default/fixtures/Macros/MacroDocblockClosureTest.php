@@ -3,6 +3,7 @@
 use Illuminate\Support\Collection;
 use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag;
 use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
+use function Psalm\Testing\assertType;
 
 /**
  * Docblock-aware closure type extraction — issue #899 idea #1 (Strategy C).
@@ -37,7 +38,7 @@ use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
 function test_docblock_return_type_recovered_from_closure(): string
 {
     $_ = (new MacroFixtureBag())->docblockReturnTest(3);
-                                                         \Psalm\Testing\assertType('non-empty-string', $_);
+    assertType('non-empty-string', $_);
     return $_;
 }
 
@@ -56,7 +57,7 @@ function test_docblock_generic_return_type_recovered_from_closure(): Collection
     // return type on the closure). With recovery, Psalm's docblock parser
     // produces `Collection<int, string>` — the generic shape survives chaining.
     $_ = (new MacroFixtureBag())->docblockGenericTest();
-                                                                                   \Psalm\Testing\assertType('Illuminate\\Support\\Collection<int, string>', $_);
+    assertType('Illuminate\\Support\\Collection<int, string>', $_);
     return $_;
 }
 
@@ -67,7 +68,7 @@ function test_docblock_return_type_recovered_on_static_dispatch(): string
     // recovered definition to only one of the two pseudo-method slots would silently
     // regress static-call dispatch.
     $_ = MacroFixtureBag::docblockReturnTest(3);
-                                                         \Psalm\Testing\assertType('non-empty-string', $_);
+    assertType('non-empty-string', $_);
     return $_;
 }
 
@@ -78,7 +79,7 @@ function test_docblock_return_type_recovered_on_subclass_instance(): string
     // definitions must ride through the same propagation path so a subclass instance
     // still resolves the docblock-narrowed return.
     $_ = (new MacroFixtureChild())->docblockReturnTest(3);
-                                                         \Psalm\Testing\assertType('non-empty-string', $_);
+    assertType('non-empty-string', $_);
     return $_;
 }
 

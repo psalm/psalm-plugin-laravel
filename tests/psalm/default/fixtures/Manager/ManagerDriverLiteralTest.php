@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * A userland Manager subclass. driver() is declared `@return mixed` in Laravel;
@@ -37,9 +38,9 @@ class LiteralExampleManager extends Manager
 function literal_injected(LiteralExampleManager $manager): void
 {
     $_foo = $manager->driver('foo');
-                                                           
 
-    $_bar = $manager->driver('bar'); \Psalm\Testing\assertType('LiteralFooDriver', $_foo);
-                                                            \Psalm\Testing\assertType('LiteralBarDriver', $_bar);
+    $_bar = $manager->driver('bar');
+    assertType('LiteralFooDriver', $_foo);
+    assertType('LiteralBarDriver', $_bar);
 }
 ?>

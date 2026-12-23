@@ -1,10 +1,11 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Arr;
+use function Psalm\Testing\assertType;
 
 /**
  * Arr::every() and Arr::some() pass the value and the key to the callback, so an untyped closure
- * gets the input's value type and key type. Generators are covered in ArrEverySomeGeneratorTest.phpt
+ * gets the input's value type and key type. Generators are covered in ArrEverySomeGeneratorTest.php
  * (Laravel 13.22.0+ only).
  */
 
@@ -13,9 +14,9 @@ function test_every_types_untyped_closure_params(array $array): bool
 {
     return Arr::every($array, static function ($value, $key): bool {
         $_value = $value;
-                                                    
-        $_key = $key; \Psalm\Testing\assertType('int', $_value);
-                                                      \Psalm\Testing\assertType('string', $_key);
+        $_key = $key;
+        assertType('int', $_value);
+        assertType('string', $_key);
 
         return $value > 0 && $key !== '';
     });
@@ -26,9 +27,9 @@ function test_some_types_untyped_closure_params(array $list): bool
 {
     return Arr::some($list, static function ($value, $key): bool {
         $_value = $value;
-                                                       
-        $_key = $key; \Psalm\Testing\assertType('string', $_value);
-                                                           \Psalm\Testing\assertType('int<0, max>', $_key);
+        $_key = $key;
+        assertType('string', $_value);
+        assertType('int<0, max>', $_key);
 
         return $value !== '' && $key > 0;
     });
@@ -39,11 +40,11 @@ function test_every_named_arguments_and_bool_result(array $array): void
 {
     $_result = Arr::every(callback: static function ($value): bool {
         $_value = $value;
-                                                     \Psalm\Testing\assertType('int', $_value);
+        assertType('int', $_value);
 
         return $value > 0;
     }, array: $array);
-                                                   \Psalm\Testing\assertType('bool', $_result);
+    assertType('bool', $_result);
 }
 
 /** @param array<string, int> $array */

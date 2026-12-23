@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use App\Models\ScopeMacroCollisionModel;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Pins the consume-once behavior of BuilderScopeHandler's scope hand-off.
@@ -25,6 +26,6 @@ function test_scope_handoff_does_not_shadow_softdeletes_macro(): void
     // SoftDeletes macro on a different model: must use the macro signature (accepts the bool),
     // not the stale scope signature that would reject the argument.
     $_result = Customer::query()->withTrashed(false);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 ?>

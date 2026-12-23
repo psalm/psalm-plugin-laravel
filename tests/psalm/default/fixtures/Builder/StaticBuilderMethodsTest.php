@@ -5,6 +5,7 @@ use App\Models\DirectScopeModel;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * Static calls to Query\Builder methods via Model::__callStatic should resolve
@@ -18,27 +19,27 @@ use Illuminate\Database\Eloquent\Collection;
 function test_static_whereIn(): void
 {
     $_result = Customer::whereIn('id', [1, 2, 3]);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 function test_static_orderBy(): void
 {
     $_result = Customer::orderBy('name');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Chaining: forwarded method -> Eloquent\Builder method -> terminal. */
 function test_static_whereIn_chain_to_get(): void
 {
     $_result = Customer::whereIn('id', [1, 2, 3])->get();
-                                                                        \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+    assertType('Collection<int, Customer>', $_result);
 }
 
 /** Chaining two forwarded Query\Builder methods. */
 function test_static_chain_forwarded_methods(): void
 {
     $_result = Customer::whereIn('id', [1, 2, 3])->orderBy('name')->get();
-                                                                        \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+    assertType('Collection<int, Customer>', $_result);
 }
 
 /** Regression: Customer::where() must still work (declared on Eloquent\Builder stub). */
@@ -52,14 +53,14 @@ function test_static_where(): Builder
 function test_static_query(): void
 {
     $_result = Customer::query();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Legacy scope called statically: scopeActive -> Customer::active(). */
 function test_static_legacy_scope(): void
 {
     $_result = Customer::active();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /**
@@ -68,7 +69,7 @@ function test_static_legacy_scope(): void
  * BuilderScopeHandler recovers the model from the LHS Builder type and hands the
  * scope's params (minus $query) to the params provider, so Psalm routes through
  * Builder::__call without crashing in checkMethodArgs.
- * See InstanceScopeCallTest.phpt for the dedicated coverage.
+ * See InstanceScopeCallTest.php for the dedicated coverage.
  *
  * Calling Customer::verified() statically triggers InvalidStaticInvocation because
  * it's a real instance method — see test_public_scope_attribute_static_is_invalid below.
@@ -102,7 +103,7 @@ function test_public_scope_attribute_static_is_invalid(): void
 function test_protected_scope_attribute_static_is_forwarded(): void
 {
     $_result = DirectScopeModel::active();
-                                                                        \Psalm\Testing\assertType('Builder<DirectScopeModel>', $_result);
+    assertType('Builder<DirectScopeModel>', $_result);
 }
 
 // -----------------------------------------------------------------------
@@ -116,14 +117,14 @@ function test_protected_scope_attribute_static_is_forwarded(): void
 function test_soft_deletes_with_trashed_standard_builder(): void
 {
     $_result = Customer::withTrashed();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** SoftDeletes onlyTrashed on standard builder returns Builder<Customer>. */
 function test_soft_deletes_only_trashed_standard_builder(): void
 {
     $_result = Customer::onlyTrashed();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 // -----------------------------------------------------------------------
@@ -138,35 +139,35 @@ function test_soft_deletes_only_trashed_standard_builder(): void
 function test_soft_deletes_with_trashed_via_query(): void
 {
     $_result = Customer::query()->withTrashed();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** SoftDeletes onlyTrashed on base Builder instance returns Builder<Customer>. */
 function test_soft_deletes_only_trashed_via_query(): void
 {
     $_result = Customer::query()->onlyTrashed();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** SoftDeletes withoutTrashed on base Builder instance returns Builder<Customer>. */
 function test_soft_deletes_without_trashed_via_query(): void
 {
     $_result = Customer::query()->withoutTrashed();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Chaining: withTrashed -> where -> get returns the correct collection type. */
 function test_soft_deletes_with_trashed_chain_to_get(): void
 {
     $_result = Customer::query()->withTrashed()->where('active', true)->get();
-                                                                        \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+    assertType('Collection<int, Customer>', $_result);
 }
 
 /** withTrashed accepts the optional bool argument without TooManyArguments. */
 function test_soft_deletes_with_trashed_bool_arg(): void
 {
     $_result = Customer::query()->withTrashed(false);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /**

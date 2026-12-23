@@ -2,6 +2,7 @@
 
 use Illuminate\Cookie\CookieJar;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 interface InvokableFactory
 {
@@ -16,7 +17,7 @@ interface InvokableFactory
 function get_or_put_invokable_interface(Collection $items, InvokableFactory $fallback): void
 {
     $_result = $items->getOrPut('key', $fallback);
-                                                               \Psalm\Testing\assertType('InvokableFactory', $_result);
+    assertType('InvokableFactory', $_result);
 }
 
 /** @param Collection<string, InvokableFactory> $_items */
@@ -32,6 +33,6 @@ function get_or_put_invokable_interface_receiver(Collection $items, InvokableFac
 function cookie_jar_queued_invokable_interface(CookieJar $jar, InvokableFactory $fallback): void
 {
     $_result = $jar->queued('name', $fallback);
-                                                                                                       \Psalm\Testing\assertType('InvokableFactory|Symfony\\Component\\HttpFoundation\\Cookie', $_result);
+    assertType('InvokableFactory|Symfony\\Component\\HttpFoundation\\Cookie', $_result);
 }
 ?>

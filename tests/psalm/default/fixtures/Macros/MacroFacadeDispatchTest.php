@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Vite;
+use function Psalm\Testing\assertType;
 
 /**
  * Coverage for issue #899 idea #5: macros registered on a Macroable owner
@@ -29,14 +30,14 @@ use Illuminate\Support\Facades\Vite;
 function test_router_macro_resolves_via_facade_fqcn(): string
 {
     $_ = Route::testRouterFacadeMacro('hello');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
 function test_http_macro_resolves_via_facade_fqcn(): int
 {
     $_ = Http::testHttpFacadeMacro('https://example.com');
-                                            \Psalm\Testing\assertType('int', $_);
+    assertType('int', $_);
     return $_;
 }
 
@@ -46,7 +47,7 @@ function test_http_macro_resolves_via_facade_fqcn(): int
 function test_response_macro_resolves_via_facade_fqcn(): string
 {
     $_ = Response::testResponseFacadeMacro('hi');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -56,7 +57,7 @@ function test_response_macro_resolves_via_facade_fqcn(): string
 function test_vite_macro_resolves_via_facade_fqcn(): string
 {
     $_ = Vite::testViteFacadeMacro('logo.svg');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -73,7 +74,7 @@ function test_vite_macro_resolves_via_facade_fqcn(): string
 function test_auth_macro_via_session_guard_resolves_via_facade_fqcn(): string
 {
     $_ = Auth::testAuthSessionGuardMacro('token');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -85,70 +86,70 @@ function test_auth_macro_via_request_guard_resolves_via_facade_fqcn(): int
     // these three macros have distinct names, so each gets its own pseudo-
     // method slot on the Auth facade storage.
     $_ = Auth::testAuthRequestGuardMacro('alice');
-                                            \Psalm\Testing\assertType('int', $_);
+    assertType('int', $_);
     return $_;
 }
 
 function test_auth_macro_via_token_guard_resolves_via_facade_fqcn(): bool
 {
     $_ = Auth::testAuthTokenGuardMacro('abc');
-                                             \Psalm\Testing\assertType('bool', $_);
+    assertType('bool', $_);
     return $_;
 }
 
 function test_cache_macro_resolves_via_facade_fqcn(): string
 {
     $_ = Cache::testCacheFacadeMacro('user.1');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
 function test_session_macro_resolves_via_facade_fqcn(): bool
 {
     $_ = Session::testSessionFacadeMacro('locale');
-                                             \Psalm\Testing\assertType('bool', $_);
+    assertType('bool', $_);
     return $_;
 }
 
 function test_storage_macro_resolves_via_facade_fqcn(): int
 {
     $_ = Storage::testStorageFacadeMacro('/uploads/avatar.png');
-                                            \Psalm\Testing\assertType('int', $_);
+    assertType('int', $_);
     return $_;
 }
 
 function test_mail_macro_resolves_via_facade_fqcn(): string
 {
     $_ = Mail::testMailFacadeMacro('user@example.com');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
 function test_db_macro_via_connection_resolves_via_facade_fqcn(): int
 {
     $_ = DB::testDbConnectionFacadeMacro('users');
-                                            \Psalm\Testing\assertType('int', $_);
+    assertType('int', $_);
     return $_;
 }
 
 function test_schema_macro_via_builder_resolves_via_facade_fqcn(): bool
 {
     $_ = Schema::testSchemaFacadeMacro('users');
-                                             \Psalm\Testing\assertType('bool', $_);
+    assertType('bool', $_);
     return $_;
 }
 
 function test_event_macro_resolves_via_facade_fqcn(): string
 {
     $_ = Event::testEventFacadeMacro('user.created');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
 function test_app_macro_resolves_via_facade_fqcn(): int
 {
     $_ = App::testAppFacadeMacro('config');
-                                            \Psalm\Testing\assertType('int', $_);
+    assertType('int', $_);
     return $_;
 }
 
@@ -159,7 +160,7 @@ function test_auth_macro_resolves_via_global_alias(): string
     // alias-loader walk. Global alias dispatch must reach the macro just like
     // FQCN dispatch.
     $_ = \Auth::testAuthSessionGuardMacro('token');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -169,7 +170,7 @@ function test_router_macro_resolves_via_global_alias(): string
     // resolves the call on `Illuminate\Support\Facades\Route` itself, the same as the FQCN
     // form above.
     $_ = \Route::testRouterFacadeMacro('hello');
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 

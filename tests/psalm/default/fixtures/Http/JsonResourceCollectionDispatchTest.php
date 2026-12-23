@@ -4,6 +4,7 @@ namespace App\Http\Resources\Dispatch;
 
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
+use function Psalm\Testing\assertType;
 
 /** `parent::collection()` from a direct JsonResource subclass, in its own override and in a wrapper. */
 final class DirectOverride extends JsonResource
@@ -52,9 +53,9 @@ class LateChild extends LateResource
 function lateStatic(mixed $items, LateChild $child): void
 {
     $_viaStatic = LateChild::viaStatic($items);
-                                                                                       
-    $_viaSelf = $child->viaSelf($items); \Psalm\Testing\assertType('AnonymousResourceCollection<LateChild>', $_viaStatic);
-                                                                                      \Psalm\Testing\assertType('AnonymousResourceCollection<LateChild>', $_viaSelf);
+    $_viaSelf = $child->viaSelf($items);
+    assertType('AnonymousResourceCollection<LateChild>', $_viaStatic);
+    assertType('AnonymousResourceCollection<LateChild>', $_viaSelf);
 }
 
 /** A newCollection() that is not Laravel's own may build any collection: collection() keeps Laravel's type. */
@@ -70,7 +71,7 @@ class DelegatingResource extends JsonResource
     public static function viaStatic(mixed $items): void
     {
         $_viaStatic = static::collection($items);
-                                                                                 \Psalm\Testing\assertType('AnonymousResourceCollection', $_viaStatic);
+        assertType('AnonymousResourceCollection', $_viaStatic);
     }
 }
 
@@ -79,15 +80,15 @@ final class DelegatingChild extends DelegatingResource
     public static function viaParent(mixed $items): void
     {
         $_viaParent = parent::collection($items);
-                                                                                 \Psalm\Testing\assertType('AnonymousResourceCollection', $_viaParent);
+        assertType('AnonymousResourceCollection', $_viaParent);
     }
 }
 
 function delegatedNewCollection(mixed $items): void
 {
     $_delegating = DelegatingResource::collection($items);
-                                                                             
-    $_delegatingChild = DelegatingChild::collection($items); \Psalm\Testing\assertType('AnonymousResourceCollection', $_delegating);
-                                                                                   \Psalm\Testing\assertType('AnonymousResourceCollection', $_delegatingChild);
+    $_delegatingChild = DelegatingChild::collection($items);
+    assertType('AnonymousResourceCollection', $_delegating);
+    assertType('AnonymousResourceCollection', $_delegatingChild);
 }
 ?>

@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * A creator's `: static` return is anchored to the DECLARING class but must
@@ -29,6 +30,6 @@ class StChild extends StBase
 function static_return_narrows_to_the_called_class(StChild $manager): void
 {
     $_foo = $manager->driver('foo');
-                                                   \Psalm\Testing\assertType('StChild', $_foo);
+    assertType('StChild', $_foo);
 }
 ?>

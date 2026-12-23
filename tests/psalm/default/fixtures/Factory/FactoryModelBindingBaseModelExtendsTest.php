@@ -39,6 +39,6 @@ namespace App\Sandbox\BaseModelExtends {
     use Database\Factories\ReactorFactory;
 
     $_one = (new ReactorFactory())->create();
-                                                                               \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_one);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_one); ;
 }
 ?>

@@ -11,7 +11,7 @@ function spreadAgentPayload(\Laravel\Ai\Responses\StructuredAgentResponse $respo
     // property, so LlmOutputTaintHandler sources the read site.
     //
     // The sink takes the whole array on purpose; the element-read path is
-    // covered separately by StructuredArrayElementRead.phpt.
+    // covered separately by StructuredArrayElementRead.php.
     extract($response->structured); // error: TaintedExtract "Detected tainted extract"
 }
 

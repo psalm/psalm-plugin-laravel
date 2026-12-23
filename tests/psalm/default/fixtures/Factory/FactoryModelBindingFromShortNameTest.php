@@ -33,10 +33,10 @@ namespace App\Sandbox\ShortName {
     use Database\Factories\LedgerFactory;
 
     $_one = (new LedgerFactory())->create();
-                                                              \Psalm\Testing\assertType('\\App\\Models\\Ledger', $_one);;
+    \Psalm\Testing\assertType('\\App\\Models\\Ledger', $_one); ;
 
     // count(N) plurality still threads through the injected TModel.
     $_many = (new LedgerFactory())->count(3)->create();
-                                                                                                              \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Ledger>', $_many);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Ledger>', $_many); ;
 }
 ?>

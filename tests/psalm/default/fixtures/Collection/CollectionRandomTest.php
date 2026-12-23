@@ -5,6 +5,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * Collection::random() stub alignment with Laravel's actual signature.
@@ -44,7 +45,7 @@ final class CollectionRandomTest
     public function randomNoArg(): Customer
     {
         $result = $this->getCustomers()->random();
-                                                          \Psalm\Testing\assertType('Customer', $result);
+        assertType('Customer', $result);
 
         return $result;
     }
@@ -78,7 +79,7 @@ final class CollectionRandomTest
     public function enumerableRandomNoArg(Enumerable $items): Customer
     {
         $result = $items->random();
-                                                          \Psalm\Testing\assertType('Customer', $result);
+        assertType('Customer', $result);
 
         return $result;
     }
@@ -91,7 +92,7 @@ final class CollectionRandomTest
     public function lazyCollectionRandomNoArg(LazyCollection $items): Customer
     {
         $result = $items->random();
-                                                          \Psalm\Testing\assertType('Customer', $result);
+        assertType('Customer', $result);
 
         return $result;
     }
@@ -117,22 +118,22 @@ final class CollectionRandomTest
     public function randomWithNumberReturnsCollection(BaseCollection $base, LazyCollection $lazy, Enumerable $enumerable): void
     {
         $_fromInt = $base->random(2);
-                                                                                
 
-        $_fromCallable = $base->random(static fn (BaseCollection $items): int => $items->count()); \Psalm\Testing\assertType('BaseCollection<int, Customer>', $_fromInt);
-                                                                                     
+        $_fromCallable = $base->random(static fn (BaseCollection $items): int => $items->count());
+        assertType('BaseCollection<int, Customer>', $_fromInt);
 
-        $_single = $base->random(); \Psalm\Testing\assertType('BaseCollection<int, Customer>', $_fromCallable);
-                                                          
+        $_single = $base->random();
+        assertType('BaseCollection<int, Customer>', $_fromCallable);
 
-        $_lazyMany = $lazy->random(2); \Psalm\Testing\assertType('Customer', $_single);
-                                                                                 
+        $_lazyMany = $lazy->random(2);
+        assertType('Customer', $_single);
 
-        $_enumerableMany = $enumerable->random(2); \Psalm\Testing\assertType('LazyCollection<int, Customer>', $_lazyMany);
-                                                                                   
+        $_enumerableMany = $enumerable->random(2);
+        assertType('LazyCollection<int, Customer>', $_lazyMany);
 
-        $_eloquentMany = $this->getCustomers()->random(2); \Psalm\Testing\assertType('Enumerable<int, Customer>', $_enumerableMany);
-                                                                                          \Psalm\Testing\assertType('EloquentCollection<int, Customer>', $_eloquentMany);
+        $_eloquentMany = $this->getCustomers()->random(2);
+        assertType('Enumerable<int, Customer>', $_enumerableMany);
+        assertType('EloquentCollection<int, Customer>', $_eloquentMany);
     }
 
     /**
@@ -144,19 +145,19 @@ final class CollectionRandomTest
     public function randomPreserveKeys(BaseCollection $base, LazyCollection $lazy, bool $flag): void
     {
         $_preserved = $base->random(2, true);
-                                                                                     
 
-        $_notPreserved = $base->random(2, false); \Psalm\Testing\assertType('BaseCollection<string, Customer>', $_preserved);
-                                                                                     
+        $_notPreserved = $base->random(2, false);
+        assertType('BaseCollection<string, Customer>', $_preserved);
 
-        $_unknown = $base->random(2, $flag); \Psalm\Testing\assertType('BaseCollection<int, Customer>', $_notPreserved);
-                                                                                                                 
+        $_unknown = $base->random(2, $flag);
+        assertType('BaseCollection<int, Customer>', $_notPreserved);
 
-        $_lazyPreserved = $lazy->random(2, true); \Psalm\Testing\assertType('BaseCollection<int, Customer>|BaseCollection<string, Customer>', $_unknown);
-                                                                                         
+        $_lazyPreserved = $lazy->random(2, true);
+        assertType('BaseCollection<int, Customer>|BaseCollection<string, Customer>', $_unknown);
 
-        $_lazyUnknown = $lazy->random(2, $flag); \Psalm\Testing\assertType('LazyCollection<string, Customer>', $_lazyPreserved);
-                                                                                                                      \Psalm\Testing\assertType('LazyCollection<int, Customer>|LazyCollection<string, Customer>', $_lazyUnknown);
+        $_lazyUnknown = $lazy->random(2, $flag);
+        assertType('LazyCollection<string, Customer>', $_lazyPreserved);
+        assertType('LazyCollection<int, Customer>|LazyCollection<string, Customer>', $_lazyUnknown);
     }
 }
 ?>

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Contracts\Database\Query\Expression;
+use function Psalm\Testing\assertType;
 
 /**
  * RelationCallbackParamsHandler declines (the stub's bare `\Closure` stands) when it cannot know the callback's
@@ -161,8 +162,8 @@ final class NullableBaseOwner extends Model
 function test_nullable_native_base_builder_stays_typed(): void
 {
     NullableBaseOwner::query()->whereHas('children', function ($q): void {
-                                                                      
-        $q->where('id', 1); \Psalm\Testing\assertType('Builder<NullableBaseChild>', $q);
+        $q->where('id', 1);
+        assertType('Builder<NullableBaseChild>', $q);
     });
 }
 
@@ -218,8 +219,8 @@ final class AliasedBaseOwner extends Model
 function test_aliased_base_builder_stays_typed(): void
 {
     AliasedBaseOwner::query()->whereHas('children', function ($q): void {
-                                                                     
-        $q->where('id', 1); \Psalm\Testing\assertType('Builder<AliasedBaseChild>', $q);
+        $q->where('id', 1);
+        assertType('Builder<AliasedBaseChild>', $q);
     });
 }
 
@@ -266,8 +267,8 @@ final class HasOverridingBuilder extends Builder
 function test_delegate_override_declines(HasOverridingBuilder $builder): void
 {
     $builder->whereHas('rel', function ($q): void {
-                                                          
-        $q->where('id', 1); \Psalm\Testing\assertType('Builder<Model>', $q);
+        $q->where('id', 1);
+        assertType('Builder<Model>', $q);
     });
 }
 
@@ -298,8 +299,8 @@ final class WhereHasOverridingBuilder extends Builder
 function test_external_builder_overriding_where_has_keeps_morph_call_typed(WhereHasOverridingBuilder $builder): void
 {
     $builder->whereHasMorph('reportable', [PlainRelated::class], function ($q, $type): void {
-                                                                 
-        $q->where('type', $type); \Psalm\Testing\assertType('Builder<PlainRelated>', $q);
+        $q->where('type', $type);
+        assertType('Builder<PlainRelated>', $q);
     });
 }
 
@@ -340,8 +341,8 @@ function test_unknown_owner_builder_declines_static_call(): void
 function test_plain_related_model_stays_typed(): void
 {
     PlainOwner::query()->whereHas('rel', function ($q): void {
-                                                                 
-        $q->where('id', 1); \Psalm\Testing\assertType('Builder<PlainRelated>', $q);
+        $q->where('id', 1);
+        assertType('Builder<PlainRelated>', $q);
     });
 }
 ?>

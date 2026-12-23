@@ -7,6 +7,7 @@ use App\Models\Supplier;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * RelationCallbackParamsHandler declines (the stub / Laravel signature stands, so `$q` keeps today's type)
@@ -21,8 +22,8 @@ function test_union_receiver_declines(bool $b): void
 {
     $builder = $b ? Customer::query() : Supplier::query();
     $builder->whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        assertType('mixed', $q);
     });
 }
 
@@ -30,24 +31,24 @@ function test_union_receiver_declines(bool $b): void
 function test_non_literal_relation_name_declines(string $relation): void
 {
     Customer::query()->whereHas($relation, function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        assertType('mixed', $q);
     });
 }
 
 function test_unresolvable_segments_decline(): void
 {
     Customer::query()->whereHas('missingRelation', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        assertType('mixed', $q);
     });
     Customer::query()->whereHas('vehicles.missingRelation', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        assertType('mixed', $q);
     });
     Customer::query()->whereHas('vehicles..workOrders', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        assertType('mixed', $q);
     });
 }
 
@@ -55,12 +56,12 @@ function test_unresolvable_segments_decline(): void
 function test_morph_to_declines_for_plain_methods(): void
 {
     DamageReport::query()->whereHas('reportable', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->where('id', 1); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
     DamageReport::query()->whereHas('reportable.workOrders', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->where('id', 1); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
 }
 
@@ -68,24 +69,24 @@ function test_morph_to_declines_for_plain_methods(): void
 function test_morph_method_declines(string $type): void
 {
     Customer::query()->whereHasMorph('vehicles', [Vehicle::class], function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-                                                 
-        $q->where('type', $t); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
     DamageReport::query()->whereHasMorph('reportable.vehicle', [Vehicle::class], function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-                                                 
-        $q->where('type', $t); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
     DamageReport::query()->whereHasMorph('reportable', '*', function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-                                                 
-        $q->where('type', $t); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
     DamageReport::query()->whereHasMorph('reportable', [$type], function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-                                                 
-        $q->where('type', $t); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
     DamageReport::query()->whereHasMorph('reportable', [Vehicle::class, 'unknown-alias'], function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-                                                 
-        $q->where('type', $t); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
 }
 
@@ -100,8 +101,8 @@ function test_passed_through_callable_keeps_today_behaviour(): void
 function test_unpacked_args_decline(): void
 {
     Customer::query()->whereHas('vehicles', static function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        assertType('mixed', $q);
     }, ...['>=', 1]);
 }
 
@@ -109,8 +110,8 @@ function test_unpacked_args_decline(): void
 function test_model_instance_receiver_declines(Customer $customer): void
 {
     $customer->whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        assertType('mixed', $q);
     });
 }
 
@@ -118,8 +119,8 @@ function test_model_instance_receiver_declines(Customer $customer): void
 function test_variadic_first_param_declines(): void
 {
     Customer::query()->whereHas('vehicles', function (...$args): void { // error: MissingClosureParamType "Parameter $args has no provided type"
-                                                                      
-        takes_mixed($args); \Psalm\Testing\assertType('array<array-key, mixed>', $args);
+        takes_mixed($args);
+        assertType('array<array-key, mixed>', $args);
     });
 }
 
@@ -131,12 +132,12 @@ class LocalCustomer extends Customer
     public function staticCalls(): void
     {
         static::whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                     
-            $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+            $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+            assertType('mixed', $q);
         });
         self::whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                     
-            $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+            $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+            assertType('mixed', $q);
         });
     }
 }
@@ -158,8 +159,8 @@ final class BuilderMixinHost
 function test_mixin_host_receiver_declines(BuilderMixinHost $host): void
 {
     $host->whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->whereElectric(); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
+        assertType('mixed', $q);
     });
 }
 

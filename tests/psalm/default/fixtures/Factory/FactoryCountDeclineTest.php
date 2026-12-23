@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // A count the plugin cannot see for certain keeps the union, never a false single model or Collection.
 
@@ -93,13 +94,13 @@ final class OverridingFactory extends Factory
 }
 
 $_overrideCount = (new OverridingFactory())->count(3)->make();
-                                                                            \Psalm\Testing\assertType('User|Collection<int, User>', $_overrideCount);;
+assertType('User|Collection<int, User>', $_overrideCount); ;
 
 $_overrideNew = OverridingFactory::new()->make();
-                                                                          \Psalm\Testing\assertType('User|Collection<int, User>', $_overrideNew);;
+assertType('User|Collection<int, User>', $_overrideNew); ;
 
 $_overrideSequence = (new OverridingFactory())->forEachSequence(['a' => 1])->make();
-                                                                               \Psalm\Testing\assertType('User|Collection<int, User>', $_overrideSequence);;
+assertType('User|Collection<int, User>', $_overrideSequence); ;
 
 final class Overriding extends Model
 {
@@ -117,7 +118,7 @@ final class Overriding extends Model
 }
 
 $_overrideFactory = Overriding::factory(3)->make();
-                                                                              \Psalm\Testing\assertType('User|Collection<int, User>', $_overrideFactory);;
+assertType('User|Collection<int, User>', $_overrideFactory); ;
 
 // ----- An explicit second template argument is the user's contract and is left alone -----
 /** @extends Factory<User, null> */
@@ -143,20 +144,20 @@ final class ManyFactory extends Factory
 }
 
 $_singleNew = SingleFactory::new()->make();
-                                                  \Psalm\Testing\assertType('User', $_singleNew);;
+assertType('User', $_singleNew); ;
 
 $_singleCounted = SingleFactory::new()->count(3)->make();
-                                                                       \Psalm\Testing\assertType('Collection<int, User>', $_singleCounted);;
+assertType('Collection<int, User>', $_singleCounted); ;
 
 $_manyNew = ManyFactory::new()->make();
-                                                                 \Psalm\Testing\assertType('Collection<int, User>', $_manyNew);;
+assertType('Collection<int, User>', $_manyNew); ;
 
 $_manySequence = ManyFactory::new()->forEachSequence(['a' => 1])->make();
-                                                                      \Psalm\Testing\assertType('Collection<int, User>', $_manySequence);;
+assertType('Collection<int, User>', $_manySequence); ;
 
 // ----- forEachSequence() counts the factory even where the plugin does not own the count -----
 $_singleSequence = SingleFactory::new()->forEachSequence(['a' => 1])->make();
-                                                                        \Psalm\Testing\assertType('Collection<int, User>', $_singleSequence);;
+assertType('Collection<int, User>', $_singleSequence); ;
 
 /** @extends Factory<User, null> */
 final class GatedSingleFactory extends Factory
@@ -199,13 +200,13 @@ final class CountOverridingSingleFactory extends Factory
 
 // A factory that overrides how the count is kept keeps the unknown count, never the plural one.
 $_gatedSequence = GatedSingleFactory::new()->forEachSequence(['a' => 1])->make();
-                                                                            \Psalm\Testing\assertType('User|Collection<int, User>', $_gatedSequence);;
+assertType('User|Collection<int, User>', $_gatedSequence); ;
 
 $_gatedCount = GatedSingleFactory::new()->count(3)->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_gatedCount);;
+assertType('User|Collection<int, User>', $_gatedCount); ;
 
 $_countOverrideSequence = CountOverridingSingleFactory::new()->forEachSequence(['a' => 1])->make();
-                                                                                    \Psalm\Testing\assertType('User|Collection<int, User>', $_countOverrideSequence);;
+assertType('User|Collection<int, User>', $_countOverrideSequence); ;
 
 // ----- Model::factory() where the bound or discovered factory has an explicit count contract -----
 final class Order extends Model
@@ -245,30 +246,30 @@ final class SoloFactory extends Factory
 }
 
 $_boundMany = Order::factory(3)->make();
-                                                                    \Psalm\Testing\assertType('Collection<int, Order>', $_boundMany);;
+assertType('Collection<int, Order>', $_boundMany); ;
 
 $_boundSolo = Order::factory()->make();
-                                                   \Psalm\Testing\assertType('Order', $_boundSolo);;
+assertType('Order', $_boundSolo); ;
 
 $_boundState = Order::factory(['a' => 1])->make();
-                                                    \Psalm\Testing\assertType('Order', $_boundState);;
+assertType('Order', $_boundState); ;
 
 $_boundStateClosure = Order::factory(static fn (array $attributes): array => $attributes)->make();
-                                                           \Psalm\Testing\assertType('Order', $_boundStateClosure);;
+assertType('Order', $_boundStateClosure); ;
 
 /** @var int|null $maybeCount */
 $maybeCount = random_int(0, 1) === 0 ? null : 3;
 $_boundUnknown = Order::factory($maybeCount)->make();
-                                                                             \Psalm\Testing\assertType('Order|Collection<int, Order>', $_boundUnknown);;
+assertType('Order|Collection<int, Order>', $_boundUnknown); ;
 
 $_discoveredMany = Solo::factory(3)->make();
-                                                                        \Psalm\Testing\assertType('Collection<int, Solo>', $_discoveredMany);;
+assertType('Collection<int, Solo>', $_discoveredMany); ;
 
 $_discoveredSolo = Solo::factory()->make();
-                                                       \Psalm\Testing\assertType('Solo', $_discoveredSolo);;
+assertType('Solo', $_discoveredSolo); ;
 
 $_discoveredUnknown = Solo::factory($maybeCount)->make();
-                                                                                \Psalm\Testing\assertType('Solo|Collection<int, Solo>', $_discoveredUnknown);;
+assertType('Solo|Collection<int, Solo>', $_discoveredUnknown); ;
 
 // A factory that declares a Laravel method has the default count and stays the concrete class, custom methods included.
 final class Gated extends Model
@@ -307,16 +308,16 @@ final class GatedFactory extends Factory
 }
 
 $_gatedModel = Gated::factory(3)->paid()->make();
-                                                                           \Psalm\Testing\assertType('Gated|Collection<int, Gated>', $_gatedModel);;
+assertType('Gated|Collection<int, Gated>', $_gatedModel); ;
 
 // ----- Late static binding: a subclass may preset a count, so a non-final class answers the union -----
 /** @var class-string<UserFactory> $factoryClass */
 $factoryClass = UserFactory::class;
 $_classStringNew = $factoryClass::new()->make();
-                                                                             \Psalm\Testing\assertType('User|Collection<int, User>', $_classStringNew);;
+assertType('User|Collection<int, User>', $_classStringNew); ;
 
 $_classStringTimes = $factoryClass::times(3)->make();
-                                                                          \Psalm\Testing\assertType('Collection<int, User>', $_classStringTimes);;
+assertType('Collection<int, User>', $_classStringTimes); ;
 
 abstract class Entity extends Model
 {
@@ -354,37 +355,37 @@ $_leafFactory = $leafClass::factory(3);
 /** @var UserFactory|OtherFactory $either */
 $either = new UserFactory();
 $_eitherCount = $either->count(3)->make();
-                                                                                            \Psalm\Testing\assertType('Collection<int, User>|Collection<int, Other>', $_eitherCount);;
+assertType('Collection<int, User>|Collection<int, Other>', $_eitherCount); ;
 
 $_eitherDefault = $either->make();
-                                                                                                         \Psalm\Testing\assertType('User|Collection<int, User>|Other|Collection<int, Other>', $_eitherDefault);;
+assertType('User|Collection<int, User>|Other|Collection<int, Other>', $_eitherDefault); ;
 
 /** @var User|Other $model */
 $model = new User();
 $_modelUnion = $model::factory(3)->make();
-                                                                                           \Psalm\Testing\assertType('Collection<int, User>|Collection<int, Other>', $_modelUnion);;
+assertType('Collection<int, User>|Collection<int, Other>', $_modelUnion); ;
 
 $_conditional = (random_int(0, 1) === 0 ? User::factory(3) : User::factory())->make();
-                                                                          \Psalm\Testing\assertType('User|Collection<int, User>', $_conditional);;
+assertType('User|Collection<int, User>', $_conditional); ;
 
 // ----- A factory received through a parameter keeps the default union, count() still narrows it -----
 function bareParameter(UserFactory $factory): void
 {
     $_made = $factory->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_made);;
+    assertType('User|Collection<int, User>', $_made); ;
 
     $_counted = $factory->count(2)->admin()->make();
-                                                                     \Psalm\Testing\assertType('Collection<int, User>', $_counted);;
+    assertType('Collection<int, User>', $_counted); ;
 }
 
 /** @param Factory<User> $factory */
 function baseParameter(Factory $factory): void
 {
     $_counted = $factory->count(2)->make();
-                                                                     \Psalm\Testing\assertType('Collection<int, User>', $_counted);;
+    assertType('Collection<int, User>', $_counted); ;
 
     $_sequence = $factory->forEachSequence(['a' => 1])->make();
-                                                                      \Psalm\Testing\assertType('Collection<int, User>', $_sequence);;
+    assertType('Collection<int, User>', $_sequence); ;
 }
 
 // ----- The counted factory is accepted where its count fits, rejected where it does not -----
@@ -416,8 +417,8 @@ acceptsCounted(User::factory()); // error: InvalidArgument "Argument 1 of App\Sa
 
 // ----- Closures that receive the factory keep the concrete class -----
 $_when = User::factory(3)->when(true, static fn (UserFactory $factory): UserFactory => $factory->admin())->create();
-                                                              \Psalm\Testing\assertType('Collection<int, User>', $_when);;
+assertType('Collection<int, User>', $_when); ;
 
 $_whenInferred = User::factory(3)->when(true, static fn ($factory) => $factory->admin())->create();
-                                                                      \Psalm\Testing\assertType('Collection<int, User>', $_whenInferred);;
+assertType('Collection<int, User>', $_whenInferred); ;
 ?>

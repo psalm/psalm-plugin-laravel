@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 $_weakMap = collect(new \WeakMap());
-                                                                     \Psalm\Testing\assertType('Collection<object, mixed>', $_weakMap);;
+assertType('Collection<object, mixed>', $_weakMap); ;

@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 /**
- * Guard for SafeEscapeHelpersSpecializePerCallsite.phpt: @psalm-taint-specialize on `e()`,
+ * Guard for SafeEscapeHelpersSpecializePerCallsite.php: @psalm-taint-specialize on `e()`,
  * `decrypt()` and `encrypt()` keeps the within-callsite flow of every kind their escape does not
  * strip, also across a function boundary, and the secret `decrypt()` unescapes reaches only its own
  * echo, not the literal one. Specialization broke this flow on some escape stubs

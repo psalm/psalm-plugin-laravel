@@ -69,21 +69,21 @@ namespace App\Sandbox\PlainAbstractBase {
     use Database\Factories\OrphanFactory;
 
     $_alphaMake = (new AlphaFactory())->make();
-                                                                                     \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_alphaMake);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_alphaMake); ;
 
     $_alphaCreate = (new AlphaFactory())->create();
-                                                                                       \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_alphaCreate);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_alphaCreate); ;
 
     $_gammaMake = (new GammaFactory())->make();
-                                                                                     \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_gammaMake);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_gammaMake); ;
 
     $_gammaCreate = (new GammaFactory())->create();
-                                                                                       \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_gammaCreate);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_gammaCreate); ;
 
     $_orphanMake = (new OrphanFactory())->make();
-                                                                                      \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_orphanMake);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_orphanMake); ;
 
     $_orphanCreate = (new OrphanFactory())->create();
-                                                                                        \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_orphanCreate);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_orphanCreate); ;
 }
 ?>

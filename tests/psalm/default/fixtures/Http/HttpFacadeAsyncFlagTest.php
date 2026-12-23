@@ -6,6 +6,7 @@ use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Promises\LazyPromise;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use function Psalm\Testing\assertType;
 
 /**
  * An unknown `async()` flag keeps both modes on the facade, as on the instance form, instead of
@@ -16,9 +17,9 @@ use Illuminate\Support\Facades\Http;
 function test_http_facade_async_flag(PendingRequest $r, string $u, bool $flag): void
 {
     $_facade = Http::async($flag)->get($u);
-                                                                  
 
-    $_instance = $r->async($flag)->get($u); \Psalm\Testing\assertType('LazyPromise|Response', $_facade);
-                                                                     \Psalm\Testing\assertType('LazyPromise|Response', $_instance);
+    $_instance = $r->async($flag)->get($u);
+    assertType('LazyPromise|Response', $_facade);
+    assertType('LazyPromise|Response', $_instance);
 }
 ?>

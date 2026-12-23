@@ -19,7 +19,8 @@
  */
 
 use Carbon\CarbonPeriod;
+use function Psalm\Testing\assertType;
 
 $_dates = collect(CarbonPeriod::create('2026-01-01', '2026-01-10'));
-                                                                                                      \Psalm\Testing\assertType('\\Illuminate\\Support\\Collection<int, \\Carbon\\CarbonInterface>', $_dates);
+assertType('\\Illuminate\\Support\\Collection<int, \\Carbon\\CarbonInterface>', $_dates);
 ?>

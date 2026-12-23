@@ -1,12 +1,14 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 $_false = head([]);
-                                              
 
 function data_fill_supports_array(array $input): array
 {
     return data_fill($input, 'key', 'value');
-} \Psalm\Testing\assertType('false', $_false);
+}
+assertType('false', $_false);
 
 function data_fill_supports_object(object $input): object
 {

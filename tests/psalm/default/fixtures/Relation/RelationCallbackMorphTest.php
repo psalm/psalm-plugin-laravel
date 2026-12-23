@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Morph callbacks run as `$callback($query, $type)` once per literal type, with the TYPE's builder
@@ -22,9 +23,9 @@ use Illuminate\Database\Eloquent\Builder;
 function test_where_has_morph_unions_the_literal_types(): void
 {
     DamageReport::query()->whereHasMorph('reportable', [Vehicle::class, WorkOrder::class], function ($q, $type): void {
-                                                                                               
-                                                                                            
-        $q->where('type', $type); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>|WorkOrderBuilder<WorkOrder>', $q); \Psalm\Testing\assertType('class-string<Vehicle>|class-string<WorkOrder>', $type);
+        $q->where('type', $type);
+        assertType('VehicleBuilder<Vehicle>|WorkOrderBuilder<WorkOrder>', $q);
+        assertType('class-string<Vehicle>|class-string<WorkOrder>', $type);
     });
 }
 
@@ -32,42 +33,42 @@ function test_where_has_morph_unions_the_literal_types(): void
 function test_single_string_type(): void
 {
     DamageReport::query()->whereHasMorph('reportable', Vehicle::class, function ($q, $type): void {
-                                                                   
-                                                                    
-        $q->whereElectric()->where('type', $type); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>', $q); \Psalm\Testing\assertType('class-string<Vehicle>', $type);
+        $q->whereElectric()->where('type', $type);
+        assertType('VehicleBuilder<Vehicle>', $q);
+        assertType('class-string<Vehicle>', $type);
     });
     DamageReport::query()->whereHasMorph('reportable', ['App\Models\WorkOrder'], function ($q): void {
-                                                                       
-        $q->whereCompleted(); \Psalm\Testing\assertType('WorkOrderBuilder<WorkOrder>', $q);
+        $q->whereCompleted();
+        assertType('WorkOrderBuilder<WorkOrder>', $q);
     });
     DamageReport::query()->whereHasMorph('reportable', ['damaged-vehicle', WorkOrder::class], function ($q, $type): void {
-                                                                                               
-                                                                                            
-        $q->where('type', $type); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>|WorkOrderBuilder<WorkOrder>', $q); \Psalm\Testing\assertType('class-string<Vehicle>|class-string<WorkOrder>', $type);
+        $q->where('type', $type);
+        assertType('VehicleBuilder<Vehicle>|WorkOrderBuilder<WorkOrder>', $q);
+        assertType('class-string<Vehicle>|class-string<WorkOrder>', $type);
     });
 }
 
 function test_morph_family_and_positions(): void
 {
     DamageReport::query()->orWhereHasMorph('reportable', [Vehicle::class], function ($q): void {
-                                                                   
-        $q->whereElectric(); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('VehicleBuilder<Vehicle>', $q);
     });
     DamageReport::query()->whereDoesntHaveMorph('reportable', [Vehicle::class], function ($q): void {
-                                                                   
-        $q->whereElectric(); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('VehicleBuilder<Vehicle>', $q);
     });
     DamageReport::query()->orWhereDoesntHaveMorph('reportable', [Vehicle::class], function ($q): void {
-                                                                   
-        $q->whereElectric(); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('VehicleBuilder<Vehicle>', $q);
     });
     DamageReport::query()->hasMorph('reportable', [Vehicle::class], '>=', 1, 'and', function ($q): void {
-                                                                   
-        $q->whereElectric(); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('VehicleBuilder<Vehicle>', $q);
     });
     DamageReport::query()->doesntHaveMorph('reportable', [Vehicle::class], 'and', function ($q): void {
-                                                                   
-        $q->whereElectric(); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('VehicleBuilder<Vehicle>', $q);
     });
 }
 
@@ -75,9 +76,9 @@ function test_morph_family_and_positions(): void
 function test_non_generic_custom_builder_receiver(): void
 {
     Invoice::query()->whereHasMorph('billable', [Customer::class, Supplier::class], function ($q, $type): void {
-                                                                               
-                                                                                            
-        $q->where('type', $type); \Psalm\Testing\assertType('Builder<Customer>|Builder<Supplier>', $q); \Psalm\Testing\assertType('class-string<Customer>|class-string<Supplier>', $type);
+        $q->where('type', $type);
+        assertType('Builder<Customer>|Builder<Supplier>', $q);
+        assertType('class-string<Customer>|class-string<Supplier>', $type);
     });
 }
 

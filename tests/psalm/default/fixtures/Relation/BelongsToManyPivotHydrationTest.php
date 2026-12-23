@@ -4,6 +4,7 @@ use App\Models\Mechanic;
 use App\Models\MechanicSpecialization;
 use App\Models\SpecializationPivot;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use function Psalm\Testing\assertType;
 
 /**
  * Only methods that run the relation's own `get()` hydrate the pivot relation on the returned model (#2364).
@@ -15,13 +16,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 function test_never_hydrating_methods_return_the_plain_model(BelongsToMany $relation): void
 {
     $_create = $relation->create(['name' => 'x']);
-                                                                    
 
-    $_create_many = $relation->createMany([['name' => 'x']]); \Psalm\Testing\assertType('MechanicSpecialization', $_create);
-                                                                               
+    $_create_many = $relation->createMany([['name' => 'x']]);
+    assertType('MechanicSpecialization', $_create);
 
-    $_first_or_new = $relation->firstOrNew(['name' => 'x']); \Psalm\Testing\assertType('list<MechanicSpecialization>', $_create_many);
-                                                                           \Psalm\Testing\assertType('MechanicSpecialization', $_first_or_new);
+    $_first_or_new = $relation->firstOrNew(['name' => 'x']);
+    assertType('list<MechanicSpecialization>', $_create_many);
+    assertType('MechanicSpecialization', $_first_or_new);
 }
 
 /**
@@ -34,16 +35,16 @@ function test_never_hydrating_methods_return_the_plain_model(BelongsToMany $rela
 function test_save_returns_the_plain_model(BelongsToMany $relation, MechanicSpecialization $model, $fetched): void
 {
     $_plain = $relation->save(new MechanicSpecialization());
-                                                                   
 
-    $_plain_quietly = $relation->saveQuietly($model); \Psalm\Testing\assertType('MechanicSpecialization', $_plain);
-                                                                           
+    $_plain_quietly = $relation->saveQuietly($model);
+    assertType('MechanicSpecialization', $_plain);
 
-    $_shaped = $relation->save($fetched); \Psalm\Testing\assertType('MechanicSpecialization', $_plain_quietly);
-                                                                    
+    $_shaped = $relation->save($fetched);
+    assertType('MechanicSpecialization', $_plain_quietly);
 
-    $_shaped_quietly = $relation->saveQuietly($fetched); \Psalm\Testing\assertType('MechanicSpecialization', $_shaped);
-                                                                             \Psalm\Testing\assertType('MechanicSpecialization', $_shaped_quietly);
+    $_shaped_quietly = $relation->saveQuietly($fetched);
+    assertType('MechanicSpecialization', $_shaped);
+    assertType('MechanicSpecialization', $_shaped_quietly);
 }
 
 /**
@@ -99,6 +100,6 @@ function test_conditional_methods_accept_guarded_pivot_reads(BelongsToMany $rela
 function test_find_or_new_collection_branch_keeps_the_pivot(BelongsToMany $relation): void
 {
     $_ = $relation->findOrNew([1, 2]);
-                                                                                                                                                 \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, MechanicSpecialization&object{pivot: SpecializationPivot}>', $_);
+    assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, MechanicSpecialization&object{pivot: SpecializationPivot}>', $_);
 }
 ?>

@@ -3,6 +3,7 @@
 use Carbon\CarbonPeriod;
 use Carbon\Translator;
 use Carbon\MessageFormatter\MessageFormatterMapper;
+use function Psalm\Testing\assertType;
 
 // Carbon loads three classes (DatePeriodBase, LazyTranslator, LazyMessageFormatter)
 // from vendor/nesbot/carbon/lazy/ via runtime `require`. That directory is not in
@@ -20,14 +21,14 @@ function iterate_carbon_period(CarbonPeriod $period): array
 }
 
 $_period = CarbonPeriod::create('2026-01-01', '1 day', '2026-01-10');
-                                                              
 
 // Exercises a CarbonPeriod method that returns CarbonInterface. If DatePeriodBase
 // stays unresolved Psalm widens the return to mixed, and this declared type fails.
 function get_start(CarbonPeriod $period): \Carbon\CarbonInterface
 {
     return $period->getStartDate();
-} \Psalm\Testing\assertType('\\Carbon\\CarbonPeriod', $_period);
+}
+assertType('\\Carbon\\CarbonPeriod', $_period);
 
 // Translator extends Carbon\LazyTranslator.
 function translate(Translator $translator): string

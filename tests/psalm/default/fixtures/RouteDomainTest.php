@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Routing\Route;
+use function Psalm\Testing\assertType;
 
 // domain() is get-or-set: a null arg reads the domain (string|null), any other arg
 // sets it and returns the route for chaining.
@@ -16,34 +17,34 @@ enum RouteDomainEnum: string
 function reported_chain(Route $route): void
 {
     $_named = $route->domain('api.example.com')->name('x');
-                                                   \Psalm\Testing\assertType('Route', $_named);
+    assertType('Route', $_named);
 }
 
 function getter_and_setter(Route $route): void
 {
     $_get = $route->domain();
-                                                      
 
-    $_explicit_null = $route->domain(null); \Psalm\Testing\assertType('string|null', $_get);
-                                                                
+    $_explicit_null = $route->domain(null);
+    assertType('string|null', $_get);
 
-    $_set = $route->domain('api.example.com'); \Psalm\Testing\assertType('string|null', $_explicit_null);
-                                                 \Psalm\Testing\assertType('Route', $_set);
+    $_set = $route->domain('api.example.com');
+    assertType('string|null', $_explicit_null);
+    assertType('Route', $_set);
 }
 
 function backed_enum_argument(Route $route): void
 {
     $_set = $route->domain(RouteDomainEnum::Api);
-                                                
 
-    $_chained = $route->domain(RouteDomainEnum::Api)->name('x'); \Psalm\Testing\assertType('Route', $_set);
-                                                     \Psalm\Testing\assertType('Route', $_chained);
+    $_chained = $route->domain(RouteDomainEnum::Api)->name('x');
+    assertType('Route', $_set);
+    assertType('Route', $_chained);
 }
 
 function nullable_variable_argument(Route $route, ?string $domain): void
 {
     $_result = $route->domain($domain);
-                                                                                   \Psalm\Testing\assertType('Illuminate\\Routing\\Route|null|string', $_result);
+    assertType('Illuminate\\Routing\\Route|null|string', $_result);
 }
 
 /** A first-class callable binds `TDomain` per call, so each call picks its own branch. */
@@ -52,10 +53,10 @@ function first_class_callable(Route $route): void
     $fn = $route->domain(...);
 
     $_set = $fn('api.example.com');
-                                                
 
-    $_get = $fn(); \Psalm\Testing\assertType('Route', $_set);
-                                                       \Psalm\Testing\assertType('string|null', $_get);
+    $_get = $fn();
+    assertType('Route', $_set);
+    assertType('string|null', $_get);
 }
 
 /** A subclass override with a native-only return resolves to that return, not the inherited conditional. */
@@ -71,7 +72,7 @@ class RouteDomainChildRoute extends Route
 function subclass_native_return(RouteDomainChildRoute $child): void
 {
     $_result = $child->domain('x');
-                                                     \Psalm\Testing\assertType('string', $_result);
+    assertType('string', $_result);
 }
 
 /**
@@ -82,6 +83,6 @@ function subclass_native_return(RouteDomainChildRoute $child): void
 function domain_possibly_empty_unpack(Route $route, array $args): void
 {
     $_result = $route->domain(...$args);
-                                                                \Psalm\Testing\assertType('Route|null|string', $_result);
+    assertType('Route|null|string', $_result);
 }
 ?>

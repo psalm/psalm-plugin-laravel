@@ -4,12 +4,12 @@
  * The WHOLE-ARGUMENT strip (`isBoundValueMap`) must gate on the receiver being a Laravel builder,
  * exactly like the element-wise strip already does via `isLaravelBuilder` — the method name
  * `where` alone does not mean `Builder::addArrayOfWheres()`. This is the whole-argument
- * counterpart to TaintedSqlWhereNonBuilderReceiver.phpt: the argument here is a CALL RESULT (not
+ * counterpart to TaintedSqlWhereNonBuilderReceiver.php: the argument here is a CALL RESULT (not
  * an array literal), so `recordBoundValuePositions` never runs and only the whole-argument path
  * is exercised.
  *
  * Runs in the `--threads=1` ARGS group; `DB::unprepared` is a distinct sink from the where-family
- * ones the default taint group saturates (see TaintedSqlWhereNonBuilderReceiver.phpt). #1306
+ * ones the default taint group saturates (see TaintedSqlWhereNonBuilderReceiver.php). #1306
  */
 final class NonBuilderWholeArgQuery {
     /** @param array{name: string} $conditions */

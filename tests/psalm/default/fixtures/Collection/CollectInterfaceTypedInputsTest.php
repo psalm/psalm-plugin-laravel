@@ -22,6 +22,7 @@ use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Support\Jsonable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
+use function Psalm\Testing\assertType;
 
 // Case 1: the exact regression repro - must-pass base-parity case.
 /**
@@ -37,7 +38,7 @@ function collectArrayableParam(Arrayable $x): Collection {
 /** @param Enumerable<int, string> $x */
 function collectEnumerableParam(Enumerable $x): Collection {
     $result = collect($x);
-                                                                     \Psalm\Testing\assertType('Collection<int, string>', $result);
+    assertType('Collection<int, string>', $result);
     return $result;
 }
 
@@ -45,21 +46,21 @@ function collectEnumerableParam(Enumerable $x): Collection {
 /** @param \Traversable<int, string> $x */
 function collectTraversableParam(\Traversable $x): Collection {
     $result = collect($x);
-                                                                     \Psalm\Testing\assertType('Collection<int, string>', $result);
+    assertType('Collection<int, string>', $result);
     return $result;
 }
 
 // Case 4: Jsonable-typed param - uniform [array-key, mixed] claim.
 function collectJsonableParam(Jsonable $x): Collection {
     $result = collect($x);
-                                                                          \Psalm\Testing\assertType('Collection<array-key, mixed>', $result);
+    assertType('Collection<array-key, mixed>', $result);
     return $result;
 }
 
 // Case 5: JsonSerializable-typed param - uniform [array-key, mixed] claim.
 function collectJsonSerializableParam(\JsonSerializable $x): Collection {
     $result = collect($x);
-                                                                          \Psalm\Testing\assertType('Collection<array-key, mixed>', $result);
+    assertType('Collection<array-key, mixed>', $result);
     return $result;
 }
 
@@ -72,7 +73,7 @@ interface MyArrayableDto extends Arrayable
 
 function collectUserInterfaceParam(MyArrayableDto $x): Collection {
     $result = collect($x);
-                                                                     \Psalm\Testing\assertType('Collection<int, string>', $result);
+    assertType('Collection<int, string>', $result);
     return $result;
 }
 
@@ -82,7 +83,7 @@ function collectUserInterfaceParam(MyArrayableDto $x): Collection {
 // claim is sound regardless of what concrete enum is actually passed at runtime.
 function collectUnitEnumParam(\UnitEnum $x): Collection {
     $result = collect($x);
-                                                                     \Psalm\Testing\assertType('Collection<0, UnitEnum>', $result);
+    assertType('Collection<0, UnitEnum>', $result);
     return $result;
 }
 

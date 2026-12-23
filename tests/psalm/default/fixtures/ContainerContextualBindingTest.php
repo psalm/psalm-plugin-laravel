@@ -20,6 +20,7 @@
 
 use Illuminate\Contracts\Container\ContextualBindingBuilder;
 use Illuminate\Contracts\Foundation\Application;
+use function Psalm\Testing\assertType;
 
 final class WhenService {}
 interface WhenContract {}
@@ -29,7 +30,7 @@ interface WhenContract {}
 function when_returns_contextual_binding_builder(Application $app): ContextualBindingBuilder
 {
     $builder = $app->when(WhenService::class);
-                                                                       \Psalm\Testing\assertType('ContextualBindingBuilder', $builder);
+    assertType('ContextualBindingBuilder', $builder);
     return $builder;
 }
 
@@ -46,7 +47,7 @@ function when_needs_give_chain_resolves(Application $app): void
 function make_still_narrows_the_resolved_class(): WhenService
 {
     $service = app()->make(WhenService::class);
-                                                          \Psalm\Testing\assertType('WhenService', $service);
+    assertType('WhenService', $service);
     return $service;
 }
 ?>

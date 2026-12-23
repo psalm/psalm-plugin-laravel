@@ -8,8 +8,8 @@ use Illuminate\Support\Facades\View;
  * A user-controlled view *name* selects which blade template gets compiled and executed,
  * but FileViewFinder normalizes it before joining a configured view path, so it cannot
  * escape to an arbitrary file the way `Factory::file()`'s path argument can (see
- * TaintedIncludeViewFactory.phpt) — include only, no TaintedFile. View *data* remains
- * deliberately un-sunk — Blade escapes `{{ }}` (see SafeViewFactoryUserInput.phpt).
+ * TaintedIncludeViewFactory.php) — include only, no TaintedFile. View *data* remains
+ * deliberately un-sunk — Blade escapes `{{ }}` (see SafeViewFactoryUserInput.php).
  *
  * Three call shapes, each with its own sink source. Verified by deleting each in turn:
  * every one is load-bearing for exactly one case, and none covers another.

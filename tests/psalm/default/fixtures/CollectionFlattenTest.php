@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * flatten(1) preserves inner collection/array value types.
@@ -13,21 +14,21 @@ final class CollectionFlattenTest
     public function flattenOneNestedCollection(Collection $collection): void
     {
         $_result = $collection->flatten(1);
-                                                                          \Psalm\Testing\assertType('Collection<int, string>', $_result);
+        assertType('Collection<int, string>', $_result);
     }
 
     /** @param Collection<int, array<string, int>> $collection */
     public function flattenOneNestedArray(Collection $collection): void
     {
         $_result = $collection->flatten(1);
-                                                                       \Psalm\Testing\assertType('Collection<int, int>', $_result);
+        assertType('Collection<int, int>', $_result);
     }
 
     /** @param Collection<string, list<string>> $collection */
     public function flattenOneNestedList(Collection $collection): void
     {
         $_result = $collection->flatten(1);
-                                                                          \Psalm\Testing\assertType('Collection<int, string>', $_result);
+        assertType('Collection<int, string>', $_result);
     }
 
     /**
@@ -37,7 +38,7 @@ final class CollectionFlattenTest
     public function flattenZeroDefersToDefault(Collection $collection): void
     {
         $_result = $collection->flatten(0);
-                                                                         \Psalm\Testing\assertType('Collection<int, mixed>', $_result);
+        assertType('Collection<int, mixed>', $_result);
     }
 
     /**
@@ -47,14 +48,14 @@ final class CollectionFlattenTest
     public function flattenInfDepthReturnsMixed(Collection $collection): void
     {
         $_result = $collection->flatten();
-                                                                         \Psalm\Testing\assertType('Collection<int, mixed>', $_result);
+        assertType('Collection<int, mixed>', $_result);
     }
 
     /** @param LazyCollection<int, Collection<int, string>> $collection */
     public function lazyCollectionFlattenOne(LazyCollection $collection): void
     {
         $_result = $collection->flatten(1);
-                                                                              \Psalm\Testing\assertType('LazyCollection<int, string>', $_result);
+        assertType('LazyCollection<int, string>', $_result);
     }
 
     /**
@@ -64,7 +65,7 @@ final class CollectionFlattenTest
     public function flattenOneOnFlatCollection(Collection $collection): void
     {
         $_result = $collection->flatten(1);
-                                                                         \Psalm\Testing\assertType('Collection<int, mixed>', $_result);
+        assertType('Collection<int, mixed>', $_result);
     }
 
     /**
@@ -74,7 +75,7 @@ final class CollectionFlattenTest
     public function flattenTwoDefersToDefault(Collection $collection): void
     {
         $_result = $collection->flatten(2);
-                                                                         \Psalm\Testing\assertType('Collection<int, mixed>', $_result);
+        assertType('Collection<int, mixed>', $_result);
     }
 
     /**
@@ -84,28 +85,28 @@ final class CollectionFlattenTest
     public function collapsePreservesInnerType(Collection $collection): void
     {
         $_result = $collection->collapse();
-                                                                          \Psalm\Testing\assertType('Collection<int, string>', $_result);
+        assertType('Collection<int, string>', $_result);
     }
 
     /** @param Collection<int, array<string, int>> $collection */
     public function collapseNestedArray(Collection $collection): void
     {
         $_result = $collection->collapse();
-                                                                       \Psalm\Testing\assertType('Collection<int, int>', $_result);
+        assertType('Collection<int, int>', $_result);
     }
 
     /** @param LazyCollection<int, Collection<int, string>> $collection */
     public function lazyCollectionCollapse(LazyCollection $collection): void
     {
         $_result = $collection->collapse();
-                                                                              \Psalm\Testing\assertType('LazyCollection<int, string>', $_result);
+        assertType('LazyCollection<int, string>', $_result);
     }
 
     /** @param Collection<int, array{name: string, age: int}> $collection */
     public function flattenOneKeyedArray(Collection $collection): void
     {
         $_result = $collection->flatten(1);
-                                                                              \Psalm\Testing\assertType('Collection<int, int|string>', $_result);
+        assertType('Collection<int, int|string>', $_result);
     }
 
     /**
@@ -115,7 +116,7 @@ final class CollectionFlattenTest
     public function flattenOneUnionTValueDefersToDefault(Collection $collection): void
     {
         $_result = $collection->flatten(1);
-                                                                         \Psalm\Testing\assertType('Collection<int, mixed>', $_result);
+        assertType('Collection<int, mixed>', $_result);
     }
 
     /**
@@ -132,7 +133,7 @@ final class CollectionFlattenTest
                 );
             })
             ->flatten(1);
-                                                                                                         \Psalm\Testing\assertType('Collection<int, array{name: string, category: string}>', $_result);
+        assertType('Collection<int, array{name: string, category: string}>', $_result);
     }
 }
 ?>

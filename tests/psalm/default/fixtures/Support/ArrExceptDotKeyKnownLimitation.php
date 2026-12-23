@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Arr;
+use function Psalm\Testing\assertType;
 
 /**
  * Known limitation: Arr::except() deletes through `Arr::forget()`, so a dot key removes a NESTED element
@@ -17,12 +18,12 @@ use Illuminate\Support\Arr;
 function except_with_dot_key_keeps_nested_value_type(array $nested): void
 {
     $_result = Arr::except($nested, 'x.b');
-                                                                                   \Psalm\Testing\assertType('array<string, array{b: int, c: int}>', $_result);
+    assertType('array<string, array{b: int, c: int}>', $_result);
 }
 
 /** @param array{x: array{b: int, c: int}, y: int} $shape */
 function except_with_dot_key_on_a_shape_falls_back_to_the_generic_stub(array $shape): void
 {
     $_result = Arr::except($shape, 'x.b');
-                                                                                        \Psalm\Testing\assertType('array<\'x\'|\'y\', array{b: int, c: int}|int>', $_result);
+    assertType('array<\'x\'|\'y\', array{b: int, c: int}|int>', $_result);
 }

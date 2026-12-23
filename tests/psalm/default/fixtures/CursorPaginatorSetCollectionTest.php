@@ -3,6 +3,7 @@
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 final class CursorPaginatorSetCollectionTest
 {
@@ -15,7 +16,7 @@ final class CursorPaginatorSetCollectionTest
         $paginator->setCollection($newCollection);
 
         $_collection = $paginator->getCollection();
-                                                                           \Psalm\Testing\assertType('Collection<int, int>', $_collection);
+        assertType('Collection<int, int>', $_collection);
     }
 
     /**
@@ -29,7 +30,7 @@ final class CursorPaginatorSetCollectionTest
         $paginator->setCollection($newCollection);
 
         $_collection = $paginator->getCollection();
-                                                                           \Psalm\Testing\assertType('Collection<int, int>', $_collection);
+        assertType('Collection<int, int>', $_collection);
     }
 }
 

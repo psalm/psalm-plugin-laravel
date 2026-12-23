@@ -10,21 +10,22 @@
  */
 
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 // collect() with no arguments infers Collection<never, never> from the [] default.
 $_c_no_args = collect();
-                                                                     
 
 // collect([]) with an explicit empty array also infers Collection<never, never>.
-$_c_empty_arr = collect([]); \Psalm\Testing\assertType('Collection<never, never>', $_c_no_args);
-                                                                       
+$_c_empty_arr = collect([]);
+assertType('Collection<never, never>', $_c_no_args);
 
 // Collection<never, never> is the bottom type and is assignable to any Collection<TKey, TValue>.
 /** @return Collection<int, string> */
 function collect_no_args_is_assignable_to_concrete_collection(): Collection
 {
     return collect();
-} \Psalm\Testing\assertType('Collection<never, never>', $_c_empty_arr);
+}
+assertType('Collection<never, never>', $_c_empty_arr);
 
 final class CollectNeverNeverTests
 {

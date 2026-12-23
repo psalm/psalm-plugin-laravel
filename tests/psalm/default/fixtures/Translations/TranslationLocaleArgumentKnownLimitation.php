@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 /**
  * KNOWN LIMITATION — an explicit `$locale` or `$fallback` still narrows against the booted
  * translator's default locale. A key that is a string there could in principle be a group (array)
@@ -20,11 +22,11 @@ function section_label(string $locale): string
 }
 
 $_localePositional = app('translator')->get('some.unresolvable.literal.key', [], 'fr');
-                                                          
 
-$_localeNamed = app('translator')->get('some.unresolvable.literal.key', locale: 'fr'); \Psalm\Testing\assertType('string', $_localePositional);
-                                                     
+$_localeNamed = app('translator')->get('some.unresolvable.literal.key', locale: 'fr');
+assertType('string', $_localePositional);
 
-$_fallbackNamed = app('translator')->get('some.unresolvable.literal.key', fallback: false); \Psalm\Testing\assertType('string', $_localeNamed);
-                                                        \Psalm\Testing\assertType('string', $_fallbackNamed);
+$_fallbackNamed = app('translator')->get('some.unresolvable.literal.key', fallback: false);
+assertType('string', $_localeNamed);
+assertType('string', $_fallbackNamed);
 ?>

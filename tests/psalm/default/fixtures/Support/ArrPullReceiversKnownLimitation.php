@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Arr;
+use function Psalm\Testing\assertType;
 
 /**
  * Known limitation of the Arr::pull() by-ref rewrite (ArrGetHandler::afterMethodCallAnalysis()): it
@@ -26,6 +27,6 @@ final class PullHolder
 function test_pull_from_array_item(array $data): void
 {
     $_value = Arr::pull($data['rows'], 'a');
-                                                                           \Psalm\Testing\assertType('array<array-key, mixed>', $data['rows']);
+    assertType('array<array-key, mixed>', $data['rows']);
 }
 ?>

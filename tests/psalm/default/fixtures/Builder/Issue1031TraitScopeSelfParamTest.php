@@ -1,10 +1,10 @@
---FILE--
 <?php declare(strict_types=1);
 
 use App\Models\Contract;
 use App\Models\Mechanic;
 use App\Models\Receipt;
 use App\Models\WorkOrder;
+use function Psalm\Testing\assertType;
 
 /**
  * Issue #1031: a scope declared in a trait (or on an abstract parent) with a
@@ -39,39 +39,39 @@ use App\Models\WorkOrder;
 function test_self_param_accepts_model(WorkOrder $workOrder): void
 {
     $_result = WorkOrder::query()->rankedAbove($workOrder);
-    /** @psalm-check-type-exact $_result = App\Builders\WorkOrderBuilder<App\Models\WorkOrder> */
+    assertType('App\\Builders\\WorkOrderBuilder<App\\Models\\WorkOrder>', $_result);
 }
 
 /** Negative: the `self` param resolves to WorkOrder, so a non-model arg is rejected. */
 function test_self_param_is_type_checked(): void
 {
-    WorkOrder::query()->rankedAbove('not a model');
+    WorkOrder::query()->rankedAbove('not a model'); // error: InvalidArgument "Argument 1 of App\Builders\WorkOrderBuilder::rankedabove expects App\Models\WorkOrder, but 'not a model' provided"
 }
 
 /** Positive: docblock-only `static` param accepts a plain model (no `&static` over-narrowing). */
 function test_static_param_accepts_model(WorkOrder $workOrder): void
 {
     $_result = WorkOrder::query()->rankedBelow($workOrder);
-    /** @psalm-check-type-exact $_result = App\Builders\WorkOrderBuilder<App\Models\WorkOrder> */
+    assertType('App\\Builders\\WorkOrderBuilder<App\\Models\\WorkOrder>', $_result);
 }
 
 /** Negative: `static` resolves to the model, so a non-model arg is rejected. */
 function test_static_param_is_type_checked(): void
 {
-    WorkOrder::query()->rankedBelow('not a model');
+    WorkOrder::query()->rankedBelow('not a model'); // error: InvalidArgument "Argument 1 of App\Builders\WorkOrderBuilder::rankedbelow expects App\Models\WorkOrder, but 'not a model' provided"
 }
 
 /** Positive: `self` nested in a generic (list<self>) accepts a list of models. */
 function test_nested_generic_param_accepts_models(WorkOrder $workOrder): void
 {
     $_result = WorkOrder::query()->rankedAmong([$workOrder]);
-    /** @psalm-check-type-exact $_result = App\Builders\WorkOrderBuilder<App\Models\WorkOrder> */
+    assertType('App\\Builders\\WorkOrderBuilder<App\\Models\\WorkOrder>', $_result);
 }
 
 /** Negative: list<self> expands to list<WorkOrder>, not list<Builder>. */
 function test_nested_generic_param_is_type_checked(): void
 {
-    WorkOrder::query()->rankedAmong(['not a model']);
+    WorkOrder::query()->rankedAmong(['not a model']); // error: InvalidArgument "Argument 1 of App\Builders\WorkOrderBuilder::rankedamong expects list<App\Models\WorkOrder>, but list{'not a model'} provided"
 }
 
 /* -- Custom builder, static model call (WorkOrder::scope()) ------------------ */
@@ -85,7 +85,7 @@ function test_static_model_call_accepts_model(WorkOrder $workOrder): void
 /** Negative: the static model-call path still type-checks the `self` param. */
 function test_static_model_call_is_type_checked(): void
 {
-    WorkOrder::rankedAbove('not a model');
+    WorkOrder::rankedAbove('not a model'); // error: InvalidArgument "Argument 1 of App\Models\WorkOrder::rankedabove expects App\Models\WorkOrder, but 'not a model' provided"
 }
 
 /* -- Custom builder, relation chain ($model->relation()->scope()) ------------ */
@@ -99,7 +99,7 @@ function test_relation_chain_accepts_model(Mechanic $mechanic, WorkOrder $workOr
 /** Negative: scope on a relation query still type-checks the `self` param. */
 function test_relation_chain_is_type_checked(Mechanic $mechanic): void
 {
-    $mechanic->workOrders()->rankedAbove('not a model');
+    $mechanic->workOrders()->rankedAbove('not a model'); // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Relations\HasMany::rankedabove expects App\Models\WorkOrder, but 'not a model' provided"
 }
 
 /* -- Base builder, trait composed on the PARENT (Contract : AbstractDocument) -------------- */
@@ -111,7 +111,7 @@ function test_relation_chain_is_type_checked(Mechanic $mechanic): void
 function test_base_builder_self_param_accepts_model(Contract $contract): void
 {
     $_result = Contract::query()->rankedAbove($contract);
-    /** @psalm-check-type-exact $_result = Illuminate\Database\Eloquent\Builder<App\Models\Contract> */
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
 }
 
 /**
@@ -122,7 +122,7 @@ function test_base_builder_self_param_accepts_model(Contract $contract): void
 function test_base_builder_self_param_accepts_sibling(Receipt $receipt): void
 {
     $_result = Contract::query()->rankedAbove($receipt);
-    /** @psalm-check-type-exact $_result = Illuminate\Database\Eloquent\Builder<App\Models\Contract> */
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
 }
 
 /**
@@ -132,7 +132,7 @@ function test_base_builder_self_param_accepts_sibling(Receipt $receipt): void
  */
 function test_base_builder_self_param_is_type_checked(): void
 {
-    Contract::query()->rankedAbove('not a model');
+    Contract::query()->rankedAbove('not a model'); // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::rankedabove expects App\Models\AbstractDocument, but 'not a model' provided"
 }
 
 /**
@@ -142,7 +142,7 @@ function test_base_builder_self_param_is_type_checked(): void
 function test_base_builder_static_param_accepts_model(Contract $contract): void
 {
     $_result = Contract::query()->rankedBelow($contract);
-    /** @psalm-check-type-exact $_result = Illuminate\Database\Eloquent\Builder<App\Models\Contract> */
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
 }
 
 /**
@@ -152,7 +152,7 @@ function test_base_builder_static_param_accepts_model(Contract $contract): void
  */
 function test_base_builder_static_param_rejects_sibling(Receipt $receipt): void
 {
-    Contract::query()->rankedBelow($receipt);
+    Contract::query()->rankedBelow($receipt); // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::rankedbelow expects App\Models\Contract, but App\Models\Receipt provided"
 }
 
 /**
@@ -163,15 +163,6 @@ function test_base_builder_static_param_rejects_sibling(Receipt $receipt): void
 function test_directly_declared_parent_self_accepts_sibling(Receipt $receipt): void
 {
     $_result = Contract::query()->supersedes($receipt);
-    /** @psalm-check-type-exact $_result = Illuminate\Database\Eloquent\Builder<App\Models\Contract> */
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\Contract>', $_result);
 }
 ?>
---EXPECTF--
-InvalidArgument on line %d: Argument 1 of App\Builders\WorkOrderBuilder::rankedabove expects App\Models\WorkOrder, but 'not a model' provided
-InvalidArgument on line %d: Argument 1 of App\Builders\WorkOrderBuilder::rankedbelow expects App\Models\WorkOrder, but 'not a model' provided
-InvalidArgument on line %d: Argument 1 of App\Builders\WorkOrderBuilder::rankedamong expects list<App\Models\WorkOrder>, but list{'not a model'} provided
-  offset 0 expects App\Models\WorkOrder, 'not a model' provided
-InvalidArgument on line %d: Argument 1 of App\Models\WorkOrder::rankedabove expects App\Models\WorkOrder, but 'not a model' provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Relations\HasMany::rankedabove expects App\Models\WorkOrder, but 'not a model' provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Builder::rankedabove expects App\Models\AbstractDocument, but 'not a model' provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Builder::rankedbelow expects App\Models\Contract, but App\Models\Receipt provided

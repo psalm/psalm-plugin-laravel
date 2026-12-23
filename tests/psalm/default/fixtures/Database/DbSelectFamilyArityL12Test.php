@@ -3,9 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
+use function Psalm\Testing\assertType;
 
 /**
- * Companion to DbCursorFetchUsingTest.phpt (#1375): on Laravel 12 the select family
+ * Companion to DbCursorFetchUsingTest.php (#1375): on Laravel 12 the select family
  * (DB::select()/selectResultSets()/cursor(), Connection::select()/selectResultSets()/cursor())
  * has no $fetchUsing 4th param (`stubs/13/` does not load below Laravel 13). A 4-arg call must
  * report TooManyArguments, matching what the Laravel 12 runtime itself raises as ArgumentCountError.
@@ -19,9 +20,9 @@ function db_select_family_rejects_fetch_using_below_13(): void
     DB::cursor('select * from users', [], true, [\PDO::FETCH_ASSOC]); // error: TooManyArguments "Too many arguments for Illuminate\Support\Facades\DB::cursor - expecting 3 but saw 4"
 
     $_cursorRows = DB::cursor('select 1');
-                                                                          
 
-    DB::select('select * from users', [], true, [\PDO::FETCH_ASSOC]); \Psalm\Testing\assertType('Generator<int, stdClass>', $_cursorRows); // error: TooManyArguments "Too many arguments for Illuminate\Support\Facades\DB::select - expecting 3 but saw 4"
+    DB::select('select * from users', [], true, [\PDO::FETCH_ASSOC]); // error: TooManyArguments "Too many arguments for Illuminate\Support\Facades\DB::select - expecting 3 but saw 4"
+    assertType('Generator<int, stdClass>', $_cursorRows);
 
     DB::selectResultSets('select 1; select 2', [], true, [\PDO::FETCH_ASSOC]); // error: TooManyArguments "Too many arguments for Illuminate\Support\Facades\DB::selectResultSets - expecting 3 but saw 4"
 

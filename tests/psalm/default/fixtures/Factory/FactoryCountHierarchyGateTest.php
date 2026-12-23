@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // ONE gate: a class gets a definite count only when neither it nor any known descendant declares a method that
 // Laravel's `Factory` declares (`definition()` and a keep-rule `configure()` excepted).
@@ -64,7 +65,7 @@ final class SetChild extends F
 function viaSet(F $f): void
 {
     $_set = $f->set('test', 1)->make();
-                                                                      \Psalm\Testing\assertType('User|Collection<int, User>', $_set);;
+    assertType('User|Collection<int, User>', $_set); ;
 }
 
 /** @extends Factory<User> */
@@ -95,7 +96,7 @@ final class StateChild extends G
 function viaState(G $g): void
 {
     $_state = $g->state([])->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_state);;
+    assertType('User|Collection<int, User>', $_state); ;
 }
 
 // ----- `modelName()` / `newModel()` run before relationship chains rebuild the factory -----
@@ -126,7 +127,7 @@ class ModelNameFactory extends Factory
 }
 
 $_modelName = ModelNameFactory::new()->related(PostFactory::new())->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_modelName);;
+assertType('User|Collection<int, User>', $_modelName); ;
 
 /**
  * @extends Factory<User>
@@ -162,7 +163,7 @@ final class NewModelChild extends H
 function viaNewModel(H $h): void
 {
     $_newModel = $h->withPosts()->make();
-                                                                           \Psalm\Testing\assertType('User|Collection<int, User>', $_newModel);;
+    assertType('User|Collection<int, User>', $_newModel); ;
 }
 
 // ----- Controls: no Laravel method declared anywhere, and the exempt `definition()` / keep-rule `configure()` -----
@@ -201,10 +202,10 @@ final class CleanChild extends Clean
 function control(Clean $c): void
 {
     $_single = $c->admin()->make();
-                                                   \Psalm\Testing\assertType('User', $_single);;
+    assertType('User', $_single); ;
 
     $_many = $c->count(3)->admin()->make();
-                                                                  \Psalm\Testing\assertType('Collection<int, User>', $_many);;
+    assertType('Collection<int, User>', $_many); ;
 }
 
 /** @extends Factory<User> */
@@ -227,7 +228,7 @@ class Configured extends Factory
 }
 
 $_configured = Configured::new()->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_configured);;
+assertType('User|Collection<int, User>', $_configured); ;
 
 // ----- Traits of `Factory` count too: an override of `when()` -----
 /** @extends Factory<User> */
@@ -250,5 +251,5 @@ class WhenFactory extends Factory
 }
 
 $_when = WhenFactory::new()->make();
-                                                                   \Psalm\Testing\assertType('User|Collection<int, User>', $_when);;
+assertType('User|Collection<int, User>', $_when); ;
 ?>

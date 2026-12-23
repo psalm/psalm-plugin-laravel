@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Artisan;
 use Symfony\Component\Console\Command\Command;
+use function Psalm\Testing\assertType;
 
 // Kernel::all() forwards Symfony's Application::all(), which keys commands by name
 // (a numeric name becomes an int key).
@@ -10,8 +11,8 @@ use Symfony\Component\Console\Command\Command;
 /** @return array<array-key, Command> */
 function contract_all(\Illuminate\Contracts\Console\Kernel $kernel): array
 {
-                                                                        
-    $commands = $kernel->all(); \Psalm\Testing\assertType('array<array-key, Command>', $commands);
+    $commands = $kernel->all();
+    assertType('array<array-key, Command>', $commands);
 
     return $commands;
 }
@@ -19,8 +20,8 @@ function contract_all(\Illuminate\Contracts\Console\Kernel $kernel): array
 /** @return array<array-key, Command> */
 function concrete_all(\Illuminate\Foundation\Console\Kernel $kernel): array
 {
-                                                                        
-    $commands = $kernel->all(); \Psalm\Testing\assertType('array<array-key, Command>', $commands);
+    $commands = $kernel->all();
+    assertType('array<array-key, Command>', $commands);
 
     return $commands;
 }
@@ -28,8 +29,8 @@ function concrete_all(\Illuminate\Foundation\Console\Kernel $kernel): array
 /** @return array<array-key, Command> */
 function facade_all(): array
 {
-                                                                        
-    $commands = Artisan::all(); \Psalm\Testing\assertType('array<array-key, Command>', $commands);
+    $commands = Artisan::all();
+    assertType('array<array-key, Command>', $commands);
 
     return $commands;
 }

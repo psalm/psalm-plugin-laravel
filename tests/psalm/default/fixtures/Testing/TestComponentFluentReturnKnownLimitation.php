@@ -4,6 +4,7 @@ namespace App;
 
 use Illuminate\Testing\TestComponent;
 use Illuminate\View\Component;
+use function Psalm\Testing\assertType;
 
 final class Banner extends Component
 {
@@ -24,7 +25,7 @@ final class BannerComponentTest extends \Illuminate\Foundation\Testing\TestCase
     public function test_fluent_component_call(): void
     {
         $_named = $this->component(Banner::class)->withName('x');
-                                                                       \Psalm\Testing\assertType('TestComponent<Banner>', $_named);
+        assertType('TestComponent<Banner>', $_named);
     }
 }
 ?>

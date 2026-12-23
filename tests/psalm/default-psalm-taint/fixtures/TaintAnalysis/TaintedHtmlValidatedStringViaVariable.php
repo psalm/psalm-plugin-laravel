@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
  * The stub's @psalm-taint-source on validated() survives ValidatedTypeHandler
  * narrowing the return type, so the taint follows the value through a variable.
  *
- * @see TaintedHtmlValidatedString.phpt
+ * @see TaintedHtmlValidatedString.php
  */
 class BodyRequest extends FormRequest
 {

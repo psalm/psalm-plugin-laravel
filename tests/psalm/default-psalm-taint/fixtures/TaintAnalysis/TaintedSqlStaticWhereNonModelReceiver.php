@@ -6,7 +6,7 @@
  * gate ({@see \Psalm\LaravelPlugin\Handlers\Eloquent\WhereColumnTaintHandler::isStaticReceiverLaravelBound})
  * must reject this receiver so both the tainted value in the nested-condition ordinal that a
  * Laravel builder would PDO-bind, and the raw column, keep flagging here. Mirrors the
- * MethodCall-receiver counterpart TaintedSqlWhereNonBuilderReceiver.phpt.
+ * MethodCall-receiver counterpart TaintedSqlWhereNonBuilderReceiver.php.
  */
 final class NonModelStaticQuery
 {

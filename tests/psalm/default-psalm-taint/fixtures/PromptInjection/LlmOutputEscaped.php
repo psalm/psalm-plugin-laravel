@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 function renderEscapedChatTurn(\Laravel\Ai\Responses\AgentResponse $response): void {
-    // Same shape as LlmOutputToHtml.phpt, but routed through Laravel's e() helper.
+    // Same shape as LlmOutputToHtml.php, but routed through Laravel's e() helper.
     // e() is annotated as @psalm-taint-escape html, so no Tainted* issue should fire.
     echo e($response->text);
 }

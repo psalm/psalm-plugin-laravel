@@ -4,6 +4,7 @@ namespace App;
 
 use Illuminate\Cache\Repository;
 use Illuminate\Cache\TaggedCache;
+use function Psalm\Testing\assertType;
 
 /**
  * Cache Repository::tags() accepts either an array or variadic string tag names
@@ -13,12 +14,12 @@ use Illuminate\Cache\TaggedCache;
 function cache_tags_variadic(Repository $cache): void
 {
     $_single = $cache->tags('posts');
-                                                         
 
-    $_variadic = $cache->tags('posts', 'comments'); \Psalm\Testing\assertType('TaggedCache', $_single);
-                                                           
+    $_variadic = $cache->tags('posts', 'comments');
+    assertType('TaggedCache', $_single);
 
-    $_array = $cache->tags(['posts', 'comments']); \Psalm\Testing\assertType('TaggedCache', $_variadic);
-                                                         \Psalm\Testing\assertType('TaggedCache', $_array);
+    $_array = $cache->tags(['posts', 'comments']);
+    assertType('TaggedCache', $_variadic);
+    assertType('TaggedCache', $_array);
 }
 ?>

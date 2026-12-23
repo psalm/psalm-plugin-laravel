@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Facades\Storage;
+use function Psalm\Testing\assertType;
 
 /**
  * `Storage::disk()` narrows to the concrete `FilesystemAdapter` (#802), so its
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
 function test_files_returns_list_of_strings(): array
 {
     $files = Storage::disk('local')->files();
-                                                         \Psalm\Testing\assertType('list<string>', $files);
+    assertType('list<string>', $files);
 
     return $files;
 }
@@ -29,7 +30,7 @@ function test_files_returns_list_of_strings(): array
 function test_all_files_returns_list_of_strings(): array
 {
     $files = Storage::disk('local')->allFiles();
-                                                         \Psalm\Testing\assertType('list<string>', $files);
+    assertType('list<string>', $files);
 
     return $files;
 }
@@ -37,7 +38,7 @@ function test_all_files_returns_list_of_strings(): array
 function test_directories_returns_list_of_strings(): array
 {
     $dirs = Storage::disk('local')->directories();
-                                                        \Psalm\Testing\assertType('list<string>', $dirs);
+    assertType('list<string>', $dirs);
 
     return $dirs;
 }
@@ -45,7 +46,7 @@ function test_directories_returns_list_of_strings(): array
 function test_all_directories_returns_list_of_strings(): array
 {
     $dirs = Storage::disk('local')->allDirectories();
-                                                        \Psalm\Testing\assertType('list<string>', $dirs);
+    assertType('list<string>', $dirs);
 
     return $dirs;
 }
@@ -58,8 +59,8 @@ function test_foreach_over_files_yields_string(): string
 {
     $out = '';
     foreach (Storage::disk('local')->files() as $file) {
-                                                     
-        $out .= $file; \Psalm\Testing\assertType('string', $file);
+        $out .= $file;
+        assertType('string', $file);
     }
 
     return $out;

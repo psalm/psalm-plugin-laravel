@@ -5,6 +5,7 @@ namespace App\Sandbox\CountOverridable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // A kept count is an answer about the method the receiver's class declares. A subtype that is still `F<null>`
 // to the caller may dispatch to an override, so the answer needs every known implementation to keep the count.
@@ -126,29 +127,29 @@ class KeepingChild extends F
 function parentReceiver(F $f): void
 {
     $_parentSelf = $f->nativeSelf()->make();
-                                                                             \Psalm\Testing\assertType('User|Collection<int, User>', $_parentSelf);;
+    assertType('User|Collection<int, User>', $_parentSelf); ;
 
     $_parentDoc = $f->docSelf()->make();
-                                                                            \Psalm\Testing\assertType('User|Collection<int, User>', $_parentDoc);;
+    assertType('User|Collection<int, User>', $_parentDoc); ;
 
     $_parentBare = $f->bare()->make();
-                                                                               \Psalm\Testing\assertType('Model|Collection<int, Model>', $_parentBare);;
+    assertType('Model|Collection<int, Model>', $_parentBare); ;
 
     $_parentOwn = $f->own()->make();
-                                                                            \Psalm\Testing\assertType('User|Collection<int, User>', $_parentOwn);;
+    assertType('User|Collection<int, User>', $_parentOwn); ;
 
     $_parentStatic = $f->staticState()->make();
-                                                                               \Psalm\Testing\assertType('User|Collection<int, User>', $_parentStatic);;
+    assertType('User|Collection<int, User>', $_parentStatic); ;
 
     $_parentThis = $f->thisState()->make();
-                                                                             \Psalm\Testing\assertType('User|Collection<int, User>', $_parentThis);;
+    assertType('User|Collection<int, User>', $_parentThis); ;
 
     $_parentViaState = $f->viaState()->make();
-                                                           \Psalm\Testing\assertType('User', $_parentViaState);;
+    assertType('User', $_parentViaState); ;
 }
 
 $_direct = OverrideChild::new()->nativeSelf()->make();
-                                                                     \Psalm\Testing\assertType('User|Collection<int, User>', $_direct);;
+assertType('User|Collection<int, User>', $_direct); ;
 
 // ----- A descendant overriding a Laravel method the body calls is another dispatch target too -----
 /** @extends Factory<User> */
@@ -184,7 +185,7 @@ class StateOverride extends Base
 function sealedReceiver(Base $f): void
 {
     $_sealed = $f->sealed()->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_sealed);;
+    assertType('User|Collection<int, User>', $_sealed); ;
 }
 
 // ----- Controls: no known descendant overrides it, or the receiver is final -----
@@ -208,24 +209,24 @@ final class Sealed extends F
 function lonely(Lonely $f): void
 {
     $_lonelyChild = $f->finalSelf()->lonelyOnly();
-                                                          \Psalm\Testing\assertType('string', $_lonelyChild);;
+    assertType('string', $_lonelyChild); ;
 
     $_lonely = $f->finalSelf()->make();
-                                                   \Psalm\Testing\assertType('User', $_lonely);;
+    assertType('User', $_lonely); ;
 }
 
 /** @param Sealed<null> $f */
 function sealedFinal(Sealed $f): void
 {
     $_final = $f->nativeSelf()->make();
-                                                  \Psalm\Testing\assertType('User', $_final);;
+    assertType('User', $_final); ;
 
     $_finalChildOnly = $f->bare()->sealedOnly();
-                                                             \Psalm\Testing\assertType('string', $_finalChildOnly);;
+    assertType('string', $_finalChildOnly); ;
 }
 
 $_finalCounted = Sealed::times(2)->nativeSelf()->make();
-                                                                      \Psalm\Testing\assertType('Collection<int, User>', $_finalCounted);;
+assertType('Collection<int, User>', $_finalCounted); ;
 
 // ----- Inert arguments: only syntactically inert leaves -----
 final class Other
@@ -327,44 +328,44 @@ final class Args extends Factory
 }
 
 $_okClass = Args::times(3)->okClass()->make();
-                                                                 \Psalm\Testing\assertType('Collection<int, User>', $_okClass);;
+assertType('Collection<int, User>', $_okClass); ;
 
 $_okConst = Args::times(3)->okConst()->make();
-                                                                 \Psalm\Testing\assertType('Collection<int, User>', $_okConst);;
+assertType('Collection<int, User>', $_okConst); ;
 
 $_okConstFetch = Args::times(3)->okConstFetch()->make();
-                                                                      \Psalm\Testing\assertType('Collection<int, User>', $_okConstFetch);;
+assertType('Collection<int, User>', $_okConstFetch); ;
 
 $_okNegative = Args::times(3)->okNegative()->make();
-                                                                    \Psalm\Testing\assertType('Collection<int, User>', $_okNegative);;
+assertType('Collection<int, User>', $_okNegative); ;
 
 $_okArray = Args::times(3)->okArray()->make();
-                                                                 \Psalm\Testing\assertType('Collection<int, User>', $_okArray);;
+assertType('Collection<int, User>', $_okArray); ;
 
 $_badThisProperty = Args::times(3)->badThisProperty()->make();
-                                                                              \Psalm\Testing\assertType('User|Collection<int, User>', $_badThisProperty);;
+assertType('User|Collection<int, User>', $_badThisProperty); ;
 
 $_badDynamicClass = Args::new()->badDynamicClass()->make();
-                                                                              \Psalm\Testing\assertType('User|Collection<int, User>', $_badDynamicClass);;
+assertType('User|Collection<int, User>', $_badDynamicClass); ;
 
 $_badDynamicStatic = Args::new()->badDynamicStatic()->make();
-                                                                               \Psalm\Testing\assertType('User|Collection<int, User>', $_badDynamicStatic);;
+assertType('User|Collection<int, User>', $_badDynamicStatic); ;
 
 $_badDynamicConst = Args::new()->badDynamicConst()->make();
-                                                                              \Psalm\Testing\assertType('User|Collection<int, User>', $_badDynamicConst);;
+assertType('User|Collection<int, User>', $_badDynamicConst); ;
 
 $_badNew = Args::times(3)->badNew()->make();
-                                                                     \Psalm\Testing\assertType('User|Collection<int, User>', $_badNew);;
+assertType('User|Collection<int, User>', $_badNew); ;
 
 $_badCall = Args::times(3)->badCall()->make();
-                                                                      \Psalm\Testing\assertType('User|Collection<int, User>', $_badCall);;
+assertType('User|Collection<int, User>', $_badCall); ;
 
 $_badPropertyBase = Args::new()->badPropertyBase()->make();
-                                                                              \Psalm\Testing\assertType('User|Collection<int, User>', $_badPropertyBase);;
+assertType('User|Collection<int, User>', $_badPropertyBase); ;
 
 $_badArrayItem = Args::new()->badArrayItem()->make();
-                                                                           \Psalm\Testing\assertType('User|Collection<int, User>', $_badArrayItem);;
+assertType('User|Collection<int, User>', $_badArrayItem); ;
 
 $_badNegativeCall = Args::times(3)->badNegativeCall()->make();
-                                                                              \Psalm\Testing\assertType('User|Collection<int, User>', $_badNegativeCall);;
+assertType('User|Collection<int, User>', $_badNegativeCall); ;
 ?>

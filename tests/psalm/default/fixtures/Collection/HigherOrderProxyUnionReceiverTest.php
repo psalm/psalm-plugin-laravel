@@ -4,6 +4,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 final class UnionProxyA
 {
@@ -83,23 +84,23 @@ final class HigherOrderProxyUnionReceiverTest
     {
         // first() returns the item (or null), not the proxied method's result
         $_first = $items->first->enabled();
-                                                                             
 
-        $_onlyA = $items->first->onlyA(); \Psalm\Testing\assertType('UnionProxyA|UnionProxyB|null', $_first);
-                                                                             
+        $_onlyA = $items->first->onlyA();
+        assertType('UnionProxyA|UnionProxyB|null', $_first);
 
-        $_each = $items->each->enabled(); \Psalm\Testing\assertType('UnionProxyA|UnionProxyB|null', $_onlyA);
-                                                                                                             
+        $_each = $items->each->enabled();
+        assertType('UnionProxyA|UnionProxyB|null', $_onlyA);
 
-        $_map = $items->map->enabled(); \Psalm\Testing\assertType('Collection<int, UnionProxyA>|LazyCollection<int, UnionProxyB>', $_each);
-                                                                                              
+        $_map = $items->map->enabled();
+        assertType('Collection<int, UnionProxyA>|LazyCollection<int, UnionProxyB>', $_each);
 
-        $_sum = $items->sum->enabled(); \Psalm\Testing\assertType('Collection<int, bool>|LazyCollection<int, bool>', $_map);
-                                                        
+        $_sum = $items->sum->enabled();
+        assertType('Collection<int, bool>|LazyCollection<int, bool>', $_map);
 
         // a proxy the handler does not model declines: Psalm's own @mixin result stays
-        $_unmodelled = $items->when->enabled(); \Psalm\Testing\assertType('float|int', $_sum);
-                                                           \Psalm\Testing\assertType('bool', $_unmodelled);
+        $_unmodelled = $items->when->enabled();
+        assertType('float|int', $_sum);
+        assertType('bool', $_unmodelled);
     }
 
     /**
@@ -108,7 +109,7 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionLast($items): void
     {
         $_last = $items->last->enabled();
-                                                                             \Psalm\Testing\assertType('UnionProxyA|UnionProxyB|null', $_last);
+        assertType('UnionProxyA|UnionProxyB|null', $_last);
     }
 
     /**
@@ -117,10 +118,10 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionWithDifferingKeys($items): void
     {
         $_each = $items->each->enabled();
-                                                                                                                
 
-        $_map = $items->map->enabled(); \Psalm\Testing\assertType('Collection<int, UnionProxyA>|LazyCollection<string, UnionProxyB>', $_each);
-                                                                                                  \Psalm\Testing\assertType('Collection<int, bool>|LazyCollection<string, bool>', $_map);
+        $_map = $items->map->enabled();
+        assertType('Collection<int, UnionProxyA>|LazyCollection<string, UnionProxyB>', $_each);
+        assertType('Collection<int, bool>|LazyCollection<string, bool>', $_map);
     }
 
     /**
@@ -132,7 +133,7 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionWithNonCollectionBranch($items): void
     {
         $_first = $items->first->enabled();
-                                                             \Psalm\Testing\assertType('bool|string', $_first);
+        assertType('bool|string', $_first);
     }
 
     /**
@@ -142,7 +143,7 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionWithTemplateBranch($items): void
     {
         $_first = $items->first->enabled();
-                                                      \Psalm\Testing\assertType('bool', $_first);
+        assertType('bool', $_first);
     }
 
     /**
@@ -153,10 +154,10 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionWithReorderedTemplates($items): void
     {
         $_first = $items->first->enabled();
-                                                      
 
-        $_each = $items->each->enabled(); \Psalm\Testing\assertType('mixed', $_first);
-                                                      \Psalm\Testing\assertType('mixed', $_each);
+        $_each = $items->each->enabled();
+        assertType('mixed', $_first);
+        assertType('mixed', $_each);
     }
 
     /**
@@ -168,7 +169,7 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionWithReorderedTemplatesOfEqualValues($items): void
     {
         $_each = $items->each->enabled();
-                                                      \Psalm\Testing\assertType('mixed', $_each);
+        assertType('mixed', $_each);
     }
 
     /**
@@ -180,7 +181,7 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionWithExtraTemplate($items): void
     {
         $_each = $items->each->enabled();
-                                                      \Psalm\Testing\assertType('mixed', $_each);
+        assertType('mixed', $_each);
     }
 
     /**
@@ -189,7 +190,7 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionWithEloquentCollection($items): void
     {
         $_first = $items->first->getKey();
-                                                                                  \Psalm\Testing\assertType('UnionProxyA|UnionProxyModel|null', $_first);
+        assertType('UnionProxyA|UnionProxyModel|null', $_first);
     }
 
     /**
@@ -201,13 +202,13 @@ final class HigherOrderProxyUnionReceiverTest
     public function unionWithNonGenericSubclass($items): void
     {
         $_enabled = $items->first->enabled();
-                                                        
 
-        $_onlyA = $items->first->onlyA(); \Psalm\Testing\assertType('mixed', $_enabled);
-                                                      
+        $_onlyA = $items->first->onlyA();
+        assertType('mixed', $_enabled);
 
-        $_each = $items->each->enabled(); \Psalm\Testing\assertType('mixed', $_onlyA);
-                                                      \Psalm\Testing\assertType('mixed', $_each);
+        $_each = $items->each->enabled();
+        assertType('mixed', $_onlyA);
+        assertType('mixed', $_each);
     }
 }
 ?>

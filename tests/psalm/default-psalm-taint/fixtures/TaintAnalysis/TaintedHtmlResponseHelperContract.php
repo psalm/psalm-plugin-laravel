@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
  * mirrored onto the contract stub (Contracts/Routing/ResponseFactory.phpstub).
  *
  * `json()` deliberately does NOT sink through this path; its clean counterpart is pinned
- * in SafeResponseFactoryJsonNoHtmlTaint.phpt.
+ * in SafeResponseFactoryJsonNoHtmlTaint.php.
  */
 
 function responseHelperMakeIsTainted(Request $request): void

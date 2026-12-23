@@ -3,6 +3,7 @@
 use App\Builders\InvoiceBuilder;
 use App\Models\Customer;
 use App\Models\Invoice;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression test for https://github.com/psalm/psalm-plugin-laravel/issues/795
@@ -27,21 +28,21 @@ use App\Models\Invoice;
 function test_query_override_named_args(): void
 {
     $_result = Invoice::query(status: 'paid', customer: new Customer());
-                                                             \Psalm\Testing\assertType('InvoiceBuilder', $_result);
+    assertType('InvoiceBuilder', $_result);
 }
 
 /** Same signature accepts positional args too. */
 function test_query_override_positional_args(): void
 {
     $_result = Invoice::query('paid', new Customer());
-                                                             \Psalm\Testing\assertType('InvoiceBuilder', $_result);
+    assertType('InvoiceBuilder', $_result);
 }
 
 /** Zero-arg call still works (all params optional). */
 function test_query_override_no_args(): void
 {
     $_result = Invoice::query();
-                                                             \Psalm\Testing\assertType('InvoiceBuilder', $_result);
+    assertType('InvoiceBuilder', $_result);
 }
 
 /**
@@ -53,6 +54,6 @@ function test_query_override_no_args(): void
 function test_unshadowed_pseudo_preserved(): void
 {
     $_result = Invoice::traitOnlyHelper();
-                                                                                    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Builder', $_result);
+    assertType('\\Illuminate\\Database\\Eloquent\\Builder', $_result);
 }
 ?>

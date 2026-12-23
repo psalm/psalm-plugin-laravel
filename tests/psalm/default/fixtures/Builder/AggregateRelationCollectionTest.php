@@ -5,6 +5,7 @@ use App\Models\Shop;
 use App\Models\Supplier;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection as SupportCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * Aggregates (sum/avg/average/min/max) must narrow to the aggregated column's
@@ -24,35 +25,35 @@ use Illuminate\Support\Collection as SupportCollection;
 function rel_sum(Supplier $s): void
 {
     $_r = $s->parts()->sum('unit_price');
-                                               \Psalm\Testing\assertType('float', $_r);
+    assertType('float', $_r);
 }
 
 /** HasMany avg → float|int|null (null on empty). */
 function rel_avg(Supplier $s): void
 {
     $_r = $s->parts()->avg('unit_price');
-                                                        \Psalm\Testing\assertType('float|int|null', $_r);
+    assertType('float|int|null', $_r);
 }
 
 /** average() is an alias for avg(). */
 function rel_average(Supplier $s): void
 {
     $_r = $s->parts()->average('unit_price');
-                                                        \Psalm\Testing\assertType('float|int|null', $_r);
+    assertType('float|int|null', $_r);
 }
 
 /** HasMany min → column type | null. */
 function rel_min(Supplier $s): void
 {
     $_r = $s->parts()->min('unit_price');
-                                                    \Psalm\Testing\assertType('float|null', $_r);
+    assertType('float|null', $_r);
 }
 
 /** HasMany max → column type | null. */
 function rel_max(Supplier $s): void
 {
     $_r = $s->parts()->max('unit_price');
-                                                    \Psalm\Testing\assertType('float|null', $_r);
+    assertType('float|null', $_r);
 }
 
 /**
@@ -63,21 +64,21 @@ function rel_max(Supplier $s): void
 function rel_belongs_to_many_picks_related(Shop $shop): void
 {
     $_r = $shop->suggestedParts()->sum('unit_price');
-                                               \Psalm\Testing\assertType('float', $_r);
+    assertType('float', $_r);
 }
 
 /** Aggregate after a chained where() (forwarding self-return path) still narrows. */
 function rel_chained(Supplier $s): void
 {
     $_r = $s->parts()->where('unit_price', '>', 1)->sum('unit_price');
-                                               \Psalm\Testing\assertType('float', $_r);
+    assertType('float', $_r);
 }
 
 /** Unknown column falls back to the Relation stub's declared return (not mixed). */
 function rel_unknown_column(Supplier $s): void
 {
     $_r = $s->parts()->sum('does_not_exist');
-                                                                  \Psalm\Testing\assertType('float|int|numeric-string', $_r);
+    assertType('float|int|numeric-string', $_r);
 }
 
 /** Issue's actual symptom: arithmetic on the narrowed result is no longer MixedOperand. */
@@ -99,14 +100,14 @@ function mem_eloquent_collection_sum(EloquentCollection $parts): void
 {
     /** @var EloquentCollection<int, \App\Models\Part> $parts */
     $_r = $parts->sum('unit_price');
-                                               \Psalm\Testing\assertType('float', $_r);
+    assertType('float', $_r);
 }
 
 /** $model->relation read backed by the default Eloquent\Collection narrows on min (string column). */
 function mem_relation_read_min(Customer $c): void
 {
     $_r = $c->vehicles->min('make');
-                                                     \Psalm\Testing\assertType('string|null', $_r);
+    assertType('string|null', $_r);
 }
 
 /** Support\Collection<int, Part> avg → float|int|null. */
@@ -114,6 +115,6 @@ function mem_support_collection_avg(SupportCollection $parts): void
 {
     /** @var SupportCollection<int, \App\Models\Part> $parts */
     $_r = $parts->avg('unit_price');
-                                                        \Psalm\Testing\assertType('float|int|null', $_r);
+    assertType('float|int|null', $_r);
 }
 ?>

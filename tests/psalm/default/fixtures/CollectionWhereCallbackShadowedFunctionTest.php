@@ -38,14 +38,14 @@ namespace CollectionWhereCallbackShadowedFunctionTest {
         public function namespacedFunctionDoesNotNarrow(Collection $items): void
         {
             $_result = $items->where(fn (string|\stdClass $value) => is_a($value, \stdClass::class));
-                                                                                        \Psalm\Testing\assertType('Collection<int, \\stdClass|string>', $_result);
+            \Psalm\Testing\assertType('Collection<int, \\stdClass|string>', $_result);
         }
 
         /** @param Collection<int, string|int> $items */
         public function importedFunctionDoesNotNarrow(Collection $items): void
         {
             $_result = $items->where(fn (string|int $value) => is_string($value));
-                                                                                  \Psalm\Testing\assertType('Collection<int, int|string>', $_result);
+            \Psalm\Testing\assertType('Collection<int, int|string>', $_result);
         }
 
         // The two-argument is_a() on a string is deprecated since PHP 8.6 (reported as DeprecatedFunction,
@@ -54,21 +54,21 @@ namespace CollectionWhereCallbackShadowedFunctionTest {
         public function fullyQualifiedBuiltinNarrows(Collection $items): void
         {
             $_result = $items->where(fn (string|\stdClass $value) => \is_a($value, \stdClass::class)); // error: DeprecatedFunction "Calling is_a() with a class name when allow_string is false is deprecated since PHP 8.6, check class_exists() first and pass true for allow_string"
-                                                                                 \Psalm\Testing\assertType('Collection<int, \\stdClass>', $_result);
+            \Psalm\Testing\assertType('Collection<int, \\stdClass>', $_result);
         }
 
         /** @param Collection<int, string|null> $items */
         public function unshadowedBuiltinFallbackNarrows(Collection $items): void
         {
             $_result = $items->where(fn (?string $value) => !is_null($value));
-                                                                              \Psalm\Testing\assertType('Collection<int, string>', $_result);
+            \Psalm\Testing\assertType('Collection<int, string>', $_result);
         }
 
         /** @param Collection<int, float|string|null> $items */
         public function userlandGlobalIsRealDoesNotNarrow(Collection $items): void
         {
             $_result = $items->filter(fn (mixed $value): bool => is_real($value));
-                                                                                         \Psalm\Testing\assertType('Collection<int, float|null|string>', $_result);
+            \Psalm\Testing\assertType('Collection<int, float|null|string>', $_result);
         }
     }
 }

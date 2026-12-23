@@ -2,13 +2,14 @@
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Foundation\Console\Kernel;
+use function Psalm\Testing\assertType;
 
 // $this is the bound ClosureCommand inside routes/console.php callbacks. This file is not the app's
 // routes/console.php, so its calls to ClosureCommand methods, all CLI-only, are reported (tests/Application
 // covers that file).
 Artisan::command('inspire', function (): void {
-                                                                                        
-    $this->comment('Display an inspiring quote'); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    $this->comment('Display an inspiring quote'); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
     $this->info('done'); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::info() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
     // unknown signature (non-global names) → no false InvalidConsole*Name
     $this->argument('target'); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::argument() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
@@ -21,31 +22,31 @@ Artisan::command('inspire-arrow', fn (): \Illuminate\Foundation\Console\ClosureC
 
 // \Artisan global alias
 \Artisan::command('inspire-alias', function (): void {
-                                                                                        
-    $this->comment('x'); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    $this->comment('x'); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
 });
 
 // named-argument form: callback identified by name, not position
 Artisan::command(signature: 'inspire-named', callback: function (): void {
-                                                                                        
-    $this->comment('x'); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    $this->comment('x'); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
 });
 
 // first-class callable: no callback argument to bind, the signature stays intact
 $factory = Artisan::command(...);
-                                                                                                                  
-$factory('first-class', static function (): void {}); \Psalm\Testing\assertType('\\Closure(string, \\Closure):\\Illuminate\\Foundation\\Console\\ClosureCommand', $factory);
+$factory('first-class', static function (): void {});
+assertType('\\Closure(string, \\Closure):\\Illuminate\\Foundation\\Console\\ClosureCommand', $factory);
 
 // Instance form on the concrete Kernel: the callback is bound to a ClosureCommand too.
 function kernel_command(Kernel $kernel): void
 {
     $command = $kernel->command('inspire', function (): void {
-                                                                                            
-        $this->comment('x'); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+        $this->comment('x'); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+        assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
     });
 
-                                                                                           
-    $command->purpose('x'); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $command); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::purpose() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    $command->purpose('x'); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::purpose() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $command);
 
     $kernel->command('inspire-arrow', fn (): \Illuminate\Foundation\Console\ClosureCommand => $this);
     $kernel->command(callback: function (): void {
@@ -63,8 +64,8 @@ function kernel_command_static(Kernel $kernel): void
 
 // Named arguments in swapped order on the facade.
 Artisan::command(callback: function (): void {
-                                                                                        
-    $this->comment('x'); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    $this->comment('x'); // error: CliOnlyCall "The method Illuminate\Foundation\Console\ClosureCommand::comment() only runs from the command line (@psalm-cli-only), but this code may run outside of it: mark it @psalm-cli-only too, or check that PHP_SAPI === 'cli' first"
+    assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
 }, signature: 'inspire-swapped');
 
 // static closures (function + fn) can't be rebound → $this still errors

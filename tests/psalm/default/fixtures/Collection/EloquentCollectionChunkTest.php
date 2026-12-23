@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * @template TKey of array-key
@@ -28,27 +29,27 @@ final class ChunkBag extends Collection
 function eloquent_collection_chunk(EloquentCollection $customers): void
 {
     $_chunks = $customers->chunk(3);
-                                                                                                
 
-    $_while = $customers->chunkWhile(static fn (Customer $c): bool => $c->exists); \Psalm\Testing\assertType('Collection<int, EloquentCollection<int, Customer>>', $_chunks);
-                                                                                                \Psalm\Testing\assertType('Collection<int, EloquentCollection<int, Customer>>', $_while);
+    $_while = $customers->chunkWhile(static fn (Customer $c): bool => $c->exists);
+    assertType('Collection<int, EloquentCollection<int, Customer>>', $_chunks);
+    assertType('Collection<int, EloquentCollection<int, Customer>>', $_while);
 }
 
 /** @param ChunkCustomerCollection<string, Customer> $customers */
 function user_subclass_chunk(ChunkCustomerCollection $customers): void
 {
     $_keep = $customers->chunk(3);
-                                                                                                      
 
-    $_reindex = $customers->chunk(3, false); \Psalm\Testing\assertType('Collection<int, ChunkCustomerCollection<string, Customer>>', $_keep);
-                                                                                                      
+    $_reindex = $customers->chunk(3, false);
+    assertType('Collection<int, ChunkCustomerCollection<string, Customer>>', $_keep);
 
     foreach ($customers->chunk(3) as $chunk) {
         foreach ($chunk as $customer) {
-                                                               
-            $_id = $customer->getKey(); \Psalm\Testing\assertType('Customer', $customer);
+            $_id = $customer->getKey();
+            assertType('Customer', $customer);
         }
-    } \Psalm\Testing\assertType('Collection<int, ChunkCustomerCollection<int, Customer>>', $_reindex);
+    }
+    assertType('Collection<int, ChunkCustomerCollection<int, Customer>>', $_reindex);
 }
 
 /**
@@ -60,10 +61,10 @@ function user_subclass_chunk(ChunkCustomerCollection $customers): void
 function non_model_chunk_keeps_static(ChunkBag $bag, Collection $strings): void
 {
     $_bagChunks = $bag->chunk(2);
-                                                                                     
-    $_total = $_bagChunks->total(); \Psalm\Testing\assertType('ChunkBag<int, ChunkBag<int, string>>', $_bagChunks);
+    $_total = $_bagChunks->total();
+    assertType('ChunkBag<int, ChunkBag<int, string>>', $_bagChunks);
 
     $_chunks = $strings->chunk(2, false);
-                                                                                       \Psalm\Testing\assertType('Collection<int, Collection<int, string>>', $_chunks);
+    assertType('Collection<int, Collection<int, string>>', $_chunks);
 }
 ?>

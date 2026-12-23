@@ -15,22 +15,23 @@
 
 use Carbon\Carbon;
 use Carbon\WeekDay;
+use function Psalm\Testing\assertType;
 
 $_dow = Carbon::now()->isoWeekday();
-                                                
 
-$_mondayInt = Carbon::now()->isoWeekday(1); \Psalm\Testing\assertType('int<1, 7>', $_dow);
-                                                           
+$_mondayInt = Carbon::now()->isoWeekday(1);
+assertType('int<1, 7>', $_dow);
 
-$_mondayEnum = Carbon::now()->isoWeekday(WeekDay::Monday); \Psalm\Testing\assertType('\\Carbon\\Carbon', $_mondayInt);
-                                                            
+$_mondayEnum = Carbon::now()->isoWeekday(WeekDay::Monday);
+assertType('\\Carbon\\Carbon', $_mondayInt);
 
-$_weekday = Carbon::now()->weekday(); \Psalm\Testing\assertType('\\Carbon\\Carbon', $_mondayEnum);
-                                                    
+$_weekday = Carbon::now()->weekday();
+assertType('\\Carbon\\Carbon', $_mondayEnum);
 
-$_zone = Carbon::now()->tz(); \Psalm\Testing\assertType('int<0, 6>', $_weekday);
-                                              
+$_zone = Carbon::now()->tz();
+assertType('int<0, 6>', $_weekday);
 
-$_utc = Carbon::now()->tz('UTC'); \Psalm\Testing\assertType('string', $_zone);
-                                                      \Psalm\Testing\assertType('\\Carbon\\Carbon', $_utc);
+$_utc = Carbon::now()->tz('UTC');
+assertType('string', $_zone);
+assertType('\\Carbon\\Carbon', $_utc);
 ?>

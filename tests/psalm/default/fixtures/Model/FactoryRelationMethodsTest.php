@@ -5,6 +5,7 @@ namespace App\Sandbox\RelationMethods;
 use App\Models\Customer;
 use App\Models\Mechanic;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use function Psalm\Testing\assertType;
 
 /**
  * @extends Factory<Customer>
@@ -50,19 +51,19 @@ $count = random_int(2, 5);
 
 // ----- has() accepts a counted factory --------------------------------------
 $_hasCounted = (new CustomerFactory())->has(MechanicFactory::new()->count($count))->create();
-                                                                   \Psalm\Testing\assertType('\\App\\Models\\Customer', $_hasCounted);;
+assertType('\\App\\Models\\Customer', $_hasCounted); ;
 
 // ----- has() preserves receiver TCount through the chain --------------------
 $_hasFromCounted = (new CustomerFactory())->count(3)->has(MechanicFactory::new()->count($count))->create();
-                                                                                                                      \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Customer>', $_hasFromCounted);;
+assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Customer>', $_hasFromCounted); ;
 
 // ----- for() accepts a counted factory --------------------------------------
 $_forCounted = (new MechanicFactory())->for(CustomerFactory::new()->count($count))->create();
-                                                                   \Psalm\Testing\assertType('\\App\\Models\\Mechanic', $_forCounted);;
+assertType('\\App\\Models\\Mechanic', $_forCounted); ;
 
 // ----- hasAttached() accepts a counted factory ------------------------------
 $_hasAttachedCounted = (new CustomerFactory())->hasAttached(MechanicFactory::new()->count($count))->create();
-                                                                           \Psalm\Testing\assertType('\\App\\Models\\Customer', $_hasAttachedCounted);;
+assertType('\\App\\Models\\Customer', $_hasAttachedCounted); ;
 
 // Regression for https://github.com/psalm/psalm-plugin-laravel/issues/914:
 // hasAttached() must accept the Eloquent\Collection returned by a counted
@@ -74,23 +75,23 @@ $_hasAttachedCounted = (new CustomerFactory())->hasAttached(MechanicFactory::new
 
 // ----- hasAttached() accepts an Eloquent\Collection of related models -------
 $_attachedMechanics = MechanicFactory::new()->count($count)->create();
-                                                                                                                         \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Mechanic>', $_attachedMechanics);;
+assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Models\\Mechanic>', $_attachedMechanics); ;
 
 $_hasAttachedFromCollection = (new CustomerFactory())->hasAttached($_attachedMechanics)->create();
-                                                                                  \Psalm\Testing\assertType('\\App\\Models\\Customer', $_hasAttachedFromCollection);;
+assertType('\\App\\Models\\Customer', $_hasAttachedFromCollection); ;
 
 // ----- hasAttached() still accepts a Support\Collection of related models ---
 /** @var \Illuminate\Support\Collection<array-key, \App\Models\Mechanic> $supportCollection */
 $supportCollection = new \Illuminate\Support\Collection();
 $_hasAttachedFromSupport = (new CustomerFactory())->hasAttached($supportCollection)->create();
-                                                                               \Psalm\Testing\assertType('\\App\\Models\\Customer', $_hasAttachedFromSupport);;
+assertType('\\App\\Models\\Customer', $_hasAttachedFromSupport); ;
 
 // ----- hasAttached() still accepts an array of related models ---------------
 $_hasAttachedFromArray = (new CustomerFactory())->hasAttached([new Mechanic()])->create();
-                                                                             \Psalm\Testing\assertType('\\App\\Models\\Customer', $_hasAttachedFromArray);;
+assertType('\\App\\Models\\Customer', $_hasAttachedFromArray); ;
 
 // ----- hasAttached() still accepts a single related model -------------------
 $_hasAttachedFromModel = (new CustomerFactory())->hasAttached(new Mechanic())->create();
-                                                                             \Psalm\Testing\assertType('\\App\\Models\\Customer', $_hasAttachedFromModel);;
+assertType('\\App\\Models\\Customer', $_hasAttachedFromModel); ;
 
 ?>

@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 /**
  * literal() helper return-type inference (handler: LiteralHandler).
  *
@@ -20,50 +22,50 @@
 function literal_named_args(): void
 {
     $_r = literal(a: 1, b: 'x');
-                                                                    
 
     // Pin the shape members exactly (the assertion above cannot — see file docblock).
-    $_a = $_r->a; \Psalm\Testing\assertType('stdClass&object{a:1, b:\'x\'}', $_r);
-                                          
-    $_b = $_r->b; \Psalm\Testing\assertType('1', $_a);
-                                             \Psalm\Testing\assertType('\'x\'', $_b);
+    $_a = $_r->a;
+    assertType('stdClass&object{a:1, b:\'x\'}', $_r);
+    $_b = $_r->b;
+    assertType('1', $_a);
+    assertType('\'x\'', $_b);
 }
 
 function literal_single_named_arg_is_object_not_passthrough(): void
 {
     // array_is_list(['a' => 1]) === false, so this is the (object) cast path.
     $_r = literal(a: 1);
-                                                             
-    $_a = $_r->a; \Psalm\Testing\assertType('stdClass&object{a:1}', $_r);
-                                           \Psalm\Testing\assertType('1', $_a);
+    $_a = $_r->a;
+    assertType('stdClass&object{a:1}', $_r);
+    assertType('1', $_a);
 }
 
 function literal_single_positional_arg_passthrough(string $s): void
 {
     $_r = literal($s);
-                                                \Psalm\Testing\assertType('string', $_r);
+    assertType('string', $_r);
 }
 
 function literal_multiple_positional_args(): void
 {
     // Positional args contribute their index as the property name.
     $_r = literal(1, 2);
-                                                                   \Psalm\Testing\assertType('stdClass&object{0:1, 1:2}', $_r);
+    assertType('stdClass&object{0:1, 1:2}', $_r);
 }
 
 function literal_mixed_positional_and_named_args(): void
 {
     // (object) [0 => 1, 'b' => 2] — positional contributes its index, named its name.
     $_r = literal(1, b: 2);
-                                                                  
-    $_b = $_r->b; \Psalm\Testing\assertType('stdClass&object{0:1, b:2}', $_r);
-                                           \Psalm\Testing\assertType('2', $_b);
+    $_b = $_r->b;
+    assertType('stdClass&object{0:1, b:2}', $_r);
+    assertType('2', $_b);
 }
 
 function literal_no_args_is_empty_stdclass(): void
 {
     $_r = literal();
-                                                  \Psalm\Testing\assertType('stdClass', $_r);
+    assertType('stdClass', $_r);
 }
 
 function consume_stdclass(stdClass $x): stdClass
@@ -88,6 +90,6 @@ function literal_result_is_assignable_to_stdclass(): stdClass
 function literal_unpack_falls_back_to_reflected_type(array $arr): void
 {
     $_r = literal(...$arr);
-                                               \Psalm\Testing\assertType('mixed', $_r);
+    assertType('mixed', $_r);
 }
 ?>

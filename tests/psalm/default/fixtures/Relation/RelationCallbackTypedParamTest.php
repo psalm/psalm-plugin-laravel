@@ -6,6 +6,7 @@ use App\Models\Part;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * An explicitly typed callback param is checked against the related builder slot: the custom builder
@@ -39,12 +40,12 @@ function test_unrelated_builder_hint_reported(): void
 function test_eager_load_closure_is_builder_or_relation(): void
 {
     Customer::query()->withWhereHas('vehicles', function ($q): void {
-                                                                                              
-        $q->where('year', 2020); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>|HasMany<Vehicle, Customer>', $q);
+        $q->where('year', 2020);
+        assertType('VehicleBuilder<Vehicle>|HasMany<Vehicle, Customer>', $q);
     });
     Customer::query()->withWhereRelation('vehicles', function ($q): void {
-                                                                                              
-        $q->where('year', 2020); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>|HasMany<Vehicle, Customer>', $q);
+        $q->where('year', 2020);
+        assertType('VehicleBuilder<Vehicle>|HasMany<Vehicle, Customer>', $q);
     });
 }
 
@@ -52,8 +53,8 @@ function test_eager_load_closure_is_builder_or_relation(): void
 function test_with_where_has_strips_column_suffix(): void
 {
     Customer::query()->withWhereHas('vehicles:id,make', function ($q): void {
-                                                                                              
-        $q->where('year', 2020); \Psalm\Testing\assertType('VehicleBuilder<Vehicle>|HasMany<Vehicle, Customer>', $q);
+        $q->where('year', 2020);
+        assertType('VehicleBuilder<Vehicle>|HasMany<Vehicle, Customer>', $q);
     });
 }
 

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Traits\Conditionable;
+use function Psalm\Testing\assertType;
 
 // A Laravel trait method aliased over a `Factory` method is no longer `Factory`'s own implementation: the
 // gate accepts a name only when its declaring method is exactly the one `Factory` declares.
@@ -44,5 +45,5 @@ class F extends Factory
 }
 
 $_aliased = F::new()->preset()->make();
-                                                                      \Psalm\Testing\assertType('User|Collection<int, User>', $_aliased);;
+assertType('User|Collection<int, User>', $_aliased); ;
 ?>

@@ -3,6 +3,7 @@
 use App\Models\Shop;
 use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for https://github.com/psalm/psalm-plugin-laravel/issues/882.
@@ -26,14 +27,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 function issue882_helper_delegation_resolves_relation(Shop $shop): HasMany
 {
     $relation = $shop->activeWorkOrders();
-                                                                        \Psalm\Testing\assertType('HasMany<WorkOrder, Shop>', $relation);
+    assertType('HasMany<WorkOrder, Shop>', $relation);
     return $relation;
 }
 
 function issue882_second_delegation_resolves_relation(Shop $shop): HasMany
 {
     $relation = $shop->completedWorkOrders();
-                                                                        \Psalm\Testing\assertType('HasMany<WorkOrder, Shop>', $relation);
+    assertType('HasMany<WorkOrder, Shop>', $relation);
     return $relation;
 }
 ?>

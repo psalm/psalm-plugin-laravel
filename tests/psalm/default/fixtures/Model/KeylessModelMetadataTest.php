@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use App\Models\KeylessPermission;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for #1260: metadata warm-up must retain a model with a null primary-key name
@@ -12,7 +13,7 @@ use App\Models\KeylessPermission;
 function keyless_model_relation_uses_registry_metadata(KeylessPermission $permission): ?Customer
 {
     $_customer = $permission->customer;
-                                                              \Psalm\Testing\assertType('Customer|null', $_customer);
+    assertType('Customer|null', $_customer);
 
     return $_customer;
 }

@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\Customer;
 use App\Models\Part;
 use App\Models\WorkOrder;
+use function Psalm\Testing\assertType;
 
 /**
  * getCollection() narrows to Eloquent\Collection when TValue is a Model: paginate()/
@@ -18,14 +19,14 @@ use App\Models\WorkOrder;
 function eloquent_paginate_get_collection_is_eloquent(): void
 {
     $_length = Customer::query()->paginate()->getCollection();
-                                                                                                    
-    $_length->load('primaryVehicle'); \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Collection<int, Customer>', $_length);
+    $_length->load('primaryVehicle');
+    assertType('Illuminate\\Database\\Eloquent\\Collection<int, Customer>', $_length);
 
     $_simple = Customer::query()->simplePaginate()->getCollection();
-                                                                                                    
 
-    $_cursor = Customer::query()->cursorPaginate()->getCollection(); \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Collection<int, Customer>', $_simple);
-                                                                                                     \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Collection<int, Customer>', $_cursor);
+    $_cursor = Customer::query()->cursorPaginate()->getCollection();
+    assertType('Illuminate\\Database\\Eloquent\\Collection<int, Customer>', $_simple);
+    assertType('Illuminate\\Database\\Eloquent\\Collection<int, Customer>', $_cursor);
 }
 
 /**
@@ -36,15 +37,15 @@ function eloquent_paginate_get_collection_is_eloquent(): void
 function collected_by_paginate_get_collection_is_custom_collection(): void
 {
     $_length = WorkOrder::query()->paginate()->getCollection();
-                                                                                                 
-    $_length->completed(); \Psalm\Testing\assertType('App\\Collections\\WorkOrderCollection<int, WorkOrder>', $_length);
+    $_length->completed();
+    assertType('App\\Collections\\WorkOrderCollection<int, WorkOrder>', $_length);
     $_length->totalLaborHours();
 
     $_simple = WorkOrder::query()->simplePaginate()->getCollection();
-                                                                                                 
 
-    $_cursor = WorkOrder::query()->cursorPaginate()->getCollection(); \Psalm\Testing\assertType('App\\Collections\\WorkOrderCollection<int, WorkOrder>', $_simple);
-                                                                                                  \Psalm\Testing\assertType('App\\Collections\\WorkOrderCollection<int, WorkOrder>', $_cursor);
+    $_cursor = WorkOrder::query()->cursorPaginate()->getCollection();
+    assertType('App\\Collections\\WorkOrderCollection<int, WorkOrder>', $_simple);
+    assertType('App\\Collections\\WorkOrderCollection<int, WorkOrder>', $_cursor);
 }
 
 /**
@@ -54,7 +55,7 @@ function collected_by_paginate_get_collection_is_custom_collection(): void
 function new_collection_override_paginate_get_collection_is_custom_collection(): void
 {
     $_length = Part::query()->paginate()->getCollection();
-                                                                                        \Psalm\Testing\assertType('App\\Collections\\PartCollection<int, Part>', $_length);
+    assertType('App\\Collections\\PartCollection<int, Part>', $_length);
 }
 
 /**
@@ -64,7 +65,7 @@ function new_collection_override_paginate_get_collection_is_custom_collection():
 function query_builder_paginate_get_collection_stays_support(): void
 {
     $_collection = DB::table('users')->paginate()->getCollection();
-                                                                                                \Psalm\Testing\assertType('Illuminate\\Support\\Collection<int, \\stdClass>', $_collection);
+    assertType('Illuminate\\Support\\Collection<int, \\stdClass>', $_collection);
 }
 
 /** An array-valued TValue also stays on the Support\Collection fallback branch. */
@@ -74,7 +75,7 @@ function array_value_paginator_get_collection_stays_support(): void
     $paginator = Customer::query()->paginate();
 
     $_collection = $paginator->getCollection();
-                                                                                                     \Psalm\Testing\assertType('Illuminate\\Support\\Collection<int, array{id: int}>', $_collection);
+    assertType('Illuminate\\Support\\Collection<int, array{id: int}>', $_collection);
 }
 
 /**
@@ -90,7 +91,7 @@ function union_of_models_with_different_custom_collections_stays_base_eloquent()
     $paginator = WorkOrder::query()->paginate();
 
     $_collection = $paginator->getCollection();
-                                                                                                               \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Collection<int, WorkOrder|Part>', $_collection);
+    assertType('Illuminate\\Database\\Eloquent\\Collection<int, WorkOrder|Part>', $_collection);
 }
 
 /**
@@ -107,6 +108,6 @@ function custom_collection_answer_preserves_non_int_receiver_key(): void
     $paginator->setCollection(collect(['a' => new WorkOrder()]));
 
     $_collection = $paginator->getCollection();
-                                                                                                      \Psalm\Testing\assertType('App\\Collections\\WorkOrderCollection<\'a\', WorkOrder>', $_collection);
+    assertType('App\\Collections\\WorkOrderCollection<\'a\', WorkOrder>', $_collection);
 }
 ?>

@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
  * Psalm checks lookup arguments per receiver atomic with the class templates substituted, so an
  * empty `Collection<never, never>` expects `never` and rejects every key. Looking something up in
  * an empty collection is valid, so EmptyCollectionLookupIssueHandler drops those issues. The
- * populated side of the same shapes is pinned in EmptyCollectionLookupKeepsRealIssuesTest.phpt.
+ * populated side of the same shapes is pinned in EmptyCollectionLookupKeepsRealIssuesTest.php.
  */
 final class LookupItem
 {

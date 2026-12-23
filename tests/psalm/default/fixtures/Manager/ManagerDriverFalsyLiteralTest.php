@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * Laravel resolves the argument with `enum_value($driver) ?: getDefaultDriver()`
@@ -39,12 +40,12 @@ class FalsyLiteralManager extends Manager
 function falsy_zero_uses_the_default_driver(FalsyLiteralManager $manager): void
 {
     $_zero = $manager->driver('0');
-                                                           \Psalm\Testing\assertType('FalsyFooDriver', $_zero);
+    assertType('FalsyFooDriver', $_zero);
 }
 
 function falsy_empty_string_uses_the_default_driver(FalsyLiteralManager $manager): void
 {
     $_empty = $manager->driver('');
-                                                            \Psalm\Testing\assertType('FalsyFooDriver', $_empty);
+    assertType('FalsyFooDriver', $_empty);
 }
 ?>

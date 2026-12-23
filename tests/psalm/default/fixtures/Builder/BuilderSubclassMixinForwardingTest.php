@@ -2,6 +2,7 @@
 
 use App\Builders\AppointmentBuilder;
 use App\Models\Appointment;
+use function Psalm\Testing\assertType;
 
 /**
  * Issue #1140: a user Eloquent\Builder subclass that declares its own `@mixin <Model>`
@@ -22,13 +23,13 @@ use App\Models\Appointment;
 function appt_forwarded_on_builder(AppointmentBuilder $b): void
 {
     $_whereNotNull = $b->whereNotNull('completed_at');
-                                                                      
 
-    $_orWhereNull = $b->orWhereNull('completed_at'); \Psalm\Testing\assertType('AppointmentBuilder', $_whereNotNull);
-                                                                     
+    $_orWhereNull = $b->orWhereNull('completed_at');
+    assertType('AppointmentBuilder', $_whereNotNull);
 
-    $_orderBy = $b->orderBy('scheduled_at'); \Psalm\Testing\assertType('AppointmentBuilder', $_orWhereNull);
-                                                                  \Psalm\Testing\assertType('AppointmentBuilder', $_orderBy);
+    $_orderBy = $b->orderBy('scheduled_at');
+    assertType('AppointmentBuilder', $_orWhereNull);
+    assertType('AppointmentBuilder', $_orderBy);
 }
 
 /**
@@ -39,21 +40,21 @@ function appt_forwarded_on_builder(AppointmentBuilder $b): void
 function appt_model_surface_preserved(AppointmentBuilder $b): void
 {
     $_attr = $b->scheduled_at;
-                                                   \Psalm\Testing\assertType('string', $_attr);
+    assertType('string', $_attr);
 }
 
 /** Chaining a forwarded method into a builder-only method keeps the custom builder type. */
 function appt_chain_preserves_builder(AppointmentBuilder $b): void
 {
     $_result = $b->whereNotNull('completed_at')->incomplete();
-                                                                 \Psalm\Testing\assertType('AppointmentBuilder', $_result);
+    assertType('AppointmentBuilder', $_result);
 }
 
 /** Forwarded method resolves on the builder returned from Model::query(). */
 function appt_forwarded_via_query(): void
 {
     $_result = Appointment::query()->whereNotNull('completed_at');
-                                                                 \Psalm\Testing\assertType('AppointmentBuilder', $_result);
+    assertType('AppointmentBuilder', $_result);
 }
 
 /** Negative: a genuinely undefined method on the builder must still be reported. */

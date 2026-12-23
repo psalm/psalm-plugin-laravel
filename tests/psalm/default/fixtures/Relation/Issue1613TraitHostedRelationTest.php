@@ -11,6 +11,7 @@ use App\Models\Supplier;
 use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for https://github.com/psalm/psalm-plugin-laravel/issues/1613 (trait-hosted shape).
@@ -26,56 +27,56 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 function issue1613_trait_self_class(WorkOrder $workOrder): HasMany
 {
     $relation = $workOrder->revisions();
-                                                                             \Psalm\Testing\assertType('HasMany<WorkOrder, WorkOrder>', $relation);
+    assertType('HasMany<WorkOrder, WorkOrder>', $relation);
     return $relation;
 }
 
 function issue1613_trait_static_class(WorkOrder $workOrder): BelongsTo
 {
     $relation = $workOrder->revisedFrom();
-                                                                               \Psalm\Testing\assertType('BelongsTo<WorkOrder, WorkOrder>', $relation);
+    assertType('BelongsTo<WorkOrder, WorkOrder>', $relation);
     return $relation;
 }
 
 function issue1613_trait_literal_class(WorkOrder $workOrder): BelongsTo
 {
     $relation = $workOrder->revisionAuthor();
-                                                                              \Psalm\Testing\assertType('BelongsTo<Mechanic, WorkOrder>', $relation);
+    assertType('BelongsTo<Mechanic, WorkOrder>', $relation);
     return $relation;
 }
 
 function issue1613_trait_on_parent(Contract $contract): HasMany
 {
     $relation = $contract->revisions();
-                                                                                   \Psalm\Testing\assertType('HasMany<AbstractDocument, Contract>', $relation);
+    assertType('HasMany<AbstractDocument, Contract>', $relation);
     return $relation;
 }
 
 function issue1613_trait_on_abstract_receiver(AbstractDocument $document): BelongsTo
 {
     $relation = $document->revisedFrom();
-                                                                                             \Psalm\Testing\assertType('BelongsTo<AbstractDocument, AbstractDocument>', $relation);
+    assertType('BelongsTo<AbstractDocument, AbstractDocument>', $relation);
     return $relation;
 }
 
 function issue1613_nested_trait_single_path(Supplier $supplier): BelongsTo
 {
     $relation = $supplier->revisedFrom();
-                                                                             \Psalm\Testing\assertType('BelongsTo<Supplier, Supplier>', $relation);
+    assertType('BelongsTo<Supplier, Supplier>', $relation);
     return $relation;
 }
 
 function issue1613_nested_trait_delegation(Supplier $supplier): HasMany
 {
     $relation = $supplier->priorRevisions();
-                                                                           \Psalm\Testing\assertType('HasMany<Supplier, Supplier>', $relation);
+    assertType('HasMany<Supplier, Supplier>', $relation);
     return $relation;
 }
 
 function issue1613_middle_trait_single_owner(MechanicSpecialization $specialization): BelongsTo
 {
     $relation = $specialization->revisedFrom();
-                                                                                                         \Psalm\Testing\assertType('BelongsTo<MechanicSpecialization, MechanicSpecialization>', $relation);
+    assertType('BelongsTo<MechanicSpecialization, MechanicSpecialization>', $relation);
     return $relation;
 }
 
@@ -83,7 +84,7 @@ function issue1613_middle_trait_single_owner(MechanicSpecialization $specializat
 function issue1613_insteadof_trait_resolves_the_pick(Shop $shop): HasMany
 {
     $relation = $shop->revisions();
-                                                                           \Psalm\Testing\assertType('HasMany<DamageReport, Shop>', $relation);
+    assertType('HasMany<DamageReport, Shop>', $relation);
     return $relation;
 }
 
@@ -91,7 +92,7 @@ function issue1613_insteadof_trait_resolves_the_pick(Shop $shop): HasMany
 function issue1613_nested_insteadof_trait_resolves_the_pick(Supplier $supplier): HasMany
 {
     $relation = $supplier->revisions();
-                                                                               \Psalm\Testing\assertType('HasMany<DamageReport, Supplier>', $relation);
+    assertType('HasMany<DamageReport, Supplier>', $relation);
     return $relation;
 }
 
@@ -99,14 +100,14 @@ function issue1613_nested_insteadof_trait_resolves_the_pick(Supplier $supplier):
 function issue1613_insteadof_inside_middle_trait_resolves_the_pick(MechanicSpecialization $specialization): HasMany
 {
     $relation = $specialization->revisions();
-                                                                                             \Psalm\Testing\assertType('HasMany<DamageReport, MechanicSpecialization>', $relation);
+    assertType('HasMany<DamageReport, MechanicSpecialization>', $relation);
     return $relation;
 }
 
 function issue1613_same_trait_two_paths(Part $part): HasMany
 {
     $relation = $part->revisions();
-                                                                   \Psalm\Testing\assertType('HasMany<Part, Part>', $relation);
+    assertType('HasMany<Part, Part>', $relation);
     return $relation;
 }
 ?>

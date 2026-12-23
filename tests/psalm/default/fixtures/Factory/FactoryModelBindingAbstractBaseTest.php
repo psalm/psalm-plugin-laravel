@@ -92,14 +92,14 @@ namespace App\Sandbox\AbstractBase {
 
     // Annotated leaf: chain through the abstract base resolves the model.
     $_bastion = (new BastionFactory())->create();
-                                                                   \Psalm\Testing\assertType('\\App\\Models\\Bastion', $_bastion);;
+    \Psalm\Testing\assertType('\\App\\Models\\Bastion', $_bastion); ;
 
     // Trap leaf: direct-parent guard skips it, collapses to base's `Model`.
     $_citadel = (new CitadelFactory())->create();
-                                                                                   \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_citadel);;
+    \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Model', $_citadel); ;
 
     // Direct `extends Factory` leaf: handler injects via convention.
     $_rampart = (new RampartFactory())->create();
-                                                                   \Psalm\Testing\assertType('\\App\\Models\\Rampart', $_rampart);;
+    \Psalm\Testing\assertType('\\App\\Models\\Rampart', $_rampart); ;
 }
 ?>

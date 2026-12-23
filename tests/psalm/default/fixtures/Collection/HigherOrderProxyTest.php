@@ -6,6 +6,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\HigherOrderCollectionProxy;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 class User extends Model
 {
@@ -19,22 +20,22 @@ class User extends Model
 /** @param Collection<int, User> $collection */
 function testCollectionProxyTypes(Collection $collection): void
 {
-                                                                                                              
-    $_mapProxy = $collection->map; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'map\', User, Collection<int, User>>', $_mapProxy);
+    $_mapProxy = $collection->map;
+    assertType('HigherOrderCollectionProxy<\'map\', User, Collection<int, User>>', $_mapProxy);
 
-                                                                                                                    
-    $_filterProxy = $collection->filter; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'filter\', User, Collection<int, User>>', $_filterProxy);
+    $_filterProxy = $collection->filter;
+    assertType('HigherOrderCollectionProxy<\'filter\', User, Collection<int, User>>', $_filterProxy);
 
-                                                                                                                    
-    $_rejectProxy = $collection->reject; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'reject\', User, Collection<int, User>>', $_rejectProxy);
+    $_rejectProxy = $collection->reject;
+    assertType('HigherOrderCollectionProxy<\'reject\', User, Collection<int, User>>', $_rejectProxy);
 }
 
 // Collection — string keys (TKey must propagate through the stub)
 /** @param Collection<string, User> $collection */
 function testCollectionStringKeyedProxy(Collection $collection): void
 {
-                                                                                                              
-    $_proxy = $collection->map; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'map\', User, Collection<string, User>>', $_proxy);
+    $_proxy = $collection->map;
+    assertType('HigherOrderCollectionProxy<\'map\', User, Collection<string, User>>', $_proxy);
 }
 
 // Method calls on the proxy return the original collection type (passthrough behaviour).
@@ -43,8 +44,8 @@ function testCollectionStringKeyedProxy(Collection $collection): void
 /** @param Collection<int, User> $collection */
 function testMethodCallViaProxy(Collection $collection): Collection
 {
-                                                                  
-    $result = $collection->each->sendWelcomeEmail(); \Psalm\Testing\assertType('Collection<int, User>', $result);
+    $result = $collection->each->sendWelcomeEmail();
+    assertType('Collection<int, User>', $result);
 
     return $result;
 }
@@ -53,21 +54,21 @@ function testMethodCallViaProxy(Collection $collection): Collection
 /** @param LazyCollection<int, User> $lazy */
 function testLazyCollectionProxyTypes(LazyCollection $lazy): void
 {
-                                                                                                               
-    $_proxy = $lazy->map; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'map\', User, LazyCollection<int, User>>', $_proxy);
+    $_proxy = $lazy->map;
+    assertType('HigherOrderCollectionProxy<\'map\', User, LazyCollection<int, User>>', $_proxy);
 
-                                                                                                                   
-    $_filter = $lazy->filter; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'filter\', User, LazyCollection<int, User>>', $_filter);
+    $_filter = $lazy->filter;
+    assertType('HigherOrderCollectionProxy<\'filter\', User, LazyCollection<int, User>>', $_filter);
 
-                                                                                                                   
-    $_reject = $lazy->reject; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'reject\', User, LazyCollection<int, User>>', $_reject);
+    $_reject = $lazy->reject;
+    assertType('HigherOrderCollectionProxy<\'reject\', User, LazyCollection<int, User>>', $_reject);
 }
 
 /** @param LazyCollection<int, User> $lazy */
 function testLazyMethodCallViaProxy(LazyCollection $lazy): LazyCollection
 {
-                                                                      
-    $result = $lazy->each->sendWelcomeEmail(); \Psalm\Testing\assertType('LazyCollection<int, User>', $result);
+    $result = $lazy->each->sendWelcomeEmail();
+    assertType('LazyCollection<int, User>', $result);
 
     return $result;
 }
@@ -76,32 +77,32 @@ function testLazyMethodCallViaProxy(LazyCollection $lazy): LazyCollection
 /** @param EloquentCollection<int, User> $eloquent */
 function testEloquentCollectionIntKeyedProxy(EloquentCollection $eloquent): void
 {
-                                                                                                                   
-    $_proxy = $eloquent->map; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'map\', User, EloquentCollection<int, User>>', $_proxy);
+    $_proxy = $eloquent->map;
+    assertType('HigherOrderCollectionProxy<\'map\', User, EloquentCollection<int, User>>', $_proxy);
 
-                                                                                                                        
-    $_eachProxy = $eloquent->each; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'each\', User, EloquentCollection<int, User>>', $_eachProxy);
+    $_eachProxy = $eloquent->each;
+    assertType('HigherOrderCollectionProxy<\'each\', User, EloquentCollection<int, User>>', $_eachProxy);
 
-                                                                                                                       
-    $_filter = $eloquent->filter; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'filter\', User, EloquentCollection<int, User>>', $_filter);
+    $_filter = $eloquent->filter;
+    assertType('HigherOrderCollectionProxy<\'filter\', User, EloquentCollection<int, User>>', $_filter);
 
-                                                                                                                       
-    $_reject = $eloquent->reject; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'reject\', User, EloquentCollection<int, User>>', $_reject);
+    $_reject = $eloquent->reject;
+    assertType('HigherOrderCollectionProxy<\'reject\', User, EloquentCollection<int, User>>', $_reject);
 }
 
 // EloquentCollection — string keys (TKey propagation through @extends remapping)
 /** @param EloquentCollection<string, User> $eloquent */
 function testEloquentCollectionStringKeyedProxy(EloquentCollection $eloquent): void
 {
-                                                                                                                      
-    $_proxy = $eloquent->map; \Psalm\Testing\assertType('HigherOrderCollectionProxy<\'map\', User, EloquentCollection<string, User>>', $_proxy);
+    $_proxy = $eloquent->map;
+    assertType('HigherOrderCollectionProxy<\'map\', User, EloquentCollection<string, User>>', $_proxy);
 }
 
 /** @param EloquentCollection<int, User> $eloquent */
 function testEloquentMethodCallViaProxy(EloquentCollection $eloquent): EloquentCollection
 {
-                                                                          
-    $result = $eloquent->each->sendWelcomeEmail(); \Psalm\Testing\assertType('EloquentCollection<int, User>', $result);
+    $result = $eloquent->each->sendWelcomeEmail();
+    assertType('EloquentCollection<int, User>', $result);
 
     return $result;
 }

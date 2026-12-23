@@ -6,7 +6,7 @@
  * project's own class must keep the sink even when its declared type is nullable. #1336
  *
  * Runs in the `--threads=1` ARGS group; `DB::unprepared` is a distinct sink from the where-family
- * ones the default taint group saturates (see TaintedSqlWhereNonBuilderReceiver.phpt).
+ * ones the default taint group saturates (see TaintedSqlWhereNonBuilderReceiver.php).
  */
 final class NullableNonBuilderReportQuery {
     /** @param array<array-key, string> $parts */

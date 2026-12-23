@@ -3,6 +3,7 @@
 namespace App\AppendsAndMutatedAttributesListGate;
 
 use App\Models\Customer;
+use function Psalm\Testing\assertType;
 
 /**
  * `getAppends()` returns `$this->appends`, declared `protected $appends = []`; `append()` and
@@ -16,10 +17,10 @@ use App\Models\Customer;
 function get_appends_returns_list_of_strings(Customer $customer): array
 {
     $appends = $customer->getAppends();
-                                                          
 
-    $first = $appends[0]; \Psalm\Testing\assertType('list<string>', $appends);
-                                                   \Psalm\Testing\assertType('string', $first);
+    $first = $appends[0];
+    assertType('list<string>', $appends);
+    assertType('string', $first);
 
     return [$first, ...$appends];
 }
@@ -27,10 +28,10 @@ function get_appends_returns_list_of_strings(Customer $customer): array
 function get_mutated_attributes_returns_list_of_strings(Customer $customer): array
 {
     $mutated = $customer->getMutatedAttributes();
-                                                          
 
-    $first = $mutated[0]; \Psalm\Testing\assertType('list<string>', $mutated);
-                                                   \Psalm\Testing\assertType('string', $first);
+    $first = $mutated[0];
+    assertType('list<string>', $mutated);
+    assertType('string', $first);
 
     return [$first, ...$mutated];
 }

@@ -2,11 +2,12 @@
 
 use Illuminate\Support\Collection;
 use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag;
+use function Psalm\Testing\assertType;
 
 /**
  * AST-scan closure type extraction — issue #991.
  *
- * Companion to `MacroDocblockClosureTest.phpt` (issue #989): same docblock
+ * Companion to `MacroDocblockClosureTest.php` (issue #989): same docblock
  * narrowing, but the closure lives in `tests/Type/macro-fixtures-vendor-style.php`,
  * a file Psalm does NOT scan (not listed under `<projectFiles>`, `<stubs>`, or
  * the `autoloader` attribute). It only reaches PHP via `require_once` from the
@@ -30,7 +31,7 @@ use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag;
 function test_ast_scan_recovers_return_type_from_vendor_closure(): string
 {
     $_ = (new MacroFixtureBag())->astDocblockReturnTest(3);
-                                                         \Psalm\Testing\assertType('non-empty-string', $_);
+    assertType('non-empty-string', $_);
     return $_;
 }
 
@@ -46,7 +47,7 @@ function test_ast_scan_recovers_param_narrowing_from_vendor_closure(): string
 function test_ast_scan_recovers_generic_return_from_vendor_closure(): Collection
 {
     $_ = (new MacroFixtureBag())->astDocblockGenericTest();
-                                                                                   \Psalm\Testing\assertType('Illuminate\\Support\\Collection<int, string>', $_);
+    assertType('Illuminate\\Support\\Collection<int, string>', $_);
     return $_;
 }
 
@@ -57,7 +58,7 @@ function test_ast_scan_partial_param_only_preserves_native_return(): string
     // return (signature_return_type → return_type fallback) AND apply the
     // narrower param type.
     $_ = (new MacroFixtureBag())->astDocblockParamOnlyTest(2);
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -73,7 +74,7 @@ function test_ast_scan_recovers_docblock_on_arrow_function(): string
     // `fn () => …` (ArrowFunction node) shares the visitor's recovery branch
     // with `Closure`. Locks in that branch.
     $_ = (new MacroFixtureBag())->astDocblockArrowFnTest(4);
-                                                         \Psalm\Testing\assertType('non-empty-string', $_);
+    assertType('non-empty-string', $_);
     return $_;
 }
 

@@ -3,6 +3,7 @@
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 /**
  * Standard Laravel pattern: use HasFactory without specifying the template.
@@ -45,7 +46,7 @@ class ExplicitArticle extends Model
 // than the plugin's Factory<Model>), re-typed with the count `factory()` sets
 // (`<null>` here). Guards the documented escape hatch from #960.
 $_explicitFactory = ExplicitArticle::factory();
-                                                                                \Psalm\Testing\assertType('ExplicitArticleFactory<null>', $_explicitFactory);;
+assertType('ExplicitArticleFactory<null>', $_explicitFactory); ;
 
 class BareFactoryArticle extends Model
 {
@@ -54,7 +55,7 @@ class BareFactoryArticle extends Model
 }
 
 $_bareFactory = BareFactoryArticle::factory();
-                                                       \Psalm\Testing\assertType('Factory', $_bareFactory);;
+assertType('Factory', $_bareFactory); ;
 
 abstract class BareFactoryArticleBase extends Model
 {
@@ -67,7 +68,7 @@ final class InheritedBareFactoryArticle extends BareFactoryArticleBase
 }
 
 $_inheritedBareFactory = InheritedBareFactoryArticle::factory();
-                                                                \Psalm\Testing\assertType('Factory', $_inheritedBareFactory);;
+assertType('Factory', $_inheritedBareFactory); ;
 
 trait ApplicationHasFactory
 {
@@ -81,7 +82,7 @@ class WrappedExplicitArticle extends Model
 }
 
 $_wrappedExplicitFactory = WrappedExplicitArticle::factory();
-                                                                                       \Psalm\Testing\assertType('ExplicitArticleFactory<null>', $_wrappedExplicitFactory);;
+assertType('ExplicitArticleFactory<null>', $_wrappedExplicitFactory); ;
 
 trait NestedApplicationHasFactory
 {
@@ -94,5 +95,5 @@ class NestedWrappedExplicitArticle extends Model
 }
 
 $_nestedWrappedExplicitFactory = NestedWrappedExplicitArticle::factory();
-                                                                                             \Psalm\Testing\assertType('ExplicitArticleFactory<null>', $_nestedWrappedExplicitFactory);;
+assertType('ExplicitArticleFactory<null>', $_nestedWrappedExplicitFactory); ;
 ?>

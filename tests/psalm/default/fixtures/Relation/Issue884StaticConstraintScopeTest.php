@@ -8,6 +8,7 @@ use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for https://github.com/psalm/psalm-plugin-laravel/issues/884.
@@ -45,14 +46,14 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 function issue884_wrapper_on_this_belongsToMany_concrete_decl(Shop $shop): BelongsToMany
 {
     $relation = $shop->suggestedParts();
-                                                                                         \Psalm\Testing\assertType('BelongsToMany<Part, Shop, Pivot, \'pivot\'>', $relation);
+    assertType('BelongsToMany<Part, Shop, Pivot, \'pivot\'>', $relation);
     return $relation;
 }
 
 function issue884_wrapper_on_this_hasMany_concrete_decl(Shop $shop): HasMany
 {
     $relation = $shop->recentWorkOrders();
-                                                                        \Psalm\Testing\assertType('HasMany<WorkOrder, Shop>', $relation);
+    assertType('HasMany<WorkOrder, Shop>', $relation);
     return $relation;
 }
 

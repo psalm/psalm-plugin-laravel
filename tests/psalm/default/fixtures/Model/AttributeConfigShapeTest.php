@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use App\Models\AttributeSerializableModel;
+use function Psalm\Testing\assertType;
 
 /**
  * #[Appends]/#[Hidden] PHP-attribute config feeds the serialized shape end-to-end.
@@ -21,8 +22,8 @@ use App\Models\AttributeSerializableModel;
  */
 function test_attribute_config_shapes_the_serialized_array(AttributeSerializableModel $model): array
 {
-                                                                                         
-    $shape = $model->toArray(); \Psalm\Testing\assertType('array{full_name?: string, ...<string, mixed>}', $shape);
+    $shape = $model->toArray();
+    assertType('array{full_name?: string, ...<string, mixed>}', $shape);
 
     return $shape;
 }

@@ -5,12 +5,13 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 use App\Facades\LexicalFacade;
 use App\Services\LexicalBase;
 use App\Services\LexicalRoot;
+use function Psalm\Testing\assertType;
 
 /** A forwarded trait method's `self` is the class importing the trait, not a class named "self". */
 function test_trait_self_is_the_importing_class(): LexicalBase
 {
-                                                      
-    $made = LexicalFacade::makeSelf(); \Psalm\Testing\assertType('LexicalBase', $made);
+    $made = LexicalFacade::makeSelf();
+    assertType('LexicalBase', $made);
 
     return $made;
 }
@@ -18,8 +19,8 @@ function test_trait_self_is_the_importing_class(): LexicalBase
 /** A facade call proxies to the container-resolved root, so `static` is the root, whoever declares it. */
 function test_static_is_the_root(): LexicalRoot
 {
-                                                        
-    $fluent = LexicalFacade::fluent(); \Psalm\Testing\assertType('LexicalRoot', $fluent);
+    $fluent = LexicalFacade::fluent();
+    assertType('LexicalRoot', $fluent);
 
     return $fluent;
 }
@@ -28,8 +29,8 @@ function test_static_is_the_root(): LexicalRoot
 function test_closure_this_is_the_root(): void
 {
     LexicalFacade::extend(function (): LexicalRoot {
-                                                          
-        $self = $this; \Psalm\Testing\assertType('LexicalRoot', $self);
+        $self = $this;
+        assertType('LexicalRoot', $self);
 
         return $self;
     });

@@ -4,6 +4,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\HigherOrderCollectionProxy;
+use function Psalm\Testing\assertType;
 
 class CompoundKeyItem extends Model {}
 
@@ -29,7 +30,7 @@ function takesIntKeyedItems(Enumerable $_items): void {}
 function compound_key_mapping_declines(HigherOrderCollectionProxy $proxy): void
 {
     $_result = $proxy->getKey();
-                                                                                    
-    takesIntKeyedItems($_result); \Psalm\Testing\assertType('Enumerable<array-key, CompoundKeyItem>', $_result); // error: MixedArgumentTypeCoercion "Argument 1 of takesIntKeyedItems expects Illuminate\Support\Enumerable<int, CompoundKeyItem>, but parent type Illuminate\Support\Enumerable<array-key, CompoundKeyItem> provided"
+    takesIntKeyedItems($_result); // error: MixedArgumentTypeCoercion "Argument 1 of takesIntKeyedItems expects Illuminate\Support\Enumerable<int, CompoundKeyItem>, but parent type Illuminate\Support\Enumerable<array-key, CompoundKeyItem> provided"
+    assertType('Enumerable<array-key, CompoundKeyItem>', $_result);
 }
 ?>

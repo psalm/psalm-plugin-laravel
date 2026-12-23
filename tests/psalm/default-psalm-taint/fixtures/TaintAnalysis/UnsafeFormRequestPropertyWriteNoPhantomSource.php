@@ -19,7 +19,7 @@ use Illuminate\Foundation\Http\FormRequest;
  * The subsequent READ (`echo $req->email`) re-sources `ALL_INPUT` exactly once
  * and reaches the HTML sink — the expected, single taint report. A declared
  * `public string $email` would instead opt out of narrowing entirely (see
- * SafeFormRequestDeclaredPropertyNoPhantomTaint.phpt); this case covers the
+ * SafeFormRequestDeclaredPropertyNoPhantomTaint.php); this case covers the
  * undeclared-write path the removed machinery used to guard.
  *
  * Asserted:

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // A user method declared `static` / `$this` keeps the count only when its body provably does.
 
@@ -330,117 +331,117 @@ final class ConcreteBase extends AbstractBase
 }
 
 $_admin = User::factory(3)->admin()->make();
-                                                               \Psalm\Testing\assertType('Collection<int, User>', $_admin);;
+assertType('Collection<int, User>', $_admin); ;
 
 $_adminSingle = User::factory()->admin()->make();
-                                                    \Psalm\Testing\assertType('User', $_adminSingle);;
+assertType('User', $_adminSingle); ;
 
 $_this = User::factory(3)->sameInstance()->make();
-                                                              \Psalm\Testing\assertType('Collection<int, User>', $_this);;
+assertType('Collection<int, User>', $_this); ;
 
 $_native = User::factory(3)->nativeChain()->make();
-                                                                \Psalm\Testing\assertType('Collection<int, User>', $_native);;
+assertType('Collection<int, User>', $_native); ;
 
 // Control flow is a statement besides `return`: the count is unknown.
 $_branches = User::factory(3)->branches(true)->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_branches);;
+assertType('User|Collection<int, User>', $_branches); ;
 
 // `__call` serves `for*` / `has*` after the macro registry, so a macro of that name can change the count.
 $_magic = User::factory(3)->magic()->make();
-                                                                    \Psalm\Testing\assertType('User|Collection<int, User>', $_magic);;
+assertType('User|Collection<int, User>', $_magic); ;
 
 $_batch = User::factory()->batch()->make();
-                                                                    \Psalm\Testing\assertType('User|Collection<int, User>', $_batch);;
+assertType('User|Collection<int, User>', $_batch); ;
 
 $_sequenced = User::factory()->sequenced()->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_sequenced);;
+assertType('User|Collection<int, User>', $_sequenced); ;
 
 $_resetCount = User::factory(3)->resetCount()->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_resetCount);;
+assertType('User|Collection<int, User>', $_resetCount); ;
 
 $_fresh = User::factory(3)->fresh()->make();
-                                                                    \Psalm\Testing\assertType('User|Collection<int, User>', $_fresh);;
+assertType('User|Collection<int, User>', $_fresh); ;
 
 $_viaHelper = User::factory()->viaHelper()->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_viaHelper);;
+assertType('User|Collection<int, User>', $_viaHelper); ;
 
 $_viaParent = User::factory()->viaParent()->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_viaParent);;
+assertType('User|Collection<int, User>', $_viaParent); ;
 
 $_viaClosure = User::factory()->viaClosure()->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_viaClosure);;
+assertType('User|Collection<int, User>', $_viaClosure); ;
 
 $_mixed = User::factory(3)->mixedBranches(true)->make();
-                                                                    \Psalm\Testing\assertType('User|Collection<int, User>', $_mixed);;
+assertType('User|Collection<int, User>', $_mixed); ;
 
 $_viaWhen = User::factory()->viaWhen()->make();
-                                                                      \Psalm\Testing\assertType('User|Collection<int, User>', $_viaWhen);;
+assertType('User|Collection<int, User>', $_viaWhen); ;
 
 $_viaTimes = User::factory(3)->viaTimes()->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_viaTimes);;
+assertType('User|Collection<int, User>', $_viaTimes); ;
 
 $_self = User::factory(3)->nativeSelf()->make();
-                                                              \Psalm\Testing\assertType('Collection<int, User>', $_self);;
+assertType('Collection<int, User>', $_self); ;
 
 $_selfSingle = User::factory()->nativeSelf()->make();
-                                                   \Psalm\Testing\assertType('User', $_selfSingle);;
+assertType('User', $_selfSingle); ;
 
 $_propertyWrite = User::factory()->propertyWrite()->make();
-                                                                            \Psalm\Testing\assertType('User|Collection<int, User>', $_propertyWrite);;
+assertType('User|Collection<int, User>', $_propertyWrite); ;
 
 $_assignsLocal = User::factory()->assignsLocal()->make();
-                                                                           \Psalm\Testing\assertType('User|Collection<int, User>', $_assignsLocal);;
+assertType('User|Collection<int, User>', $_assignsLocal); ;
 
 $_statementCall = User::factory()->statementCall()->make();
-                                                                            \Psalm\Testing\assertType('User|Collection<int, User>', $_statementCall);;
+assertType('User|Collection<int, User>', $_statementCall); ;
 
 $_unsets = User::factory()->unsets()->make();
-                                                                     \Psalm\Testing\assertType('User|Collection<int, User>', $_unsets);;
+assertType('User|Collection<int, User>', $_unsets); ;
 
 $_closureCall = User::factory()->closureCall()->make();
-                                                                          \Psalm\Testing\assertType('User|Collection<int, User>', $_closureCall);;
+assertType('User|Collection<int, User>', $_closureCall); ;
 
 $_argMutates = User::factory()->argMutates()->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_argMutates);;
+assertType('User|Collection<int, User>', $_argMutates); ;
 
 $_closureArgument = User::factory(3)->closureArgument()->make();
-                                                                         \Psalm\Testing\assertType('Collection<int, User>', $_closureArgument);;
+assertType('Collection<int, User>', $_closureArgument); ;
 
 $_keepsOrValue = User::factory(3)->keepsOrValue(42);
-                                                                            \Psalm\Testing\assertType('UserFactory<int<2, max>>|42', $_keepsOrValue);;
+assertType('UserFactory<int<2, max>>|42', $_keepsOrValue); ;
 
 $_mayReplace = User::factory(3)->mayReplace(42, false);
-                                                                                \Psalm\Testing\assertType('UserFactory<int<2, max>|null>|int', $_mayReplace);;
+assertType('UserFactory<int<2, max>|null>|int', $_mayReplace); ;
 
 $_mayBeNull = User::factory(3)->mayBeNull(true);
-                                                                                \Psalm\Testing\assertType('UserFactory<int<2, max>|null>|null', $_mayBeNull);;
+assertType('UserFactory<int<2, max>|null>|null', $_mayBeNull); ;
 
 $_forOrg = User::factory(3)->forOrg('o')->admin()->make();
-                                                                \Psalm\Testing\assertType('Collection<int, User>', $_forOrg);;
+assertType('Collection<int, User>', $_forOrg); ;
 
 $_docSelf = User::factory(3)->docSelf()->admin()->make();
-                                                                 \Psalm\Testing\assertType('Collection<int, User>', $_docSelf);;
+assertType('Collection<int, User>', $_docSelf); ;
 
 $_asBase = User::factory(3)->asBase()->admin()->make();
-                                                                \Psalm\Testing\assertType('Collection<int, User>', $_asBase);;
+assertType('Collection<int, User>', $_asBase); ;
 
 $_asOwnClass = User::factory()->asOwnClass()->admin()->make();
-                                                   \Psalm\Testing\assertType('User', $_asOwnClass);;
+assertType('User', $_asOwnClass); ;
 
 $_selfBatch = User::factory()->selfBatch()->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_selfBatch);;
+assertType('User|Collection<int, User>', $_selfBatch); ;
 
 $_baseBatch = User::factory()->baseBatch()->make();
-                                                                          \Psalm\Testing\assertType('Model|Collection<int, Model>', $_baseBatch);;
+assertType('Model|Collection<int, Model>', $_baseBatch); ;
 
 $_overriddenSet = OverriddenSetFactory::new()->nativeChain()->make();
-                                                                            \Psalm\Testing\assertType('User|Collection<int, User>', $_overriddenSet);;
+assertType('User|Collection<int, User>', $_overriddenSet); ;
 
 $_chainBase = ChainBase::times(3)->nativeChain()->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_chainBase);;
+assertType('User|Collection<int, User>', $_chainBase); ;
 
 $_abstract = ConcreteBase::new()->declared()->make();
-                                                 \Psalm\Testing\assertType('User', $_abstract);;
+assertType('User', $_abstract); ;
 
 // ----- Late static identity: the unknown-count answer keeps `static`, so inherited methods stay precise -----
 final class AdminFactory extends UserFactory
@@ -453,10 +454,10 @@ final class AdminFactory extends UserFactory
 }
 
 $_subclass = AdminFactory::new()->batch()->superAdmin()->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_subclass);;
+assertType('User|Collection<int, User>', $_subclass); ;
 
 $_subclassSelf = AdminFactory::new()->forOrg('o')->superAdmin()->make();
-                                                     \Psalm\Testing\assertType('User', $_subclassSelf);;
+assertType('User', $_subclassSelf); ;
 
 // ----- Receiver intersections survive: only the factory atomic's count is widened -----
 interface Marker
@@ -502,6 +503,6 @@ class OwnMapped extends Factory
 function ownership(OwnMapped $factory): void
 {
     $_copy = $factory->copy()->make();
-                                                 \Psalm\Testing\assertType('User', $_copy);;
+    assertType('User', $_copy); ;
 }
 ?>

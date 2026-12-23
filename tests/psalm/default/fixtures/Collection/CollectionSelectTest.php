@@ -4,6 +4,7 @@ use App\Models\Customer;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * Collection::select() / LazyCollection::select() (issue #1388).
@@ -25,45 +26,45 @@ final class CollectionSelectTest
     public function collectionSelectNonNull(Collection $collection): void
     {
         $_result = $collection->select(['a', 'b']);
-                                                                                           \Psalm\Testing\assertType('Collection<int, array<array-key, mixed>>', $_result);
+        assertType('Collection<int, array<array-key, mixed>>', $_result);
     }
 
     /** @param Collection<int, array{a: int, b: int, c: int}> $collection */
     public function collectionSelectNull(Collection $collection): void
     {
         $_result = $collection->select(null);
-                                                                                                 \Psalm\Testing\assertType('Collection<int, array{a: int, b: int, c: int}>', $_result);
+        assertType('Collection<int, array{a: int, b: int, c: int}>', $_result);
     }
 
     /** @param LazyCollection<int, array{a: int, b: int, c: int}> $collection */
     public function lazyCollectionSelectBothBranches(LazyCollection $collection): void
     {
         $_selected = $collection->select(['a', 'b']);
-                                                                                                
 
-        $_untouched = $collection->select(null); \Psalm\Testing\assertType('LazyCollection<int, array<array-key, mixed>>', $_selected);
-                                                                                                        \Psalm\Testing\assertType('LazyCollection<int, array{a: int, b: int, c: int}>', $_untouched);
+        $_untouched = $collection->select(null);
+        assertType('LazyCollection<int, array<array-key, mixed>>', $_selected);
+        assertType('LazyCollection<int, array{a: int, b: int, c: int}>', $_untouched);
     }
 
     /** @param Collection<int, array{a: int, b: int, c: int}> $collection */
     public function collectionSelectVariadic(Collection $collection): void
     {
         $_result = $collection->select('a', 'b');
-                                                                                           \Psalm\Testing\assertType('Collection<int, array<array-key, mixed>>', $_result);
+        assertType('Collection<int, array<array-key, mixed>>', $_result);
     }
 
     /** @param EloquentCollection<int, Customer> $customers */
     public function eloquentCollectionSelectNonNull(EloquentCollection $customers): void
     {
         $_result = $customers->select(['id']);
-                                                                                                              \Psalm\Testing\assertType('Illuminate\\Support\\Collection<int, array<array-key, mixed>>', $_result);
+        assertType('Illuminate\\Support\\Collection<int, array<array-key, mixed>>', $_result);
     }
 
     /** @param EloquentCollection<int, Customer> $customers */
     public function eloquentCollectionSelectNull(EloquentCollection $customers): void
     {
         $_result = $customers->select(null);
-                                                                                    \Psalm\Testing\assertType('EloquentCollection<int, Customer>', $_result);
+        assertType('EloquentCollection<int, Customer>', $_result);
     }
 
     /**

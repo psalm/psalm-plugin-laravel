@@ -11,6 +11,7 @@ use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\QueriesRelationships;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * What the callback's receiver binds to: the model of a generic custom builder, Laravel's own signature (a
@@ -125,8 +126,8 @@ final class ShapedModelBuilder extends Builder {}
 function test_model_with_an_object_shape_still_projects(ShapedModelBuilder $builder): void
 {
     $builder->whereHas('vehicles', function ($q): void {
-                                                                                
-        $q->whereElectric(); \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('App\\Builders\\VehicleBuilder<Vehicle>', $q);
     });
 }
 
@@ -134,8 +135,8 @@ function test_model_with_an_object_shape_still_projects(ShapedModelBuilder $buil
 function test_forwarded_template_is_followed_by_defining_class(DecoyChildBuilder $builder): void
 {
     $builder->whereHas('vehicles', function ($q): void {
-                                                                                
-        $q->whereElectric(); \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('App\\Builders\\VehicleBuilder<Vehicle>', $q);
     });
 }
 
@@ -143,16 +144,16 @@ function test_forwarded_template_is_followed_by_defining_class(DecoyChildBuilder
 function test_custom_relation_projects_its_related_model(DecoyRelation $relation): void
 {
     $relation->whereHas('workOrders', function ($q): void {
-                                                                                               
-        $q->whereCompleted(); \Psalm\Testing\assertType('App\\Builders\\WorkOrderBuilder<App\\Models\\WorkOrder>', $q);
+        $q->whereCompleted();
+        assertType('App\\Builders\\WorkOrderBuilder<App\\Models\\WorkOrder>', $q);
     });
 }
 
 function test_trait_override_keeps_its_own_contract(TraitOverrideBuilder $builder): void
 {
     $builder->whereHas('vehicles', function ($q): void {
-                                                                                       
-        $q->where('id', 1); \Psalm\Testing\assertType('Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
+        $q->where('id', 1);
+        assertType('Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
@@ -160,8 +161,8 @@ function test_trait_override_keeps_its_own_contract(TraitOverrideBuilder $builde
 function test_model_is_not_the_first_template(TrailingModelBuilder $builder): void
 {
     $builder->whereHas('vehicles', function ($q): void {
-                                                                                
-        $q->whereElectric(); \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('App\\Builders\\VehicleBuilder<Vehicle>', $q);
     });
 }
 
@@ -169,8 +170,8 @@ function test_model_is_not_the_first_template(TrailingModelBuilder $builder): vo
 function test_model_is_the_first_template(LeadingModelBuilder $builder): void
 {
     $builder->whereHas('vehicles', function ($q): void {
-                                                                                
-        $q->whereElectric(); \Psalm\Testing\assertType('App\\Builders\\VehicleBuilder<Vehicle>', $q);
+        $q->whereElectric();
+        assertType('App\\Builders\\VehicleBuilder<Vehicle>', $q);
     });
 }
 
@@ -180,8 +181,8 @@ function test_non_model_template_declines(): void
     /** @var TrailingModelBuilder<Customer, Supplier> $builder */
     $builder = Customer::query();
     $builder->whereHas('vehicles', function ($q): void {
-                                                                                       
-        $q->where('id', 1); \Psalm\Testing\assertType('Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
+        $q->where('id', 1);
+        assertType('Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
@@ -207,16 +208,16 @@ function test_transparent_override_keeps_inherited_param_types(TransparentBuilde
 function test_late_static_relation_on_a_subclass_receiver(): void
 {
     Tool::query()->whereHas('lateBoundReplacement', function ($q): void {
-                                                         
-        $q->where('id', 1); \Psalm\Testing\assertType('Builder<Tool>', $q);
+        $q->where('id', 1);
+        assertType('Builder<Tool>', $q);
     });
     PowerTool::query()->whereHas('replacementTool', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->where('id', 1); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
     PowerTool::query()->whereHas('lateBoundReplacement', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        $q->where('id', 1); \Psalm\Testing\assertType('mixed', $q); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
+        assertType('mixed', $q);
     });
 }
 
@@ -226,8 +227,8 @@ function test_morph_map_applies_to_class_literals(): void
     // Psalm scans a class once code names it; the map target is otherwise only reachable through the string key.
     takes_string(Receipt::class);
     DamageReport::query()->whereHasMorph('reportable', [Secret::class], function ($q, $type): void {
-                                                                    
-        $q->where('type', $type); \Psalm\Testing\assertType('class-string<Receipt>', $type);
+        $q->where('type', $type);
+        assertType('class-string<Receipt>', $type);
     });
 }
 

@@ -1,4 +1,3 @@
---FILE--
 <?php declare(strict_types=1);
 
 use App\Models\Shop;
@@ -33,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * own Collection docblock mistypes the closure as callable(Relation<*, *, *>);
  * our stubs deliberately diverge to Builder, so do not "sync" them back. A
  * literal relation key gets the related model's builder from the handler, see
- * tests/Type/tests/Relation/AggregateConstraintParamTest.phpt.
+ * tests/psalm/default/fixtures/Relation/AggregateConstraintParamTest.php.
  *
  * Uses the autoloadable Shop archetype so the per-model handler is registered.
  */
@@ -85,7 +84,7 @@ function test_collection_load_count_accepts_builder_closure(Collection $shops, s
  */
 function test_collection_load_sum_rejects_relation_closure(Collection $shops, string $relation): void
 {
-    $shops->loadSum([
+    $shops->loadSum([ // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Collection::loadSum expects array<array-key, array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>):mixed|string>|string, but non-empty-array<string, Closure[pure](Illuminate\Database\Eloquent\Relations\Relation):Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>> provided"
         $relation => static fn (Relation $query): Relation => $query,
     ], 'total');
 }
@@ -104,12 +103,8 @@ function test_load_count_accepts_string(Shop $shop): Shop
  */
 function test_load_count_wrong_param_type_errors(Shop $shop): Shop
 {
-    return $shop->loadCount([
+    return $shop->loadCount([ // error: InvalidArgument "Argument 1 of App\Models\Shop::loadCount expects"
         'workOrders' => static fn (string $query): string => $query,
     ]);
 }
 ?>
---EXPECTF--
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::loadSum expects array<array-key, array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>):mixed|string>|string, but non-empty-array<string, Closure[pure](Illuminate\Database\Eloquent\Relations\Relation):Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>> provided
-InvalidArgument on line %d: Argument 1 of App\Models\Shop::loadCount expects %s, but %s provided
-  offset 'workOrders' expects %s, %s provided

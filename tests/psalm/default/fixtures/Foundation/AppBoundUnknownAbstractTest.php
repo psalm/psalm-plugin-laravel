@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 /**
  * Regression: app()->bound('<unknown>') must return bool, not narrow to literal false.
  *
@@ -15,7 +17,7 @@
 function test_app_bound_unknown_abstract_is_bool(): void
 {
     $_result = app()->bound('sentry');
-                                                   \Psalm\Testing\assertType('bool', $_result);
+    assertType('bool', $_result);
 }
 
 // And ! bound(...) must not collapse to a literal-true / literal-false constant,
@@ -27,7 +29,7 @@ function test_negated_app_bound_supports_early_return(): void
     }
     // Reachable: no "Operand of type false is always falsy" or unreachable-branch error.
     $_y = app()->bound('sentry');
-                                              \Psalm\Testing\assertType('bool', $_y);
+    assertType('bool', $_y);
 }
 
 ?>

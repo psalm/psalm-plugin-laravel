@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
+use function Psalm\Testing\assertType;
 
 /**
  * Psalm forwards `Http::withHeaders()` through the facade's `@mixin PendingRequest` and binds the fluent
@@ -12,11 +13,11 @@ use Illuminate\Support\Facades\Http;
 function tap_typed_callback(PendingRequest $pr): void
 {
     $_pending = Http::withHeaders([]);
-                                                             
 
     tap(Http::withHeaders([]), static function (PendingRequest $r): void {
         $r->acceptJson();
-    }); \Psalm\Testing\assertType('PendingRequest', $_pending);
+    });
+    assertType('PendingRequest', $_pending);
 
     tap($pr->withHeaders([]), static function (PendingRequest $r): void {
         $r->acceptJson();

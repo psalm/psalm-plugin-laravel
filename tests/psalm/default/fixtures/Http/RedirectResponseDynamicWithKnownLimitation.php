@@ -3,6 +3,7 @@
 namespace App\Sandbox\RedirectResponseDynamicWithKnownLimitation;
 
 use Illuminate\Http\RedirectResponse;
+use function Psalm\Testing\assertType;
 
 // Gaps of RedirectWithMethodProvider (see its docblock).
 
@@ -20,7 +21,7 @@ function first_class_callable(RedirectResponse $r): mixed
 {
     $callable = $r->withFoo(...); // error: UndefinedMagicMethod "Magic method Illuminate\Http\RedirectResponse::withfoo does not exist"
     $_ = $callable(1);
-                                              \Psalm\Testing\assertType('mixed', $_);
+    assertType('mixed', $_);
     return $_;
 }
 
@@ -35,7 +36,7 @@ function post_boot_macros(RedirectResponse $r): RedirectResponse
     RedirectResponse::macro('lateMacro', static fn(): int => 1);
     $r->lateMacro(); // error: UndefinedMagicMethod "Magic method Illuminate\Http\RedirectResponse::latemacro does not exist"
     $_ = $r->withLateMacro(); // error: TooFewArguments "Too few arguments for Illuminate\Http\RedirectResponse::withlatemacro - expecting value to be passed"
-                                                         \Psalm\Testing\assertType('RedirectResponse', $_);
+    assertType('RedirectResponse', $_);
     return $_;
 }
 

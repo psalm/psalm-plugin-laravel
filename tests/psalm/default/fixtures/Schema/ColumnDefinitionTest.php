@@ -5,14 +5,15 @@ use Illuminate\Database\Schema\ColumnDefinition;
 use Illuminate\Database\Schema\ForeignIdColumnDefinition;
 use Illuminate\Database\Schema\ForeignKeyDefinition;
 use Illuminate\Support\Facades\Schema;
+use function Psalm\Testing\assertType;
 
 // ColumnDefinition fluent methods — verifies no UndefinedMagicMethod errors
 Schema::create('test_table', function (Blueprint $table) {
     $_column = $table->string('name');
-                                                              
 
     // Chaining — the most common migration pattern
-    $table->integer('amount')->unsigned()->nullable()->default(0); \Psalm\Testing\assertType('ColumnDefinition', $_column);
+    $table->integer('amount')->unsigned()->nullable()->default(0);
+    assertType('ColumnDefinition', $_column);
     $table->string('slug')->index();
     $table->string('code')->unique();
     $table->string('uuid')->primary();
@@ -44,30 +45,30 @@ Schema::create('test_table', function (Blueprint $table) {
 // ForeignIdColumnDefinition: nullable + constrained chain
 Schema::create('work_orders', function (Blueprint $table) {
     $_foreignId = $table->foreignId('vehicle_id');
-                                                                          
 
     // nullable() preserves ForeignIdColumnDefinition type for constrained()
-    $_afterNullable = $table->foreignId('temp_id')->nullable(); \Psalm\Testing\assertType('ForeignIdColumnDefinition', $_foreignId);
-                                                                        
+    $_afterNullable = $table->foreignId('temp_id')->nullable();
+    assertType('ForeignIdColumnDefinition', $_foreignId);
 
-    $_constrained = $table->foreignId('check_id')->constrained(); \Psalm\Testing\assertType('ForeignIdColumnDefinition', $_afterNullable);
-                                                                       
+    $_constrained = $table->foreignId('check_id')->constrained();
+    assertType('ForeignIdColumnDefinition', $_afterNullable);
 
-    $_fkFromRef = $table->foreignId('ref_id')->references('id'); \Psalm\Testing\assertType('ForeignKeyDefinition', $_constrained);
-                                                                     
+    $_fkFromRef = $table->foreignId('ref_id')->references('id');
+    assertType('ForeignKeyDefinition', $_constrained);
 
     // Common migration patterns
-    $table->foreignId('mechanic_id')->nullable()->constrained()->nullOnDelete(); \Psalm\Testing\assertType('ForeignKeyDefinition', $_fkFromRef);
+    $table->foreignId('mechanic_id')->nullable()->constrained()->nullOnDelete();
+    assertType('ForeignKeyDefinition', $_fkFromRef);
     $table->foreignId('customer_id')->constrained()->cascadeOnDelete();
 });
 
 // ForeignKeyDefinition fluent methods
 Schema::create('damage_reports', function (Blueprint $table) {
     $_fk = $table->foreign('work_order_id');
-                                                              
 
     // Full foreign key chain
-    $table->foreign('work_order_id')->references('id')->on('work_orders')->onDelete('cascade'); \Psalm\Testing\assertType('ForeignKeyDefinition', $_fk);
+    $table->foreign('work_order_id')->references('id')->on('work_orders')->onDelete('cascade');
+    assertType('ForeignKeyDefinition', $_fk);
 
     // Deferrable constraint (PostgreSQL)
     $table->foreign('vehicle_id')->references('id')->on('vehicles')

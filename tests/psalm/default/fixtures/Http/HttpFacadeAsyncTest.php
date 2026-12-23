@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Http\Client\Batch;
 use Illuminate\Http\Client\Promises\LazyPromise;
 use Illuminate\Support\Facades\Http;
+use function Psalm\Testing\assertType;
 
 /**
  * `Http::async()` reaches the stub-only AsyncPendingRequest through the facade's `@mixin`, so the
@@ -16,15 +17,15 @@ use Illuminate\Support\Facades\Http;
 function test_http_facade_async(string $u): void
 {
     $_get = Http::async()->get($u);
-                                                      
 
-    $_send = Http::async()->send('GET', $u); \Psalm\Testing\assertType('LazyPromise', $_get);
-                                                       
+    $_send = Http::async()->send('GET', $u);
+    assertType('LazyPromise', $_get);
 
-    $_chained = Http::async()->withToken('t')->post($u); \Psalm\Testing\assertType('LazyPromise', $_send);
-                                                          
+    $_chained = Http::async()->withToken('t')->post($u);
+    assertType('LazyPromise', $_send);
 
-    $_batch = Http::batch(fn (Batch $batch): array => [$batch->get($u)]); \Psalm\Testing\assertType('LazyPromise', $_chained);
-                                                   \Psalm\Testing\assertType('Batch', $_batch);
+    $_batch = Http::batch(fn (Batch $batch): array => [$batch->get($u)]);
+    assertType('LazyPromise', $_chained);
+    assertType('Batch', $_batch);
 }
 ?>

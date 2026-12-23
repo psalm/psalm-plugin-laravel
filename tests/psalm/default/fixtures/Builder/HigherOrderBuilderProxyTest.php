@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * Higher-order where proxies (`->orWhere->scope()`, `->whereNot->scope()`,
@@ -16,49 +17,49 @@ use Illuminate\Database\Eloquent\Collection;
 function test_or_where_legacy_scope(): void
 {
     $_result = Customer::query()->orWhere->active();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** #[Scope]-attributed scope through the orWhere proxy. */
 function test_or_where_attribute_scope(): void
 {
     $_result = Customer::query()->orWhere->verified();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** The proxied chain stays a builder, so ->get() narrows to the eloquent collection. */
 function test_or_where_chain_to_get(): void
 {
     $_result = Customer::query()->orWhere->active()->get();
-                                                                        \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+    assertType('Collection<int, Customer>', $_result);
 }
 
 /** Proxy used after a static scope entry point. */
 function test_static_scope_then_proxy(): void
 {
     $_result = Customer::active()->orWhere->verified()->get();
-                                                                        \Psalm\Testing\assertType('Collection<int, Customer>', $_result);
+    assertType('Collection<int, Customer>', $_result);
 }
 
 /** whereNot proxy resolves the same way. */
 function test_where_not_proxy(): void
 {
     $_result = Customer::query()->whereNot->active();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** orWhereNot proxy resolves the same way. */
 function test_or_where_not_proxy(): void
 {
     $_result = Customer::query()->orWhereNot->active();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** A scope with args through the proxy accepts the trailing args. */
 function test_proxy_scope_with_arg(): void
 {
     $_result = Customer::query()->orWhere->ofName('Ada');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /**
@@ -69,6 +70,6 @@ function test_proxy_scope_with_arg(): void
 function test_proxy_variance_self_return(): void
 {
     $_result = (new Customer())->activeOrVerified();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 ?>

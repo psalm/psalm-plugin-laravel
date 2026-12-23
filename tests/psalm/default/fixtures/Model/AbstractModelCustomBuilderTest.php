@@ -4,6 +4,7 @@ use App\Models\AbstractSoftDeletable;
 use App\Models\ConcreteSoftDeletable;
 use App\Models\SoftDeletableBuilder;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/901
@@ -26,17 +27,17 @@ function soft_deletes_on_abstract_typed_base_builder(AbstractSoftDeletable $inst
 {
     $query = $instance->newQuery();
     $_only = $query->onlyTrashed();
-                                                                          
-    $_count = $query->withTrashed()->count(); \Psalm\Testing\assertType('Builder<AbstractSoftDeletable>', $_only);
-                                                         \Psalm\Testing\assertType('int<0, max>', $_count);
+    $_count = $query->withTrashed()->count();
+    assertType('Builder<AbstractSoftDeletable>', $_only);
+    assertType('int<0, max>', $_count);
 }
 
 /** Concrete child still detects the inherited custom builder (the gate did not regress it). */
 function custom_builder_resolves_on_concrete_child(): void
 {
     $_q = ConcreteSoftDeletable::query();
-                                                                                    
-    $_only = ConcreteSoftDeletable::query()->onlyTrashed(); \Psalm\Testing\assertType('SoftDeletableBuilder<ConcreteSoftDeletable>', $_q);
-                                                                                        \Psalm\Testing\assertType('SoftDeletableBuilder<ConcreteSoftDeletable>', $_only);
+    $_only = ConcreteSoftDeletable::query()->onlyTrashed();
+    assertType('SoftDeletableBuilder<ConcreteSoftDeletable>', $_q);
+    assertType('SoftDeletableBuilder<ConcreteSoftDeletable>', $_only);
 }
 ?>

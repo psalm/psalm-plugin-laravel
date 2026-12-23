@@ -19,7 +19,7 @@ class TraitStaleModelUser extends \Illuminate\Database\Eloquent\Model {
  * per using class, reusing the SAME AST nodes each time — so without clearing the ids the first
  * pass recorded, this class's OWN `whereNot()` sink would wrongly stay stripped under the
  * leftover Model-context record. Uses `whereNot`, not `where()`, for the same batch-artifact
- * reason as TaintedSqlStaticWhereNestedConditionColumn.phpt — and STILL needs the separate
+ * reason as TaintedSqlStaticWhereNestedConditionColumn.php — and STILL needs the separate
  * `--threads=1` ARGS group once several `whereNot`-based keep-taint tests share the default
  * group. #1300
  */

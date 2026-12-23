@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * driver() with no argument falls back to getDefaultDriver(). When that method's
@@ -28,6 +29,6 @@ class DefaultDriverManager extends Manager
 function default_injected(DefaultDriverManager $manager): void
 {
     $_default = $manager->driver();
-                                                                \Psalm\Testing\assertType('DefaultFooDriver', $_default);
+    assertType('DefaultFooDriver', $_default);
 }
 ?>

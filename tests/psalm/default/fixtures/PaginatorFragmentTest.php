@@ -5,6 +5,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginator
 use Illuminate\Pagination\CursorPaginator;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\Paginator;
+use function Psalm\Testing\assertType;
 
 // fragment() is get-or-set: a null arg reads the fragment (string|null), any other arg
 // sets it and returns the paginator (carrying its templates) for chaining.
@@ -17,72 +18,72 @@ use Illuminate\Pagination\Paginator;
 function reported_chain(LengthAwarePaginator $p): void
 {
     $_html = $p->fragment('members')->links();
-                                                                                  \Psalm\Testing\assertType('Illuminate\\Contracts\\Support\\Htmlable', $_html);
+    assertType('Illuminate\\Contracts\\Support\\Htmlable', $_html);
 }
 
 /** @param LengthAwarePaginator<int, string> $paginator */
 function length_aware_fragment(LengthAwarePaginator $paginator): void
 {
     $_get = $paginator->fragment();
-                                                      
 
-    $_explicit_null = $paginator->fragment(null); \Psalm\Testing\assertType('string|null', $_get);
-                                                                
+    $_explicit_null = $paginator->fragment(null);
+    assertType('string|null', $_get);
 
-    $_set = $paginator->fragment('foo'); \Psalm\Testing\assertType('string|null', $_explicit_null);
-                                                                            
+    $_set = $paginator->fragment('foo');
+    assertType('string|null', $_explicit_null);
 
-    $_chained = $paginator->fragment('foo')->items(); \Psalm\Testing\assertType('LengthAwarePaginator<int, string>', $_set);
-                                                                  \Psalm\Testing\assertType('array<int, string>', $_chained);
+    $_chained = $paginator->fragment('foo')->items();
+    assertType('LengthAwarePaginator<int, string>', $_set);
+    assertType('array<int, string>', $_chained);
 }
 
 /** @param Paginator<int, string> $paginator */
 function simple_paginator_fragment(Paginator $paginator): void
 {
     $_get = $paginator->fragment();
-                                                      
 
-    $_set = $paginator->fragment('foo'); \Psalm\Testing\assertType('string|null', $_get);
-                                                                 
+    $_set = $paginator->fragment('foo');
+    assertType('string|null', $_get);
 
-    $_chained = $paginator->fragment('foo')->items(); \Psalm\Testing\assertType('Paginator<int, string>', $_set);
-                                                                  \Psalm\Testing\assertType('array<int, string>', $_chained);
+    $_chained = $paginator->fragment('foo')->items();
+    assertType('Paginator<int, string>', $_set);
+    assertType('array<int, string>', $_chained);
 }
 
 /** @param CursorPaginator<int, string> $paginator */
 function cursor_paginator_fragment(CursorPaginator $paginator): void
 {
     $_get = $paginator->fragment();
-                                                      
 
-    $_set = $paginator->fragment('foo'); \Psalm\Testing\assertType('string|null', $_get);
-                                                                       
+    $_set = $paginator->fragment('foo');
+    assertType('string|null', $_get);
 
-    $_chained = $paginator->fragment('foo')->items(); \Psalm\Testing\assertType('CursorPaginator<int, string>', $_set);
-                                                                  \Psalm\Testing\assertType('array<int, string>', $_chained);
+    $_chained = $paginator->fragment('foo')->items();
+    assertType('CursorPaginator<int, string>', $_set);
+    assertType('array<int, string>', $_chained);
 }
 
 /** @param LengthAwarePaginatorContract<int, string> $paginator */
 function length_aware_contract_fragment(LengthAwarePaginatorContract $paginator): void
 {
     $_get = $paginator->fragment();
-                                                      
 
-    $_set = $paginator->fragment('foo'); \Psalm\Testing\assertType('string|null', $_get);
-                                                                                    
+    $_set = $paginator->fragment('foo');
+    assertType('string|null', $_get);
 
-    $_chained = $paginator->fragment('foo')->items(); \Psalm\Testing\assertType('LengthAwarePaginatorContract<int, string>', $_set);
-                                                                  \Psalm\Testing\assertType('array<int, string>', $_chained);
+    $_chained = $paginator->fragment('foo')->items();
+    assertType('LengthAwarePaginatorContract<int, string>', $_set);
+    assertType('array<int, string>', $_chained);
 }
 
 /** @param CursorPaginatorContract<int, string> $paginator */
 function cursor_contract_fragment(CursorPaginatorContract $paginator): void
 {
     $_get = $paginator->fragment();
-                                                      
 
-    $_set = $paginator->fragment('foo'); \Psalm\Testing\assertType('string|null', $_get);
-                                                                                \Psalm\Testing\assertType('CursorPaginatorContract<int, string>', $_set);
+    $_set = $paginator->fragment('foo');
+    assertType('string|null', $_get);
+    assertType('CursorPaginatorContract<int, string>', $_set);
 }
 
 /**
@@ -103,10 +104,10 @@ class FragmentSubclassPaginator extends LengthAwarePaginator
 function subclass_fragment(FragmentSubclassPaginator $paginator): void
 {
     $_set = $paginator->fragment('foo');
-                                                                    
 
-    $_get = $paginator->fragment(); \Psalm\Testing\assertType('FragmentSubclassPaginator', $_set);
-                                                       \Psalm\Testing\assertType('string|null', $_get);
+    $_get = $paginator->fragment();
+    assertType('FragmentSubclassPaginator', $_set);
+    assertType('string|null', $_get);
 }
 
 /**
@@ -119,9 +120,9 @@ function subclass_fragment(FragmentSubclassPaginator $paginator): void
 function fragment_possibly_empty_unpack(LengthAwarePaginator $p, array $shape, array $list): void
 {
     $_shape = $p->fragment(...$shape);
-                                                                                          
 
-    $_list = $p->fragment(...$list); \Psalm\Testing\assertType('LengthAwarePaginator<int, string>|null|string', $_shape);
-                                                                                          \Psalm\Testing\assertType('LengthAwarePaginator<int, string>|null|string', $_list);
+    $_list = $p->fragment(...$list);
+    assertType('LengthAwarePaginator<int, string>|null|string', $_shape);
+    assertType('LengthAwarePaginator<int, string>|null|string', $_list);
 }
 ?>

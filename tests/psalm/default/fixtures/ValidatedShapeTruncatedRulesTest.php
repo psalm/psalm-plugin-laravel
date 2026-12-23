@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
+use function Psalm\Testing\assertType;
 
 /**
  * A spread or a key that can't be told replaces any rule written before it, so those rules are dropped. The
@@ -88,47 +89,47 @@ final class IntegerLikeLiteralKeyRequest extends FormRequest
 function spread_mid_rules(SpreadMidRulesRequest $request): void
 {
     $_validated = $request->validated();
-                                                                                           
 
     // `age` may be validated: an unlisted key of the open shape, not an invalid offset
-    $_age = $request->validated()['age']; \Psalm\Testing\assertType('array{name: string, ...<array-key, mixed>}', $_validated); // error: PossiblyUndefinedStringArrayOffset "Possibly undefined array offset ''age'' is risky given expected type 'array-key'. Consider using isset beforehand."
-                                                
+    $_age = $request->validated()['age']; // error: PossiblyUndefinedStringArrayOffset "Possibly undefined array offset ''age'' is risky given expected type 'array-key'. Consider using isset beforehand."
+    assertType('array{name: string, ...<array-key, mixed>}', $_validated);
 
-    $_safe = $request->safe(['age', 'name']); \Psalm\Testing\assertType('mixed', $_age);
-                                                                                       \Psalm\Testing\assertType('array{name: string, ...<array-key, mixed>}', $_safe);
+    $_safe = $request->safe(['age', 'name']);
+    assertType('mixed', $_age);
+    assertType('array{name: string, ...<array-key, mixed>}', $_safe);
 }
 
 function unknown_key_mid_rules(UnknownKeyMidRulesRequest $request): void
 {
     $_validated = $request->validated();
-                                                                                            \Psalm\Testing\assertType('array{name: string, ...<array-key, mixed>}', $_validated);
+    assertType('array{name: string, ...<array-key, mixed>}', $_validated);
 }
 
 function constant_key_mid_rules(ConstantKeyMidRulesRequest $request): void
 {
     $_validated = $request->validated();
-                                                                                                                \Psalm\Testing\assertType('array{age: int|numeric-string, name: string, nickname: string}', $_validated);
+    assertType('array{age: int|numeric-string, name: string, nickname: string}', $_validated);
 }
 
 function spread_mid_wildcard_rules(SpreadMidWildcardRulesRequest $request): void
 {
     $_validated = $request->validated();
-                                                                                                                                                  \Psalm\Testing\assertType('array{items?: list<array{id: int|numeric-string, ...<array-key, mixed>}>, ...<array-key, mixed>}', $_validated);
+    assertType('array{items?: list<array{id: int|numeric-string, ...<array-key, mixed>}>, ...<array-key, mixed>}', $_validated);
 }
 
 function integer_like_keys(IntegerLikeConstantKeyRequest $constant, IntegerLikeLiteralKeyRequest $literal): void
 {
     $_constant = $constant->validated();
-                                                                                          
 
-    $_literal = $literal->validated(); \Psalm\Testing\assertType('array{name: string, ...<array-key, mixed>}', $_constant);
-                                                                                          \Psalm\Testing\assertType('array{name: string, ...<array-key, mixed>}', $_literal);
+    $_literal = $literal->validated();
+    assertType('array{name: string, ...<array-key, mixed>}', $_constant);
+    assertType('array{name: string, ...<array-key, mixed>}', $_literal);
 }
 
 /** @param array<string, string> $extra */
 function inline_spread_mid_rules(Request $request, array $extra): void
 {
     $_validated = $request->validate(['age' => 'required|integer', ...$extra, 'name' => 'required|string']);
-                                                                                            \Psalm\Testing\assertType('array{name: string, ...<array-key, mixed>}', $_validated);
+    assertType('array{name: string, ...<array-key, mixed>}', $_validated);
 }
 ?>

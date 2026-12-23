@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Routing\PendingResourceRegistration;
+use function Psalm\Testing\assertType;
 
 /**
  * PendingResourceRegistration::only() / except() accept variadic method names
@@ -12,24 +13,24 @@ use Illuminate\Routing\PendingResourceRegistration;
 function resource_only_variadic(PendingResourceRegistration $reg): void
 {
     $_variadic = $reg->only('show', 'edit', 'update');
-                                                                           
 
-    $_array = $reg->only(['show', 'edit']); \Psalm\Testing\assertType('PendingResourceRegistration', $_variadic);
-                                                                        
+    $_array = $reg->only(['show', 'edit']);
+    assertType('PendingResourceRegistration', $_variadic);
 
-    $_single = $reg->only('show'); \Psalm\Testing\assertType('PendingResourceRegistration', $_array);
-                                                                          \Psalm\Testing\assertType('PendingResourceRegistration', $_single);
+    $_single = $reg->only('show');
+    assertType('PendingResourceRegistration', $_array);
+    assertType('PendingResourceRegistration', $_single);
 }
 
 function resource_except_variadic(PendingResourceRegistration $reg): void
 {
     $_variadic = $reg->except('destroy', 'update');
-                                                                           
 
-    $_array = $reg->except(['destroy']); \Psalm\Testing\assertType('PendingResourceRegistration', $_variadic);
-                                                                        
+    $_array = $reg->except(['destroy']);
+    assertType('PendingResourceRegistration', $_variadic);
 
-    $_single = $reg->except('destroy'); \Psalm\Testing\assertType('PendingResourceRegistration', $_array);
-                                                                          \Psalm\Testing\assertType('PendingResourceRegistration', $_single);
+    $_single = $reg->except('destroy');
+    assertType('PendingResourceRegistration', $_array);
+    assertType('PendingResourceRegistration', $_single);
 }
 ?>

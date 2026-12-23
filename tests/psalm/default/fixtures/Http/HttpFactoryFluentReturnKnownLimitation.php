@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Http\Client\Factory;
+use function Psalm\Testing\assertType;
 
 /**
  * Psalm binds the fluent return to the mixin host instead of the new PendingRequest.
@@ -9,6 +10,6 @@ use Illuminate\Http\Client\Factory;
 function http_factory_fluent_return(Factory $http): void
 {
     $_pending = $http->retry(2);
-                                                       \Psalm\Testing\assertType('Factory', $_pending);
+    assertType('Factory', $_pending);
 }
 ?>

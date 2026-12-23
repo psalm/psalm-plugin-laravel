@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use function Psalm\Testing\assertType;
 
 /**
  * #2297: a model's own `@mixin` (laravel-ide-helper writes `@mixin \Eloquent` on every model) replaced the
@@ -117,111 +118,111 @@ final class ManualWorkaroundModel extends Model {}
 function eloquent_alias_mixin(): void
 {
     $_static = FqEloquentMixinModel::where('id', 1);
-                                                                           
 
-    $_instance = (new FqEloquentMixinModel())->where('id', 1); \Psalm\Testing\assertType('Builder<FqEloquentMixinModel>', $_static);
-                                                                             
+    $_instance = (new FqEloquentMixinModel())->where('id', 1);
+    assertType('Builder<FqEloquentMixinModel>', $_static);
 
-    $_find = FqEloquentMixinModel::find(1); \Psalm\Testing\assertType('Builder<FqEloquentMixinModel>', $_instance);
-                                                                     
+    $_find = FqEloquentMixinModel::find(1);
+    assertType('Builder<FqEloquentMixinModel>', $_instance);
 
-    $_instanceFind = (new FqEloquentMixinModel())->find(1); \Psalm\Testing\assertType('FqEloquentMixinModel|null', $_find);
-                                                                             
+    $_instanceFind = (new FqEloquentMixinModel())->find(1);
+    assertType('FqEloquentMixinModel|null', $_find);
 
-    $_pseudo = FqEloquentMixinModel::whereId(1)->first(); \Psalm\Testing\assertType('FqEloquentMixinModel|null', $_instanceFind);
-                                                                       
+    $_pseudo = FqEloquentMixinModel::whereId(1)->first();
+    assertType('FqEloquentMixinModel|null', $_instanceFind);
 
-    $_trashed = FqEloquentMixinModel::withTrashed()->where('id', 1); \Psalm\Testing\assertType('FqEloquentMixinModel|null', $_pseudo);
-                                                                            
+    $_trashed = FqEloquentMixinModel::withTrashed()->where('id', 1);
+    assertType('FqEloquentMixinModel|null', $_pseudo);
 
-    $_imported = ImportedEloquentMixinModel::where('id', 1); \Psalm\Testing\assertType('Builder<FqEloquentMixinModel>', $_trashed);
-                                                                                    \Psalm\Testing\assertType('Builder<ImportedEloquentMixinModel>', $_imported);
+    $_imported = ImportedEloquentMixinModel::where('id', 1);
+    assertType('Builder<FqEloquentMixinModel>', $_trashed);
+    assertType('Builder<ImportedEloquentMixinModel>', $_imported);
 }
 
 function model_mixin(): void
 {
     $_static = ModelMixinModel::where('id', 1);
-                                                                      
 
-    $_instanceFind = (new ModelMixinModel())->find(1); \Psalm\Testing\assertType('Builder<ModelMixinModel>', $_static);
-                                                                         \Psalm\Testing\assertType('ModelMixinModel|null', $_instanceFind);
+    $_instanceFind = (new ModelMixinModel())->find(1);
+    assertType('Builder<ModelMixinModel>', $_static);
+    assertType('ModelMixinModel|null', $_instanceFind);
 }
 
 function helper_mixin(): void
 {
     $_where = HelperMixinModel::where('id', 1);
-                                                                      
 
-    $_marker = (new HelperMixinModel())->marker(); \Psalm\Testing\assertType('Builder<HelperMixinModel>', $_where);
-                                                    
+    $_marker = (new HelperMixinModel())->marker();
+    assertType('Builder<HelperMixinModel>', $_where);
 
-    $_staticFirst = HelperMixinModel::first(); \Psalm\Testing\assertType('string', $_marker);
-                                                         
+    $_staticFirst = HelperMixinModel::first();
+    assertType('string', $_marker);
 
-    $_instanceFirst = (new HelperMixinModel())->first(); \Psalm\Testing\assertType('string', $_staticFirst);
-                                                            \Psalm\Testing\assertType('string', $_instanceFirst);
+    $_instanceFirst = (new HelperMixinModel())->first();
+    assertType('string', $_staticFirst);
+    assertType('string', $_instanceFirst);
 }
 
 /** A generic own mixin keeps its own binding next to the inherited Builder<static>. */
 function generic_helper_mixin(): void
 {
     $_first = GenericHelperModel::first();
-                                                                    
 
-    $_instanceFirst = (new GenericHelperModel())->first(); \Psalm\Testing\assertType('GenericHelperModel|null', $_first);
-                                                                            
+    $_instanceFirst = (new GenericHelperModel())->first();
+    assertType('GenericHelperModel|null', $_first);
 
-    $_where = GenericHelperModel::where('id', 1); \Psalm\Testing\assertType('GenericHelperModel|null', $_instanceFirst);
-                                                                         \Psalm\Testing\assertType('Builder<GenericHelperModel>', $_where);
+    $_where = GenericHelperModel::where('id', 1);
+    assertType('GenericHelperModel|null', $_instanceFirst);
+    assertType('Builder<GenericHelperModel>', $_where);
 }
 
 function transitive_helper_mixin(): void
 {
     $_leaf = (new TransitiveHelperModel())->leafOnly();
-                                                  
 
-    $_first = (new TransitiveHelperModel())->first(); \Psalm\Testing\assertType('string', $_leaf);
-                                                   
+    $_first = (new TransitiveHelperModel())->first();
+    assertType('string', $_leaf);
 
-    $_where = TransitiveHelperModel::where('id', 1); \Psalm\Testing\assertType('string', $_first);
-                                                                            \Psalm\Testing\assertType('Builder<TransitiveHelperModel>', $_where);
+    $_where = TransitiveHelperModel::where('id', 1);
+    assertType('string', $_first);
+    assertType('Builder<TransitiveHelperModel>', $_where);
 }
 
 function inherited_mixin(): void
 {
     $_find = ConcreteMixinChild::find(1);
-                                                                   
 
-    $_instance = (new ConcreteMixinChild())->where('id', 1); \Psalm\Testing\assertType('ConcreteMixinChild|null', $_find);
-                                                                           
+    $_instance = (new ConcreteMixinChild())->where('id', 1);
+    assertType('ConcreteMixinChild|null', $_find);
 
-    $_lateStatic = ConcreteMixinChild::findFirst(); \Psalm\Testing\assertType('Builder<ConcreteMixinChild>', $_instance);
-                                                                          \Psalm\Testing\assertType('ConcreteMixinChild|null', $_lateStatic);
+    $_lateStatic = ConcreteMixinChild::findFirst();
+    assertType('Builder<ConcreteMixinChild>', $_instance);
+    assertType('ConcreteMixinChild|null', $_lateStatic);
 }
 
 function unchanged_receivers(): void
 {
     $_manual = ManualWorkaroundModel::where('id', 1);
-                                                                            
 
-    $_model = Model::where('id', 1); \Psalm\Testing\assertType('Builder<ManualWorkaroundModel>', $_manual);
-                                                            \Psalm\Testing\assertType('Builder<Model>', $_model);
+    $_model = Model::where('id', 1);
+    assertType('Builder<ManualWorkaroundModel>', $_manual);
+    assertType('Builder<Model>', $_model);
 }
 
 /** Registered model: the custom builder from `newEloquentBuilder()` and the Query\Builder hop resolve. */
 function registered_custom_builder(): void
 {
     $_static = IdeHelperAnnotatedModel::where('id', 1);
-                                                                                            
 
-    $_instance = (new IdeHelperAnnotatedModel())->where('id', 1); \Psalm\Testing\assertType('InheritedModelBuilder<IdeHelperAnnotatedModel>', $_static);
-                                                                                              
+    $_instance = (new IdeHelperAnnotatedModel())->where('id', 1);
+    assertType('InheritedModelBuilder<IdeHelperAnnotatedModel>', $_static);
 
-    $_find = IdeHelperAnnotatedModel::find(1); \Psalm\Testing\assertType('InheritedModelBuilder<IdeHelperAnnotatedModel>', $_instance);
-                                                                        
+    $_find = IdeHelperAnnotatedModel::find(1);
+    assertType('InheritedModelBuilder<IdeHelperAnnotatedModel>', $_instance);
 
-    $_queryHop = IdeHelperAnnotatedModel::orderBy('id')->get(); \Psalm\Testing\assertType('IdeHelperAnnotatedModel|null', $_find);
-                                                                                         \Psalm\Testing\assertType('Collection<int, IdeHelperAnnotatedModel>', $_queryHop);
+    $_queryHop = IdeHelperAnnotatedModel::orderBy('id')->get();
+    assertType('IdeHelperAnnotatedModel|null', $_find);
+    assertType('Collection<int, IdeHelperAnnotatedModel>', $_queryHop);
 }
 
 function undefined_methods_still_reported(): void

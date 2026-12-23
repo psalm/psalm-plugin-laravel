@@ -6,6 +6,7 @@ namespace App\Sandbox\StarProjectionFactoryCount;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 /**
  * `count()` replaces the count of a factory and hands its model through. Rebuilt from the bare type
@@ -42,20 +43,20 @@ function takes_model_factory(Factory $_factory): void {}
 function star_model_is_kept(Factory $base, AbstractStarFactory $synthesized, AbstractStarFactory $union): void
 {
     $_base = $base->count(3);
-                                                                   
 
-    $_synthesized = $synthesized->count(3); \Psalm\Testing\assertType('Factory<*, int<2, max>>', $_base);
-                                                                                      
+    $_synthesized = $synthesized->count(3);
+    assertType('Factory<*, int<2, max>>', $_base);
 
-    $_replaced = $synthesized->replaced(); \Psalm\Testing\assertType('AbstractStarFactory<*, int<2, max>>', $_synthesized);
-                                                                                        
+    $_replaced = $synthesized->replaced();
+    assertType('AbstractStarFactory<*, int<2, max>>', $_synthesized);
 
     // No single receiver atomic: the `*` comes from the union branch the provider answers for.
-    $_union = $union->count(3); \Psalm\Testing\assertType('AbstractStarFactory<*, int<2, max>|null>', $_replaced);
-                                                                                                                        
+    $_union = $union->count(3);
+    assertType('AbstractStarFactory<*, int<2, max>|null>', $_replaced);
 
-    $_unionReplaced = $union->replaced(); \Psalm\Testing\assertType('AbstractStarFactory<*, int<2, max>>|AbstractStarFactory<Model, int<2, max>>', $_union);
-                                                                                                                                          
+    $_unionReplaced = $union->replaced();
+    assertType('AbstractStarFactory<*, int<2, max>>|AbstractStarFactory<Model, int<2, max>>', $_union);
 
-    takes_model_factory($base->count(3)); \Psalm\Testing\assertType('AbstractStarFactory<*, int<2, max>|null>|AbstractStarFactory<Model, int<2, max>|null>', $_unionReplaced); // error: ArgumentTypeCoercion "Argument 1 of App\Sandbox\StarProjectionFactoryCount\takes_model_factory expects Illuminate\Database\Eloquent\Factories\Factory<Illuminate\Database\Eloquent\Model, int|null>, but parent type Illuminate\Database\Eloquent\Factories\Factory<*, int<2, max>> provided"
+    takes_model_factory($base->count(3)); // error: ArgumentTypeCoercion "Argument 1 of App\Sandbox\StarProjectionFactoryCount\takes_model_factory expects Illuminate\Database\Eloquent\Factories\Factory<Illuminate\Database\Eloquent\Model, int|null>, but parent type Illuminate\Database\Eloquent\Factories\Factory<*, int<2, max>> provided"
+    assertType('AbstractStarFactory<*, int<2, max>|null>|AbstractStarFactory<Model, int<2, max>|null>', $_unionReplaced);
 }

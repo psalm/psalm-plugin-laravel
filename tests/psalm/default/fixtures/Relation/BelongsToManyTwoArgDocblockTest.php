@@ -6,6 +6,7 @@ use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use function Psalm\Testing\assertType;
 
 /**
  * `BelongsToMany` / `MorphToMany` declare `TPivotModel` and `TAccessor` with defaults, so a docblock that
@@ -25,7 +26,7 @@ final class TwoArgPivotOwner extends Model
     public function viaSelf(): BelongsToMany
     {
         $_inBody = $this->belongsToMany(Part::class);
-                                                                                                                                                \Psalm\Testing\assertType('BelongsToMany<Part, TwoArgPivotOwner, \\Illuminate\\Database\\Eloquent\\Relations\\Pivot, \'pivot\'>', $_inBody);
+        assertType('BelongsToMany<Part, TwoArgPivotOwner, \\Illuminate\\Database\\Eloquent\\Relations\\Pivot, \'pivot\'>', $_inBody);
 
         return $_inBody;
     }
@@ -40,40 +41,40 @@ final class TwoArgPivotOwner extends Model
     public function morphPivotsFromTheStubDefaults(): void
     {
         $_toMany = $this->morphToMany(WorkOrder::class, 'workable')->first()?->pivot;
-                                                                                                         
 
-        $_byMany = $this->morphedByMany(WorkOrder::class, 'workable')->first()?->pivot; \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Relations\\MorphPivot|null', $_toMany);
-                                                                                                          \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Relations\\MorphPivot|null', $_byMany);
+        $_byMany = $this->morphedByMany(WorkOrder::class, 'workable')->first()?->pivot;
+        assertType('\\Illuminate\\Database\\Eloquent\\Relations\\MorphPivot|null', $_toMany);
+        assertType('\\Illuminate\\Database\\Eloquent\\Relations\\MorphPivot|null', $_byMany);
     }
 }
 
 function two_arg_docblock_call_site(TwoArgPivotOwner $owner): void
 {
     $_relation = $owner->viaThis();
-                                                                                                                                             
 
-    $_pivot = $owner->viaThis()->first()?->pivot; \Psalm\Testing\assertType('BelongsToMany<Part, TwoArgPivotOwner, \\Illuminate\\Database\\Eloquent\\Relations\\Pivot, \'pivot\'>', $_relation);
-                                                                                                \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Relations\\Pivot|null', $_pivot);
+    $_pivot = $owner->viaThis()->first()?->pivot;
+    assertType('BelongsToMany<Part, TwoArgPivotOwner, \\Illuminate\\Database\\Eloquent\\Relations\\Pivot, \'pivot\'>', $_relation);
+    assertType('\\Illuminate\\Database\\Eloquent\\Relations\\Pivot|null', $_pivot);
 }
 
 /** @param BelongsToMany<Part, Shop> $relation */
 function two_arg_docblock_param(BelongsToMany $relation): void
 {
     $_first = $relation->first();
-                                                                                                                     
 
-    $_pivot = $_first?->pivot; \Psalm\Testing\assertType('(Part&object{pivot: \\Illuminate\\Database\\Eloquent\\Relations\\Pivot})|null', $_first);
-                                                                                               
+    $_pivot = $_first?->pivot;
+    assertType('(Part&object{pivot: \\Illuminate\\Database\\Eloquent\\Relations\\Pivot})|null', $_first);
 
-    $_chained = $relation->wherePivot('quantity', 1)->first()?->pivot; \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Relations\\Pivot|null', $_pivot);
-                                                                                                  \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Relations\\Pivot|null', $_chained);
+    $_chained = $relation->wherePivot('quantity', 1)->first()?->pivot;
+    assertType('\\Illuminate\\Database\\Eloquent\\Relations\\Pivot|null', $_pivot);
+    assertType('\\Illuminate\\Database\\Eloquent\\Relations\\Pivot|null', $_chained);
 }
 
 /** @param MorphToMany<WorkOrder, Shop> $relation */
 function two_arg_docblock_morph_param(MorphToMany $relation): void
 {
     $_pivot = $relation->first()?->pivot;
-                                                                                                     \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Relations\\MorphPivot|null', $_pivot);
+    assertType('\\Illuminate\\Database\\Eloquent\\Relations\\MorphPivot|null', $_pivot);
 }
 
 // Negative control: `TDeclaringModel` has no default, so a 1-arg docblock is still incomplete.

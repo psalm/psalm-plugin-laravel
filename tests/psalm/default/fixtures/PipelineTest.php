@@ -4,6 +4,7 @@ namespace App;
 
 use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Facades\Pipeline as PipelineFacade;
+use function Psalm\Testing\assertType;
 
 final class TrimPayload
 {
@@ -76,15 +77,15 @@ function pipeline_rejects_a_non_pipe_scalar(Pipeline $pipeline): void
 function pipeline_then_follows_the_destination_closure(Pipeline $pipeline): void
 {
     $_string = $pipeline->send('payload')->through([])->then(static fn (mixed $passable): string => (string) $passable);
-                                                    
 
-    $_int = $pipeline->send('payload')->through([])->then(static fn (mixed $passable): int => pipeline_payload_length($passable)); \Psalm\Testing\assertType('string', $_string);
-                                               \Psalm\Testing\assertType('int', $_int);
+    $_int = $pipeline->send('payload')->through([])->then(static fn (mixed $passable): int => pipeline_payload_length($passable));
+    assertType('string', $_string);
+    assertType('int', $_int);
 }
 
 function pipeline_then_follows_the_destination_closure_through_the_facade(): void
 {
     $_string = PipelineFacade::send('payload')->through([])->then(static fn (mixed $passable): string => (string) $passable);
-                                                     \Psalm\Testing\assertType('string', $_string);
+    assertType('string', $_string);
 }
 ?>

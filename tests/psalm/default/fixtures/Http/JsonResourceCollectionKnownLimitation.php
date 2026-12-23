@@ -7,6 +7,7 @@ namespace App\Http\Resources\Gaps;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\Json\ResourceCollection;
+use function Psalm\Testing\assertType;
 
 class UserResource extends JsonResource {}
 
@@ -35,21 +36,21 @@ final class DelegatingSubResource extends BaseResource
 function lateStaticDescendant(mixed $items): void
 {
     $_collection = DelegatingSubResource::fromItems($items);
-                                                                                                     \Psalm\Testing\assertType('AnonymousResourceCollection<DelegatingSubResource>', $_collection);
+    assertType('AnonymousResourceCollection<DelegatingSubResource>', $_collection);
 }
 
 /** TResource is the class collection() maps items into: Laravel tests only the first item, and keeps the rest as they are. */
 function heterogeneousItems(UserResource $user, OtherResource $other): void
 {
     $_collection = UserResource::collection([$user, $other]);
-                                                                                            \Psalm\Testing\assertType('AnonymousResourceCollection<UserResource>', $_collection);
+    assertType('AnonymousResourceCollection<UserResource>', $_collection);
 }
 
 /** A hand-built collection binds nothing: the template default stands. */
 function constructed(mixed $items): void
 {
     $_built = new AnonymousResourceCollection($items, UserResource::class);
-                                                                                       \Psalm\Testing\assertType('AnonymousResourceCollection<JsonResource>', $_built);
+    assertType('AnonymousResourceCollection<JsonResource>', $_built);
 }
 
 /** The stub re-declaration of AnonymousResourceCollection disables Psalm's checks on its subclasses: no issue. */

@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Process\Factory;
+use function Psalm\Testing\assertType;
 
 /**
  * Known limitation of `@mixin PendingProcess` on Process\Factory (see the class docblock of
@@ -14,12 +15,12 @@ use Illuminate\Process\Factory;
 function process_factory_fluent_return(Factory $factory): void
 {
     $_pending = $factory->path('/tmp');
-                                                      
 
-    $_result = $factory->path('/tmp')->env(['A' => 'b'])->run('ls'); \Psalm\Testing\assertType('Factory', $_pending);
-                                                                                         
+    $_result = $factory->path('/tmp')->env(['A' => 'b'])->run('ls');
+    assertType('Factory', $_pending);
 
-    $_static = Factory::run('ls'); \Psalm\Testing\assertType('\\Illuminate\\Contracts\\Process\\ProcessResult', $_result);
-                                                                                          \Psalm\Testing\assertType('\\Illuminate\\Contracts\\Process\\ProcessResult', $_static);
+    $_static = Factory::run('ls');
+    assertType('\\Illuminate\\Contracts\\Process\\ProcessResult', $_result);
+    assertType('\\Illuminate\\Contracts\\Process\\ProcessResult', $_static);
 }
 ?>

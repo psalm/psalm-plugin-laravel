@@ -9,7 +9,7 @@ class NestedConditionMagicPropertyArticle extends \Illuminate\Database\Eloquent\
  * no taint source at all — #1301 gives it one, so the ordinal-2 PDO-bound strip added by
  * #1302 must still apply when the source is a magic-property read, not just a method call.
  *
- * Same canary caveat as SafeSqlWhereNestedConditionValues.phpt: teeth-verified in an
+ * Same canary caveat as SafeSqlWhereNestedConditionValues.php: teeth-verified in an
  * isolated psalm process — both this shape (silent) and the same chain with the tainted
  * value moved to the ordinal-0 column position (still reports TaintedSql) — batch-swallowed
  * in the suite.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 final class SoleFlag
 {
@@ -39,10 +40,10 @@ final class HigherOrderSoleProxyTest
     public function soleProxy(Collection $items, LazyCollection $lazy): void
     {
         $_item = $items->sole->enabled();
-                                                        
 
-        $_lazyItem = $lazy->sole->enabled(); \Psalm\Testing\assertType('SoleFlag', $_item);
-                                                             \Psalm\Testing\assertType('SoleFlag', $_lazyItem);
+        $_lazyItem = $lazy->sole->enabled();
+        assertType('SoleFlag', $_item);
+        assertType('SoleFlag', $_lazyItem);
     }
 
     /**
@@ -53,7 +54,7 @@ final class HigherOrderSoleProxyTest
     public function unionReceiver($items): void
     {
         $_onlyFlag = $items->sole->onlyFlag();
-                                                                       \Psalm\Testing\assertType('SoleFlag|SoleOther', $_onlyFlag);
+        assertType('SoleFlag|SoleOther', $_onlyFlag);
     }
 }
 ?>

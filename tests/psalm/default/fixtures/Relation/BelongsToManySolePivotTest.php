@@ -4,6 +4,7 @@ use App\Models\Mechanic;
 use App\Models\MechanicSpecialization;
 use App\Models\SpecializationPivot;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use function Psalm\Testing\assertType;
 
 /**
  * `sole()` runs the relation's own `get()`, which hydrates the pivot like `first()` does (#2362).
@@ -13,6 +14,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 function test_sole_hydrates_the_pivot(BelongsToMany $relation): void
 {
     $_ = $relation->sole();
-                                                                                                  \Psalm\Testing\assertType('MechanicSpecialization&object{pivot: SpecializationPivot}', $_);
+    assertType('MechanicSpecialization&object{pivot: SpecializationPivot}', $_);
 }
 ?>

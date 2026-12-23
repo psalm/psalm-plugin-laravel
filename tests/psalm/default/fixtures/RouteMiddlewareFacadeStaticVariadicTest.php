@@ -3,6 +3,7 @@
 use Illuminate\Routing\Route;
 use Illuminate\Routing\RouteRegistrar;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression test for the `routes/contact.php` form in invoiceninja:
@@ -31,7 +32,7 @@ use Illuminate\Support\Facades\Route as RouteFacade;
 function test_route_facade_middleware_variadic_strings(): RouteRegistrar
 {
     $_x = RouteFacade::middleware('contact_db', 'api_secret_check', 'contact_token_auth');
-                                                        \Psalm\Testing\assertType('RouteRegistrar', $_x);
+    assertType('RouteRegistrar', $_x);
     return $_x;
 }
 
@@ -56,7 +57,6 @@ function test_route_facade_middleware_chain_intermediate(): void
     $_chain = RouteFacade::middleware('contact_db', 'api_secret_check')
         ->prefix('api/v1/contact')
         ->name('api.contact.');
-                                                           
 
     // Full invoiceninja chain including the terminal ->group(\Closure) call. Once the
     // intermediate is RouteRegistrar the source's `@method group(\Closure ...)` resolves,
@@ -64,7 +64,8 @@ function test_route_facade_middleware_chain_intermediate(): void
     RouteFacade::middleware('contact_db', 'api_secret_check')
         ->prefix('api/v1/contact')
         ->name('api.contact.')
-        ->group(static fn () => null); \Psalm\Testing\assertType('RouteRegistrar', $_chain);
+        ->group(static fn () => null);
+    assertType('RouteRegistrar', $_chain);
 }
 
 // Reverse-chain: registrar produced by ->prefix(), then ->middleware(...) with

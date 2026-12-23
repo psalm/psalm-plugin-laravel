@@ -1,9 +1,11 @@
 <?php declare(strict_types=1);
 
-/** With `resolveConfigReturnTypes` unset, an application's config is typed. The package counterpart is PackageBoot/ConfigValueTest.phpt. */
+use function Psalm\Testing\assertType;
+
+/** With `resolveConfigReturnTypes` unset, an application's config is typed. The package counterpart is PackageBoot/ConfigValueTest.php. */
 function application_config(): void
 {
     $_name = config('app.name');
-                                                   \Psalm\Testing\assertType('string', $_name);
+    assertType('string', $_name);
 }
 ?>

@@ -4,6 +4,7 @@ namespace App;
 
 use Illuminate\Cache\CacheManager;
 use Illuminate\Support\Facades\Cache;
+use function Psalm\Testing\assertType;
 
 /**
  * store()/driver()/memo() declare the Repository interface but always return the
@@ -24,39 +25,39 @@ function issue_repro(): array
 function facade(): void
 {
     $_store = Cache::store();
-                                                                         
 
-    $_driver = Cache::driver(); \Psalm\Testing\assertType('\\Illuminate\\Cache\\Repository', $_store);
-                                                                          
+    $_driver = Cache::driver();
+    assertType('\\Illuminate\\Cache\\Repository', $_store);
 
-    $_memo = Cache::memo(); \Psalm\Testing\assertType('\\Illuminate\\Cache\\Repository', $_driver);
-                                                                         \Psalm\Testing\assertType('\\Illuminate\\Cache\\Repository', $_memo);
+    $_memo = Cache::memo();
+    assertType('\\Illuminate\\Cache\\Repository', $_driver);
+    assertType('\\Illuminate\\Cache\\Repository', $_memo);
 }
 
 function alias(): void
 {
     $_driver = \Cache::driver();
-                                                                           \Psalm\Testing\assertType('\\Illuminate\\Cache\\Repository', $_driver);
+    assertType('\\Illuminate\\Cache\\Repository', $_driver);
 }
 
 function injected(CacheManager $manager): void
 {
     $_store = $manager->store();
-                                                                         
 
-    $_flexible = $manager->driver()->flexible('things', [300, 3600], static fn (): int => 1); \Psalm\Testing\assertType('\\Illuminate\\Cache\\Repository', $_store);
-                                                  \Psalm\Testing\assertType('1', $_flexible);
+    $_flexible = $manager->driver()->flexible('things', [300, 3600], static fn (): int => 1);
+    assertType('\\Illuminate\\Cache\\Repository', $_store);
+    assertType('1', $_flexible);
 }
 
 function subclass(CustomCacheManager $manager): void
 {
     $_driver = $manager->driver();
-                                                                           \Psalm\Testing\assertType('\\Illuminate\\Cache\\Repository', $_driver);
+    assertType('\\Illuminate\\Cache\\Repository', $_driver);
 }
 
 function helper(): void
 {
     $_driver = cache()->driver();
-                                                                           \Psalm\Testing\assertType('\\Illuminate\\Cache\\Repository', $_driver);
+    assertType('\\Illuminate\\Cache\\Repository', $_driver);
 }
 ?>

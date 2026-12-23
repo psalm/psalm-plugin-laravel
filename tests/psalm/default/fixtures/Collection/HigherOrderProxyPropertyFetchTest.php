@@ -5,6 +5,7 @@ use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 final class PropFetchItem
 {
@@ -68,78 +69,78 @@ final class HigherOrderProxyPropertyFetchTest
     public function supportCollection(Collection $c, Collection $p): void
     {
         $_map = $c->map->id;
-                                                                      
-        $_magic = $c->map->primary_vehicle; \Psalm\Testing\assertType('Collection<int, string>', $_map);
-                                                                              
-        $_relation = $c->map->vehicles; \Psalm\Testing\assertType('Collection<int, Vehicle|null>', $_magic);
-                                                                                                     
-        $_filter = $p->filter->flag; \Psalm\Testing\assertType('Collection<int, EloquentCollection<int, Vehicle>>', $_relation);
-                                                                                
-        $_sortBy = $p->sortBy->name; \Psalm\Testing\assertType('Collection<int, PropFetchItem>', $_filter);
-                                                                                
-        $_contains = $p->contains->flag; \Psalm\Testing\assertType('Collection<int, PropFetchItem>', $_sortBy);
-                                                        
-        $_sum = $p->sum->n; \Psalm\Testing\assertType('bool', $_contains);
-                                                        
-        $_avg = $p->avg->n; \Psalm\Testing\assertType('float|int', $_sum);
-                                                             
-        $_percentage = $p->percentage->flag; \Psalm\Testing\assertType('float|int|null', $_avg);
-                                                                
-        $_first = $p->first->parent; \Psalm\Testing\assertType('float|null', $_percentage);
-                                                                   
-        $_last = $p->last->flag; \Psalm\Testing\assertType('PropFetchItem|null', $_first);
-                                                                  
-        $_max = $p->max->n; \Psalm\Testing\assertType('PropFetchItem|null', $_last);
-                                                       
-        $_min = $p->min->name; \Psalm\Testing\assertType('int|null', $_max);
-                                                          
-        $_flatMap = $p->flatMap->name; \Psalm\Testing\assertType('null|string', $_min);
-                                                                               
-        $_groupBy = $p->groupBy->name; \Psalm\Testing\assertType('Collection<array-key, mixed>', $_flatMap);
-                                                                                                        
-        $_partition = $p->partition->flag; \Psalm\Testing\assertType('Collection<array-key, Collection<int, PropFetchItem>>', $_groupBy);
-                                                                                                    
-        $_keyBy = $p->keyBy->name; \Psalm\Testing\assertType('Collection<int, Collection<int, PropFetchItem>>', $_partition);
-                                                                                      \Psalm\Testing\assertType('Collection<array-key, PropFetchItem>', $_keyBy);
+        $_magic = $c->map->primary_vehicle;
+        assertType('Collection<int, string>', $_map);
+        $_relation = $c->map->vehicles;
+        assertType('Collection<int, Vehicle|null>', $_magic);
+        $_filter = $p->filter->flag;
+        assertType('Collection<int, EloquentCollection<int, Vehicle>>', $_relation);
+        $_sortBy = $p->sortBy->name;
+        assertType('Collection<int, PropFetchItem>', $_filter);
+        $_contains = $p->contains->flag;
+        assertType('Collection<int, PropFetchItem>', $_sortBy);
+        $_sum = $p->sum->n;
+        assertType('bool', $_contains);
+        $_avg = $p->avg->n;
+        assertType('float|int', $_sum);
+        $_percentage = $p->percentage->flag;
+        assertType('float|int|null', $_avg);
+        $_first = $p->first->parent;
+        assertType('float|null', $_percentage);
+        $_last = $p->last->flag;
+        assertType('PropFetchItem|null', $_first);
+        $_max = $p->max->n;
+        assertType('PropFetchItem|null', $_last);
+        $_min = $p->min->name;
+        assertType('int|null', $_max);
+        $_flatMap = $p->flatMap->name;
+        assertType('null|string', $_min);
+        $_groupBy = $p->groupBy->name;
+        assertType('Collection<array-key, mixed>', $_flatMap);
+        $_partition = $p->partition->flag;
+        assertType('Collection<array-key, Collection<int, PropFetchItem>>', $_groupBy);
+        $_keyBy = $p->keyBy->name;
+        assertType('Collection<int, Collection<int, PropFetchItem>>', $_partition);
+        assertType('Collection<array-key, PropFetchItem>', $_keyBy);
     }
 
     /** @param PropFetchGenericBag<string, PropFetchItem> $bag */
     public function genericSubclass(PropFetchGenericBag $bag): void
     {
         $_map = $bag->map->n;
-                                                                                \Psalm\Testing\assertType('PropFetchGenericBag<string, int>', $_map);
+        assertType('PropFetchGenericBag<string, int>', $_map);
     }
 
     /** @param LazyCollection<string, PropFetchItem> $l */
     public function lazyCollection(LazyCollection $l): void
     {
         $_map = $l->map->name;
-                                                                             
-        $_filter = $l->filter->flag; \Psalm\Testing\assertType('LazyCollection<string, string>', $_map);
-                                                                                       
-        $_every = $l->every->flag; \Psalm\Testing\assertType('LazyCollection<string, PropFetchItem>', $_filter);
-                                                     
-        $_all = $l->map->name->all(); \Psalm\Testing\assertType('bool', $_every);
-                                                                     \Psalm\Testing\assertType('array<string, string>', $_all);
+        $_filter = $l->filter->flag;
+        assertType('LazyCollection<string, string>', $_map);
+        $_every = $l->every->flag;
+        assertType('LazyCollection<string, PropFetchItem>', $_filter);
+        $_all = $l->map->name->all();
+        assertType('bool', $_every);
+        assertType('array<string, string>', $_all);
     }
 
     /** @param EloquentCollection<int, Customer> $e */
     public function eloquentCollection(EloquentCollection $e): void
     {
         $_map = $e->map->id;
-                                                                      
-        $_reject = $e->reject->id; \Psalm\Testing\assertType('Collection<int, string>', $_map);
-                                                                                   
-        $_partition = $e->partition->id; \Psalm\Testing\assertType('EloquentCollection<int, Customer>', $_reject);
-                                                                                                        \Psalm\Testing\assertType('Collection<int, EloquentCollection<int, Customer>>', $_partition);
+        $_reject = $e->reject->id;
+        assertType('Collection<int, string>', $_map);
+        $_partition = $e->partition->id;
+        assertType('EloquentCollection<int, Customer>', $_reject);
+        assertType('Collection<int, EloquentCollection<int, Customer>>', $_partition);
     }
 
     /** @param list<Customer> $customers */
     public function issueRepro(array $customers): void
     {
         $_ids = collect($customers)->map->id->all();
-                                                                         
-        Customer::query()->whereIn('id', collect($customers)->map->id->all())->get(); \Psalm\Testing\assertType('array<int<0, max>, string>', $_ids);
+        Customer::query()->whereIn('id', collect($customers)->map->id->all())->get();
+        assertType('array<int<0, max>, string>', $_ids);
     }
 
     /**
@@ -152,19 +153,19 @@ final class HigherOrderProxyPropertyFetchTest
     public function reanalysedFetches(array $raw, array $objs): int
     {
         foreach (collect($raw)->map->id as $arrayId) {
-                                                         
-            echo $arrayId; \Psalm\Testing\assertType('int', $arrayId);
+            echo $arrayId;
+            assertType('int', $arrayId);
         }
 
         foreach (Customer::all()->map->primary_vehicle as $vehicle) {
-                                                                  
-            echo $vehicle !== null && $vehicle->exists ? 'y' : 'n'; \Psalm\Testing\assertType('Vehicle|null', $vehicle);
+            echo $vehicle !== null && $vehicle->exists ? 'y' : 'n';
+            assertType('Vehicle|null', $vehicle);
         }
 
         $_offset = collect($raw)->map->id[0];
-                                                     
 
-        $sum = 0; \Psalm\Testing\assertType('int', $_offset);
+        $sum = 0;
+        assertType('int', $_offset);
         foreach (collect($objs)->map->n as $n) {
             $sum += $n;
         }
@@ -201,10 +202,10 @@ final class HigherOrderProxyPropertyFetchTest
     public function nullableReceiverInsideCoalesce(?Collection $nc, ?PropFetchHolder $holder, Vehicle $vehicle): void
     {
         $_n = $nc->map->n ?? 0;
-                                                                        
-        $_items = $holder->items->map->n ?? 'none'; \Psalm\Testing\assertType('0|Collection<int, int|null>', $_n);
-                                                                                 
-        $_ids = $vehicle->customer->vehicles->map->id ?? []; \Psalm\Testing\assertType('\'none\'|Collection<int, int|null>', $_items);
+        $_items = $holder->items->map->n ?? 'none';
+        assertType('0|Collection<int, int|null>', $_n);
+        $_ids = $vehicle->customer->vehicles->map->id ?? [];
+        assertType('\'none\'|Collection<int, int|null>', $_items);
     }
 
     /**
@@ -219,26 +220,26 @@ final class HigherOrderProxyPropertyFetchTest
     public function magicGetPath(Collection $a, Collection $u, Collection $p): void
     {
         $_array = $a->map->id;
-                                                                     
-        $_filtered = $a->filter->id; \Psalm\Testing\assertType('Collection<int, int>', $_array);
-                                                                                   
-        $_union = $u->map->id; \Psalm\Testing\assertType('Collection<int, array{id: int}>', $_filtered);
-                                                                       
-        $_undefined = $p->map->undefined_thing; \Psalm\Testing\assertType('Collection<int, mixed>', $_union);
-                                                                            \Psalm\Testing\assertType('Collection<int, mixed>', $_undefined);
+        $_filtered = $a->filter->id;
+        assertType('Collection<int, int>', $_array);
+        $_union = $u->map->id;
+        assertType('Collection<int, array{id: int}>', $_filtered);
+        $_undefined = $p->map->undefined_thing;
+        assertType('Collection<int, mixed>', $_union);
+        assertType('Collection<int, mixed>', $_undefined);
     }
 
     /** @param Collection<int, PropFetchItem>|null $nullable */
     public function nullsafeReceiver(?Collection $nullable): void
     {
         $_n = $nullable?->map->n;
-                                                                      
-        $_parent = $nullable?->map->parent; \Psalm\Testing\assertType('Collection<int, int>|null', $_n);
-                                                                                          
-        $_first = $nullable?->first->n; \Psalm\Testing\assertType('Collection<int, PropFetchItem|null>|null', $_parent);
-                                                                   
-        $_count = $nullable?->map->parent->count(); \Psalm\Testing\assertType('PropFetchItem|null', $_first);
-                                                                  \Psalm\Testing\assertType('int<0, max>|null', $_count);
+        $_parent = $nullable?->map->parent;
+        assertType('Collection<int, int>|null', $_n);
+        $_first = $nullable?->first->n;
+        assertType('Collection<int, PropFetchItem|null>|null', $_parent);
+        $_count = $nullable?->map->parent->count();
+        assertType('PropFetchItem|null', $_first);
+        assertType('int<0, max>|null', $_count);
     }
 
     /**
@@ -249,10 +250,10 @@ final class HigherOrderProxyPropertyFetchTest
     public function nullsafeReceiverWithArrayItems(?Collection $arrays): void
     {
         $_n = $arrays?->map->id;
-                                                                      
-        $_filter = $arrays?->filter->id; \Psalm\Testing\assertType('Collection<int, int>|null', $_n);
-                                                                                      
-        $_count = $_n->count(); \Psalm\Testing\assertType('Collection<int, array{id: int}>|null', $_filter); // error: PossiblyNullReference "Cannot call method count on possibly null value"
+        $_filter = $arrays?->filter->id;
+        assertType('Collection<int, int>|null', $_n);
+        $_count = $_n->count(); // error: PossiblyNullReference "Cannot call method count on possibly null value"
+        assertType('Collection<int, array{id: int}>|null', $_filter);
     }
 
     /**
@@ -265,17 +266,17 @@ final class HigherOrderProxyPropertyFetchTest
     public function nullItemValues(Collection $nils, ?Collection $nullable, LazyCollection $arrays): void
     {
         $_map = $nils->map->nil;
-                                                                    
-        $_filter = $nils->filter->nil; \Psalm\Testing\assertType('Collection<int, null>', $_map);
-                                                                                   
-        $_contains = $nils->contains->nil; \Psalm\Testing\assertType('Collection<int, PropFetchNilItem>', $_filter);
-                                                        
-        $_all = $nils->map->nil->all(); \Psalm\Testing\assertType('bool', $_contains);
-                                                               
-        $_nullsafe = $nullable?->map->nil; \Psalm\Testing\assertType('array<int, null>', $_all);
-                                                                              
-        $_array = $arrays->map->nil; \Psalm\Testing\assertType('Collection<int, null>|null', $_nullsafe);
-                                                                           \Psalm\Testing\assertType('LazyCollection<int, null>', $_array);
+        $_filter = $nils->filter->nil;
+        assertType('Collection<int, null>', $_map);
+        $_contains = $nils->contains->nil;
+        assertType('Collection<int, PropFetchNilItem>', $_filter);
+        $_all = $nils->map->nil->all();
+        assertType('bool', $_contains);
+        $_nullsafe = $nullable?->map->nil;
+        assertType('array<int, null>', $_all);
+        $_array = $arrays->map->nil;
+        assertType('Collection<int, null>|null', $_nullsafe);
+        assertType('LazyCollection<int, null>', $_array);
     }
 
     /**
@@ -289,19 +290,19 @@ final class HigherOrderProxyPropertyFetchTest
     public function evaluatedFetchesInsideIssetAndCoalesce(Collection $p, Collection $parents): void
     {
         $_all = $p->map->id->all() ?? []; // error: RedundantConditionGivenDocblockType "Docblock-defined type array<int, int> for $p->map->id->all() is never null", DocblockTypeContradiction "Cannot resolve types for $p->map->id->all() - docblock-defined type array<int, int> does not contain null"
-                                                              
-        $_first = $p->map->n->first() ?? 0; \Psalm\Testing\assertType('array<int, int>', $_all);
-                                                    
-        $_empty = empty($p->keyBy->name->all()); \Psalm\Testing\assertType('int', $_first);
+        $_first = $p->map->n->first() ?? 0;
+        assertType('array<int, int>', $_all);
+        $_empty = empty($p->keyBy->name->all());
+        assertType('int', $_first);
         $_after = $p->keyBy->name;
-                                                                                     
-        $_number = $parents->map->child[0]->number() ?? 0; \Psalm\Testing\assertType('Collection<array-key, PropFetchItem>', $_after); // error: RedundantCondition "Type int for $parents->map->child[0]->number() is never null", TypeDoesNotContainNull "Cannot resolve types for $parents->map->child[0]->number() - int does not contain null"
-                                                     
-        unset($p->filter->n->all()[0]); \Psalm\Testing\assertType('int', $_number);
+        $_number = $parents->map->child[0]->number() ?? 0; // error: RedundantCondition "Type int for $parents->map->child[0]->number() is never null", TypeDoesNotContainNull "Cannot resolve types for $parents->map->child[0]->number() - int does not contain null"
+        assertType('Collection<array-key, PropFetchItem>', $_after);
+        unset($p->filter->n->all()[0]);
+        assertType('int', $_number);
         $_afterUnset = $p->filter->n;
-                                                                                    
-        $_coalesce = $p->sortBy->parent ?? 'x'; \Psalm\Testing\assertType('Collection<int, PropFetchItem>', $_afterUnset); // error: RedundantCondition "Type Illuminate\Support\Collection<int, PropFetchItem> for $p->sortBy->parent is always isset", TypeDoesNotContainType "Cannot resolve types for $p->sortBy->parent with type Illuminate\Support\Collection<int, PropFetchItem> and !isset assertion"
-                                                                                       \Psalm\Testing\assertType('\'x\'|Collection<int, PropFetchItem>', $_coalesce);
+        $_coalesce = $p->sortBy->parent ?? 'x'; // error: RedundantCondition "Type Illuminate\Support\Collection<int, PropFetchItem> for $p->sortBy->parent is always isset", TypeDoesNotContainType "Cannot resolve types for $p->sortBy->parent with type Illuminate\Support\Collection<int, PropFetchItem> and !isset assertion"
+        assertType('Collection<int, PropFetchItem>', $_afterUnset);
+        assertType('\'x\'|Collection<int, PropFetchItem>', $_coalesce);
     }
 
     /**
@@ -313,11 +314,11 @@ final class HigherOrderProxyPropertyFetchTest
     {
         $_once = $p->map->n;
         $_twice = $p->map->n;
-                                                                     
         if ($p->max->n !== null) {
             $_narrowed = $p->max->n;
-                                                            \Psalm\Testing\assertType('int', $_narrowed);
-        } \Psalm\Testing\assertType('Collection<int, int>', $_twice);
+            assertType('int', $_narrowed);
+        }
+        assertType('Collection<int, int>', $_twice);
     }
 
     /**
@@ -329,7 +330,7 @@ final class HigherOrderProxyPropertyFetchTest
     public function nullsafeOuterFetch(Collection $p): void
     {
         $_parent = $p->map?->parent; // error: RedundantCondition "Type Illuminate\Support\HigherOrderCollectionProxy<'map', PropFetchItem, Illuminate\Support\Collection<int, PropFetchItem>> for $p->map is never null", TypeDoesNotContainNull "Illuminate\Support\HigherOrderCollectionProxy<'map', PropFetchItem, Illuminate\Support\Collection<int, PropFetchItem>> does not contain null"
-                                                                                      \Psalm\Testing\assertType('Collection<int, PropFetchItem|null>', $_parent);
+        assertType('Collection<int, PropFetchItem|null>', $_parent);
     }
 }
 ?>

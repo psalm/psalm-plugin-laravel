@@ -4,6 +4,7 @@ use App\Models\Mechanic;
 use App\Models\MechanicSpecialization;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 // Laravel types sync()'s $ids as a bare `\Illuminate\Support\Collection|Model|array|int|string`.
 // Psalm expands the bare Collection to Collection<array-key, mixed>, and Collection's templates are
@@ -54,9 +55,9 @@ function sync_still_accepts_other_inputs(Mechanic $mechanic, EloquentCollection 
     $relation = $mechanic->specializations();
 
     $_ = $relation->sync([1, 2]);
-                                                                                                                                                     
 
-    $relation->sync([1 => ['note' => 'x']]); \Psalm\Testing\assertType('array{attached: array<array-key, mixed>, detached: array<array-key, mixed>, updated: array<array-key, mixed>}', $_);
+    $relation->sync([1 => ['note' => 'x']]);
+    assertType('array{attached: array<array-key, mixed>, detached: array<array-key, mixed>, updated: array<array-key, mixed>}', $_);
     $relation->sync(1);
     $relation->sync('uuid');
     $relation->sync(new MechanicSpecialization());

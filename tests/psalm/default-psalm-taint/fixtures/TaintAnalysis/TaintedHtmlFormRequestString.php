@@ -11,7 +11,7 @@ use Illuminate\Foundation\Http\FormRequest;
  *
  * Regression guard for the stub-location fix: proves taint actually flows
  * from InteractsWithData::string() through to the echo sink (complements
- * SafeFormRequestIntegerNoTaint.phpt, which asserts the 'integer' rule escape).
+ * SafeFormRequestIntegerNoTaint.php, which asserts the 'integer' rule escape).
  */
 final class BodyStringRequest extends FormRequest
 {

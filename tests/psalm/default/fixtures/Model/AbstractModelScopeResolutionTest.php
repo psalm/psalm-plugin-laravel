@@ -3,6 +3,7 @@
 use App\Models\AbstractDocument;
 use App\Models\Contract;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/901
@@ -31,7 +32,7 @@ use Illuminate\Database\Eloquent\Builder;
 function legacy_scope_on_abstract_typed_instance(AbstractDocument $document): void
 {
     $_result = $document->signedBetween(now(), now());
-                                                                        \Psalm\Testing\assertType('Builder<AbstractDocument>', $_result);
+    assertType('Builder<AbstractDocument>', $_result);
 }
 
 /**
@@ -42,7 +43,7 @@ function legacy_scope_on_abstract_typed_instance(AbstractDocument $document): vo
 function legacy_scope_on_concrete_child_instance(Contract $contract): void
 {
     $_result = $contract->signedBetween(now(), now());
-                                                                \Psalm\Testing\assertType('Builder<Contract>', $_result);
+    assertType('Builder<Contract>', $_result);
 }
 
 /**
@@ -53,7 +54,7 @@ function legacy_scope_on_concrete_child_instance(Contract $contract): void
 function legacy_self_param_scope_on_abstract_typed_instance(AbstractDocument $document): void
 {
     $_result = $document->supersedes($document);
-                                                                        \Psalm\Testing\assertType('Builder<AbstractDocument>', $_result);
+    assertType('Builder<AbstractDocument>', $_result);
 }
 
 /**
@@ -64,7 +65,7 @@ function legacy_self_param_scope_on_abstract_typed_instance(AbstractDocument $do
 function forwarded_query_builder_method_on_abstract_typed_instance(AbstractDocument $document): void
 {
     $_result = $document->whereIn('id', [1, 2]);
-                                                                        \Psalm\Testing\assertType('Builder<AbstractDocument>', $_result);
+    assertType('Builder<AbstractDocument>', $_result);
 }
 
 /**
@@ -78,14 +79,14 @@ function forwarded_query_builder_method_on_abstract_typed_instance(AbstractDocum
 function attributed_scope_on_abstract_typed_instance(AbstractDocument $document): void
 {
     $_result = $document->outranks($document);
-                                                                        \Psalm\Testing\assertType('Builder<AbstractDocument>', $_result);
+    assertType('Builder<AbstractDocument>', $_result);
 }
 
 /** Concrete-child parity for the #[Scope] case: Builder<Contract>. */
 function attributed_scope_on_concrete_child_instance(Contract $contract): void
 {
     $_result = $contract->outranks($contract);
-                                                                \Psalm\Testing\assertType('Builder<Contract>', $_result);
+    assertType('Builder<Contract>', $_result);
 }
 
 /**
@@ -97,7 +98,7 @@ function attributed_scope_on_concrete_child_instance(Contract $contract): void
 function inherited_accessor_resolves_on_abstract_typed_instance(AbstractDocument $document): void
 {
     $_result = $document->reference_code;
-                                                     \Psalm\Testing\assertType('string', $_result);
+    assertType('string', $_result);
 }
 
 /**
@@ -108,7 +109,7 @@ function inherited_accessor_resolves_on_abstract_typed_instance(AbstractDocument
 function inherited_accessor_resolves_on_concrete_child(Contract $contract): void
 {
     $_result = $contract->reference_code;
-                                                     \Psalm\Testing\assertType('string', $_result);
+    assertType('string', $_result);
 }
 
 /**
@@ -120,6 +121,6 @@ function inherited_accessor_resolves_on_concrete_child(Contract $contract): void
 function inherited_accessor_resolves_via_camelcase(Contract $contract): void
 {
     $_result = $contract->referenceCode;
-                                                     \Psalm\Testing\assertType('string', $_result);
+    assertType('string', $_result);
 }
 ?>

@@ -12,35 +12,36 @@ use App\Models\Customer;
 use App\Models\Part;
 use App\Models\Shop;
 use App\Models\WorkOrder;
+use function Psalm\Testing\assertType;
 
 // Eloquent\Builder
 function test_builder(): void {
     $_arr = Customer::query()->firstOrNew(['email' => 'a@b.c'], ['name' => 'x']);
-                                                   
 
-    $_closure = Customer::query()->firstOrNew(['email' => 'a@b.c'], fn(): array => ['name' => 'x']); \Psalm\Testing\assertType('Customer', $_arr);
-                                                       
+    $_closure = Customer::query()->firstOrNew(['email' => 'a@b.c'], fn(): array => ['name' => 'x']);
+    assertType('Customer', $_arr);
 
-    $_upd = Customer::query()->updateOrCreate(['email' => 'a@b.c'], fn(): array => ['name' => 'x']); \Psalm\Testing\assertType('Customer', $_closure);
-                                                    \Psalm\Testing\assertType('Customer', $_upd);
+    $_upd = Customer::query()->updateOrCreate(['email' => 'a@b.c'], fn(): array => ['name' => 'x']);
+    assertType('Customer', $_closure);
+    assertType('Customer', $_upd);
 }
 
 // HasOneOrMany (via HasMany)
 function test_has_many(Shop $shop): void {
     $_new = $shop->workOrders()->firstOrNew(['shop_id' => 1], fn(): array => ['status' => 'open']);
-                                                    
 
-    $_upd = $shop->workOrders()->updateOrCreate(['shop_id' => 1], fn(): array => ['status' => 'open']); \Psalm\Testing\assertType('WorkOrder', $_new);
-                                                     \Psalm\Testing\assertType('WorkOrder', $_upd);
+    $_upd = $shop->workOrders()->updateOrCreate(['shop_id' => 1], fn(): array => ['status' => 'open']);
+    assertType('WorkOrder', $_new);
+    assertType('WorkOrder', $_upd);
 }
 
 // BelongsToMany
 function test_belongs_to_many(Shop $shop): void {
     $_new = $shop->parts()->firstOrNew(['name' => 'bolt'], fn(): array => ['price' => 1]);
-                                               
 
     // updateOrCreate() returns a pivot-carrying model only for an already attached row, so `pivot` is optional.
-    $_upd = $shop->parts()->updateOrCreate(['name' => 'bolt'], fn(): array => ['price' => 1]); \Psalm\Testing\assertType('Part', $_new);
-                                                                                                              \Psalm\Testing\assertType('Part&object{pivot?: \\Illuminate\\Database\\Eloquent\\Relations\\Pivot}', $_upd);
+    $_upd = $shop->parts()->updateOrCreate(['name' => 'bolt'], fn(): array => ['price' => 1]);
+    assertType('Part', $_new);
+    assertType('Part&object{pivot?: \\Illuminate\\Database\\Eloquent\\Relations\\Pivot}', $_upd);
 }
 ?>

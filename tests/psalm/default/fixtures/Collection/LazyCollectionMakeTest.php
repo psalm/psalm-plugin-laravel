@@ -10,9 +10,9 @@
  */
 
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 $_noArgs = LazyCollection::make();
-                                                                      
 
 // Closure-generator form: TClosure is excluded from the resolver (CollectionInputTypeResolver), so
 // this always defers to the native docblock's `(Closure(): Generator<...>)` branch, unaffected by
@@ -22,19 +22,20 @@ $_noArgs = LazyCollection::make();
 $_closure = LazyCollection::make(function () {
     yield 1;
     yield 2;
-}); \Psalm\Testing\assertType('LazyCollection<never, never>', $_noArgs);
-                                                                           
+});
+assertType('LazyCollection<never, never>', $_noArgs);
 
-$_array = LazyCollection::make([1, 2]); \Psalm\Testing\assertType('LazyCollection<array-key, mixed>', $_closure);
-                                                                       
+$_array = LazyCollection::make([1, 2]);
+assertType('LazyCollection<array-key, mixed>', $_closure);
 
-$_string = LazyCollection::make('str'); \Psalm\Testing\assertType('LazyCollection<int<0, 1>, 1|2>', $_array);
-                                                                  
+$_string = LazyCollection::make('str');
+assertType('LazyCollection<int<0, 1>, 1|2>', $_array);
 
-$_null = LazyCollection::make(null); \Psalm\Testing\assertType('LazyCollection<0, \'str\'>', $_string);
-                                                                    
+$_null = LazyCollection::make(null);
+assertType('LazyCollection<0, \'str\'>', $_string);
 
-$_int = LazyCollection::make(42); \Psalm\Testing\assertType('LazyCollection<never, never>', $_null);
-                                                             \Psalm\Testing\assertType('LazyCollection<0, 42>', $_int);
+$_int = LazyCollection::make(42);
+assertType('LazyCollection<never, never>', $_null);
+assertType('LazyCollection<0, 42>', $_int);
 
 ?>

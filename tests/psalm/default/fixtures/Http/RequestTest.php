@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 function it_returns_all_headers(\Illuminate\Http\Request $request): array {
     return $request->header();
 };
@@ -17,12 +19,12 @@ function it_returns_one_header(\Illuminate\Http\Request $request): ?string {
  */
 function it_accepts_non_object_route_defaults(\Illuminate\Http\Request $request): void {
     $_stringDefault = $request->route('id', 'fallback-string');
-                                                                       
 
-    $_intDefault = $request->route('id', 0); \Psalm\Testing\assertType('object|string|null', $_stringDefault);
-                                                                      
+    $_intDefault = $request->route('id', 0);
+    assertType('object|string|null', $_stringDefault);
 
-    $_noDefault = $request->route('id'); \Psalm\Testing\assertType('0|null|object|string', $_intDefault);
-                                                                    \Psalm\Testing\assertType('null|object|string', $_noDefault);
+    $_noDefault = $request->route('id');
+    assertType('0|null|object|string', $_intDefault);
+    assertType('null|object|string', $_noDefault);
 }
 ?>

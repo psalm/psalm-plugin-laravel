@@ -4,6 +4,7 @@ use App\Models\Customer;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * CollectionReindexAllHandler narrows Collection::all() to list<TValue> when
@@ -29,7 +30,7 @@ final class CollectionReindexAllTest
     public function valuesThenAllProducesList(Collection $c): void
     {
         $r = $c->values()->all();
-                                                         \Psalm\Testing\assertType('list<string>', $r);;
+        assertType('list<string>', $r); ;
         echo $r[0] ?? '';
     }
 
@@ -41,7 +42,7 @@ final class CollectionReindexAllTest
     public function valuesOnStringKeyedProducesList(Collection $c): void
     {
         $r = $c->values()->all();
-                                                      \Psalm\Testing\assertType('list<int>', $r);;
+        assertType('list<int>', $r); ;
         echo (string) ($r[0] ?? 0);
     }
 
@@ -56,7 +57,7 @@ final class CollectionReindexAllTest
     public function intKeyedAllStaysArray(Collection $c): void
     {
         $r = $c->all();
-                                                               \Psalm\Testing\assertType('array<int, string>', $r);;
+        assertType('array<int, string>', $r); ;
         echo array_values($r)[0] ?? '';
     }
 
@@ -68,7 +69,7 @@ final class CollectionReindexAllTest
     public function stringKeyedAllStaysArray(Collection $c): void
     {
         $r = $c->all();
-                                                               \Psalm\Testing\assertType('array<string, int>', $r);;
+        assertType('array<string, int>', $r); ;
         echo (string) (array_values($r)[0] ?? 0);
     }
 
@@ -84,7 +85,7 @@ final class CollectionReindexAllTest
     {
         $values = $c->values();
         $r = $values->all();
-                                                               \Psalm\Testing\assertType('array<int, string>', $r);;
+        assertType('array<int, string>', $r); ;
         echo array_values($r)[0] ?? '';
     }
 
@@ -101,7 +102,7 @@ final class CollectionReindexAllTest
     public function nullsafeChainKeepsArrayShape(?Collection $c): void
     {
         $r = $c?->values()?->all();
-                                                                    \Psalm\Testing\assertType('array<int, string>|null', $r);;
+        assertType('array<int, string>|null', $r); ;
         echo array_values($r ?? [])[0] ?? '';
     }
 
@@ -114,7 +115,7 @@ final class CollectionReindexAllTest
     public function lazyValuesThenAllProducesList(LazyCollection $c): void
     {
         $r = $c->values()->all();
-                                                      \Psalm\Testing\assertType('list<int>', $r);;
+        assertType('list<int>', $r); ;
         echo (string) ($r[0] ?? 0);
     }
 
@@ -126,7 +127,7 @@ final class CollectionReindexAllTest
     public function eloquentValuesThenAllProducesList(EloquentCollection $c): void
     {
         $r = $c->values()->all();
-                                                           \Psalm\Testing\assertType('list<Customer>', $r);;
+        assertType('list<Customer>', $r); ;
         echo $r[0]->id ?? '';
     }
 
@@ -138,7 +139,7 @@ final class CollectionReindexAllTest
     public function eloquentIntKeyedAllStaysArray(EloquentCollection $c): void
     {
         $r = $c->all();
-                                                                 \Psalm\Testing\assertType('array<int, Customer>', $r);;
+        assertType('array<int, Customer>', $r); ;
         echo array_values($r)[0]->id ?? '';
     }
 
@@ -149,7 +150,7 @@ final class CollectionReindexAllTest
     public function pluckThenAllProducesList(): void
     {
         $r = Customer::query()->pluck('id')->all();
-                                                         \Psalm\Testing\assertType('list<string>', $r);;
+        assertType('list<string>', $r); ;
         echo $r[0] ?? '';
     }
 
@@ -160,7 +161,7 @@ final class CollectionReindexAllTest
     public function pluckWithKeyThenAllStaysArray(): void
     {
         $r = Customer::query()->pluck('email_verified_at', 'id')->all();
-                                                                                        \Psalm\Testing\assertType('array<string, \\Carbon\\CarbonInterface|null>', $r);;
+        assertType('array<string, \\Carbon\\CarbonInterface|null>', $r); ;
         echo array_key_first($r) ?? '';
     }
 
@@ -171,7 +172,7 @@ final class CollectionReindexAllTest
     public function pluckUnknownColumnThenAllProducesList(): void
     {
         $r = Customer::query()->pluck('unknown_column')->all();
-                                                        \Psalm\Testing\assertType('list<mixed>', $r);;
+        assertType('list<mixed>', $r); ;
         echo isset($r[0]) ? 'y' : 'n';
     }
 
@@ -186,7 +187,7 @@ final class CollectionReindexAllTest
     public function pluckSpreadArgsStaysArray(array $cols): void
     {
         $r = Customer::query()->pluck(...$cols)->all();
-                                                                    \Psalm\Testing\assertType('array<array-key, mixed>', $r);;
+        assertType('array<array-key, mixed>', $r); ;
         echo (string) (array_key_first($r) ?? '');
     }
 }

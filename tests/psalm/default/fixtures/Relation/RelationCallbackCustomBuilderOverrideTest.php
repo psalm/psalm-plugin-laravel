@@ -4,6 +4,7 @@ use App\Models\Part;
 use App\Models\WrappedModel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * A model's custom builder may override whereHas() with its own callback contract (WrappedModel's builder hands
@@ -60,8 +61,8 @@ function test_query_call_keeps_the_custom_builder_contract(): void
 function test_direct_builder_receiver_ignores_the_models_own_builder(ReportingBuilder $builder): void
 {
     $builder->whereHas('parts', function ($q): void {
-                                                         
-        $q->where('id', 1); \Psalm\Testing\assertType('Builder<Part>', $q);
+        $q->where('id', 1);
+        assertType('Builder<Part>', $q);
     });
 }
 ?>

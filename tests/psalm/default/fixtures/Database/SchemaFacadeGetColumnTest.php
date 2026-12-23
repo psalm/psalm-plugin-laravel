@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Schema;
+use function Psalm\Testing\assertType;
 
 // Schema\Builder::getColumn() (Laravel 13.34+) returns `[]` for an absent column but documents only the
 // full column shape, so `=== []` is a DocblockTypeContradiction. stubs/13.34.0 restates the facade tag's bare `array` on the facade only.
@@ -19,11 +20,11 @@ function consume_mixed(mixed $value): void { echo json_encode($value); }
 function schema_facade_get_column_is_a_plain_array(): void
 {
     $_column = Schema::getColumn('users', 'id');
-                                                                     
 
     if ($_column !== [] && isset($_column['name'])) {
         consume_mixed($_column['name']);
-    } \Psalm\Testing\assertType('array<array-key, mixed>', $_column);
+    }
+    assertType('array<array-key, mixed>', $_column);
 }
 
 // The Builder INSTANCE keeps Laravel's own docblock (the carve-out is facade-only), so both the direct

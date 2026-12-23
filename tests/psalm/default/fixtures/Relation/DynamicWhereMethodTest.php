@@ -2,6 +2,7 @@
 
 use App\Models\Invoice;
 use App\Models\WorkOrder;
+use function Psalm\Testing\assertType;
 
 /**
  * Tests for dynamic where{Column} method resolution on Eloquent Relation chains.
@@ -22,13 +23,13 @@ use App\Models\WorkOrder;
 function test_dynamic_where_multi_word_column(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->whereInvoiceNumber('INV-2024-001')->first();
-                                                                \Psalm\Testing\assertType('App\\Models\\Invoice|null', $_);
+    assertType('App\\Models\\Invoice|null', $_);
 }
 
 // Single-word column: whereStatus matches @property string $status.
 function test_dynamic_where_single_word_column(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->whereStatus('paid')->first();
-                                                                \Psalm\Testing\assertType('App\\Models\\Invoice|null', $_);
+    assertType('App\\Models\\Invoice|null', $_);
 }
 ?>

@@ -7,6 +7,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\NotIn;
+use function Psalm\Testing\assertType;
 
 /**
  * Issue #908: `new Enum(BackedEnum::class)` and `Rule::enum(BackedEnum::class)`
@@ -51,10 +52,10 @@ function testEnumBackedInt(EnumBackedIntRequest $request): void
 {
     // BackedEnum:int → literal-int union of case values
     $_status = $request->validated('status');
-                                                 
 
-    $_all = $request->validated(); \Psalm\Testing\assertType('0|1', $_status);
-                                                              \Psalm\Testing\assertType('array{status: 0|1}', $_all);
+    $_all = $request->validated();
+    assertType('0|1', $_status);
+    assertType('array{status: 0|1}', $_all);
 }
 
 class EnumBackedStringRequest extends FormRequest
@@ -71,7 +72,7 @@ function testEnumBackedString(EnumBackedStringRequest $request): void
 {
     // BackedEnum:string → literal-string union of case backing values
     $_role = $request->validated('role');
-                                                           \Psalm\Testing\assertType('\'admin\'|\'user\'', $_role);
+    assertType('\'admin\'|\'user\'', $_role);
 }
 
 class EnumUnitRequest extends FormRequest
@@ -93,7 +94,7 @@ function testEnumUnit(EnumUnitRequest $request): void
     // not a string). Stay at `mixed` until Laravel grows real UnitEnum
     // name-matching at runtime.
     $_colour = $request->validated('colour');
-                                                    \Psalm\Testing\assertType('mixed', $_colour);
+    assertType('mixed', $_colour);
 }
 
 class FluentEnumBackedIntRequest extends FormRequest
@@ -112,7 +113,7 @@ function testFluentEnumBackedInt(FluentEnumBackedIntRequest $request): void
     // as the `new Enum(...)` constructor form. Locked in so the fluent /
     // constructor entry points cannot diverge.
     $_status = $request->validated('status');
-                                                  \Psalm\Testing\assertType('0|1', $_status);
+    assertType('0|1', $_status);
 }
 
 class FluentEnumOnlySubsetRequest extends FormRequest
@@ -133,7 +134,7 @@ class FluentEnumOnlySubsetRequest extends FormRequest
 function testFluentEnumOnlySubsetUsesFullUnion(FluentEnumOnlySubsetRequest $request): void
 {
     $_status = $request->validated('status');
-                                                  \Psalm\Testing\assertType('0|1', $_status);
+    assertType('0|1', $_status);
 }
 
 class EnumWithStringRuleRequest extends FormRequest
@@ -153,7 +154,7 @@ class EnumWithStringRuleRequest extends FormRequest
 function testEnumWithStringRule(EnumWithStringRuleRequest $request): void
 {
     $_role = $request->validated('role');
-                                                   \Psalm\Testing\assertType('string', $_role);
+    assertType('string', $_role);
 }
 
 class EnumWithVariableArgRequest extends FormRequest
@@ -178,7 +179,7 @@ function testEnumWithVariableArgFallsBackToMixed(EnumWithVariableArgRequest $req
     // it falls back to the class: segment path. Type stays mixed; taint still
     // escapes via FIRST_PARTY_RULE_ESCAPES['…\\rules\\enum'].
     $_status = $request->validated('status');
-                                                    \Psalm\Testing\assertType('mixed', $_status);
+    assertType('mixed', $_status);
 }
 
 class EnumOptionalRequest extends FormRequest
@@ -195,7 +196,7 @@ class EnumOptionalRequest extends FormRequest
 function testEnumOptional(EnumOptionalRequest $request): void
 {
     $_all = $request->validated();
-                                                               \Psalm\Testing\assertType('array{status?: 0|1}', $_all);
+    assertType('array{status?: 0|1}', $_all);
 }
 
 class NewInArrayLiteralRequest extends FormRequest
@@ -215,7 +216,7 @@ class NewInArrayLiteralRequest extends FormRequest
 function testNewInArrayLiteral(NewInArrayLiteralRequest $request): void
 {
     $_workday = $request->validated('workday');
-                                                             \Psalm\Testing\assertType('\'full\'|\'half\'', $_workday);
+    assertType('\'full\'|\'half\'', $_workday);
 }
 
 class NewNotInArrayLiteralRequest extends FormRequest
@@ -236,7 +237,7 @@ class NewNotInArrayLiteralRequest extends FormRequest
 function testNewNotInArrayLiteral(NewNotInArrayLiteralRequest $request): void
 {
     $_role = $request->validated('role');
-                                                   \Psalm\Testing\assertType('string', $_role);
+    assertType('string', $_role);
 }
 
 class EnumNullableRequest extends FormRequest
@@ -256,7 +257,7 @@ class EnumNullableRequest extends FormRequest
 function testEnumNullable(EnumNullableRequest $request): void
 {
     $_status = $request->validated('status');
-                                                       \Psalm\Testing\assertType('0|1|null', $_status);
+    assertType('0|1|null', $_status);
 }
 
 /**
@@ -272,6 +273,6 @@ function testInlineValidateWithEnumAndNewIn(\Illuminate\Http\Request $request): 
         'role' => ['required', Rule::enum(IssueRole::class)],
         'workday' => ['required', new In(['half', 'full'])],
     ]);
-                                                                                                             \Psalm\Testing\assertType('array{role: \'admin\'|\'user\', status: 0|1, workday: \'full\'|\'half\'}', $_data);
+    assertType('array{role: \'admin\'|\'user\', status: 0|1, workday: \'full\'|\'half\'}', $_data);
 }
 ?>

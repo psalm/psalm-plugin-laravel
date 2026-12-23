@@ -5,6 +5,7 @@ namespace App;
 use Illuminate\Testing\TestComponent;
 use Illuminate\Testing\TestView;
 use Illuminate\View\Component;
+use function Psalm\Testing\assertType;
 
 interface BoundAlert
 {
@@ -46,59 +47,59 @@ final class AlertComponentTest extends \Illuminate\Foundation\Testing\TestCase
     public function test_component(string $componentClass, bool $flag): void
     {
         $alert = $this->component(Alert::class, ['type' => 'error']);
-                                                                    
 
-        $_component = $alert->component; \Psalm\Testing\assertType('TestComponent<Alert>', $alert);
-                                                          
+        $_component = $alert->component;
+        assertType('TestComponent<Alert>', $alert);
 
-        $_dismissible = $alert->isDismissible(); \Psalm\Testing\assertType('Alert', $_component);
-                                                           
+        $_dismissible = $alert->isDismissible();
+        assertType('Alert', $_component);
 
-        $_type = $alert->type; \Psalm\Testing\assertType('bool', $_dismissible);
-                                                      
+        $_type = $alert->type;
+        assertType('bool', $_dismissible);
 
-        $_asserted = $alert->assertSee('error')->assertDontSee('info'); \Psalm\Testing\assertType('string', $_type);
-                                                                        
+        $_asserted = $alert->assertSee('error')->assertDontSee('info');
+        assertType('string', $_type);
 
-        $_html = (string) $alert; \Psalm\Testing\assertType('TestComponent<Alert>', $_asserted);
-                                                      
+        $_html = (string) $alert;
+        assertType('TestComponent<Alert>', $_asserted);
 
-        $_macro = $alert->testTestComponentMacro('error'); \Psalm\Testing\assertType('string', $_html);
-                                                     
+        $_macro = $alert->testTestComponentMacro('error');
+        assertType('string', $_html);
 
-        $_view = $this->view('welcome'); \Psalm\Testing\assertType('bool', $_macro);
-                                                        
+        $_view = $this->view('welcome');
+        assertType('bool', $_macro);
 
-        $_blade = $this->blade('<x-alert />'); \Psalm\Testing\assertType('TestView', $_view);
-                                                         
+        $_blade = $this->blade('<x-alert />');
+        assertType('TestView', $_view);
 
-        $alert->notAComponentMethod(); \Psalm\Testing\assertType('TestView', $_blade); // error: UndefinedMagicMethod "Magic method Illuminate\Testing\TestComponent::notacomponentmethod does not exist"
+        $alert->notAComponentMethod(); // error: UndefinedMagicMethod "Magic method Illuminate\Testing\TestComponent::notacomponentmethod does not exist"
+        assertType('TestView', $_blade);
         $_missing = $alert->notAComponentProperty; // error: UndefinedMagicPropertyFetch "Magic instance property Illuminate\Testing\TestComponent::$notAComponentProperty is not defined"
 
         $_dynamic = $this->component($componentClass);
-                                                                           
 
-        $_bound = $this->component(BoundAlert::class); \Psalm\Testing\assertType('TestComponent<Component>', $_dynamic);
-                                                                         
+        $_bound = $this->component(BoundAlert::class);
+        assertType('TestComponent<Component>', $_dynamic);
 
-        $_alias = $this->component('alert'); \Psalm\Testing\assertType('TestComponent<Component>', $_bound);
-                                                                         
+        $_alias = $this->component('alert');
+        assertType('TestComponent<Component>', $_bound);
 
-        $_either = $this->component($flag ? Alert::class : Notice::class); \Psalm\Testing\assertType('TestComponent<Component>', $_alias);
-                                                                             
+        $_either = $this->component($flag ? Alert::class : Notice::class);
+        assertType('TestComponent<Component>', $_alias);
 
-        $mixed = $this->component($flag ? Alert::class : BoundAlert::class); \Psalm\Testing\assertType('TestComponent<Alert|Notice>', $_either);
-                                                                                             
-        $mixed->isDismissible(); \Psalm\Testing\assertType('TestComponent<Alert>|TestComponent<Component>', $mixed); // error: UndefinedMagicMethod "Magic method Illuminate\Testing\TestComponent::isdismissible does not exist"
+        $mixed = $this->component($flag ? Alert::class : BoundAlert::class);
+        assertType('TestComponent<Alert|Notice>', $_either);
+        $mixed->isDismissible(); // error: UndefinedMagicMethod "Magic method Illuminate\Testing\TestComponent::isdismissible does not exist"
+        assertType('TestComponent<Alert>|TestComponent<Component>', $mixed);
     }
 }
 
 function bare_test_component(TestComponent $rendered): void
 {
     $_renders = $rendered->shouldRender();
-                                                   
 
-    $_component = $rendered->component; \Psalm\Testing\assertType('bool', $_renders);
-                                                           \Psalm\Testing\assertType('Component', $_component);
+    $_component = $rendered->component;
+    assertType('bool', $_renders);
+    assertType('Component', $_component);
 }
 ?>

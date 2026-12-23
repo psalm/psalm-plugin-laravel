@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use App\Models\Vehicle;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * pluck() on Builder, Collection, and Relation should infer value type from model
@@ -19,14 +20,14 @@ use Illuminate\Support\Collection;
 function test_pluck_with_known_property(): void
 {
     $_result = Customer::query()->pluck('id');
-                                                                      \Psalm\Testing\assertType('Collection<int, string>', $_result);
+    assertType('Collection<int, string>', $_result);
 }
 
 /** Customer has @property CarbonInterface|null $email_verified_at */
 function test_pluck_with_nullable_property(): void
 {
     $_result = Customer::query()->pluck('email_verified_at');
-                                                                                            \Psalm\Testing\assertType('Collection<int, \\Carbon\\CarbonInterface|null>', $_result);
+    assertType('Collection<int, \\Carbon\\CarbonInterface|null>', $_result);
 }
 
 /**
@@ -38,14 +39,14 @@ function test_pluck_with_nullable_property(): void
 function test_pluck_with_unknown_column(): void
 {
     $_result = Customer::query()->pluck('unknown_column');
-                                                                     \Psalm\Testing\assertType('Collection<int, mixed>', $_result);
+    assertType('Collection<int, mixed>', $_result);
 }
 
 /** When the column is a variable (not a string literal), fall back to default */
 function test_pluck_with_dynamic_column(string $column): void
 {
     $_result = Customer::query()->pluck($column);
-                                                                           \Psalm\Testing\assertType('Collection<array-key, mixed>', $_result);
+    assertType('Collection<array-key, mixed>', $_result);
 }
 
 /**
@@ -57,7 +58,7 @@ function test_pluck_with_dynamic_column(string $column): void
 function test_pluck_with_array_key_compatible_key_column(): void
 {
     $_result = Customer::query()->pluck('email_verified_at', 'id');
-                                                                                               \Psalm\Testing\assertType('Collection<string, \\Carbon\\CarbonInterface|null>', $_result);
+    assertType('Collection<string, \\Carbon\\CarbonInterface|null>', $_result);
 }
 
 /**
@@ -66,7 +67,7 @@ function test_pluck_with_array_key_compatible_key_column(): void
 function test_pluck_with_int_range_key_column(): void
 {
     $_result = Customer::query()->pluck('id', 'vehicles_count');
-                                                                              \Psalm\Testing\assertType('Collection<int<0, max>, string>', $_result);
+    assertType('Collection<int<0, max>, string>', $_result);
 }
 
 /**
@@ -76,28 +77,28 @@ function test_pluck_with_int_range_key_column(): void
 function test_pluck_with_non_array_key_compatible_key_column(): void
 {
     $_result = Customer::query()->pluck('id', 'email_verified_at');
-                                                                            \Psalm\Testing\assertType('Collection<array-key, string>', $_result);
+    assertType('Collection<array-key, string>', $_result);
 }
 
 /** pluck with an unknown key column should still use array-key for keys */
 function test_pluck_with_unknown_key_column(): void
 {
     $_result = Customer::query()->pluck('id', 'unknown_key');
-                                                                            \Psalm\Testing\assertType('Collection<array-key, string>', $_result);
+    assertType('Collection<array-key, string>', $_result);
 }
 
 /** Variable key column should still use array-key (not int) */
 function test_pluck_with_dynamic_key_column(string $keyColumn): void
 {
     $_result = Customer::query()->pluck('id', $keyColumn);
-                                                                            \Psalm\Testing\assertType('Collection<array-key, string>', $_result);
+    assertType('Collection<array-key, string>', $_result);
 }
 
 /** Template type should be preserved through chained Builder methods */
 function test_pluck_after_where(): void
 {
     $_result = Customer::query()->where('active', true)->pluck('id');
-                                                                      \Psalm\Testing\assertType('Collection<int, string>', $_result);
+    assertType('Collection<int, string>', $_result);
 }
 
 // --- Model static call (proxied via ModelMethodHandler) ---
@@ -106,7 +107,7 @@ function test_pluck_after_where(): void
 function test_pluck_on_model_static(): void
 {
     $_result = Customer::pluck('id');
-                                                                      \Psalm\Testing\assertType('Collection<int, string>', $_result);
+    assertType('Collection<int, string>', $_result);
 }
 
 // --- Collection::pluck() ---
@@ -116,7 +117,7 @@ function test_pluck_on_eloquent_collection(): void
 {
     $customers = Customer::all();
     $_result = $customers->pluck('id');
-                                                                      \Psalm\Testing\assertType('Collection<int, string>', $_result);
+    assertType('Collection<int, string>', $_result);
 }
 
 /** pluck on Eloquent Collection narrows TKey when key column @property is array-key compatible */
@@ -124,7 +125,7 @@ function test_pluck_on_collection_with_key(): void
 {
     $customers = Customer::all();
     $_result = $customers->pluck('email_verified_at', 'id');
-                                                                                               \Psalm\Testing\assertType('Collection<string, \\Carbon\\CarbonInterface|null>', $_result);
+    assertType('Collection<string, \\Carbon\\CarbonInterface|null>', $_result);
 }
 
 /**
@@ -135,14 +136,14 @@ function test_pluck_on_collection_unknown_column(): void
 {
     $customers = Customer::all();
     $_result = $customers->pluck('unknown_column');
-                                                                     \Psalm\Testing\assertType('Collection<int, mixed>', $_result);
+    assertType('Collection<int, mixed>', $_result);
 }
 
 /** Full query pipeline: query()->get()->pluck() preserves template types */
 function test_pluck_on_get_result(): void
 {
     $_result = Customer::query()->get()->pluck('id');
-                                                                      \Psalm\Testing\assertType('Collection<int, string>', $_result);
+    assertType('Collection<int, string>', $_result);
 }
 
 // --- Relation::pluck() ---
@@ -156,21 +157,21 @@ function test_pluck_on_get_result(): void
 function test_pluck_on_has_many_relation_with_both_args(Customer $customer): void
 {
     $_result = $customer->vehicles()->pluck('make', 'model');
-                                                                         \Psalm\Testing\assertType('Collection<string, string>', $_result);
+    assertType('Collection<string, string>', $_result);
 }
 
 /** Single-argument pluck on a HasMany relation narrows value, key stays int. */
 function test_pluck_on_has_many_relation_single_arg(Customer $customer): void
 {
     $_result = $customer->vehicles()->pluck('make');
-                                                                      \Psalm\Testing\assertType('Collection<int, string>', $_result);
+    assertType('Collection<int, string>', $_result);
 }
 
 /** ->all() on the narrowed Collection produces array<string, string> — the issue's expected shape. */
 function test_pluck_all_on_has_many_relation(Customer $customer): void
 {
     $_result = $customer->vehicles()->pluck('make', 'model')->all();
-                                                                    \Psalm\Testing\assertType('array<string, string>', $_result);
+    assertType('array<string, string>', $_result);
 }
 
 /**
@@ -179,7 +180,7 @@ function test_pluck_all_on_has_many_relation(Customer $customer): void
 function test_pluck_on_belongs_to_relation($belongsTo): void
 {
     $_result = $belongsTo->pluck('id');
-                                                                      \Psalm\Testing\assertType('Collection<int, string>', $_result);
+    assertType('Collection<int, string>', $_result);
 }
 
 /**
@@ -192,7 +193,7 @@ function test_pluck_on_belongs_to_relation($belongsTo): void
 function test_pluck_on_belongs_to_relation_with_key($belongsTo): void
 {
     $_result = $belongsTo->pluck('first_name_using_legacy_accessor', 'id');
-                                                                                   \Psalm\Testing\assertType('Collection<string, non-empty-string>', $_result);
+    assertType('Collection<string, non-empty-string>', $_result);
 }
 
 /**
@@ -202,7 +203,7 @@ function test_pluck_on_belongs_to_relation_with_key($belongsTo): void
 function test_pluck_on_has_one_relation_with_key(Customer $customer): void
 {
     $_result = $customer->primaryVehicle()->pluck('make', 'model');
-                                                                         \Psalm\Testing\assertType('Collection<string, string>', $_result);
+    assertType('Collection<string, string>', $_result);
 }
 
 /**
@@ -212,6 +213,6 @@ function test_pluck_on_has_one_relation_with_key(Customer $customer): void
 function test_pluck_on_has_many_relation_dynamic_key(Customer $customer, string $keyColumn): void
 {
     $_result = $customer->vehicles()->pluck('make', $keyColumn);
-                                                                            \Psalm\Testing\assertType('Collection<array-key, string>', $_result);
+    assertType('Collection<array-key, string>', $_result);
 }
 ?>

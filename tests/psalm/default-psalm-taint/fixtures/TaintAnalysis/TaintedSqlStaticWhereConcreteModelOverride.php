@@ -4,7 +4,7 @@
  * Ancestry alone is not enough: a Model subclass with its OWN CONCRETE static `where()`
  * declaration never reaches `__callStatic`/`addArrayOfWheres` — PHP dispatches to the declared
  * method directly. So its own sink must survive, unlike the plain-subclass case in
- * SafeSqlStaticWhereNestedCondition.phpt, which has no such declaration and is correctly stripped.
+ * SafeSqlStaticWhereNestedCondition.php, which has no such declaration and is correctly stripped.
  * {@see \Psalm\LaravelPlugin\Handlers\Eloquent\WhereColumnTaintHandler::isStaticReceiverLaravelBound}
  * gates on `getDeclaringMethodId` (with_pseudo: false, so the plugin's own `@mixin`-injected
  * forwarding is invisible to it) finding a REAL declaration outside `Illuminate\`. #1300

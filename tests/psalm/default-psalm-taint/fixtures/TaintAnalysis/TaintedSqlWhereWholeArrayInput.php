@@ -8,7 +8,7 @@
  * Authoring note: whole-node taint into a shared sink arg node (here Query\Builder::where#1) can
  * suppress OTHER files' array-composition-edge taint into the SAME node when the suite is batch-analyzed
  * in one psalm process — an upstream Psalm artifact. Prefer whereNot/orWhereNot sinks for new
- * keep-taint tests of map/key shapes (see TaintedSqlWhereArrayTaintedKey.phpt).
+ * keep-taint tests of map/key shapes (see TaintedSqlWhereArrayTaintedKey.php).
  *
  * @psalm-suppress TooFewArguments
  */

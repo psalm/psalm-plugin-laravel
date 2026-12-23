@@ -5,6 +5,7 @@ namespace App\Sandbox\CountMagicMacro;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // `__call` serves `has*` / `for*` AFTER the macro registry: a macro registered as `hasBatch` or `forAdmin` can
 // change the count, so a call dispatched through `__call` never passes the whole-body rule.
@@ -40,7 +41,7 @@ class F extends Factory
 }
 
 $_viaMacro = F::new()->batch()->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_viaMacro);;
+assertType('User|Collection<int, User>', $_viaMacro); ;
 
 /**
  * @extends Factory<User>
@@ -63,5 +64,5 @@ class Configured extends Factory
 }
 
 $_configured = Configured::new()->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_configured);;
+assertType('User|Collection<int, User>', $_configured); ;
 ?>

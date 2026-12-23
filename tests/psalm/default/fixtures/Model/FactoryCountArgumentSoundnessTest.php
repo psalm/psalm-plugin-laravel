@@ -5,6 +5,7 @@ namespace App\Sandbox\CountArgument;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 final class Gadget extends Model
 {
@@ -31,24 +32,24 @@ final class GadgetFactory extends Factory
 
 // ----- Constructor argument, positional and named -----------------------------
 $_ctorPositional = (new GadgetFactory(3))->create();
-                                                                                                                                   \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_ctorPositional);;
+assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_ctorPositional); ;
 
 $_ctorNamed = (new GadgetFactory(count: 3))->make();
-                                                                                                                              \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_ctorNamed);;
+assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_ctorNamed); ;
 
 // ----- HasFactory::factory($count): a non-null number counts the factory, 0 included. The model's factory is not
 // discoverable here (no `Database\Factories` naming), so the actual class and its count semantics are unproven: unknown.
 $_factoryThree = Gadget::factory(3)->make();
-                                                                                                                                                                   \Psalm\Testing\assertType('\\App\\Sandbox\\CountArgument\\Gadget|\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_factoryThree);;
+assertType('\\App\\Sandbox\\CountArgument\\Gadget|\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_factoryThree); ;
 
 $_factoryZero = Gadget::factory(0)->create();
-                                                                                                                                                                  \Psalm\Testing\assertType('\\App\\Sandbox\\CountArgument\\Gadget|\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_factoryZero);;
+assertType('\\App\\Sandbox\\CountArgument\\Gadget|\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_factoryZero); ;
 
 // ----- factory() without a count stays a single model ------------------------
 $_factoryNone = Gadget::factory()->make();
-                                                                                 \Psalm\Testing\assertType('\\App\\Sandbox\\CountArgument\\Gadget', $_factoryNone);;
+assertType('\\App\\Sandbox\\CountArgument\\Gadget', $_factoryNone); ;
 
 // ----- Static times() sets a literal count ------------------------------------
 $_times = GadgetFactory::times(3)->create();
-                                                                                                                          \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_times);;
+assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\CountArgument\\Gadget>', $_times); ;
 ?>

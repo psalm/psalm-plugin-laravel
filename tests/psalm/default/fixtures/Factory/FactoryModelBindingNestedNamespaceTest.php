@@ -44,6 +44,6 @@ namespace App\Sandbox\Nested {
     use Database\Factories\Admin\UserFactory;
 
     $_one = (new UserFactory())->create();
-                                                     \Psalm\Testing\assertType('\\App\\User', $_one);;
+    \Psalm\Testing\assertType('\\App\\User', $_one); ;
 }
 ?>

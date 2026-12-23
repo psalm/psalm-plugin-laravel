@@ -4,6 +4,7 @@ use App\Models\Mechanic;
 use App\Models\MechanicSpecialization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\LengthAwarePaginator;
+use function Psalm\Testing\assertType;
 
 /**
  * KNOWN LIMITATION — paginators are covariant in TValue like Laravel, so a helper typed
@@ -40,5 +41,5 @@ function caller_still_sees_narrow_type(LengthAwarePaginator $paginator): void
     widen_via_set_collection($paginator);
 
     $_items = $paginator->items();
-                                                                                \Psalm\Testing\assertType('array<int, MechanicSpecialization>', $_items);
+    assertType('array<int, MechanicSpecialization>', $_items);
 }

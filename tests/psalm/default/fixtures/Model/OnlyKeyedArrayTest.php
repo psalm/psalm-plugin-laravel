@@ -5,6 +5,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 use App\Models\Customer;
 use App\Models\Vehicle;
 use Carbon\CarbonInterface;
+use function Psalm\Testing\assertType;
 
 /**
  * Model::only() should narrow to a TKeyedArray when the keys argument resolves
@@ -22,8 +23,8 @@ use Carbon\CarbonInterface;
  */
 function test_array_arg_with_property_keys(Customer $customer): array
 {
-                                                                                                              
-    $slice = $customer->only(['id', 'email_verified_at']); \Psalm\Testing\assertType('array{id: string, email_verified_at: \\Carbon\\CarbonInterface|null}', $slice);
+    $slice = $customer->only(['id', 'email_verified_at']);
+    assertType('array{id: string, email_verified_at: \\Carbon\\CarbonInterface|null}', $slice);
 
     return $slice;
 }
@@ -35,8 +36,8 @@ function test_array_arg_with_property_keys(Customer $customer): array
  */
 function test_varargs_form(Customer $customer): array
 {
-                                                                                                              
-    $slice = $customer->only('id', 'email_verified_at'); \Psalm\Testing\assertType('array{id: string, email_verified_at: \\Carbon\\CarbonInterface|null}', $slice);
+    $slice = $customer->only('id', 'email_verified_at');
+    assertType('array{id: string, email_verified_at: \\Carbon\\CarbonInterface|null}', $slice);
 
     return $slice;
 }
@@ -48,8 +49,8 @@ function test_varargs_form(Customer $customer): array
  */
 function test_single_string_arg(Customer $customer): array
 {
-                                                             
-    $slice = $customer->only('id'); \Psalm\Testing\assertType('array{id: string}', $slice);
+    $slice = $customer->only('id');
+    assertType('array{id: string}', $slice);
 
     return $slice;
 }
@@ -61,8 +62,8 @@ function test_single_string_arg(Customer $customer): array
  */
 function test_unknown_key_falls_back_to_mixed(Customer $customer): array
 {
-                                                                                      
-    $slice = $customer->only(['id', 'no_such_property']); \Psalm\Testing\assertType('array{id: string, no_such_property: mixed}', $slice);
+    $slice = $customer->only(['id', 'no_such_property']);
+    assertType('array{id: string, no_such_property: mixed}', $slice);
 
     return $slice;
 }
@@ -74,8 +75,8 @@ function test_unknown_key_falls_back_to_mixed(Customer $customer): array
  */
 function test_non_literal_arg_falls_back(Customer $customer, string $key): array
 {
-                                                                
-    $slice = $customer->only([$key]); \Psalm\Testing\assertType('array<string, mixed>', $slice);
+    $slice = $customer->only([$key]);
+    assertType('array<string, mixed>', $slice);
 
     return $slice;
 }
@@ -87,8 +88,8 @@ function test_non_literal_arg_falls_back(Customer $customer, string $key): array
  */
 function test_empty_array_falls_back(Customer $customer): array
 {
-                                                                
-    $slice = $customer->only([]); \Psalm\Testing\assertType('array<string, mixed>', $slice);
+    $slice = $customer->only([]);
+    assertType('array<string, mixed>', $slice);
 
     return $slice;
 }
@@ -109,8 +110,8 @@ function helper_keys_as_list(): array
  */
 function test_unsealed_list_falls_back(Customer $customer): array
 {
-                                                                
-    $slice = $customer->only(helper_keys_as_list()); \Psalm\Testing\assertType('array<string, mixed>', $slice);
+    $slice = $customer->only(helper_keys_as_list());
+    assertType('array<string, mixed>', $slice);
 
     return $slice;
 }
@@ -122,8 +123,8 @@ function test_unsealed_list_falls_back(Customer $customer): array
  */
 function test_array_arg_mixed_literal_and_var_falls_back(Customer $customer, string $key): array
 {
-                                                                
-    $slice = $customer->only(['id', $key]); \Psalm\Testing\assertType('array<string, mixed>', $slice);
+    $slice = $customer->only(['id', $key]);
+    assertType('array<string, mixed>', $slice);
 
     return $slice;
 }
@@ -135,8 +136,8 @@ function test_array_arg_mixed_literal_and_var_falls_back(Customer $customer, str
  */
 function test_varargs_mixed_literal_and_var_falls_back(Customer $customer, string $key): array
 {
-                                                                
-    $slice = $customer->only('id', $key); \Psalm\Testing\assertType('array<string, mixed>', $slice);
+    $slice = $customer->only('id', $key);
+    assertType('array<string, mixed>', $slice);
 
     return $slice;
 }
@@ -149,8 +150,8 @@ function test_varargs_mixed_literal_and_var_falls_back(Customer $customer, strin
  */
 function test_plain_typed_array_falls_back(Customer $customer, array $keys): array
 {
-                                                                
-    $slice = $customer->only($keys); \Psalm\Testing\assertType('array<string, mixed>', $slice);
+    $slice = $customer->only($keys);
+    assertType('array<string, mixed>', $slice);
 
     return $slice;
 }
@@ -165,8 +166,8 @@ function test_plain_typed_array_falls_back(Customer $customer, array $keys): arr
 function test_union_of_distinct_shapes_falls_back(Customer $customer, bool $cond): array
 {
     $keys = $cond ? ['id'] : ['email_verified_at'];
-                                                                
-    $slice = $customer->only($keys); \Psalm\Testing\assertType('array<string, mixed>', $slice);
+    $slice = $customer->only($keys);
+    assertType('array<string, mixed>', $slice);
 
     return $slice;
 }
@@ -180,8 +181,8 @@ function test_union_of_distinct_shapes_falls_back(Customer $customer, bool $cond
  */
 function test_object_property_value(Customer $customer): array
 {
-                                                                                            
-    $slice = $customer->only(['primary_vehicle']); \Psalm\Testing\assertType('array{primary_vehicle: \\App\\Models\\Vehicle|null}', $slice);
+    $slice = $customer->only(['primary_vehicle']);
+    assertType('array{primary_vehicle: \\App\\Models\\Vehicle|null}', $slice);
 
     return $slice;
 }
@@ -209,8 +210,8 @@ class CustomerWithOnlyOverride extends Customer
  */
 function test_user_override_is_respected(CustomerWithOnlyOverride $customer): array
 {
-                                                              
-    $slice = $customer->only(['id']); \Psalm\Testing\assertType('array{custom: int}', $slice);
+    $slice = $customer->only(['id']);
+    assertType('array{custom: int}', $slice);
 
     return $slice;
 }

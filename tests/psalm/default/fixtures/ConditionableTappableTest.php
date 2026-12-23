@@ -7,6 +7,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HigherOrderTapProxy;
 use Illuminate\Support\Stringable;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression tests for Conditionable::when()/unless() and Tappable::tap().
@@ -47,7 +48,7 @@ function test_eloquent_builder_unless_fluent_chain(): void
 function test_eloquent_builder_when_return_type(Builder $builder): void
 {
     $_result = $builder->when(false, null, null);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /**
@@ -58,7 +59,7 @@ function test_eloquent_builder_when_return_type(Builder $builder): void
 function test_eloquent_builder_unless_return_type(Builder $builder): void
 {
     $_result = $builder->unless(true, null, null);
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /**
@@ -75,7 +76,7 @@ function test_eloquent_builder_when_with_real_callback(Builder $query, ?string $
         $search,
         fn(Builder $q, string $v) => $q->where('name', 'like', "%$v%")
     );
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /**
@@ -89,7 +90,7 @@ function test_eloquent_builder_unless_with_real_callback(Builder $query): void
         false,
         fn(Builder $q, bool $_v) => $q->where('deleted_at', null)
     );
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /**
@@ -138,7 +139,7 @@ function test_query_builder_when_fluent_chain(QueryBuilder $builder): void
 function test_query_builder_when_return_type(QueryBuilder $builder): void
 {
     $_result = $builder->when(false, null, null);
-                                                                                \Psalm\Testing\assertType('Illuminate\\Database\\Query\\Builder', $_result);
+    assertType('Illuminate\\Database\\Query\\Builder', $_result);
 }
 
 // --- Collection ---
@@ -149,8 +150,8 @@ function test_collection_when_fluent_chain(): void
     /** @var Collection<int, string> $collection */
     $collection = new Collection(['a', 'b', 'c']);
     $_result = $collection->when(false, null, null);
-                                                                     
-    $_result->values(); \Psalm\Testing\assertType('Collection<int, string>', $_result);
+    $_result->values();
+    assertType('Collection<int, string>', $_result);
 }
 
 // --- Stringable ---
@@ -159,7 +160,7 @@ function test_collection_when_fluent_chain(): void
 function test_stringable_when_fluent_chain(): void
 {
     $_result = (new Stringable('hello'))->when(false, null, null);
-                                                         \Psalm\Testing\assertType('Stringable', $_result);
+    assertType('Stringable', $_result);
 }
 
 // --- Callback-return shapes (ConditionableWhenHandler, #993) ---
@@ -170,21 +171,21 @@ function test_when_callback_void(): void
     $_result = (new Stringable('hello'))->when(true, static function (Stringable $_s): void {
         // no-op
     });
-                                                         \Psalm\Testing\assertType('Stringable', $_result);
+    assertType('Stringable', $_result);
 }
 
 /** Callback returns null → stays on the calling class (Laravel collapses null via ?? $this). */
 function test_when_callback_returns_null(): void
 {
     $_result = (new Stringable('hello'))->when(true, static function (Stringable $_s) { return null; });
-                                                         \Psalm\Testing\assertType('Stringable', $_result);
+    assertType('Stringable', $_result);
 }
 
 /** Callback returns a type the receiver is NOT → narrows to `$this | <callback-return>`. */
 function test_when_callback_returns_int(): void
 {
     $_result = (new Stringable('hello'))->when(true, static function (Stringable $_s): int { return random_int(0, 10); });
-                                                                    \Psalm\Testing\assertType('Stringable|int<0, 10>', $_result);
+    assertType('Stringable|int<0, 10>', $_result);
 }
 
 /**
@@ -198,7 +199,7 @@ function test_when_builder_callback_returns_builder(Builder $query): void
     $_result = $query->when(true, static function (Builder $q): Builder {
         return $q->whereNull('name');
     });
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 // --- Tappable::tap() ---
@@ -209,7 +210,7 @@ function test_stringable_tap_with_callback(): void
     $_result = (new Stringable('hello'))->tap(static function (Stringable $s): void {
         echo (string) $s;
     });
-                                                         \Psalm\Testing\assertType('Stringable', $_result);
+    assertType('Stringable', $_result);
 }
 
 /**
@@ -222,7 +223,7 @@ function test_stringable_tap_with_callback(): void
 function test_tap_without_callback(): void
 {
     $_result = (new Stringable('hello'))->tap();
-                                                                              \Psalm\Testing\assertType('HigherOrderTapProxy<Stringable>', $_result);
+    assertType('HigherOrderTapProxy<Stringable>', $_result);
 }
 /**
  * tap() on Http\Client\Response (another Tappable user) confirms trait-level application
@@ -233,6 +234,6 @@ function test_response_tap_with_callback(Response $response): void
     $_result = $response->tap(static function (Response $r): void {
         $r->status();
     });
-                                                       \Psalm\Testing\assertType('Response', $_result);
+    assertType('Response', $_result);
 }
 ?>

@@ -4,6 +4,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use App\Models\Customer;
 use App\Models\Secret;
+use function Psalm\Testing\assertType;
 
 function test_id_type(Customer $customer): string
 {
@@ -29,7 +30,7 @@ function test_first_name_using_legacy_accessor(Customer $customer): string
 function test_attribute_accessor_with_mutator_read(Customer $customer): string
 {
     $value = $customer->first_name;
-                                                   \Psalm\Testing\assertType('string', $value);
+    assertType('string', $value);
     return $value;
 }
 
@@ -37,7 +38,7 @@ function test_attribute_accessor_with_mutator_read(Customer $customer): string
 function test_read_only_attribute_accessor_read(Customer $customer): string
 {
     $value = $customer->display_name;
-                                                   \Psalm\Testing\assertType('string', $value);
+    assertType('string', $value);
     return $value;
 }
 
@@ -49,7 +50,7 @@ function test_read_only_attribute_accessor_read(Customer $customer): string
 function test_attribute_accessor_camelcase_read(Customer $customer): string
 {
     $value = $customer->firstName;
-                                                   \Psalm\Testing\assertType('string', $value);
+    assertType('string', $value);
     return $value;
 }
 ?>

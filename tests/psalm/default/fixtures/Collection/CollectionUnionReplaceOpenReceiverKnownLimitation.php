@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 /**
  * Known limitation of the `union()`/`replace()` conditional return in stubs/common/Support/Collection.phpstub.
  * This pins today's Psalm behaviour; update it when it changes.
@@ -12,8 +14,8 @@
 function open_receiver_keeps_its_literal_types(): void
 {
     $_first = collect(['abc'])->replace([1])->first();
-                                                       
-    $_all = collect(['abc'])->union([2 => 1])->all(); \Psalm\Testing\assertType('\'abc\'|null', $_first);
-                                                           \Psalm\Testing\assertType('array<0, \'abc\'>', $_all);
+    $_all = collect(['abc'])->union([2 => 1])->all();
+    assertType('\'abc\'|null', $_first);
+    assertType('array<0, \'abc\'>', $_all);
 }
 ?>

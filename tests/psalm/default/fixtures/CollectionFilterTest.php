@@ -2,11 +2,12 @@
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * filter() without callback removes null/false and narrows string/array.
  * filter(callable) narrows through the same predicate matcher as where(callable);
- * matcher shapes are covered in CollectionWhereCallbackTest.phpt.
+ * matcher shapes are covered in CollectionWhereCallbackTest.php.
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/441
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1648
  */
@@ -16,21 +17,21 @@ final class CollectionFilterTest
     public function filterRemovesNull(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-falsy-string>', $_filtered);
+        assertType('Collection<int, non-falsy-string>', $_filtered);
     }
 
     /** @param Collection<int, string|false> $collection */
     public function filterRemovesFalse(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-falsy-string>', $_filtered);
+        assertType('Collection<int, non-falsy-string>', $_filtered);
     }
 
     /** @param Collection<int, string|null|false> $collection */
     public function filterRemovesNullAndFalse(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-falsy-string>', $_filtered);
+        assertType('Collection<int, non-falsy-string>', $_filtered);
     }
 
     /**
@@ -40,21 +41,21 @@ final class CollectionFilterTest
     public function filterWithNullCheckCallbackNarrows(Collection $collection): void
     {
         $_result = $collection->filter(fn (string|null $item) => $item !== null);
-                                                                          \Psalm\Testing\assertType('Collection<int, string>', $_result);
+        assertType('Collection<int, string>', $_result);
     }
 
     /** @param Collection<int, Countable> $items */
     public function filterWithInstanceofCallbackNarrows(Collection $items): void
     {
         $_result = $items->filter(static fn (Countable $x): bool => $x instanceof Stringable);
-                                                                                        \Psalm\Testing\assertType('Collection<int, Countable&Stringable>', $_result);
+        assertType('Collection<int, Countable&Stringable>', $_result);
     }
 
     /** @param LazyCollection<int, Countable> $items */
     public function lazyCollectionFilterWithInstanceofCallbackNarrows(LazyCollection $items): void
     {
         $_result = $items->filter(static fn (Countable $x): bool => $x instanceof Stringable);
-                                                                                            \Psalm\Testing\assertType('LazyCollection<int, Countable&Stringable>', $_result);
+        assertType('LazyCollection<int, Countable&Stringable>', $_result);
     }
 
     /**
@@ -64,7 +65,7 @@ final class CollectionFilterTest
     public function filterWithOpaqueCallbackDoesNotNarrow(Collection $collection): void
     {
         $_result = $collection->filter(fn (?string $item): bool => $item !== null && strlen($item) > 3);
-                                                                               \Psalm\Testing\assertType('Collection<int, null|string>', $_result);
+        assertType('Collection<int, null|string>', $_result);
     }
 
     /**
@@ -74,7 +75,7 @@ final class CollectionFilterTest
     public function filterWithKeyParamCallbackDoesNotNarrow(Collection $collection): void
     {
         $_result = $collection->filter(fn (?string $item, int $_key): bool => $item !== null);
-                                                                               \Psalm\Testing\assertType('Collection<int, null|string>', $_result);
+        assertType('Collection<int, null|string>', $_result);
     }
 
     /**
@@ -86,14 +87,14 @@ final class CollectionFilterTest
         $_filtered = $collection
             ->map(fn (string $item): ?string => strlen($item) > 3 ? $item : null)
             ->filter();
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-falsy-string>', $_filtered);
+        assertType('Collection<int, non-falsy-string>', $_filtered);
     }
 
     /** @param LazyCollection<int, string|null> $collection */
     public function lazyCollectionFilterRemovesNull(LazyCollection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                                          \Psalm\Testing\assertType('LazyCollection<int, non-falsy-string>', $_filtered);
+        assertType('LazyCollection<int, non-falsy-string>', $_filtered);
     }
 
     /**
@@ -103,7 +104,7 @@ final class CollectionFilterTest
     public function filterNarrowsStringToNonEmpty(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-falsy-string>', $_filtered);
+        assertType('Collection<int, non-falsy-string>', $_filtered);
     }
 
     /**
@@ -113,7 +114,7 @@ final class CollectionFilterTest
     public function filterNarrowsArrayToNonEmpty(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                                                  \Psalm\Testing\assertType('Collection<int, non-empty-array<string, int>>', $_filtered);
+        assertType('Collection<int, non-empty-array<string, int>>', $_filtered);
     }
 
     /**
@@ -123,7 +124,7 @@ final class CollectionFilterTest
     public function filterNarrowsNonEmptyStringToNonFalsy(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-falsy-string>', $_filtered);
+        assertType('Collection<int, non-falsy-string>', $_filtered);
     }
 
     /**
@@ -133,7 +134,7 @@ final class CollectionFilterTest
     public function filterDoesNotNarrowInt(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                         \Psalm\Testing\assertType('Collection<int, int>', $_filtered);
+        assertType('Collection<int, int>', $_filtered);
     }
 
     /**
@@ -145,7 +146,7 @@ final class CollectionFilterTest
     public function eloquentCollectionFilterPassesThrough(\Illuminate\Database\Eloquent\Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                                                                                       \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\Illuminate\\Database\\Eloquent\\Model>', $_filtered);
+        assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\Illuminate\\Database\\Eloquent\\Model>', $_filtered);
     }
 
     /**
@@ -155,7 +156,7 @@ final class CollectionFilterTest
     public function filterWithExplicitNullNarrows(Collection $collection): void
     {
         $_filtered = $collection->filter(null);
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-falsy-string>', $_filtered);
+        assertType('Collection<int, non-falsy-string>', $_filtered);
     }
 
     /**
@@ -165,7 +166,7 @@ final class CollectionFilterTest
     public function filterDoesNotNarrowFloat(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                           \Psalm\Testing\assertType('Collection<int, float>', $_filtered);
+        assertType('Collection<int, float>', $_filtered);
     }
 
     /**
@@ -175,7 +176,7 @@ final class CollectionFilterTest
     public function filterWithNothingToNarrow(Collection $collection): void
     {
         $_filtered = $collection->filter();
-                                                                         \Psalm\Testing\assertType('Collection<int, int>', $_filtered);
+        assertType('Collection<int, int>', $_filtered);
     }
 }
 ?>

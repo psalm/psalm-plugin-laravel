@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\Stringable;
 use Illuminate\Support\Traits\Conditionable;
+use function Psalm\Testing\assertType;
 
 /**
  * Conditionable::when()/unless() callback params typed from the call site by
@@ -99,10 +100,10 @@ final class ConditionableHost
     public function selfWhen(?int $n): void
     {
         $this->when($n, function ($q, $v): void {
-                                                                 
-            $q->ping(); \Psalm\Testing\assertType('ConditionableHost', $q);
-                                                   
-            takes_mixed($v); \Psalm\Testing\assertType('int', $v);
+            $q->ping();
+            assertType('ConditionableHost', $q);
+            takes_mixed($v);
+            assertType('int', $v);
         });
     }
 
@@ -132,10 +133,10 @@ function takes_mixed(mixed $_value): void {}
 function test_when_types_receiver_and_truthy_value(?int $n): void
 {
     Customer::query()->when($n, function ($q, $v): void {
-                                                             
-        $q->active(); \Psalm\Testing\assertType('Builder<Customer>', $q);
-                                               
-        takes_mixed($v); \Psalm\Testing\assertType('int', $v);
+        $q->active();
+        assertType('Builder<Customer>', $q);
+        takes_mixed($v);
+        assertType('int', $v);
     });
 }
 
@@ -143,10 +144,10 @@ function test_when_types_receiver_and_truthy_value(?int $n): void
 function test_when_default_gets_falsy_value(?int $n): void
 {
     Customer::query()->when($n, function ($_q, $_v): void {}, function ($q, $v): void {
-                                                             
-        $q->active(); \Psalm\Testing\assertType('Builder<Customer>', $q);
-                                                  
-        takes_mixed($v); \Psalm\Testing\assertType('0|null', $v);
+        $q->active();
+        assertType('Builder<Customer>', $q);
+        takes_mixed($v);
+        assertType('0|null', $v);
     });
 }
 
@@ -154,11 +155,11 @@ function test_when_default_gets_falsy_value(?int $n): void
 function test_unless_swaps_truthy_and_falsy(?int $n): void
 {
     Customer::query()->unless($n, function ($_q, $v): void {
-                                                  
-        takes_mixed($v); \Psalm\Testing\assertType('0|null', $v);
+        takes_mixed($v);
+        assertType('0|null', $v);
     }, function ($_q, $v): void {
-                                               
-        takes_mixed($v); \Psalm\Testing\assertType('int', $v);
+        takes_mixed($v);
+        assertType('int', $v);
     });
 }
 
@@ -166,8 +167,8 @@ function test_unless_swaps_truthy_and_falsy(?int $n): void
 function test_when_closure_value_uses_its_return_type(?string $s): void
 {
     Customer::query()->when(fn (): ?string => $s, function ($_q, $v): void {
-                                                            
-        takes_mixed($v); \Psalm\Testing\assertType('non-falsy-string', $v);
+        takes_mixed($v);
+        assertType('non-falsy-string', $v);
     });
 }
 
@@ -179,13 +180,13 @@ function test_when_closure_value_uses_its_return_type(?string $s): void
 function test_when_string_value_on_collection(Collection $c, string $s): void
 {
     $c->when($s, function ($q, $v): void {
-                                                                   
-        takes_mixed($q); \Psalm\Testing\assertType('Collection<int, string>', $q);
-                                                            
-        takes_mixed($v); \Psalm\Testing\assertType('non-falsy-string', $v);
+        takes_mixed($q);
+        assertType('Collection<int, string>', $q);
+        takes_mixed($v);
+        assertType('non-falsy-string', $v);
     }, function ($_q, $v): void {
-                                                  
-        takes_mixed($v); \Psalm\Testing\assertType('\'\'|\'0\'', $v);
+        takes_mixed($v);
+        assertType('\'\'|\'0\'', $v);
     });
 }
 
@@ -199,10 +200,10 @@ function test_when_typed_callback_value_mismatch_is_reported(?int $n): void
 function test_when_on_user_conditionable_class(ConditionableHost $host, ?int $n): void
 {
     $host->when($n, function ($q, $v): void {
-                                                             
-        $q->ping(); \Psalm\Testing\assertType('ConditionableHost', $q);
-                                               
-        takes_mixed($v); \Psalm\Testing\assertType('int', $v);
+        $q->ping();
+        assertType('ConditionableHost', $q);
+        takes_mixed($v);
+        assertType('int', $v);
     });
 }
 
@@ -210,8 +211,8 @@ function test_when_on_user_conditionable_class(ConditionableHost $host, ?int $n)
 function test_when_named_arguments(?int $n): void
 {
     Customer::query()->when(value: $n, callback: function ($_q, $v): void {
-                                               
-        takes_mixed($v); \Psalm\Testing\assertType('int', $v);
+        takes_mixed($v);
+        assertType('int', $v);
     });
 }
 
@@ -223,8 +224,8 @@ function test_when_named_arguments(?int $n): void
 function test_nullsafe_when_drops_null_receiver(?Builder $b, ?int $n): void
 {
     $b?->when($n, function ($q, $_v): void {
-                                                             
-        $q->active(); \Psalm\Testing\assertType('Builder<Customer>', $q);
+        $q->active();
+        assertType('Builder<Customer>', $q);
     });
 }
 
@@ -245,13 +246,13 @@ function test_declared_nullable_param_is_kept(?int $n): void
 function test_dead_branches_are_left_untyped(): void
 {
     Customer::query()->when(null, function (Builder $_q, $v): void { // error: MissingClosureParamType "Parameter $v has no provided type"
-                                                 
-        takes_mixed($v); \Psalm\Testing\assertType('mixed', $v);
+        takes_mixed($v);
+        assertType('mixed', $v);
     });
 
     Customer::query()->unless(true, function (Builder $_q, $v): void { // error: MissingClosureParamType "Parameter $v has no provided type"
-                                                 
-        takes_mixed($v); \Psalm\Testing\assertType('mixed', $v);
+        takes_mixed($v);
+        assertType('mixed', $v);
     });
 }
 
@@ -302,7 +303,7 @@ function test_unpacked_arguments_decline(array $a, array $b): void
 function test_single_argument_form_unchanged(?int $n): void
 {
     $_r = Customer::query()->when($n);
-                                                           \Psalm\Testing\assertType('Builder<Customer>', $_r);
+    assertType('Builder<Customer>', $_r);
 }
 
 /**
@@ -317,10 +318,10 @@ function test_enumerable_receiver_accepts_value_argument(Enumerable $e, ?int $n)
     $_when = $e->when($n, function (Enumerable $q, ?int $_v): void {
         $q->count();
     });
-                                                                        
 
-    $_unless = $e->unless($n, fn (Enumerable $_q, ?int $_v) => null, fn (Enumerable $q, ?int $_v) => $q->count()); \Psalm\Testing\assertType('Enumerable<int, string>|null', $_when);
-                                                                               \Psalm\Testing\assertType('Enumerable<int, string>|int|null', $_unless);
+    $_unless = $e->unless($n, fn (Enumerable $_q, ?int $_v) => null, fn (Enumerable $q, ?int $_v) => $q->count());
+    assertType('Enumerable<int, string>|null', $_when);
+    assertType('Enumerable<int, string>|int|null', $_unless);
 }
 
 /** $value is analyzed on a cloned context: its side effects run once, so `$i` is 1 afterwards. */
@@ -328,8 +329,8 @@ function test_value_side_effects_apply_once(): void
 {
     $i = 0;
     Customer::query()->when(++$i, fn ($q) => $q);
-                                         
-    takes_mixed($i); \Psalm\Testing\assertType('1', $i);
+    takes_mixed($i);
+    assertType('1', $i);
 }
 
 /** @return list{int} */
@@ -472,8 +473,8 @@ function test_variadic_first_param_with_type_guard_unchanged(?string $s): String
 function test_variadic_tail_keeps_receiver(?string $s): void
 {
     Customer::query()->when($s, function ($q, string ...$_rest): void {
-                                                             
-        $q->active(); \Psalm\Testing\assertType('Builder<Customer>', $q);
+        $q->active();
+        assertType('Builder<Customer>', $q);
     });
 }
 
@@ -512,8 +513,8 @@ function test_void_closure_value_is_null(): void
 {
     (new ConditionableParent())->unless(function (): void {}, function (ConditionableParent $_host, ?int $_value): void {});
     (new ConditionableParent())->unless(function (): void {}, function ($_host, $v): void {
-                                                
-        takes_mixed($v); \Psalm\Testing\assertType('null', $v);
+        takes_mixed($v);
+        assertType('null', $v);
     });
 }
 
@@ -543,8 +544,8 @@ function test_untyped_param_with_default_declines(?int $value): void
 function test_typed_param_with_default_keeps_receiver(?int $n): void
 {
     Customer::query()->when($n, function ($q, ?int $v = null): void {
-                                                             
-        $q->active(); \Psalm\Testing\assertType('Builder<Customer>', $q);
+        $q->active();
+        assertType('Builder<Customer>', $q);
         if ($v === null) {
             return;
         }

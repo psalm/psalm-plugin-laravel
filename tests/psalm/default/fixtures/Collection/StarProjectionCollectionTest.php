@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * Collection handlers answer a collection over the receiver's type arguments. Built from the bare
@@ -49,20 +50,20 @@ function takes_partitioned(Collection $_collection): void {}
 function narrowing(Collection $collection, Collection $union, ?Collection $nullable): void
 {
     $_filter = $collection->filter(static fn (?Customer $customer): bool => $customer !== null);
-                                                                     
 
-    $_notNull = $collection->whereNotNull(); \Psalm\Testing\assertType('Collection<*, Customer>', $_filter);
-                                                                      
+    $_notNull = $collection->whereNotNull();
+    assertType('Collection<*, Customer>', $_filter);
 
-    $_lateStatic = $collection->reverse()->whereNotNull(); \Psalm\Testing\assertType('Collection<*, Customer>', $_notNull);
-                                                                         
+    $_lateStatic = $collection->reverse()->whereNotNull();
+    assertType('Collection<*, Customer>', $_notNull);
 
     // The provider answers per atomic: the `*` branch is found by its own arguments, not as the first of its class.
-    $_union = $union->whereNotNull(); \Psalm\Testing\assertType('Collection<*, Customer>', $_lateStatic);
-                                                                                                   
+    $_union = $union->whereNotNull();
+    assertType('Collection<*, Customer>', $_lateStatic);
 
-    $_nullsafe = $nullable?->whereNotNull(); \Psalm\Testing\assertType('Collection<*, Customer>|Collection<array-key, Vehicle>', $_union);
-                                                                             \Psalm\Testing\assertType('Collection<*, Customer>|null', $_nullsafe);
+    $_nullsafe = $nullable?->whereNotNull();
+    assertType('Collection<*, Customer>|Collection<array-key, Vehicle>', $_union);
+    assertType('Collection<*, Customer>|null', $_nullsafe);
 }
 
 /**
@@ -72,38 +73,38 @@ function narrowing(Collection $collection, Collection $union, ?Collection $nulla
 function higher_order_proxy(Collection $starKey, Collection $starValue): void
 {
     $_each = $starKey->each->touch();
-                                                                   
 
-    $_filter = $starKey->filter->isDirty(); \Psalm\Testing\assertType('Collection<*, Customer>', $_each);
-                                                                     
+    $_filter = $starKey->filter->isDirty();
+    assertType('Collection<*, Customer>', $_each);
 
-    $_fetched = $starKey->filter->id; \Psalm\Testing\assertType('Collection<*, Customer>', $_filter);
-                                                                      
+    $_fetched = $starKey->filter->id;
+    assertType('Collection<*, Customer>', $_filter);
 
     // The outer collection is new; the buckets are the receiver's collection and carry its `*`.
-    $_partition = $starKey->partition->isDirty(); \Psalm\Testing\assertType('Collection<*, Customer>', $_fetched);
-                                                                                         
+    $_partition = $starKey->partition->isDirty();
+    assertType('Collection<*, Customer>', $_fetched);
 
-    $_map = $starKey->map->isDirty(); \Psalm\Testing\assertType('Collection<int, Collection<*, Customer>>', $_partition);
-                                                              
+    $_map = $starKey->map->isDirty();
+    assertType('Collection<int, Collection<*, Customer>>', $_partition);
 
-    $_keyBy = $starKey->keyBy->getKey(); \Psalm\Testing\assertType('Collection<*, bool>', $_map);
-                                                                            
+    $_keyBy = $starKey->keyBy->getKey();
+    assertType('Collection<*, bool>', $_map);
 
-    $_valueFilter = $starValue->filter->isDirty(); \Psalm\Testing\assertType('Collection<array-key, Customer>', $_keyBy);
-                                                                     
+    $_valueFilter = $starValue->filter->isDirty();
+    assertType('Collection<array-key, Customer>', $_keyBy);
 
-    $_valuePartition = $starValue->partition->isDirty(); \Psalm\Testing\assertType('Collection<int, *>', $_valueFilter);
-                                                                                         
+    $_valuePartition = $starValue->partition->isDirty();
+    assertType('Collection<int, *>', $_valueFilter);
 
-    $_valueGroupBy = $starValue->groupBy->isDirty(); \Psalm\Testing\assertType('Collection<int, Collection<int, *>>', $_valuePartition);
-                                                                                             
+    $_valueGroupBy = $starValue->groupBy->isDirty();
+    assertType('Collection<int, Collection<int, *>>', $_valuePartition);
 
-    $_valueKeyBy = $starValue->keyBy->isDirty(); \Psalm\Testing\assertType('Collection<array-key, Collection<int, *>>', $_valueGroupBy);
-                                                                          
+    $_valueKeyBy = $starValue->keyBy->isDirty();
+    assertType('Collection<array-key, Collection<int, *>>', $_valueGroupBy);
 
-    $_valueMap = $starValue->map->isDirty(); \Psalm\Testing\assertType('Collection<array-key, *>', $_valueKeyBy);
-                                                                       \Psalm\Testing\assertType('Collection<int, mixed>', $_valueMap);
+    $_valueMap = $starValue->map->isDirty();
+    assertType('Collection<array-key, *>', $_valueKeyBy);
+    assertType('Collection<int, mixed>', $_valueMap);
 }
 
 /**
@@ -124,28 +125,28 @@ function receiver_matrix(
     Collection $union,
 ): void {
     $_filter = $eloquent->filter->isDirty();
-                                                                             
 
-    $_partition = $eloquent->partition->isDirty(); \Psalm\Testing\assertType('EloquentCollection<*, Customer>', $_filter);
-                                                                                                 
+    $_partition = $eloquent->partition->isDirty();
+    assertType('EloquentCollection<*, Customer>', $_filter);
 
-    $_map = $eloquent->map->isDirty(); \Psalm\Testing\assertType('Collection<int, EloquentCollection<*, Customer>>', $_partition);
-                                                                      
+    $_map = $eloquent->map->isDirty();
+    assertType('Collection<int, EloquentCollection<*, Customer>>', $_partition);
 
-    $_keyLast = $keyLast->filter->isDirty(); \Psalm\Testing\assertType('Collection<array-key, bool>', $_map);
-                                                                   
+    $_keyLast = $keyLast->filter->isDirty();
+    assertType('Collection<array-key, bool>', $_map);
 
-    $_keyLastKeyBy = $keyLast->keyBy->getKey(); \Psalm\Testing\assertType('KeyLast<Customer, *>', $_keyLast);
-                                                                                 
+    $_keyLastKeyBy = $keyLast->keyBy->getKey();
+    assertType('KeyLast<Customer, *>', $_keyLast);
 
-    $_valueFirstMap = $valueFirst->map->isDirty(); \Psalm\Testing\assertType('KeyLast<array-key, array-key>', $_keyLastKeyBy);
-                                                                          
+    $_valueFirstMap = $valueFirst->map->isDirty();
+    assertType('KeyLast<array-key, array-key>', $_keyLastKeyBy);
 
-    $_withMeta = $withMeta->filter->isDirty(); \Psalm\Testing\assertType('KeyLast<mixed, mixed>', $_valueFirstMap);
-                                                                             
+    $_withMeta = $withMeta->filter->isDirty();
+    assertType('KeyLast<mixed, mixed>', $_valueFirstMap);
 
-    $_union = $union->filter->isDirty(); \Psalm\Testing\assertType('WithMeta<array-key, Customer>', $_withMeta);
-                                                                                                       \Psalm\Testing\assertType('Collection<*, Customer>|EloquentCollection<int, Customer>', $_union);
+    $_union = $union->filter->isDirty();
+    assertType('WithMeta<array-key, Customer>', $_withMeta);
+    assertType('Collection<*, Customer>|EloquentCollection<int, Customer>', $_union);
 }
 
 /**
@@ -158,10 +159,10 @@ function receiver_matrix(
 function direct_key_by_and_group_by(Collection $collection): void
 {
     $_keyBy = $collection->keyBy(static fn (mixed $item): mixed => $item); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](mixed, int):(UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided"
-                                                                     
 
-    $_groupBy = $collection->groupBy(static fn (mixed $item): mixed => $item); \Psalm\Testing\assertType('Collection<array-key, *>', $_keyBy); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::groupBy expects array<array-key, mixed>|callable[impure](mixed, int):(Stringable[impure]|UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided"
-                                                                                         \Psalm\Testing\assertType('Collection<array-key, Collection<int, *>>', $_groupBy);
+    $_groupBy = $collection->groupBy(static fn (mixed $item): mixed => $item); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::groupBy expects array<array-key, mixed>|callable[impure](mixed, int):(Stringable[impure]|UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided"
+    assertType('Collection<array-key, *>', $_keyBy);
+    assertType('Collection<array-key, Collection<int, *>>', $_groupBy);
 }
 
 /**

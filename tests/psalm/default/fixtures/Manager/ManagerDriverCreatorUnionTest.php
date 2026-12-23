@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Manager;
+use function Psalm\Testing\assertType;
 
 /**
  * When the driver name cannot be resolved statically (config-driven default,
@@ -99,7 +100,7 @@ class InheritingCreatorManager extends ParentCreatorManager
 function config_driven_default(SmsManager $manager): void
 {
     $_default = $manager->driver();
-                                                         \Psalm\Testing\assertType('SmsDriver', $_default);
+    assertType('SmsDriver', $_default);
 }
 
 // A conditional body reaches either literal; only a single `return '<literal>';` is knowable.
@@ -131,19 +132,19 @@ class ConditionalDefaultManager extends Manager
 function conditional_default(ConditionalDefaultManager $manager): void
 {
     $_conditional = $manager->driver();
-                                                                                    \Psalm\Testing\assertType('UnionAlphaDriver|UnionBetaDriver', $_conditional);
+    assertType('UnionAlphaDriver|UnionBetaDriver', $_conditional);
 }
 
 function distinct_creators_non_literal_argument(DistinctCreatorsManager $manager, string $name): void
 {
     $_dynamic = $manager->driver($name);
-                                                                                \Psalm\Testing\assertType('UnionAlphaDriver|UnionBetaDriver', $_dynamic);
+    assertType('UnionAlphaDriver|UnionBetaDriver', $_dynamic);
 }
 
 function inherited_creator_joins_own(InheritingCreatorManager $manager, string $name): void
 {
     $_inherited = $manager->driver($name);
-                                                                                    \Psalm\Testing\assertType('UnionChildDriver|UnionParentDriver', $_inherited);
+    assertType('UnionChildDriver|UnionParentDriver', $_inherited);
 }
 
 /** @template T of SmsDriver */
@@ -170,16 +171,16 @@ final class ConcreteGenericCreatorManager extends GenericCreatorManager
 function inherited_template_return(ConcreteGenericCreatorManager $manager, string $name): void
 {
     $_literal = $manager->driver('foo');
-                                                           
 
-    $_fallback = $manager->driver($name); \Psalm\Testing\assertType('LogSmsDriver', $_literal);
-                                                             \Psalm\Testing\assertType('LogSmsDriver', $_fallback);
+    $_fallback = $manager->driver($name);
+    assertType('LogSmsDriver', $_literal);
+    assertType('LogSmsDriver', $_fallback);
 }
 
 /** A receiver without `@extends` arguments resolves `T` to its bound, never leaking `T`. */
 function unbound_template_uses_bound(GenericCreatorManager $manager): void
 {
     $_unbound = $manager->driver('foo');
-                                                         \Psalm\Testing\assertType('SmsDriver', $_unbound);
+    assertType('SmsDriver', $_unbound);
 }
 ?>

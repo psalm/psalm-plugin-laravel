@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for https://github.com/psalm/psalm-plugin-laravel/issues/1088.
@@ -114,10 +115,10 @@ class Post extends Model
 function probe_external(Post $post): void
 {
     $_common = $post->tags();
-                                                                                      
 
-    $_custom = $post->customPivotAndAccessor(); \Psalm\Testing\assertType('BelongsToMany<Tag, Post, Pivot, \'pivot\'>', $_common);
-                                                                                                 \Psalm\Testing\assertType('BelongsToMany<Tag, Post, Membership, \'membership\'>', $_custom);
+    $_custom = $post->customPivotAndAccessor();
+    assertType('BelongsToMany<Tag, Post, Pivot, \'pivot\'>', $_common);
+    assertType('BelongsToMany<Tag, Post, Membership, \'membership\'>', $_custom);
 }
 
 ?>

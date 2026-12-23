@@ -4,6 +4,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use Facades\App\Services\DiagnosticService;
 use Facades\App\Services\NoSuchService;
+use function Psalm\Testing\assertType;
 
 /**
  * Laravel real-time facades: importing any class under the `Facades\` prefix
@@ -24,8 +25,8 @@ use Facades\App\Services\NoSuchService;
  */
 function realtime_facade_resolves_to_underlying_return_type(): string
 {
-                                                   
-    $report = DiagnosticService::getReport(); \Psalm\Testing\assertType('string', $report);
+    $report = DiagnosticService::getReport();
+    assertType('string', $report);
 
     return $report;
 }
@@ -36,8 +37,8 @@ function realtime_facade_resolves_to_underlying_return_type(): string
  */
 function realtime_facade_resolves_named_parameter_call(): string
 {
-                                                   
-    $report = DiagnosticService::getReport(checkCache: false); \Psalm\Testing\assertType('string', $report);
+    $report = DiagnosticService::getReport(checkCache: false);
+    assertType('string', $report);
 
     return $report;
 }

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 // #2215 declines: Psalm reports or resolves the call as before.
 
@@ -118,14 +119,14 @@ $_static = UserFactory::hasTags(); // error: UndefinedMagicMethod "Magic method 
 // their own contracts.
 $_real = User::factory()->hasLinks(2); // error: TooFewArguments "Too few arguments for App\Sandbox\FactoryRelationMagicDecline\UserFactory::hasLinks - expecting extra to be passed"
 $_pseudo = User::factory()->hasDocumented('x');
-                                              \Psalm\Testing\assertType('int', $_pseudo);;
+assertType('int', $_pseudo); ;
 $_macro = User::factory()->hasMacroCollision('x');
-                                             \Psalm\Testing\assertType('int', $_macro);;
+assertType('int', $_macro); ;
 
 function owned(RealContractFactory $contract, ForwardingUserFactory $forwarding): void
 {
     $_realContract = $contract->hasTags('x');
-                                                        \Psalm\Testing\assertType('int', $_realContract);;
+    assertType('int', $_realContract); ;
     $_forwarding = $forwarding->hasTags(); // error: UndefinedMagicMethod "Magic method App\Sandbox\FactoryRelationMagicDecline\ForwardingUserFactory::hastags does not exist"
 }
 

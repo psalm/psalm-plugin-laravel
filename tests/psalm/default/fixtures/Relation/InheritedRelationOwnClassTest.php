@@ -3,6 +3,7 @@
 use App\Models\Contract;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 /**
  * Guards the registry relations() OWN-CLASS invariant.
@@ -21,8 +22,8 @@ use Illuminate\Database\Eloquent\Model;
 
 function inherited_relation_stays_own_class(Contract $contract): Collection
 {
-                                                                  
-    $parts = $contract->documentParts; \Psalm\Testing\assertType('Collection<int, Model>', $parts);
+    $parts = $contract->documentParts;
+    assertType('Collection<int, Model>', $parts);
 
     return $parts;
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Arr;
+use function Psalm\Testing\assertType;
 
 /**
  * Arr::toCssClasses() (what Blade's `@class([...])` compiles to) skips falsy string-key
@@ -18,7 +19,7 @@ use Illuminate\Support\Arr;
 function test_nullable_list_item(?string $maybe): void
 {
     $_result = Arr::toCssClasses(['col-start-2 bg-inherit', $maybe]);
-                                                     \Psalm\Testing\assertType('string', $_result);
+    assertType('string', $_result);
 }
 
 // --- positive: a nullable string-key constraint ---

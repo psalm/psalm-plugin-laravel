@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
  * reach the adapter's `@psalm-taint-sink file` methods through the facade and the
  * DI `Factory` / `FilesystemManager`. The un-annotated `Filesystem` / `Cloud`
  * *contracts* carry no sinks, so before this narrowing these path-traversal flows
- * were silently missed. The sibling `Tainted*FilesystemAdapter.phpt` tests type
+ * were silently missed. The sibling `Tainted*FilesystemAdapter.php` tests type
  * the receiver directly and would stay green even if `StorageHandler` were
  * reverted; these assertions exercise the `disk()` routing itself.
  *
@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Storage;
  * strip the taint.)
  *
  * The safe counterpart — `url()` must NOT taint through the same facade path —
- * lives in `SafeStorageFacadeUrlNoTaint.phpt`, which uses an empty `--EXPECTF--`
+ * lives in `SafeStorageFacadeUrlNoTaint.php`, which uses an empty `--EXPECTF--`
  * so any spurious finding fails.
  */
 

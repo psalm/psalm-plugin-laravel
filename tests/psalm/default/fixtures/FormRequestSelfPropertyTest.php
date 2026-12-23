@@ -3,6 +3,7 @@
 namespace App\Http\Requests\PropertyNarrowing;
 
 use Illuminate\Foundation\Http\FormRequest;
+use function Psalm\Testing\assertType;
 
 /**
  * Type narrowing for `$this->field` / `$request->field` magic reads on a
@@ -37,42 +38,42 @@ class SelfEmailPropertyRequest extends FormRequest
     {
         // Required + type rule — narrows.
         $_email = $this->email;
-                                                       
 
-        $_age = $this->age; \Psalm\Testing\assertType('string', $_email);
-                                                                 
+        $_age = $this->age;
+        assertType('string', $_email);
 
-        $_role = $this->role; \Psalm\Testing\assertType('int|numeric-string', $_age);
-                                                                      
+        $_role = $this->role;
+        assertType('int|numeric-string', $_age);
 
         // present / accepted / declined — also narrow.
-        $_comment = $this->comment; \Psalm\Testing\assertType('\'admin\'|\'guest\'|\'user\'', $_role);
-                                                         
+        $_comment = $this->comment;
+        assertType('\'admin\'|\'guest\'|\'user\'', $_role);
 
-        $_terms = $this->terms; \Psalm\Testing\assertType('string', $_comment);
-                                                                             
+        $_terms = $this->terms;
+        assertType('string', $_comment);
 
-        $_no_marketing = $this->no_marketing; \Psalm\Testing\assertType('\'1\'|\'on\'|\'true\'|\'yes\'|1|true', $_terms);
-                                                                                      
+        $_no_marketing = $this->no_marketing;
+        assertType('\'1\'|\'on\'|\'true\'|\'yes\'|1|true', $_terms);
 
         // Not presence-guaranteed: no narrowing, so Psalm emits its usual
         // UndefinedThisPropertyFetch. Suppress it and assert the type stays mixed
         // (an undefined property has no inferred type to compare otherwise).
         /** @psalm-suppress UndefinedThisPropertyFetch */
-        $_nickname = $this->nickname; \Psalm\Testing\assertType('\'0\'|\'false\'|\'no\'|\'off\'|0|false', $_no_marketing);
-                                                         
+        $_nickname = $this->nickname;
+        assertType('\'0\'|\'false\'|\'no\'|\'off\'|0|false', $_no_marketing);
 
         /** @psalm-suppress UndefinedThisPropertyFetch */
-        $_biography = $this->biography; \Psalm\Testing\assertType('mixed', $_nickname);
-                                                          
+        $_biography = $this->biography;
+        assertType('mixed', $_nickname);
 
         /** @psalm-suppress UndefinedThisPropertyFetch */
-        $_optional_email = $this->optional_email; \Psalm\Testing\assertType('mixed', $_biography);
-                                                               
+        $_optional_email = $this->optional_email;
+        assertType('mixed', $_biography);
 
         /** @psalm-suppress UndefinedThisPropertyFetch */
-        $_spouse_name = $this->spouse_name; \Psalm\Testing\assertType('mixed', $_optional_email);
-                                                             \Psalm\Testing\assertType('mixed', $_spouse_name);
+        $_spouse_name = $this->spouse_name;
+        assertType('mixed', $_optional_email);
+        assertType('mixed', $_spouse_name);
     }
 }
 
@@ -92,7 +93,7 @@ class DeclaredPropertyRequest extends FormRequest
     public function check(): void
     {
         $_email = $this->email;
-                                                          \Psalm\Testing\assertType('int|null', $_email);
+        assertType('int|null', $_email);
     }
 }
 
@@ -122,7 +123,7 @@ class ChildInheritsDeclaredProperty extends ParentWithDeclaredProperty
     public function check(): void
     {
         $_email = $this->email;
-                                                          \Psalm\Testing\assertType('int|null', $_email);
+        assertType('int|null', $_email);
     }
 }
 
@@ -142,7 +143,7 @@ class AtPropertyRequest extends FormRequest
     public function check(): void
     {
         $_email = $this->email;
-                                                          \Psalm\Testing\assertType('int|null', $_email);
+        assertType('int|null', $_email);
     }
 }
 
@@ -161,7 +162,7 @@ class AtPropertyReadRequest extends FormRequest
     public function check(): void
     {
         $_email = $this->email;
-                                                          \Psalm\Testing\assertType('int|null', $_email);
+        assertType('int|null', $_email);
     }
 }
 
@@ -174,7 +175,7 @@ class ChildPropertyRequest extends SelfEmailPropertyRequest
     public function customChildAccessor(): string
     {
         $_email = $this->email;
-                                                        \Psalm\Testing\assertType('string', $_email);
+        assertType('string', $_email);
 
         return $_email;
     }
@@ -186,9 +187,9 @@ function fromController(SelfEmailPropertyRequest $request): void
     // way as the in-FormRequest `$this->field` access. Same rule lookup,
     // same gate.
     $_email = $request->email;
-                                                   
 
-    $_age = $request->age; \Psalm\Testing\assertType('string', $_email);
-                                                              \Psalm\Testing\assertType('int|numeric-string', $_age);
+    $_age = $request->age;
+    assertType('string', $_email);
+    assertType('int|numeric-string', $_age);
 }
 ?>

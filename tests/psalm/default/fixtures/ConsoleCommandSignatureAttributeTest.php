@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use function Psalm\Testing\assertType;
 
 // Laravel 13 reads #[Signature] in Command::configureFromAttributes(), and it overrides $signature.
 #[Signature('test:attribute
@@ -22,22 +23,22 @@ final class AttributeSignatureCommand extends Command
     public function handle(): int
     {
         $_email = $this->argument('email');
-                                                       
 
-        $_role = $this->argument('role'); \Psalm\Testing\assertType('string', $_email);
-                                                           
+        $_role = $this->argument('role');
+        assertType('string', $_email);
 
-        $_tags = $this->argument('tags'); \Psalm\Testing\assertType('null|string', $_role);
-                                                                  
+        $_tags = $this->argument('tags');
+        assertType('null|string', $_role);
 
-        $_force = $this->option('force'); \Psalm\Testing\assertType('array<int, string>', $_tags);
-                                                     
+        $_force = $this->option('force');
+        assertType('array<int, string>', $_tags);
 
-        $_limit = $this->option('limit'); \Psalm\Testing\assertType('bool', $_force);
-                                                            
+        $_limit = $this->option('limit');
+        assertType('bool', $_force);
 
         // the attribute wins, so the property's argument does not exist
-        $this->argument('legacy'); \Psalm\Testing\assertType('null|string', $_limit); // error: InvalidConsoleArgumentName "Argument 'legacy' is not defined in AttributeSignatureCommand's signature"
+        $this->argument('legacy'); // error: InvalidConsoleArgumentName "Argument 'legacy' is not defined in AttributeSignatureCommand's signature"
+        assertType('null|string', $_limit);
 
         return 0;
     }
@@ -49,7 +50,7 @@ final class NamedArgumentSignatureCommand extends Command
     public function handle(): int
     {
         $_dryRun = $this->option('dry-run');
-                                                       \Psalm\Testing\assertType('bool', $_dryRun);
+        assertType('bool', $_dryRun);
 
         return 0;
     }

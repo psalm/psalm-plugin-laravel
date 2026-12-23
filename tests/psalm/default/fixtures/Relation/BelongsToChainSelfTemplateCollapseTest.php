@@ -4,6 +4,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression test for https://github.com/psalm/psalm-plugin-laravel/issues/913 (now fixed).
@@ -49,7 +50,7 @@ class Order extends Model
 function call_913_via_method(Order $order): void
 {
     $_relation = $order->customer();
-                                                                           \Psalm\Testing\assertType('BelongsTo<Customer, Order>', $_relation);
+    assertType('BelongsTo<Customer, Order>', $_relation);
 }
 
 /**
@@ -60,7 +61,7 @@ function call_913_via_method(Order $order): void
 function call_913_raw_chain(Order $order): void
 {
     $_relation = $order->belongsTo(Customer::class)->withoutGlobalScopes();
-                                                                           \Psalm\Testing\assertType('BelongsTo<Customer, Order>', $_relation);
+    assertType('BelongsTo<Customer, Order>', $_relation);
 }
 
 ?>

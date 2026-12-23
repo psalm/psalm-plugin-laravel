@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * A value-returning scope forwarded through a relation chain.
@@ -20,7 +21,7 @@ function test_value_scope_on_hasmany(): void
 {
     $r = (new Customer())->vehicles();
     $_r = $r->firstElectric();
-                                                                            \Psalm\Testing\assertType('Vehicle|HasMany<Vehicle, Customer>', $_r);
+    assertType('Vehicle|HasMany<Vehicle, Customer>', $_r);
 }
 
 /** Regression: a builder/void scope on the same chain keeps the Relation type. */
@@ -28,6 +29,6 @@ function test_builder_scope_on_hasmany_unchanged(): void
 {
     $r = (new Customer())->vehicles();
     $_r = $r->byMake('Toyota');
-                                                                    \Psalm\Testing\assertType('HasMany<Vehicle, Customer>', $_r);
+    assertType('HasMany<Vehicle, Customer>', $_r);
 }
 ?>

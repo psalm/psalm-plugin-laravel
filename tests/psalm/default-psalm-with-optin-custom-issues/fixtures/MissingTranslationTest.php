@@ -1,5 +1,7 @@
 <?php declare(strict_types=1);
 
+use function Psalm\Testing\assertType;
+
 // Missing translations via __() — should emit MissingTranslation
 __('nonexistent.key'); // error: MissingTranslation "Translation key 'nonexistent.key' not found in language files"
 __('auth.nonexistent'); // error: MissingTranslation "Translation key 'auth.nonexistent' not found in language files"
@@ -18,21 +20,21 @@ trans('Dashboard');
 
 // Existing translations — should return narrowed string type
 $failed = __('auth.failed');
-                                                         
-echo $failed; \Psalm\Testing\assertType('non-empty-string', $failed);
+echo $failed;
+assertType('non-empty-string', $failed);
 
 $password = trans('auth.password');
-                                                           
-echo $password; \Psalm\Testing\assertType('non-empty-string', $password);
+echo $password;
+assertType('non-empty-string', $password);
 
 $throttle = __('auth.throttle');
-                                                           
-echo $throttle; \Psalm\Testing\assertType('non-empty-string', $throttle);
+echo $throttle;
+assertType('non-empty-string', $throttle);
 
 // Existing translations — array type (validation.between is an array in Laravel)
 $between = __('validation.between');
-                                                                           
-print_r($between); \Psalm\Testing\assertType('non-empty-array<array-key, mixed>', $between);
+print_r($between);
+assertType('non-empty-array<array-key, mixed>', $between);
 
 // No arguments — should not emit
 __();

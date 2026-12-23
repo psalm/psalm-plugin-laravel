@@ -2,7 +2,7 @@
 
 // CWE-470 negative case. A constant class-string carries no user input, so
 // resolving it through the container must NOT raise TaintedCallable. Guards the
-// container sinks (see TaintedCallableContainerResolution.phpt) against false
+// container sinks (see TaintedCallableContainerResolution.php) against false
 // positives on the ubiquitous, safe app(Foo::class) / make(Foo::class) form.
 // Empty --EXPECTF-- asserts zero findings, so a regression that wrongly tainted
 // a constant would surface here.

@@ -3,6 +3,7 @@
 namespace App\Sandbox\RedirectResponseDynamicWithDecline;
 
 use Illuminate\Http\RedirectResponse;
+use function Psalm\Testing\assertType;
 
 // Declines: Psalm resolves or reports the call as without RedirectWithMethodProvider. RedeclaredClassSealHandler
 // restores the `sealAllMethods` default on `RedirectResponse`, so a name `__call` throws for is reported.
@@ -79,9 +80,9 @@ abstract class RealWith extends RedirectResponse
 function not_the_dynamic_form(RedirectResponse $r): array
 {
     $capital = $r->WithFoo(1); // error: MixedAssignment "Unable to determine the type that $capital is being assigned to", UndefinedMagicMethod "Magic method Illuminate\Http\RedirectResponse::withfoo does not exist"
-                                                   
-    $other = $r->foo(); \Psalm\Testing\assertType('mixed', $capital); // error: MixedAssignment "Unable to determine the type that $other is being assigned to", UndefinedMagicMethod "Magic method Illuminate\Http\RedirectResponse::foo does not exist"
-                                                  \Psalm\Testing\assertType('mixed', $other);
+    $other = $r->foo(); // error: MixedAssignment "Unable to determine the type that $other is being assigned to", UndefinedMagicMethod "Magic method Illuminate\Http\RedirectResponse::foo does not exist"
+    assertType('mixed', $capital);
+    assertType('mixed', $other);
     return [$capital, $other];
 }
 
@@ -105,13 +106,13 @@ function owned_names(RedirectResponse $r, Tagged $t, OwnCall $o, RealWith $w): v
 function interface_and_mixin(ImplementsTagged $i, WithMixin $m, ChildOfWithMixin $c, WithTraitMixin $t): int
 {
     $tagged = $i->withTagged('x');
-                                                
-    $mixed = $m->withMixed('x'); \Psalm\Testing\assertType('int', $tagged);
-                                               
-    $inherited = $c->withMixed('x'); \Psalm\Testing\assertType('int', $mixed);
-                                                   
-    $viaTrait = $t->withMixed('x'); \Psalm\Testing\assertType('int', $inherited);
-                                                   \Psalm\Testing\assertType('int', $viaTrait);
+    $mixed = $m->withMixed('x');
+    assertType('int', $tagged);
+    $inherited = $c->withMixed('x');
+    assertType('int', $mixed);
+    $viaTrait = $t->withMixed('x');
+    assertType('int', $inherited);
+    assertType('int', $viaTrait);
     return $tagged + $mixed + $inherited + $viaTrait;
 }
 
@@ -125,11 +126,11 @@ function interface_and_mixin(ImplementsTagged $i, WithMixin $m, ChildOfWithMixin
 function intersection_part_owns_the_name(RedirectResponse $real, RedirectResponse $realSecond, RedirectResponse $tagged): int
 {
     $a = $real->withFoo(1);
-                                           
-    $b = $realSecond->withFoo(1); \Psalm\Testing\assertType('int', $a);
-                                           
-    $c = $tagged->withTagged(); \Psalm\Testing\assertType('int', $b);
-                                            \Psalm\Testing\assertType('int', $c);
+    $b = $realSecond->withFoo(1);
+    assertType('int', $a);
+    $c = $tagged->withTagged();
+    assertType('int', $b);
+    assertType('int', $c);
     return $a + $b + $c;
 }
 
@@ -144,11 +145,11 @@ function intersection_part_owns_the_name(RedirectResponse $real, RedirectRespons
 function intersection_part_reaches_the_name(RedirectResponse $contract, RedirectResponse $marker, RedirectResponse $abstract): int
 {
     $a = $contract->withMixed('x');
-                                           
-    $b = $marker->withMixed('x'); \Psalm\Testing\assertType('int', $a);
-                                           
-    $c = $abstract->withFoo(1); \Psalm\Testing\assertType('int', $b);
-                                            \Psalm\Testing\assertType('int', $c);
+    $b = $marker->withMixed('x');
+    assertType('int', $a);
+    $c = $abstract->withFoo(1);
+    assertType('int', $b);
+    assertType('int', $c);
     return $a + $b + $c;
 }
 ?>

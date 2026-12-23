@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * whereNotNull() without a key removes null from TValue.
@@ -13,14 +14,14 @@ final class CollectionWhereNotNullTest
     public function whereNotNullRemovesNull(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-                                                                            \Psalm\Testing\assertType('Collection<int, string>', $_filtered);
+        assertType('Collection<int, string>', $_filtered);
     }
 
     /** @param Collection<int, int|null> $collection */
     public function whereNotNullRemovesNullFromInt(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-                                                                         \Psalm\Testing\assertType('Collection<int, int>', $_filtered);
+        assertType('Collection<int, int>', $_filtered);
     }
 
     /**
@@ -30,7 +31,7 @@ final class CollectionWhereNotNullTest
     public function whereNotNullDoesNotRemoveFalse(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-                                                                                  \Psalm\Testing\assertType('Collection<int, false|string>', $_filtered);
+        assertType('Collection<int, false|string>', $_filtered);
     }
 
     /**
@@ -41,7 +42,7 @@ final class CollectionWhereNotNullTest
     public function whereNotNullOnlyRemovesNull(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-                                                                                \Psalm\Testing\assertType('Collection<int, int|string>', $_filtered);
+        assertType('Collection<int, int|string>', $_filtered);
     }
 
     /**
@@ -51,7 +52,7 @@ final class CollectionWhereNotNullTest
     public function whereNotNullWithExplicitNullKey(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull(null);
-                                                                            \Psalm\Testing\assertType('Collection<int, string>', $_filtered);
+        assertType('Collection<int, string>', $_filtered);
     }
 
     /**
@@ -61,14 +62,14 @@ final class CollectionWhereNotNullTest
     public function whereNotNullWithStringKeyDoesNotNarrow(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull('name');
-                                                                                              \Psalm\Testing\assertType('Collection<int, array{name: null|string}>', $_filtered);
+        assertType('Collection<int, array{name: null|string}>', $_filtered);
     }
 
     /** @param LazyCollection<int, string|null> $collection */
     public function lazyCollectionWhereNotNullRemovesNull(LazyCollection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-                                                                                \Psalm\Testing\assertType('LazyCollection<int, string>', $_filtered);
+        assertType('LazyCollection<int, string>', $_filtered);
     }
 
     /**
@@ -78,7 +79,7 @@ final class CollectionWhereNotNullTest
     public function whereNotNullWithNothingToNarrow(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-                                                                            \Psalm\Testing\assertType('Collection<int, string>', $_filtered);
+        assertType('Collection<int, string>', $_filtered);
     }
 
     /**
@@ -89,7 +90,7 @@ final class CollectionWhereNotNullTest
         \Illuminate\Database\Eloquent\Collection $collection,
     ): void {
         $_filtered = $collection->whereNotNull();
-                                                                                                                                       \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\Illuminate\\Database\\Eloquent\\Model>', $_filtered);
+        assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\Illuminate\\Database\\Eloquent\\Model>', $_filtered);
     }
 
     /**
@@ -102,7 +103,7 @@ final class CollectionWhereNotNullTest
             ->map(fn (string $item): ?string => strlen($item) > 3 ? $item : null)
             ->whereNotNull();
         // non-empty-string: Psalm 7.9 narrows `$item` on `strlen($item) > 3`.
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-empty-string>', $_filtered);
+        assertType('Collection<int, non-empty-string>', $_filtered);
     }
 
     /**
@@ -112,7 +113,7 @@ final class CollectionWhereNotNullTest
     public function whereNotNullPreservesNonEmptyString(Collection $collection): void
     {
         $_filtered = $collection->whereNotNull();
-                                                                                      \Psalm\Testing\assertType('Collection<int, non-empty-string>', $_filtered);
+        assertType('Collection<int, non-empty-string>', $_filtered);
     }
 
     /**
@@ -122,7 +123,7 @@ final class CollectionWhereNotNullTest
     public function originalIssueUseCase(Collection $items): void
     {
         $_filtered = $items->whereNotNull();
-                                                                            \Psalm\Testing\assertType('Collection<int, string>', $_filtered);
+        assertType('Collection<int, string>', $_filtered);
     }
 }
 ?>

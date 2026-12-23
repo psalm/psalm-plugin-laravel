@@ -2,6 +2,7 @@
 
 use App\Models\Invoice;
 use App\Models\WorkOrder;
+use function Psalm\Testing\assertType;
 
 /**
  * Tests for multi-segment dynamic where{Column} methods on relation chains.
@@ -24,21 +25,21 @@ use App\Models\WorkOrder;
 function test_dynamic_where_and_multi_segment_valid(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->whereInvoiceNumberAndStatus('INV-2024-001', 'paid')->first();
-                                                                \Psalm\Testing\assertType('App\\Models\\Invoice|null', $_);
+    assertType('App\\Models\\Invoice|null', $_);
 }
 
 // Valid Or form: both invoice_number and status are @property on Invoice.
 function test_dynamic_where_or_multi_segment_valid(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->whereInvoiceNumberOrStatus('INV-2024-001')->first();
-                                                                \Psalm\Testing\assertType('App\\Models\\Invoice|null', $_);
+    assertType('App\\Models\\Invoice|null', $_);
 }
 
 // Mixed three-segment And/Or: every segment must validate.
 function test_dynamic_where_mixed_multi_segment_valid(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->whereInvoiceNumberAndStatusOrInvoiceNumber('INV-2024-001', 'paid', 'INV-2024-002')->first();
-                                                                \Psalm\Testing\assertType('App\\Models\\Invoice|null', $_);
+    assertType('App\\Models\\Invoice|null', $_);
 }
 
 // One bad segment → fall through to mixed (consistent with single-segment unknown
@@ -48,14 +49,14 @@ function test_dynamic_where_multi_segment_with_unknown_column_falls_through(): v
     // 'nope' is not a @property on Invoice; the whole call must not be recognised
     // as fluent and the return type collapses to mixed via __call.
     $_ = $r->whereInvoiceNumberAndNope('INV-2024-001', 'x');
-                                              \Psalm\Testing\assertType('mixed', $_);
+    assertType('mixed', $_);
 }
 
 // All segments unknown → also falls through.
 function test_dynamic_where_multi_segment_all_unknown_falls_through(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->whereFooAndBar('a', 'b');
-                                              \Psalm\Testing\assertType('mixed', $_);
+    assertType('mixed', $_);
 }
 
 // Cache key includes the ORIGINAL-case method name from the AST, so the same
@@ -70,11 +71,11 @@ function test_dynamic_where_cache_key_preserves_original_case(): void {
     $r = (new WorkOrder())->invoice();
     // Splittable form: valid two-segment call, returns Relation type.
     $_a = $r->whereInvoiceNumberAndStatus('INV-2024-001', 'paid')->first();
-                                                                
 
     // Non-splittable form: single segment that isn't a column → mixed.
-    $_b = $r->whereinvoicenumberandstatus('INV-2024-001', 'paid'); \Psalm\Testing\assertType('App\\Models\\Invoice|null', $_a);
-                                               \Psalm\Testing\assertType('mixed', $_b);
+    $_b = $r->whereinvoicenumberandstatus('INV-2024-001', 'paid');
+    assertType('App\\Models\\Invoice|null', $_a);
+    assertType('mixed', $_b);
 }
 
 // Dynamic-name method call (`$r->{$name}('x')`) with a known string: Psalm 7.24+
@@ -86,12 +87,12 @@ function test_dynamic_where_resolves_known_dynamic_method_name(): void {
     $r = (new WorkOrder())->invoice();
     $name = 'whereInvoiceNumber';
     $_ = $r->{$name}('INV-2024-001');
-                                                                                                                                \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Relations\\HasOne<App\\Models\\Invoice, App\\Models\\WorkOrder>', $_);
+    assertType('Illuminate\\Database\\Eloquent\\Relations\\HasOne<App\\Models\\Invoice, App\\Models\\WorkOrder>', $_);
 }
 
 function test_dynamic_where_unresolved_dynamic_method_name(string $name): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->{$name}('INV-2024-001');
-                                              \Psalm\Testing\assertType('mixed', $_);
+    assertType('mixed', $_);
 }
 ?>

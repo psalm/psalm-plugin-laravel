@@ -4,6 +4,7 @@ use App\Models\Mechanic;
 use App\Models\MechanicSpecialization;
 use App\Models\SpecializationPivot;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use function Psalm\Testing\assertType;
 
 /**
  * KNOWN LIMITATION: after `->as('membership')` Laravel hydrates the pivot under `membership` only; `->pivot` does
@@ -19,6 +20,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 function aliased_accessor_still_exposes_pivot(BelongsToMany $relation): void
 {
     $_pivot = $relation->as('membership')->sole()->pivot;
-                                                                 \Psalm\Testing\assertType('SpecializationPivot', $_pivot);
+    assertType('SpecializationPivot', $_pivot);
 }
 ?>

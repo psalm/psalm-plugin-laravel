@@ -41,24 +41,24 @@ final class BookshelfFactory extends Factory
 
 // ----- Option A: factory() returns Factory<Bookshelf> even without `@use HasFactory<...>` -----
 $_factory = Bookshelf::factory();
-                                                                                                                         \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Factories\\Factory<\\App\\Sandbox\\Bookshelf, null>', $_factory);;
+\Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Factories\\Factory<\\App\\Sandbox\\Bookshelf, null>', $_factory); ;
 
 // ----- Option A: count(N)->make() chains through to Collection<int, Bookshelf> -----
 $_shelves = Bookshelf::factory()->count(10)->make();
-                                                                                                                 \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\Bookshelf>', $_shelves);;
+\Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\Bookshelf>', $_shelves); ;
 
 // ----- Option A: bare make() (no count) returns the single model -----
 $_single = Bookshelf::factory()->make();
-                                                                 \Psalm\Testing\assertType('\\App\\Sandbox\\Bookshelf', $_single);;
+\Psalm\Testing\assertType('\\App\\Sandbox\\Bookshelf', $_single); ;
 
 // ----- foreach over the count(N) result must not trigger PossibleRawObjectIteration -----
 foreach (Bookshelf::factory()->count(10)->make() as $_shelf) {
-                                                                    \Psalm\Testing\assertType('\\App\\Sandbox\\Bookshelf', $_shelf);;
+    \Psalm\Testing\assertType('\\App\\Sandbox\\Bookshelf', $_shelf); ;
 }
 
 // ----- create() chain mirrors make() -----
 $_created = Bookshelf::factory()->count(3)->create();
-                                                                                                                 \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\Bookshelf>', $_created);;
+\Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\Bookshelf>', $_created); ;
 
 // ----- LSB: HasFactory inherited via abstract base, still resolves to subclass -----
 abstract class Entity extends Model
@@ -71,10 +71,10 @@ class Page extends Entity
 }
 
 $_pageFactory = Page::factory();
-                                                                                                                        \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Factories\\Factory<\\App\\Sandbox\\Page, null>', $_pageFactory);;
+\Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Factories\\Factory<\\App\\Sandbox\\Page, null>', $_pageFactory); ;
 
 $_pages = Page::factory()->count(3)->make();
-                                                                                                          \Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\Page>', $_pages);;
+\Psalm\Testing\assertType('\\Illuminate\\Database\\Eloquent\\Collection<int, \\App\\Sandbox\\Page>', $_pages); ;
 
 
 /**
@@ -101,7 +101,7 @@ final class CustomMethodModel extends Model
 }
 
 $_customMethodFactory = CustomMethodModel::factory();
-                                                                                              \Psalm\Testing\assertType('\\App\\Sandbox\\CustomMethodFactory<null>', $_customMethodFactory);;
+\Psalm\Testing\assertType('\\App\\Sandbox\\CustomMethodFactory<null>', $_customMethodFactory); ;
 
 final class DocblockCustomMethodModel extends Model
 {
@@ -115,7 +115,7 @@ final class DocblockCustomMethodModel extends Model
 }
 
 $_docblockCustomMethodFactory = DocblockCustomMethodModel::factory();
-                                                                                                      \Psalm\Testing\assertType('\\App\\Sandbox\\CustomMethodFactory<null>', $_docblockCustomMethodFactory);;
+\Psalm\Testing\assertType('\\App\\Sandbox\\CustomMethodFactory<null>', $_docblockCustomMethodFactory); ;
 
 final class NullCustomMethodModel extends Model
 {
@@ -128,7 +128,7 @@ final class NullCustomMethodModel extends Model
 }
 
 $_nullCustomMethodFactory = NullCustomMethodModel::factory();
-                                                                                                             \Psalm\Testing\assertType('Factory<\\App\\Sandbox\\NullCustomMethodModel, null>', $_nullCustomMethodFactory);;
+\Psalm\Testing\assertType('Factory<\\App\\Sandbox\\NullCustomMethodModel, null>', $_nullCustomMethodFactory); ;
 
 final class NonFactoryCustomMethodModel extends Model
 {
@@ -141,7 +141,7 @@ final class NonFactoryCustomMethodModel extends Model
 }
 
 $_nonFactoryCustomMethodFactory = NonFactoryCustomMethodModel::factory();
-                                                                                                                         \Psalm\Testing\assertType('Factory<\\App\\Sandbox\\NonFactoryCustomMethodModel, null>', $_nonFactoryCustomMethodFactory);;
+\Psalm\Testing\assertType('Factory<\\App\\Sandbox\\NonFactoryCustomMethodModel, null>', $_nonFactoryCustomMethodFactory); ;
 
 final class UnscannedCustomMethodModel extends Model
 {
@@ -158,7 +158,7 @@ final class UnscannedCustomMethodModel extends Model
 }
 
 $_unscannedCustomMethodFactory = UnscannedCustomMethodModel::factory();
-                                                                                                                       \Psalm\Testing\assertType('Factory<\\App\\Sandbox\\UnscannedCustomMethodModel, null>', $_unscannedCustomMethodFactory);;
+\Psalm\Testing\assertType('Factory<\\App\\Sandbox\\UnscannedCustomMethodModel, null>', $_unscannedCustomMethodFactory); ;
 
 /**
  * @extends Factory<StaticPropertyModel>
@@ -182,7 +182,7 @@ final class StaticPropertyModel extends Model
 }
 
 $_staticPropertyFactory = StaticPropertyModel::factory();
-                                                                                                  \Psalm\Testing\assertType('\\App\\Sandbox\\StaticPropertyFactory<null>', $_staticPropertyFactory);;
+\Psalm\Testing\assertType('\\App\\Sandbox\\StaticPropertyFactory<null>', $_staticPropertyFactory); ;
 
 /**
  * @extends Factory<AttributedModel>
@@ -205,7 +205,7 @@ final class AttributedModel extends Model
 }
 
 $_attributedFactory = AttributedModel::factory();
-                                                                                          \Psalm\Testing\assertType('\\App\\Sandbox\\AttributedFactory<null>', $_attributedFactory);;
+\Psalm\Testing\assertType('\\App\\Sandbox\\AttributedFactory<null>', $_attributedFactory); ;
 
 final class AmbiguousCustomMethodModel extends Model
 {
@@ -221,7 +221,7 @@ final class AmbiguousCustomMethodModel extends Model
 }
 
 $_ambiguousCustomMethodFactory = AmbiguousCustomMethodModel::factory();
-                                                                                                                       \Psalm\Testing\assertType('Factory<\\App\\Sandbox\\AmbiguousCustomMethodModel, null>', $_ambiguousCustomMethodFactory);;
+\Psalm\Testing\assertType('Factory<\\App\\Sandbox\\AmbiguousCustomMethodModel, null>', $_ambiguousCustomMethodFactory); ;
 
 final class NonFactoryPropertyModel extends Model
 {
@@ -232,7 +232,7 @@ final class NonFactoryPropertyModel extends Model
 }
 
 $_nonFactoryProperty = NonFactoryPropertyModel::factory();
-                                                                                                          \Psalm\Testing\assertType('Factory<\\App\\Sandbox\\NonFactoryPropertyModel, null>', $_nonFactoryProperty);;
+\Psalm\Testing\assertType('Factory<\\App\\Sandbox\\NonFactoryPropertyModel, null>', $_nonFactoryProperty); ;
 
 final class UnboundFactory extends Factory // error: MissingTemplateParam "App\Sandbox\UnboundFactory has missing template params when extending Illuminate\Database\Eloquent\Factories\Factory, expecting at least 1"
 {
@@ -253,7 +253,7 @@ final class UnboundFactoryModel extends Model
 }
 
 $_unboundFactory = UnboundFactoryModel::factory();
-                                                                                                  \Psalm\Testing\assertType('Factory<\\App\\Sandbox\\UnboundFactoryModel, null>', $_unboundFactory);;
+\Psalm\Testing\assertType('Factory<\\App\\Sandbox\\UnboundFactoryModel, null>', $_unboundFactory); ;
 
 /**
  * @extends Factory<InheritedStaticPropertyModel>
@@ -281,7 +281,7 @@ final class InheritedStaticPropertyModel extends InheritedStaticPropertyBase
 }
 
 $_inheritedStaticPropertyFactory = InheritedStaticPropertyModel::factory();
-                                                                                                                    \Psalm\Testing\assertType('\\App\\Sandbox\\InheritedStaticPropertyFactory<null>', $_inheritedStaticPropertyFactory);;
+\Psalm\Testing\assertType('\\App\\Sandbox\\InheritedStaticPropertyFactory<null>', $_inheritedStaticPropertyFactory); ;
 
 /**
  * @extends Factory<LiteralStaticPropertyModel>
@@ -305,7 +305,7 @@ final class LiteralStaticPropertyModel extends Model
 }
 
 $_literalStaticPropertyFactory = LiteralStaticPropertyModel::factory();
-                                                                                                                \Psalm\Testing\assertType('\\App\\Sandbox\\LiteralStaticPropertyFactory<null>', $_literalStaticPropertyFactory);;
+\Psalm\Testing\assertType('\\App\\Sandbox\\LiteralStaticPropertyFactory<null>', $_literalStaticPropertyFactory); ;
 
 /**
  * @extends Factory<SignatureReturnModel>
@@ -335,7 +335,7 @@ final class SignatureReturnModel extends Model
 }
 
 $_signatureReturnFactory = SignatureReturnModel::factory();
-                                                                                                    \Psalm\Testing\assertType('\\App\\Sandbox\\SignatureReturnFactory<null>', $_signatureReturnFactory);;
+\Psalm\Testing\assertType('\\App\\Sandbox\\SignatureReturnFactory<null>', $_signatureReturnFactory); ;
 
 namespace App\Models;
 
@@ -368,5 +368,5 @@ final class ConventionModelFactory extends LaravelFactory
 namespace App\Models;
 
 $_conventionFactory = ConventionModel::factory();
-                                                                                                      \Psalm\Testing\assertType('\\Database\\Factories\\ConventionModelFactory<null>', $_conventionFactory);;
+\Psalm\Testing\assertType('\\Database\\Factories\\ConventionModelFactory<null>', $_conventionFactory); ;
 ?>

@@ -3,6 +3,7 @@
 namespace App\Sandbox\FluentDescendantDynamicCall;
 
 use Illuminate\Support\Fluent;
+use function Psalm\Testing\assertType;
 
 // A user subclass of `Fluent` without a seal of its own runs `Fluent::__call()`, which accepts any name, so
 // FluentDescendantUnsealHandler lifts the `sealAllMethods` default from it. A tagged class stays sealed.
@@ -13,7 +14,7 @@ class Plain extends Fluent
     public function viaThis(): static
     {
         $_ = $this->insideThis(1);
-                                                         \Psalm\Testing\assertType('Plain&static', $_);
+        assertType('Plain&static', $_);
         return $_;
     }
 }
@@ -32,14 +33,14 @@ final class Tagged extends Fluent {}
 function untagged_subclass(Plain $p): Plain
 {
     $_ = $p->anything(1);
-                                              \Psalm\Testing\assertType('Plain', $_);
+    assertType('Plain', $_);
     return $_;
 }
 
 function untagged_grandchild(ChildOfPlain $c): ChildOfPlain
 {
     $_ = $c->anything(1);
-                                                     \Psalm\Testing\assertType('ChildOfPlain', $_);
+    assertType('ChildOfPlain', $_);
     return $_;
 }
 
@@ -50,7 +51,7 @@ function untagged_grandchild(ChildOfPlain $c): ChildOfPlain
 function union(Fluent $f): Fluent
 {
     $_ = $f->anything(1);
-                                                                  \Psalm\Testing\assertType('Fluent<string, int>|Plain', $_);
+    assertType('Fluent<string, int>|Plain', $_);
     return $_;
 }
 

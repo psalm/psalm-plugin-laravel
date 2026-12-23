@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use function Psalm\Testing\assertType;
 
 /**
  * Models with custom collections should return the custom collection type
@@ -33,8 +34,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 /** @param Builder<WorkOrder> $builder */
 function test_builder_get(Builder $builder): WorkOrderCollection
 {
-                                                                                
-    $result = $builder->get(); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $result);
+    $result = $builder->get();
+    assertType('WorkOrderCollection<int, WorkOrder>', $result);
     return $result;
 }
 
@@ -43,8 +44,8 @@ function test_builder_get(Builder $builder): WorkOrderCollection
 /** @param Builder<WorkOrder> $builder */
 function test_builder_findMany(Builder $builder): WorkOrderCollection
 {
-                                                                                
-    $result = $builder->findMany([1, 2, 3]); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $result);
+    $result = $builder->findMany([1, 2, 3]);
+    assertType('WorkOrderCollection<int, WorkOrder>', $result);
     return $result;
 }
 
@@ -53,8 +54,8 @@ function test_builder_findMany(Builder $builder): WorkOrderCollection
 /** @param Builder<WorkOrder> $builder */
 function test_builder_hydrate(Builder $builder): WorkOrderCollection
 {
-                                                                                
-    $result = $builder->hydrate([]); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $result);
+    $result = $builder->hydrate([]);
+    assertType('WorkOrderCollection<int, WorkOrder>', $result);
     return $result;
 }
 
@@ -63,8 +64,8 @@ function test_builder_hydrate(Builder $builder): WorkOrderCollection
 /** @param Builder<WorkOrder> $builder */
 function test_builder_fromQuery(Builder $builder): WorkOrderCollection
 {
-                                                                                
-    $result = $builder->fromQuery('SELECT * FROM work_orders'); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $result);
+    $result = $builder->fromQuery('SELECT * FROM work_orders');
+    assertType('WorkOrderCollection<int, WorkOrder>', $result);
     return $result;
 }
 
@@ -72,8 +73,8 @@ function test_builder_fromQuery(Builder $builder): WorkOrderCollection
 
 function test_model_all(): WorkOrderCollection
 {
-                                                                                
-    $result = WorkOrder::all(); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $result);
+    $result = WorkOrder::all();
+    assertType('WorkOrderCollection<int, WorkOrder>', $result);
     return $result;
 }
 
@@ -81,8 +82,8 @@ function test_model_all(): WorkOrderCollection
 
 function test_static_get(): WorkOrderCollection
 {
-                                                                                
-    $result = WorkOrder::where('status', 'completed')->get(); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $result);
+    $result = WorkOrder::where('status', 'completed')->get();
+    assertType('WorkOrderCollection<int, WorkOrder>', $result);
     return $result;
 }
 
@@ -92,8 +93,8 @@ function test_static_get(): WorkOrderCollection
 function test_custom_method_available(Builder $builder): WorkOrderCollection
 {
     $collection = $builder->get();
-                                                                                   
-    $completed = $collection->completed(); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $completed);
+    $completed = $collection->completed();
+    assertType('WorkOrderCollection<int, WorkOrder>', $completed);
     return $completed;
 }
 
@@ -102,15 +103,15 @@ function test_custom_method_available(Builder $builder): WorkOrderCollection
 /** @param Builder<Part> $builder */
 function test_newCollection_builder_get(Builder $builder): PartCollection
 {
-                                                                      
-    $result = $builder->get(); \Psalm\Testing\assertType('PartCollection<int, Part>', $result);
+    $result = $builder->get();
+    assertType('PartCollection<int, Part>', $result);
     return $result;
 }
 
 function test_newCollection_model_all(): PartCollection
 {
-                                                                      
-    $result = Part::all(); \Psalm\Testing\assertType('PartCollection<int, Part>', $result);
+    $result = Part::all();
+    assertType('PartCollection<int, Part>', $result);
     return $result;
 }
 
@@ -119,15 +120,15 @@ function test_newCollection_model_all(): PartCollection
 /** @param Builder<DamageReport> $builder */
 function test_collectionClass_builder_get(Builder $builder): DamageReportCollection
 {
-                                                                                      
-    $result = $builder->get(); \Psalm\Testing\assertType('DamageReportCollection<int, DamageReport>', $result);
+    $result = $builder->get();
+    assertType('DamageReportCollection<int, DamageReport>', $result);
     return $result;
 }
 
 function test_collectionClass_model_all(): DamageReportCollection
 {
-                                                                                      
-    $result = DamageReport::all(); \Psalm\Testing\assertType('DamageReportCollection<int, DamageReport>', $result);
+    $result = DamageReport::all();
+    assertType('DamageReportCollection<int, DamageReport>', $result);
     return $result;
 }
 
@@ -139,8 +140,8 @@ function test_collectionClass_model_all(): DamageReportCollection
 /** @param \Illuminate\Database\Eloquent\Relations\HasMany<WorkOrder, Vehicle> $relation */
 function test_relation_get_custom_collection(\Illuminate\Database\Eloquent\Relations\HasMany $relation): WorkOrderCollection
 {
-                                                                                
-    $result = $relation->get(); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $result);
+    $result = $relation->get();
+    assertType('WorkOrderCollection<int, WorkOrder>', $result);
     return $result;
 }
 
@@ -149,8 +150,8 @@ function test_relation_get_custom_collection(\Illuminate\Database\Eloquent\Relat
 /** @param \Illuminate\Database\Eloquent\Relations\BelongsToMany<Part, \App\Models\Shop, Pivot, 'pivot'> $relation */
 function test_belongsToMany_get_custom_collection(\Illuminate\Database\Eloquent\Relations\BelongsToMany $relation): PartCollection
 {
-                                                                      
-    $result = $relation->get(); \Psalm\Testing\assertType('PartCollection<int, Part>', $result);
+    $result = $relation->get();
+    assertType('PartCollection<int, Part>', $result);
     return $result;
 }
 
@@ -159,8 +160,8 @@ function test_belongsToMany_get_custom_collection(\Illuminate\Database\Eloquent\
 /** @param \Illuminate\Database\Eloquent\Relations\BelongsToMany<Part, \App\Models\Shop, Pivot, 'pivot'> $relation */
 function test_belongsToMany_findMany_custom_collection(\Illuminate\Database\Eloquent\Relations\BelongsToMany $relation): PartCollection
 {
-                                                                      
-    $result = $relation->findMany([1, 2, 3]); \Psalm\Testing\assertType('PartCollection<int, Part>', $result);
+    $result = $relation->findMany([1, 2, 3]);
+    assertType('PartCollection<int, Part>', $result);
     return $result;
 }
 
@@ -169,8 +170,8 @@ function test_belongsToMany_findMany_custom_collection(\Illuminate\Database\Eloq
 /** @param \Illuminate\Database\Eloquent\Relations\MorphToMany<WorkOrder, \App\Models\Shop, MorphPivot, 'pivot'> $relation */
 function test_morphToMany_get_custom_collection(\Illuminate\Database\Eloquent\Relations\MorphToMany $relation): WorkOrderCollection
 {
-                                                                                
-    $result = $relation->get(); \Psalm\Testing\assertType('WorkOrderCollection<int, WorkOrder>', $result);
+    $result = $relation->get();
+    assertType('WorkOrderCollection<int, WorkOrder>', $result);
     return $result;
 }
 
@@ -179,8 +180,8 @@ function test_morphToMany_get_custom_collection(\Illuminate\Database\Eloquent\Re
 /** @param \Illuminate\Database\Eloquent\Relations\HasMany<Vehicle, Customer> $relation */
 function test_relation_get_default_collection(\Illuminate\Database\Eloquent\Relations\HasMany $relation): Collection
 {
-                                                                     
-    $result = $relation->get(); \Psalm\Testing\assertType('Collection<int, Vehicle>', $result);
+    $result = $relation->get();
+    assertType('Collection<int, Vehicle>', $result);
     return $result;
 }
 
@@ -189,8 +190,8 @@ function test_relation_get_default_collection(\Illuminate\Database\Eloquent\Rela
 /** @param \Illuminate\Database\Eloquent\Relations\MorphTo<Customer|WorkOrder, DamageReport> $relation */
 function test_morphTo_get_union_related_collection(\Illuminate\Database\Eloquent\Relations\MorphTo $relation): Collection
 {
-                                                                                
-    $result = $relation->get(); \Psalm\Testing\assertType('Collection<int, Customer|WorkOrder>', $result);
+    $result = $relation->get();
+    assertType('Collection<int, Customer|WorkOrder>', $result);
     return $result;
 }
 
@@ -199,15 +200,15 @@ function test_morphTo_get_union_related_collection(\Illuminate\Database\Eloquent
 /** @param Builder<Customer> $builder */
 function test_default_collection(Builder $builder): Collection
 {
-                                                                      
-    $result = $builder->get(); \Psalm\Testing\assertType('Collection<int, Customer>', $result);
+    $result = $builder->get();
+    assertType('Collection<int, Customer>', $result);
     return $result;
 }
 
 function test_default_collection_all(): Collection
 {
-                                                                      
-    $result = Customer::all(); \Psalm\Testing\assertType('Collection<int, Customer>', $result);
+    $result = Customer::all();
+    assertType('Collection<int, Customer>', $result);
     return $result;
 }
 ?>

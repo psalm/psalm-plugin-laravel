@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use function Psalm\Testing\assertType;
 
 /**
  * The no-arg `route()` is nullable on every supported Laravel: the resolver returns null when no
@@ -11,7 +12,7 @@ use Illuminate\Routing\Route;
 function request_route_is_nullable(Request $request): void
 {
     $_route = $request->route();
-                                                        \Psalm\Testing\assertType('Route|null', $_route);
+    assertType('Route|null', $_route);
 }
 
 function request_route_nullsafe_name(Request $request): ?string
@@ -33,9 +34,9 @@ function request_route_instanceof_guard(Request $request): ?string
 function request_route_with_arguments_unchanged(Request $request): void
 {
     $_noDefault = $request->route('id');
-                                                                   
 
-    $_stringDefault = $request->route('id', 'fallback-string'); \Psalm\Testing\assertType('null|object|string', $_noDefault);
-                                                                        \Psalm\Testing\assertType('object|string|null', $_stringDefault);
+    $_stringDefault = $request->route('id', 'fallback-string');
+    assertType('null|object|string', $_noDefault);
+    assertType('object|string|null', $_stringDefault);
 }
 ?>

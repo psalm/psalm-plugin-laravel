@@ -81,15 +81,15 @@ namespace Application {
     }
 
     $_directToken = (new DirectUser())->currentAccessToken();
-                                                                       \Psalm\Testing\assertType('PersonalAccessToken', $_directToken);;
+    \Psalm\Testing\assertType('PersonalAccessToken', $_directToken); ;
 
     $_wrappedToken = (new WrappedUser())->currentAccessToken();
-                                                                        \Psalm\Testing\assertType('PersonalAccessToken', $_wrappedToken);;
+    \Psalm\Testing\assertType('PersonalAccessToken', $_wrappedToken); ;
 
     $_nestedWrappedToken = (new NestedWrappedUser())->currentAccessToken();
-                                                                              \Psalm\Testing\assertType('PersonalAccessToken', $_nestedWrappedToken);;
+    \Psalm\Testing\assertType('PersonalAccessToken', $_nestedWrappedToken); ;
 
     $_explicitToken = (new ExplicitUser())->currentAccessToken();
-                                                                 \Psalm\Testing\assertType('CustomToken', $_explicitToken);;
+    \Psalm\Testing\assertType('CustomToken', $_explicitToken); ;
 }
 ?>

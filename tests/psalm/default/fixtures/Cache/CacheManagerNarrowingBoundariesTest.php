@@ -5,6 +5,7 @@ namespace App;
 use Illuminate\Contracts\Cache\Factory;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
+use function Psalm\Testing\assertType;
 
 /**
  * The narrowing targets CacheManager and the Cache facade only. It must not leak
@@ -18,7 +19,7 @@ function contract_repository_has_no_flexible(Repository $repository): void
 function factory_store_stays_contract(Factory $factory): void
 {
     $_store = $factory->store();
-                                                                                    \Psalm\Testing\assertType('\\Illuminate\\Contracts\\Cache\\Repository', $_store);
+    assertType('\\Illuminate\\Contracts\\Cache\\Repository', $_store);
 }
 
 function exact_int(int $value): int
@@ -34,15 +35,15 @@ function exact_string(string $value): string
 function cache_facade_stub_methods_override_pseudo_returns(): void
 {
     $_remember = Cache::remember('k', 60, static fn (): int => exact_int(1));
-                                                   
 
-    $_rememberForever = Cache::rememberForever('k', static fn (): string => exact_string('x')); \Psalm\Testing\assertType('int', $_remember);
-                                                              \Psalm\Testing\assertType('string', $_rememberForever);
+    $_rememberForever = Cache::rememberForever('k', static fn (): string => exact_string('x'));
+    assertType('int', $_remember);
+    assertType('string', $_rememberForever);
 }
 
 function unstubbed_cache_facade_method_keeps_pseudo_return(): void
 {
     $_get = Cache::get('k');
-                                                 \Psalm\Testing\assertType('mixed', $_get);
+    assertType('mixed', $_get);
 }
 ?>

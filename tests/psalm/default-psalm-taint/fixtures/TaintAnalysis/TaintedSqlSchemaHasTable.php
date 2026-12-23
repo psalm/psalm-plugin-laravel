@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
  * FacadeStubPrecedenceHandler removes Laravel's shadowing pseudo-method. Verifies that
  * the concrete method supplies both the widened type and @psalm-taint-sink annotation.
  *
- * Builder variant lives in TaintedSqlSchemaBuilderHasTable.phpt.
+ * Builder variant lives in TaintedSqlSchemaBuilderHasTable.php.
  */
 function unsafeSchemaHasTable(\Illuminate\Http\Request $request): bool {
     $table = $request->input('table'); // error: MixedAssignment "Unable to determine the type that $table is being assigned to"

@@ -3,6 +3,7 @@
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * Known limitations of the `isEmpty()` / `isNotEmpty()` assertions in stubs/common/Support/Collection.phpstub
@@ -25,7 +26,7 @@ final class CollectionEmptinessAssertionsKnownLimitation
         }
 
         $_first = $items->first();
-                                                                                                \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Model|null|string', $_first);
+        assertType('Illuminate\\Database\\Eloquent\\Model|null|string', $_first);
     }
 
     /** @param EloquentCollection<int, Model>|Collection<int, string|null> $items */
@@ -36,7 +37,7 @@ final class CollectionEmptinessAssertionsKnownLimitation
         }
 
         $_first = $items->first();
-                                                                                                \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Model|null|string', $_first);
+        assertType('Illuminate\\Database\\Eloquent\\Model|null|string', $_first);
     }
 
     /** @param Collection<int, string>|Collection<int, int> $items */
@@ -44,10 +45,10 @@ final class CollectionEmptinessAssertionsKnownLimitation
     {
         if ($items->isNotEmpty()) {
             $_count = $items->count();
-                                                                
 
-            $_first = $items->first(); \Psalm\Testing\assertType('int<1, max>', $_count);
-                                                                     \Psalm\Testing\assertType('int|null|string', $_first);
+            $_first = $items->first();
+            assertType('int<1, max>', $_count);
+            assertType('int|null|string', $_first);
         }
     }
 }

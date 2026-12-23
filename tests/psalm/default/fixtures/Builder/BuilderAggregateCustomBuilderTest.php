@@ -3,6 +3,7 @@
 use App\Builders\InvoiceDeepBuilder;
 use App\Models\Customer;
 use App\Models\Invoice;
+use function Psalm\Testing\assertType;
 
 /**
  * sum()/min()/max() narrowing on custom Builder subclasses that are not themselves
@@ -27,40 +28,40 @@ use App\Models\Invoice;
 function test_sum_on_direct_custom_builder(): void
 {
     $_result = Invoice::query()->sum('total_amount');
-                                                    \Psalm\Testing\assertType('float', $_result);
+    assertType('float', $_result);
 }
 
 /** min()/max() add null for the empty-table case, same as on a plain Builder<Model>. */
 function test_min_on_direct_custom_builder(): void
 {
     $_result = Invoice::query()->min('total_amount');
-                                                         \Psalm\Testing\assertType('float|null', $_result);
+    assertType('float|null', $_result);
 }
 
 function test_max_on_direct_custom_builder(): void
 {
     $_result = Invoice::query()->max('total_amount');
-                                                         \Psalm\Testing\assertType('float|null', $_result);
+    assertType('float|null', $_result);
 }
 
 /** Unknown column on a non-generic custom builder falls back to the stub type, no crash. */
 function test_sum_unknown_column_on_direct_custom_builder(): void
 {
     $_result = Invoice::query()->sum('unknown_column');
-                                                                       \Psalm\Testing\assertType('float|int|numeric-string', $_result);
+    assertType('float|int|numeric-string', $_result);
 }
 
 // --- Deeper inheritance chain ---
 
 /**
  * InvoiceDeepBuilder extends AbstractPluckableBuilder<Invoice> extends Builder<TModel>
- * (the same #1287 fixture reused from BuilderPluckCustomBuilderTest.phpt) — TModel
+ * (the same #1287 fixture reused from BuilderPluckCustomBuilderTest.php) — TModel
  * must resolve through the flattened ancestor chain, not just a direct parent.
  */
 function test_sum_on_deep_custom_builder_chain(InvoiceDeepBuilder $builder): void
 {
     $_result = $builder->sum('total_amount');
-                                                    \Psalm\Testing\assertType('float', $_result);
+    assertType('float', $_result);
 }
 
 // --- Regression guard: plain Builder<Model> aggregate unaffected ---
@@ -68,11 +69,11 @@ function test_sum_on_deep_custom_builder_chain(InvoiceDeepBuilder $builder): voi
 /**
  * Customer is queried through a plain Builder<Customer> (no custom builder) — the
  * event's template parameters already resolve the model, so the new fallback must
- * never be reached and behavior stays exactly as covered by BuilderAggregateTest.phpt.
+ * never be reached and behavior stays exactly as covered by BuilderAggregateTest.php.
  */
 function test_sum_on_plain_builder_unaffected(): void
 {
     $_result = Customer::query()->sum('vehicles_count');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 ?>

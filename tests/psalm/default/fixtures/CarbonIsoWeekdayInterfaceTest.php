@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 /**
- * Same narrowing as `CarbonIsoWeekdayTest.phpt`, but the variable is typed on
+ * Same narrowing as `CarbonIsoWeekdayTest.php`, but the variable is typed on
  * `Carbon\CarbonInterface` so the stub on the interface (not the concrete
  * Carbon / CarbonImmutable classes) is what's load-bearing.
  *
@@ -13,18 +13,19 @@
  */
 
 use Carbon\CarbonInterface;
+use function Psalm\Testing\assertType;
 
 function via_iface(CarbonInterface $c): int
 {
     $dow = $c->isoWeekday();
-                                                    \Psalm\Testing\assertType('int<1, 7>', $dow);
+    assertType('int<1, 7>', $dow);
     return $dow;
 }
 
 function set_via_iface(CarbonInterface $c): CarbonInterface
 {
     $monday = $c->isoWeekday(1);
-                                                                     \Psalm\Testing\assertType('\\Carbon\\CarbonInterface', $monday);
+    assertType('\\Carbon\\CarbonInterface', $monday);
     return $monday;
 }
 ?>

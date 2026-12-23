@@ -4,6 +4,7 @@ namespace App\Sandbox\CountReceiverMutation;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 final class User extends Model
 {
@@ -39,5 +40,5 @@ class F extends Factory
 $f = F::new();
 $f->change();
 $_stale = $f->make();
-                                              \Psalm\Testing\assertType('User', $_stale);;
+assertType('User', $_stale); ;
 ?>

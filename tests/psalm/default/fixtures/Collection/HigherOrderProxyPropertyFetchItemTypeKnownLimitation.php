@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 final class PropFetchLimitItem
 {
@@ -28,9 +29,9 @@ final class HigherOrderProxyPropertyFetchItemTypeKnownLimitation
     public function unionOfCollections($both): void
     {
         $_map = $both->map->n;
-                                                                                                             
-        $_max = $both->max->n; \Psalm\Testing\assertType('Collection<int, int|string>|LazyCollection<string, int|string>', $_map);
-                                                               \Psalm\Testing\assertType('int|null|string', $_max);
+        $_max = $both->max->n;
+        assertType('Collection<int, int|string>|LazyCollection<string, int|string>', $_map);
+        assertType('int|null|string', $_max);
     }
 }
 ?>

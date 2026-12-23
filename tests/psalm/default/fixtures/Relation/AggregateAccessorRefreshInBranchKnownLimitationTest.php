@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Models\Shop;
+use function Psalm\Testing\assertType;
 
 /**
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1623
@@ -17,8 +18,8 @@ function test_refresh_in_one_branch_keeps_the_proof(Shop $shop, bool $flag): voi
         $shop->refresh();
     }
 
-                                                       
-    $count = $shop->work_orders_count; \Psalm\Testing\assertType('int<0, max>', $count);
+    $count = $shop->work_orders_count;
+    assertType('int<0, max>', $count);
     echo $count;
 }
 ?>

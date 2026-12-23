@@ -1,4 +1,3 @@
---FILE--
 <?php declare(strict_types=1);
 
 use App\Builders\VehicleBuilder;
@@ -10,6 +9,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use function Psalm\Testing\assertType;
 
 /*
  * The constraint closure of an eager-load array entry receives the Relation the key names (the LAST
@@ -29,47 +29,47 @@ function takesInt(int $value): never
 function test_untyped_closure_in_each_call_form(Customer $customer, Collection $customers): void
 {
     Customer::query()->with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }]);
     Customer::query()->withOnly(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }]);
     Customer::with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }]);
     $customer->load(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }]);
     $customer->loadMissing(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }]);
     $customers->load(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }]);
     $customers->loadMissing(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }]);
 }
 
 /** An arrow function is typed the same way (its storage id is the closure scheme's). */
 function test_arrow_function(): void
 {
-    Customer::query()->with(['vehicles' => fn ($q) => takesInt($q)]);
+    Customer::query()->with(['vehicles' => fn ($q) => takesInt($q)]); // error: InvalidArgument "Argument 1 of takesInt expects int, but Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer> provided"
 }
 
 /** A custom builder receiver, and a relation reached from it. */
 function test_custom_builder_receiver(): void
 {
     Vehicle::query()->with(['workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<WorkOrder, Vehicle> */
         $q->where('status', 'open');
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     }]);
 }
 
@@ -77,12 +77,12 @@ function test_custom_builder_receiver(): void
 function test_dot_path(Customer $customer): void
 {
     Customer::query()->with(['vehicles.workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<WorkOrder, Vehicle> */
         $q->where('status', 'open');
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     }]);
     $customer->load(['vehicles.customer' => function ($q): void {
-        /** @psalm-check-type-exact $q = BelongsTo<Customer, Vehicle> */
         $q->where('id', 1);
+        assertType('BelongsTo<Customer, Vehicle>', $q);
     }]);
 }
 
@@ -90,17 +90,17 @@ function test_dot_path(Customer $customer): void
 function test_nested_array_and_columns(): void
 {
     Customer::query()->with(['vehicles' => ['workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<WorkOrder, Vehicle> */
         $q->where('status', 'open');
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     }]]);
     Customer::query()->with(['vehicles:id,customer_id' => ['workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<WorkOrder, Vehicle> */
         $q->where('status', 'open');
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     }]]);
     Customer::query()->with(['vehicles' => [
         'workOrders' => ['vehicle' => function ($q): void {
-            /** @psalm-check-type-exact $q = BelongsTo<Vehicle, WorkOrder> */
             $q->where('id', 1);
+            assertType('BelongsTo<Vehicle, WorkOrder>', $q);
         }],
     ]]);
 }
@@ -109,12 +109,12 @@ function test_nested_array_and_columns(): void
 function test_mixed_entries_and_named_argument(): void
 {
     Vehicle::query()->with(['customer', 'workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<WorkOrder, Vehicle> */
         $q->where('status', 'open');
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     }, 'customer:id']);
     Customer::query()->with(relations: ['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }]);
 }
 
@@ -122,16 +122,16 @@ function test_mixed_entries_and_named_argument(): void
 function test_string_and_callback_form(): void
 {
     Customer::query()->with('vehicles', function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     });
     Customer::query()->with('vehicles.workOrders', function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<WorkOrder, Vehicle> */
         $q->where('status', 'open');
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     });
     Customer::query()->with(callback: function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, Customer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, Customer>', $q);
     }, relations: 'vehicles');
 }
 
@@ -161,16 +161,16 @@ function test_typed_compatible_kept(Customer $customer): void
 /** A declared type that is not the resolved Relation is reported like a direct closure argument. */
 function test_typed_incompatible_reported(Customer $customer): void
 {
-    Customer::query()->with(['vehicles' => function (BelongsTo $q): void {
+    Customer::query()->with(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::with expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, mixed>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided"
         $q->where('id', 1);
     }]);
-    $customer->load(['vehicles' => function (BelongsTo $q): void {
+    $customer->load(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of App\Models\Customer::load expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>):mixed|string>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided"
         $q->where('id', 1);
     }]);
-    Customer::query()->with(['vehicles' => ['workOrders' => function (BelongsTo $q): void {
+    Customer::query()->with(['vehicles' => ['workOrders' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::with expects array{vehicles?: array{workOrders?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\WorkOrder, App\Models\Vehicle>):mixed, ...<array-key, mixed>}, ...<array-key, mixed>}, but array{vehicles: array{workOrders: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void}} provided"
         $q->where('id', 1);
     }]]);
-    Customer::query()->with('vehicles', function (BelongsTo $q): void {
+    Customer::query()->with('vehicles', function (BelongsTo $q): void { // error: InvalidArgument "Argument 2 of Illuminate\Database\Eloquent\Builder::with expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, but Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided"
         $q->where('id', 1);
     });
 }
@@ -185,8 +185,8 @@ final class VehicleList extends Collection {}
 function test_non_generic_collection_subclass(VehicleList $vehicles): void
 {
     $vehicles->load(['workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<WorkOrder, Vehicle> */
         $q->where('status', 'open');
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     }]);
     $vehicles->loadMissing(['customer' => function (BelongsTo $q): void {
         $q->where('id', 1);
@@ -197,8 +197,8 @@ function test_non_generic_collection_subclass(VehicleList $vehicles): void
 function test_relation_receiver(Customer $customer): void
 {
     $customer->vehicles()->with(['workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<WorkOrder, Vehicle> */
         $q->where('status', 'open');
+        assertType('HasMany<WorkOrder, Vehicle>', $q);
     }]);
 }
 
@@ -208,8 +208,8 @@ class CustomerWithEagerLoads extends Customer
     public function loadVehicles(): void
     {
         $this->load(['vehicles' => function ($q): void {
-            /** @psalm-check-type-exact $q = HasMany<Vehicle, CustomerWithEagerLoads> */
             $q->where('year', 2020);
+            assertType('HasMany<Vehicle, CustomerWithEagerLoads>', $q);
         }]);
     }
 }
@@ -261,17 +261,8 @@ final class SecondEagerCustomer extends Customer
 function test_base_collection_override_stays_typed(BaseCollectionCustomer $customer): void
 {
     $customer->loadMissing(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = HasMany<Vehicle, BaseCollectionCustomer> */
         $q->where('year', 2020);
+        assertType('HasMany<Vehicle, BaseCollectionCustomer>', $q);
     }]);
 }
 ?>
---EXPECTF--
-InvalidArgument on line %d: Argument 1 of takesInt expects int, but Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer> provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Builder::with expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, mixed>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided
-  offset 'vehicles' expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided
-InvalidArgument on line %d: Argument 1 of App\Models\Customer::load expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>):mixed|string>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided
-  offset 'vehicles' expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Builder::with expects array{vehicles?: array{workOrders?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\WorkOrder, App\Models\Vehicle>):mixed, ...<array-key, mixed>}, ...<array-key, mixed>}, but array{vehicles: array{workOrders: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void}} provided
-  offset ['vehicles']['workOrders'] expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\WorkOrder, App\Models\Vehicle>):mixed, Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided
-InvalidArgument on line %d: Argument 2 of Illuminate\Database\Eloquent\Builder::with expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, but Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided

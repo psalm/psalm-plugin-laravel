@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * when()/unless() return `$callback(...) ?? $this` on one branch and `$default(...) ?? $this` on the
@@ -12,17 +13,17 @@ final class ConditionableWhenReturnTest
     public function defaultReturnJoins(Collection $c, bool $flag): void
     {
         $_when = $c->when($flag, fn ($_x) => null, fn ($_x) => 'fallback');
-                                                                               
 
-        $_unless = $c->unless($flag, fn ($_x): int => 1, fn ($_x) => 'fallback'); \Psalm\Testing\assertType('Collection<int, int>|\'fallback\'', $_when);
-                                                                                    \Psalm\Testing\assertType('Collection<int, int>|\'fallback\'|1', $_unless);
+        $_unless = $c->unless($flag, fn ($_x): int => 1, fn ($_x) => 'fallback');
+        assertType('Collection<int, int>|\'fallback\'', $_when);
+        assertType('Collection<int, int>|\'fallback\'|1', $_unless);
     }
 
     /** @param Collection<int, int> $c */
     public function namedCallbackBinds(Collection $c, bool $flag): void
     {
         $_named = $c->when($flag, default: fn ($_x) => 7, callback: fn ($_x) => 'yes');
-                                                                              \Psalm\Testing\assertType('Collection<int, int>|\'yes\'|7', $_named);
+        assertType('Collection<int, int>|\'yes\'|7', $_named);
     }
 
     /** @param Collection<int, int> $c */
@@ -30,7 +31,7 @@ final class ConditionableWhenReturnTest
     {
         $result = $c->when($flag, fn ($_x): Collection => collect(['key' => 'text']));
         $_first = $result->first();
-                                                                 \Psalm\Testing\assertType('\'text\'|int|null', $_first);
+        assertType('\'text\'|int|null', $_first);
     }
 
     /**
@@ -40,7 +41,7 @@ final class ConditionableWhenReturnTest
     public function unpackedDefaultDeclines(Collection $c, bool $flag, array $rest): void
     {
         $_unpacked = $c->when($flag, fn (Collection $_x) => 'yes', ...$rest);
-                                                                         \Psalm\Testing\assertType('Collection<int, int>', $_unpacked);
+        assertType('Collection<int, int>', $_unpacked);
     }
 }
 ?>

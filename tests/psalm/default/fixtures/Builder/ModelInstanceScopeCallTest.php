@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Pins LEGACY scope calls made on a MODEL INSTANCE ($customer->active()), distinct from the
@@ -28,21 +29,21 @@ use Illuminate\Database\Eloquent\Builder;
 function test_legacy_scope_on_model_instance(Customer $customer): void
 {
     $_result = $customer->active();
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Legacy scope with an argument: the value after $query is accepted. */
 function test_legacy_scope_with_arg_on_model_instance(Customer $customer): void
 {
     $_result = $customer->ofName('Ada');
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Negative: the argument is type-checked against the scope's declared param (minus $query). */
 function test_scope_argument_type_checked_on_model_instance(Customer $customer): void
 {
     $_result = $customer->ofName(123); // error: InvalidArgument "Argument 1 of App\Models\Customer::ofname expects string, but 123 provided"
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /**

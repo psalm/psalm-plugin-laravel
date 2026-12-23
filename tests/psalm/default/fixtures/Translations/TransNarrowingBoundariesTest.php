@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Contracts\Translation\Translator;
+use function Psalm\Testing\assertType;
 
 /**
  * Guard: a bare Contracts\Translation\Translator-typed value (parameter, not
@@ -14,6 +15,6 @@ function on_contract_receiver(Translator $translator): void
     $translator->has('k'); // error: UndefinedInterfaceMethod "Method Illuminate\Contracts\Translation\Translator::has does not exist"
 
     $_value = $translator->get('k');
-                                                   \Psalm\Testing\assertType('mixed', $_value);
+    assertType('mixed', $_value);
 }
 ?>

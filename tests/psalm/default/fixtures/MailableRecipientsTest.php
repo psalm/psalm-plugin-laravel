@@ -3,19 +3,20 @@
 namespace App\Mail;
 
 use Illuminate\Mail\Mailable;
+use function Psalm\Testing\assertType;
 
 function recipients(Mailable $mail): void
 {
     $_from = $mail->from;
-                                                                                           
-    $_to = $mail->to; \Psalm\Testing\assertType('list<array{name: string|null, address: string}>', $_from);
-                                                                                                     
-    $_cc = $mail->cc; \Psalm\Testing\assertType('array<array-key, array{name: string|null, address: string}>', $_to);
-                                                                                                     
-    $_bcc = $mail->bcc; \Psalm\Testing\assertType('array<array-key, array{name: string|null, address: string}>', $_cc);
-                                                                                                      
-    $_replyTo = $mail->replyTo; \Psalm\Testing\assertType('array<array-key, array{name: string|null, address: string}>', $_bcc);
-                                                                                                           \Psalm\Testing\assertType('array<array-key, array{name: string|null, address: string}>', $_replyTo);
+    $_to = $mail->to;
+    assertType('list<array{name: string|null, address: string}>', $_from);
+    $_cc = $mail->cc;
+    assertType('array<array-key, array{name: string|null, address: string}>', $_to);
+    $_bcc = $mail->bcc;
+    assertType('array<array-key, array{name: string|null, address: string}>', $_cc);
+    $_replyTo = $mail->replyTo;
+    assertType('array<array-key, array{name: string|null, address: string}>', $_bcc);
+    assertType('array<array-key, array{name: string|null, address: string}>', $_replyTo);
 }
 
 final class AssignsRawAddress extends Mailable

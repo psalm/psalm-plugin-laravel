@@ -5,6 +5,7 @@ use App\Models\OverriddenScopeAliasModel;
 use App\Models\PrivateScopeModel;
 use App\Models\PrivatizedScopeModel;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Pins #[Scope] VISIBILITY handling: a private #[Scope] is never a usable scope on any
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Builder;
 function test_private_attribute_scope_falls_through_to_legacy(): void
 {
     $_result = PrivateScopeModel::query()->published();
-                                                                         \Psalm\Testing\assertType('Builder<PrivateScopeModel>', $_result);
+    assertType('Builder<PrivateScopeModel>', $_result);
 }
 
 /**
@@ -32,33 +33,33 @@ function test_private_attribute_scope_falls_through_to_legacy(): void
 function test_private_attribute_scope_alone_is_not_a_scope(): void
 {
     $_result = PrivateScopeModel::query()->archived();
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 /** A trait scope narrowed to private is also rejected by Laravel's reflection check. */
 function test_privatized_trait_scope_is_not_a_scope(): void
 {
     $_result = PrivatizedScopeModel::query()->published();
-                                                    \Psalm\Testing\assertType('mixed', $_result);
+    assertType('mixed', $_result);
 }
 
 function test_protected_alias_of_privatized_scope_is_forwarded(): void
 {
     $_builder = PrivatizedScopeModel::query()->visible();
-                                                                            
-    $_static = PrivatizedScopeModel::visible(); \Psalm\Testing\assertType('Builder<PrivatizedScopeModel>', $_builder);
-                                                                            \Psalm\Testing\assertType('Builder<PrivatizedScopeModel>', $_static);
+    $_static = PrivatizedScopeModel::visible();
+    assertType('Builder<PrivatizedScopeModel>', $_builder);
+    assertType('Builder<PrivatizedScopeModel>', $_static);
 }
 
 function test_overridden_alias_falls_through_to_legacy_scope(): void
 {
     $_result = OverriddenScopeAliasModel::query()->visible('admin');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 function test_inherited_alias_remains_a_scope(): void
 {
     $_result = InheritedScopeAliasModel::query()->visible();
-                                                                                \Psalm\Testing\assertType('Builder<InheritedScopeAliasModel>', $_result);
+    assertType('Builder<InheritedScopeAliasModel>', $_result);
 }
 ?>

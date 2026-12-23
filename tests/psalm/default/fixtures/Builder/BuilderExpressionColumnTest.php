@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\DB;
  * `DB::raw()` is the canonical way to pass an Expression column, so each call below is
  * valid Laravel and must not report InvalidArgument.
  *
- * Taint coverage of the same `$column` sinks stays in TaintedSqlWhereColumnSink.phpt (Query
- * `where()`) and TaintedSqlEloquentWhereColumnSink.phpt (Eloquent `where()`).
+ * Taint coverage of the same `$column` sinks stays in TaintedSqlWhereColumnSink.php (Query
+ * `where()`) and TaintedSqlEloquentWhereColumnSink.php (Eloquent `where()`).
  */
 function query_builder_where_accepts_expression_column(QueryBuilder $query): void
 {

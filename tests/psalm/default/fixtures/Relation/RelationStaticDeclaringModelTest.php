@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use function Psalm\Testing\assertType;
 
 /**
  * Extended coverage for #913: relation methods template the declaring model as `static`
@@ -96,28 +97,28 @@ final class ChildOrder extends BaseOrder
 function probe_non_final(Order $order): void
 {
     $_customer = $order->customer();
-                                                                          
 
-    $_books = $order->books(); \Psalm\Testing\assertType('BelongsTo<Customer, Order>', $_customer);
-                                                                 
+    $_books = $order->books();
+    assertType('BelongsTo<Customer, Order>', $_customer);
 
-    $_through = $order->booksThroughPublisher(); \Psalm\Testing\assertType('HasMany<Book, Order>', $_books);
-                                                                                     
+    $_through = $order->booksThroughPublisher();
+    assertType('HasMany<Book, Order>', $_books);
 
-    $_imageable = $order->imageable(); \Psalm\Testing\assertType('HasManyThrough<Book, Publisher, Order>', $_through);
-                                                                       \Psalm\Testing\assertType('MorphTo<Model, Order>', $_imageable);
+    $_imageable = $order->imageable();
+    assertType('HasManyThrough<Book, Publisher, Order>', $_through);
+    assertType('MorphTo<Model, Order>', $_imageable);
 }
 
 function probe_final(Invoice $invoice): void
 {
     $_customer = $invoice->customer();
-                                                                             \Psalm\Testing\assertType('BelongsTo<Customer, Invoice>', $_customer);
+    assertType('BelongsTo<Customer, Invoice>', $_customer);
 }
 
 function probe_child(ChildOrder $child): void
 {
     $_owner = $child->owner();
-                                                                             \Psalm\Testing\assertType('BelongsTo<Customer, ChildOrder>', $_owner);
+    assertType('BelongsTo<Customer, ChildOrder>', $_owner);
 }
 
 ?>

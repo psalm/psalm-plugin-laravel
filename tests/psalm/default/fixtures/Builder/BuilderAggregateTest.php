@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use App\Models\Part;
+use function Psalm\Testing\assertType;
 
 /**
  * Builder::sum/avg/average/min/max should narrow the return type using the
@@ -19,35 +20,35 @@ use App\Models\Part;
 function test_sum_on_int_column(): void
 {
     $_result = Customer::query()->sum('vehicles_count');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 /** Issue reproducer: summing across a chain in strict-operand mode. */
 function test_sum_chain_strict_operand(): void
 {
     $_result = 100 + Customer::query()->where('active', true)->sum('vehicles_count');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 /** Part has `@property float $unit_price` → sum narrows to float. */
 function test_sum_on_float_column(): void
 {
     $_result = Part::query()->sum('unit_price');
-                                                    \Psalm\Testing\assertType('float', $_result);
+    assertType('float', $_result);
 }
 
 /** Unknown column falls back to the stub's declared return. */
 function test_sum_on_unknown_column(): void
 {
     $_result = Customer::query()->sum('unknown_column');
-                                                                       \Psalm\Testing\assertType('float|int|numeric-string', $_result);
+    assertType('float|int|numeric-string', $_result);
 }
 
 /** Dynamic column name → no literal → fall back to stub. */
 function test_sum_with_dynamic_column(string $column): void
 {
     $_result = Customer::query()->sum($column);
-                                                                       \Psalm\Testing\assertType('float|int|numeric-string', $_result);
+    assertType('float|int|numeric-string', $_result);
 }
 
 // --- avg() / average() ---
@@ -56,21 +57,21 @@ function test_sum_with_dynamic_column(string $column): void
 function test_avg_on_int_column(): void
 {
     $_result = Customer::query()->avg('vehicles_count');
-                                                             \Psalm\Testing\assertType('float|int|null', $_result);
+    assertType('float|int|null', $_result);
 }
 
 /** average() is an alias for avg(). */
 function test_average_on_float_column(): void
 {
     $_result = Part::query()->average('unit_price');
-                                                             \Psalm\Testing\assertType('float|int|null', $_result);
+    assertType('float|int|null', $_result);
 }
 
 /** Non-numeric column (string id) → defer to stub. */
 function test_avg_on_non_numeric_column_defers(): void
 {
     $_result = Customer::query()->avg('id');
-                                                                            \Psalm\Testing\assertType('float|int|null|numeric-string', $_result);
+    assertType('float|int|null|numeric-string', $_result);
 }
 
 // --- min() / max() ---
@@ -79,14 +80,14 @@ function test_avg_on_non_numeric_column_defers(): void
 function test_min_on_int_column(): void
 {
     $_result = Customer::query()->min('vehicles_count');
-                                                               \Psalm\Testing\assertType('int<0, max>|null', $_result);
+    assertType('int<0, max>|null', $_result);
 }
 
 /** String column. */
 function test_max_on_string_column(): void
 {
     $_result = Customer::query()->max('id');
-                                                          \Psalm\Testing\assertType('string|null', $_result);
+    assertType('string|null', $_result);
 }
 
 /**
@@ -96,7 +97,7 @@ function test_max_on_string_column(): void
 function test_min_on_nullable_carbon_column(): void
 {
     $_result = Customer::query()->min('email_verified_at');
-                                                                           \Psalm\Testing\assertType('\\Carbon\\CarbonInterface|null', $_result);
+    assertType('\\Carbon\\CarbonInterface|null', $_result);
 }
 
 /**
@@ -108,7 +109,7 @@ function test_min_on_nullable_carbon_column(): void
 function test_max_on_nullable_carbon_column(): void
 {
     $_result = Customer::query()->max('email_verified_at');
-                                                                           \Psalm\Testing\assertType('\\Carbon\\CarbonInterface|null', $_result);
+    assertType('\\Carbon\\CarbonInterface|null', $_result);
 }
 
 // --- relation / static-call passthrough (matches BuilderPluckHandler coverage) ---
@@ -117,7 +118,7 @@ function test_max_on_nullable_carbon_column(): void
 function test_sum_on_model_static(): void
 {
     $_result = Customer::sum('vehicles_count');
-                                                  \Psalm\Testing\assertType('int', $_result);
+    assertType('int', $_result);
 }
 
 /**
@@ -126,13 +127,13 @@ function test_sum_on_model_static(): void
 function test_max_after_where(): void
 {
     $_result = Customer::query()->where('active', true)->max('id');
-                                                          \Psalm\Testing\assertType('string|null', $_result);
+    assertType('string|null', $_result);
 }
 
 /** Direct query on Vehicle (Vehicle has `@property string $make`). */
 function test_max_on_vehicle_query(): void
 {
     $_result = \App\Models\Vehicle::query()->max('make');
-                                                          \Psalm\Testing\assertType('string|null', $_result);
+    assertType('string|null', $_result);
 }
 ?>

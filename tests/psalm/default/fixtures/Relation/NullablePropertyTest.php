@@ -4,6 +4,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use App\Models\Customer;
 use App\Models\Vehicle;
+use function Psalm\Testing\assertType;
 
 /**
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/409
@@ -20,8 +21,8 @@ function test_nullable_relationship_property_allows_null_check(Customer $custome
 
 function test_nullable_relationship_property_type(Customer $customer): ?Vehicle
 {
-                                                          
-    $vehicle = $customer->primary_vehicle; \Psalm\Testing\assertType('Vehicle|null', $vehicle);
+    $vehicle = $customer->primary_vehicle;
+    assertType('Vehicle|null', $vehicle);
     return $vehicle;
 }
 ?>

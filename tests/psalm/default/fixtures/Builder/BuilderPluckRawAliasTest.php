@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use App\Models\Invoice;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * pluck($value, $key) must not discard achievable key narrowing when the value column
@@ -24,7 +25,7 @@ function test_pluck_raw_alias_value_with_known_key(): void
         ->selectRaw('id, COUNT(*) AS raw_count')
         ->groupBy('id')
         ->pluck('raw_count', 'id');
-                                                                        \Psalm\Testing\assertType('Collection<string, mixed>', $_result);
+    assertType('Collection<string, mixed>', $_result);
 }
 
 /**
@@ -35,7 +36,7 @@ function test_pluck_raw_alias_value_with_known_key(): void
 function test_pluck_raw_alias_value_without_key(): void
 {
     $_result = Customer::query()->pluck('raw_count');
-                                                                     \Psalm\Testing\assertType('Collection<int, mixed>', $_result);
+    assertType('Collection<int, mixed>', $_result);
 }
 
 /**
@@ -46,7 +47,7 @@ function test_pluck_raw_alias_value_without_key(): void
 function test_pluck_raw_alias_value_with_unknown_key(): void
 {
     $_result = Customer::query()->pluck('raw_count', 'unknown_key');
-                                                                           \Psalm\Testing\assertType('Collection<array-key, mixed>', $_result);
+    assertType('Collection<array-key, mixed>', $_result);
 }
 
 /**
@@ -61,7 +62,7 @@ function test_pluck_raw_alias_value_on_custom_builder_with_known_key(): void
         ->selectRaw('status, COUNT(*) AS raw_count')
         ->groupBy('status')
         ->pluck('raw_count', 'status');
-                                                                        \Psalm\Testing\assertType('Collection<string, mixed>', $_result);
+    assertType('Collection<string, mixed>', $_result);
 }
 
 /**
@@ -73,6 +74,6 @@ function test_pluck_raw_alias_value_on_collection_with_known_key(): void
 {
     $customers = Customer::all();
     $_result = $customers->pluck('raw_count', 'id');
-                                                                        \Psalm\Testing\assertType('Collection<string, mixed>', $_result);
+    assertType('Collection<string, mixed>', $_result);
 }
 ?>

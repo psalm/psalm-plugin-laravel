@@ -6,6 +6,7 @@ use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * `getQuery()` of a `HasMany<*, X>` is `Builder<Model>`, not `Builder<*>`, and no handler is involved:
@@ -31,9 +32,9 @@ function takes_any_builder(Builder $_builder): void {}
 function star_in_a_covariant_argument_reads_the_bound(HasMany $relation, Builder $any, Builder $known): void
 {
     $_query = $relation->getQuery();
-                                                           
 
-    takes_model_builder($relation->getQuery()); \Psalm\Testing\assertType('Builder<Model>', $_query);
+    takes_model_builder($relation->getQuery());
+    assertType('Builder<Model>', $_query);
     takes_any_builder($relation->getQuery());
     takes_model_builder($any);
     takes_any_builder($known);

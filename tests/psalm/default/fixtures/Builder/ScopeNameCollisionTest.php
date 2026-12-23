@@ -2,6 +2,7 @@
 
 use App\Models\CollidingScopeModel;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Pins how scope names that COLLIDE with built-in query methods resolve, anchored to
@@ -41,7 +42,7 @@ use Illuminate\Database\Eloquent\Builder;
 function test_find_real_eloquent_method_return_type_is_not_shadowed(): void
 {
     $_result = CollidingScopeModel::query()->find(1);
-                                                                       \Psalm\Testing\assertType('CollidingScopeModel|null', $_result);
+    assertType('CollidingScopeModel|null', $_result);
 }
 
 /**
@@ -63,7 +64,7 @@ function test_find_argument_checking_uses_real_builder_signature(): void
 function test_count_passthru_aggregate_is_shadowed_by_scope(): void
 {
     $_result = CollidingScopeModel::query()->count();
-                                                                           \Psalm\Testing\assertType('Builder<CollidingScopeModel>', $_result);
+    assertType('Builder<CollidingScopeModel>', $_result);
 }
 
 /**
@@ -73,7 +74,7 @@ function test_count_passthru_aggregate_is_shadowed_by_scope(): void
 function test_latest_real_eloquent_method_returns_builder(): void
 {
     $_result = CollidingScopeModel::query()->latest('created_at');
-                                                                           \Psalm\Testing\assertType('Builder<CollidingScopeModel>', $_result);
+    assertType('Builder<CollidingScopeModel>', $_result);
 }
 
 /**
@@ -84,14 +85,14 @@ function test_latest_real_eloquent_method_returns_builder(): void
 function test_where_named_scope_wins_over_dynamic_where_on_builder(): void
 {
     $_result = CollidingScopeModel::query()->whereActive();
-                                                                           \Psalm\Testing\assertType('Builder<CollidingScopeModel>', $_result);
+    assertType('Builder<CollidingScopeModel>', $_result);
 }
 
 /** Same precedence when forwarded statically through Model::__callStatic. */
 function test_where_named_scope_wins_over_dynamic_where_when_static(): void
 {
     $_result = CollidingScopeModel::whereActive();
-                                                                           \Psalm\Testing\assertType('Builder<CollidingScopeModel>', $_result);
+    assertType('Builder<CollidingScopeModel>', $_result);
 }
 
 /**

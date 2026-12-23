@@ -2,6 +2,7 @@
 
 use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureBag;
 use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
+use function Psalm\Testing\assertType;
 
 /**
  * Fluent macro narrowing — issue #899 §C signal 1.
@@ -29,14 +30,14 @@ use Tests\Psalm\LaravelPlugin\Type\Fixtures\MacroFixtureChild;
 function test_fluent_macro_narrows_on_subclass_instance(): MacroFixtureChild
 {
     $_ = (new MacroFixtureChild())->fluentTest();
-                                                                                                  \Psalm\Testing\assertType('Tests\\Psalm\\LaravelPlugin\\Type\\Fixtures\\MacroFixtureChild', $_);
+    assertType('Tests\\Psalm\\LaravelPlugin\\Type\\Fixtures\\MacroFixtureChild', $_);
     return $_;
 }
 
 function test_fluent_macro_returns_declaring_class_on_root_instance(): MacroFixtureBag
 {
     $_ = (new MacroFixtureBag())->fluentTest();
-                                                                                                \Psalm\Testing\assertType('Tests\\Psalm\\LaravelPlugin\\Type\\Fixtures\\MacroFixtureBag', $_);
+    assertType('Tests\\Psalm\\LaravelPlugin\\Type\\Fixtures\\MacroFixtureBag', $_);
     return $_;
 }
 
@@ -45,7 +46,7 @@ function test_fluent_macro_chains_preserve_caller_type(): string
     // After fluentTest() narrows to MacroFixtureChild, the next call in
     // the chain must still see the macros inherited from the declaring class.
     $_ = (new MacroFixtureChild())->fluentTest()->shoutTest();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -60,7 +61,7 @@ function test_fluent_macro_chain_preserves_narrowing_across_two_hops(): string
     // on the doubly-narrowed type (`shoutTest` is registered on
     // `MacroFixtureBag`).
     $_ = (new MacroFixtureChild())->fluentTest()->fluentTest()->shoutTest();
-                                               \Psalm\Testing\assertType('string', $_);
+    assertType('string', $_);
     return $_;
 }
 
@@ -76,7 +77,7 @@ final class ProbeFluentMacroUser extends MacroFixtureBag
     public function callFluent(): static
     {
         $_ = $this->fluentTest();
-                                                                 \Psalm\Testing\assertType('ProbeFluentMacroUser', $_);
+        assertType('ProbeFluentMacroUser', $_);
         return $_;
     }
 }
@@ -88,7 +89,7 @@ function test_fluent_macro_static_call_narrows_on_subclass(): MacroFixtureChild
     // `AtomicStaticCallAnalyzer`, which threads the receiver class through
     // `TypeExpander` the same way the instance path does.
     $_ = MacroFixtureChild::fluentTest();
-                                                                                                  \Psalm\Testing\assertType('Tests\\Psalm\\LaravelPlugin\\Type\\Fixtures\\MacroFixtureChild', $_);
+    assertType('Tests\\Psalm\\LaravelPlugin\\Type\\Fixtures\\MacroFixtureChild', $_);
     return $_;
 }
 ?>

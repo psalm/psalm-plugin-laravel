@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Models\Customer;
+use function Psalm\Testing\assertType;
 
 /**
  * SoftDeletes::trashed() and getDeletedAtColumn() only read the model's own "deleted at"
@@ -33,6 +34,6 @@ final class TrashedGuard
 function soft_deletes_pseudo_methods_survive(): void
 {
     $_builder = Customer::withTrashed();
-                                                                                              \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<Customer>', $_builder);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<Customer>', $_builder);
 }
 ?>

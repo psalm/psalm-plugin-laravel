@@ -5,6 +5,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /**
  * Laravel declares one default template as `TDefault|(\Closure(): TDefault)`, so passing a Closure
@@ -19,49 +20,49 @@ final class CollectionClosureDefaultTest
     public function first(Collection $items): void
     {
         $_scalar = $items->first(null, 'none');
-                                                            
 
-        $_closure = $items->first(null, static fn (): string => 'none'); \Psalm\Testing\assertType('\'none\'|int', $_scalar);
-                                                             
+        $_closure = $items->first(null, static fn (): string => 'none');
+        assertType('\'none\'|int', $_scalar);
 
-        $_filtered = $items->first(static fn (int $i): bool => $i > 1, static fn (): null => null); \Psalm\Testing\assertType('\'none\'|int', $_closure);
-                                                             \Psalm\Testing\assertType('int|null', $_filtered);
+        $_filtered = $items->first(static fn (int $i): bool => $i > 1, static fn (): null => null);
+        assertType('\'none\'|int', $_closure);
+        assertType('int|null', $_filtered);
     }
 
     /** @param Collection<string, int> $items */
     public function get(Collection $items): void
     {
         $_scalar = $items->get('a', 'none');
-                                                            
 
-        $_closure = $items->get('a', static fn (): string => 'none'); \Psalm\Testing\assertType('\'none\'|int', $_scalar);
-                                                              \Psalm\Testing\assertType('\'none\'|int', $_closure);
+        $_closure = $items->get('a', static fn (): string => 'none');
+        assertType('\'none\'|int', $_scalar);
+        assertType('\'none\'|int', $_closure);
     }
 
     /** @param Collection<int, int> $items */
     public function last(Collection $items): void
     {
         $_noDefault = $items->last();
-                                                             
 
-        $_scalar = $items->last(null, 'none'); \Psalm\Testing\assertType('int|null', $_noDefault);
-                                                            
+        $_scalar = $items->last(null, 'none');
+        assertType('int|null', $_noDefault);
 
-        $_closure = $items->last(null, static fn (): string => 'none'); \Psalm\Testing\assertType('\'none\'|int', $_scalar);
-                                                             
+        $_closure = $items->last(null, static fn (): string => 'none');
+        assertType('\'none\'|int', $_scalar);
 
-        $_filtered = $items->last(static fn (int $i): bool => $i > 1, static fn (): null => null); \Psalm\Testing\assertType('\'none\'|int', $_closure);
-                                                             \Psalm\Testing\assertType('int|null', $_filtered);
+        $_filtered = $items->last(static fn (int $i): bool => $i > 1, static fn (): null => null);
+        assertType('\'none\'|int', $_closure);
+        assertType('int|null', $_filtered);
     }
 
     /** @param Collection<string, int> $items */
     public function pull(Collection $items): void
     {
         $_scalar = $items->pull('a', 'none');
-                                                            
 
-        $_closure = $items->pull('a', static fn (): string => 'none'); \Psalm\Testing\assertType('\'none\'|int', $_scalar);
-                                                              \Psalm\Testing\assertType('\'none\'|int', $_closure);
+        $_closure = $items->pull('a', static fn (): string => 'none');
+        assertType('\'none\'|int', $_scalar);
+        assertType('\'none\'|int', $_closure);
     }
 
     /**
@@ -71,30 +72,30 @@ final class CollectionClosureDefaultTest
     public function lazyAndEnumerableGet(LazyCollection $lazy, Enumerable $enumerable): void
     {
         $_lazyScalar = $lazy->get(1, 'none');
-                                                                
 
-        $_lazyClosure = $lazy->get(1, static fn (): string => 'none'); \Psalm\Testing\assertType('\'none\'|int', $_lazyScalar);
-                                                                 
+        $_lazyClosure = $lazy->get(1, static fn (): string => 'none');
+        assertType('\'none\'|int', $_lazyScalar);
 
         // A null key returns null early; the default is never evaluated.
-        $_lazyNullKey = $lazy->get(null, static fn (): string => 'none'); \Psalm\Testing\assertType('\'none\'|int', $_lazyClosure);
-                                                           
+        $_lazyNullKey = $lazy->get(null, static fn (): string => 'none');
+        assertType('\'none\'|int', $_lazyClosure);
 
-        $_enumerableClosure = $enumerable->get(1, static fn (): string => 'none'); \Psalm\Testing\assertType('null', $_lazyNullKey);
-                                                                        \Psalm\Testing\assertType('\'none\'|int', $_enumerableClosure);
+        $_enumerableClosure = $enumerable->get(1, static fn (): string => 'none');
+        assertType('null', $_lazyNullKey);
+        assertType('\'none\'|int', $_enumerableClosure);
     }
 
     /** @param EloquentCollection<int, Customer> $customers */
     public function eloquentCollection(EloquentCollection $customers): void
     {
         $_first = $customers->first(null, static fn (): string => 'none');
-                                                                
 
-        $_last = $customers->last(null, static fn (): string => 'none'); \Psalm\Testing\assertType('\'none\'|Customer', $_first);
-                                                               
+        $_last = $customers->last(null, static fn (): string => 'none');
+        assertType('\'none\'|Customer', $_first);
 
-        $_pull = $customers->pull(0, static fn (): string => 'none'); \Psalm\Testing\assertType('\'none\'|Customer', $_last);
-                                                                \Psalm\Testing\assertType('\'none\'|Customer', $_pull);
+        $_pull = $customers->pull(0, static fn (): string => 'none');
+        assertType('\'none\'|Customer', $_last);
+        assertType('\'none\'|Customer', $_pull);
     }
 }
 ?>

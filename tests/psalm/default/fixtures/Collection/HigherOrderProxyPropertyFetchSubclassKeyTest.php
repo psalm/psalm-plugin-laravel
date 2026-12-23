@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Enumerable;
+use function Psalm\Testing\assertType;
 
 /** @extends EloquentCollection<int, Customer> */
 final class PropFetchCustomers extends EloquentCollection {}
@@ -17,10 +18,10 @@ final class PropFetchCustomers extends EloquentCollection {}
 function propFetchNonGenericSubclass(PropFetchCustomers $sub): void
 {
     $_map = $sub->map->id;
-                                                                  
-    $_sum = $sub->sum->id; \Psalm\Testing\assertType('Enumerable<int, string>', $_map);
-                                                    
-    $_max = $sub->max->id; \Psalm\Testing\assertType('float|int', $_sum);
-                                                       \Psalm\Testing\assertType('null|string', $_max);
+    $_sum = $sub->sum->id;
+    assertType('Enumerable<int, string>', $_map);
+    $_max = $sub->max->id;
+    assertType('float|int', $_sum);
+    assertType('null|string', $_max);
 }
 ?>

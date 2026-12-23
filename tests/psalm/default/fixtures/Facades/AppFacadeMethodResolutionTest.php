@@ -4,6 +4,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use App\Facades\Diagnostic;
 use App\Facades\UnboundAccessorFacade;
+use function Psalm\Testing\assertType;
 
 /**
  * The facade's accessor is `DiagnosticService::class`, so the runtime probe
@@ -13,8 +14,8 @@ use App\Facades\UnboundAccessorFacade;
  */
 function test_runtime_probe_resolves_method_not_in_method_catalogue(): string
 {
-                                                   
-    $report = Diagnostic::getReport(checkCache: false); \Psalm\Testing\assertType('string', $report);
+    $report = Diagnostic::getReport(checkCache: false);
+    assertType('string', $report);
 
     return $report;
 }
@@ -31,8 +32,8 @@ function test_runtime_probe_resolves_method_not_in_method_catalogue(): string
  */
 function test_method_annotation_wins_over_runtime_probe(): bool
 {
-                                                   
-    $critical = Diagnostic::isCritical(); \Psalm\Testing\assertType('bool', $critical);
+    $critical = Diagnostic::isCritical();
+    assertType('bool', $critical);
 
     return $critical;
 }
@@ -64,8 +65,8 @@ function test_method_absent_everywhere_still_errors(): void
  */
 function test_named_parameter_call_resolves(): string
 {
-                                                   
-    $report = Diagnostic::getReport(checkCache: true); \Psalm\Testing\assertType('string', $report);
+    $report = Diagnostic::getReport(checkCache: true);
+    assertType('string', $report);
 
     return $report;
 }
@@ -86,8 +87,8 @@ function test_unbound_accessor_falls_through(): void
  */
 function test_root_pseudo_method_resolves(): array
 {
-                                                        
-    $parts = Diagnostic::listParts(vehicleId: 1); \Psalm\Testing\assertType('list<string>', $parts);
+    $parts = Diagnostic::listParts(vehicleId: 1);
+    assertType('list<string>', $parts);
 
     return $parts;
 }
@@ -102,8 +103,8 @@ function test_root_pseudo_method_checks_params(): void
  */
 function test_facade_method_wins_over_root_pseudo_method(): bool
 {
-                                                
-    $minor = Diagnostic::isMinor(); \Psalm\Testing\assertType('bool', $minor);
+    $minor = Diagnostic::isMinor();
+    assertType('bool', $minor);
 
     return $minor;
 }

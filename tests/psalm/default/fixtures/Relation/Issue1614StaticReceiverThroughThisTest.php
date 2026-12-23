@@ -8,6 +8,7 @@ use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression for https://github.com/psalm/psalm-plugin-laravel/issues/1614.
@@ -53,23 +54,23 @@ class SubCustomer extends Customer
     public function probeTake(): void
     {
         $_take = $this->vehicles()->take(3);
-                                                                                    
 
-        $_limit = $this->vehicles()->limit(3); \Psalm\Testing\assertType('HasMany<Vehicle, SubCustomer&static>', $_take);
-                                                                                     
+        $_limit = $this->vehicles()->limit(3);
+        assertType('HasMany<Vehicle, SubCustomer&static>', $_take);
 
-        $r = $this->vehicles(); \Psalm\Testing\assertType('HasMany<Vehicle, SubCustomer&static>', $_limit);
+        $r = $this->vehicles();
+        assertType('HasMany<Vehicle, SubCustomer&static>', $_limit);
         $_stored = $r->take(3);
-                                                                                      
 
-        $_ordered = $this->vehicles()->orderBy('x')->take(3); \Psalm\Testing\assertType('HasMany<Vehicle, SubCustomer&static>', $_stored);
-                                                                                        \Psalm\Testing\assertType('HasMany<Vehicle, SubCustomer&static>', $_ordered);
+        $_ordered = $this->vehicles()->orderBy('x')->take(3);
+        assertType('HasMany<Vehicle, SubCustomer&static>', $_stored);
+        assertType('HasMany<Vehicle, SubCustomer&static>', $_ordered);
     }
 
     public function probeThis(): void
     {
         $_rel = $this->vehicles();
-                                                                                    \Psalm\Testing\assertType('HasMany<Vehicle, SubCustomer&static>', $_rel);
+        assertType('HasMany<Vehicle, SubCustomer&static>', $_rel);
     }
 
     /**
@@ -83,7 +84,7 @@ class SubCustomer extends Customer
     {
         $receiver = $flag ? $this : $other;
         $_rel = $receiver->vehicles();
-                                                                             \Psalm\Testing\assertType('HasMany<Vehicle, SubCustomer>', $_rel);
+        assertType('HasMany<Vehicle, SubCustomer>', $_rel);
     }
 }
 
@@ -98,16 +99,16 @@ class SubAdmin extends Admin
     public function probeTake(): void
     {
         $_take = $this->customers()->take(3);
-                                                                                                           
 
-        $_limit = $this->customers()->limit(3); \Psalm\Testing\assertType('MorphToMany<Customer, SubAdmin&static, MorphPivot, \'pivot\'>', $_take);
-                                                                                                             \Psalm\Testing\assertType('MorphToMany<Customer, SubAdmin&static, MorphPivot, \'pivot\'>', $_limit);
+        $_limit = $this->customers()->limit(3);
+        assertType('MorphToMany<Customer, SubAdmin&static, MorphPivot, \'pivot\'>', $_take);
+        assertType('MorphToMany<Customer, SubAdmin&static, MorphPivot, \'pivot\'>', $_limit);
     }
 
     public function probeThis(): void
     {
         $_rel = $this->customers();
-                                                                                                           \Psalm\Testing\assertType('MorphToMany<Customer, SubAdmin&static, MorphPivot, \'pivot\'>', $_rel);
+        assertType('MorphToMany<Customer, SubAdmin&static, MorphPivot, \'pivot\'>', $_rel);
     }
 }
 
@@ -115,9 +116,9 @@ class SubAdmin extends Admin
 function external_caller(SubCustomer $customer, SubAdmin $admin): void
 {
     $_rel = $customer->vehicles();
-                                                                        
 
-    $_morph = $admin->customers(); \Psalm\Testing\assertType('HasMany<Vehicle, SubCustomer>', $_rel);
-                                                                                                  \Psalm\Testing\assertType('MorphToMany<Customer, SubAdmin, MorphPivot, \'pivot\'>', $_morph);
+    $_morph = $admin->customers();
+    assertType('HasMany<Vehicle, SubCustomer>', $_rel);
+    assertType('MorphToMany<Customer, SubAdmin, MorphPivot, \'pivot\'>', $_morph);
 }
 ?>

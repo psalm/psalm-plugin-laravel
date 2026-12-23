@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // A definite count is answered only when EVERY class the receiver may be at runtime (its own and every known
 // descendant) runs Laravel's own implementation of every method on the count path.
@@ -46,13 +47,13 @@ final class BroadFactory extends Factory
 }
 
 $_fallbackCount = Broad::factory(3)->make();
-                                                                              \Psalm\Testing\assertType('Broad|Collection<int, Broad>', $_fallbackCount);;
+assertType('Broad|Collection<int, Broad>', $_fallbackCount); ;
 
 $_fallbackState = Broad::factory([])->make();
-                                                                              \Psalm\Testing\assertType('Broad|Collection<int, Broad>', $_fallbackState);;
+assertType('Broad|Collection<int, Broad>', $_fallbackState); ;
 
 $_fallbackNone = Broad::factory()->make();
-                                                      \Psalm\Testing\assertType('Broad', $_fallbackNone);;
+assertType('Broad', $_fallbackNone); ;
 
 // ----- An ancestor-typed receiver may hold a descendant that overrides a method on the count path -----
 /** @extends Factory<User> */
@@ -79,18 +80,18 @@ final class OverridesCount extends F
 function ancestorTyped(F $f): void
 {
     $_sequence = $f->forEachSequence([])->make();
-                                                                           \Psalm\Testing\assertType('User|Collection<int, User>', $_sequence);;
+    assertType('User|Collection<int, User>', $_sequence); ;
 
     $_count = $f->count(3)->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_count);;
+    assertType('User|Collection<int, User>', $_count); ;
 
     $_state = $f->state([])->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_state);;
+    assertType('User|Collection<int, User>', $_state); ;
 }
 
 // A literal class names the exact class, so a descendant's override does not matter.
 $_exact = F::times(3)->make();
-                                                               \Psalm\Testing\assertType('Collection<int, User>', $_exact);;
+assertType('Collection<int, User>', $_exact); ;
 
 // ----- The constructor calls the overridable `withFaker()` -----
 /** @extends Factory<User> */
@@ -113,10 +114,10 @@ final class FakerFactory extends Factory
 }
 
 $_fakerNew = (new FakerFactory())->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_fakerNew);;
+assertType('User|Collection<int, User>', $_fakerNew); ;
 
 $_fakerStatic = FakerFactory::new()->make();
-                                                                          \Psalm\Testing\assertType('User|Collection<int, User>', $_fakerStatic);;
+assertType('User|Collection<int, User>', $_fakerStatic); ;
 
 // ----- A nested `static` is widened with the top-level one when the body is not proven -----
 /**
@@ -184,25 +185,25 @@ final class Nested extends Factory
 }
 
 $_wrapped = Nested::times(3)->wrapped()[0]->make();
-                                                                      \Psalm\Testing\assertType('User|Collection<int, User>', $_wrapped);;
+assertType('User|Collection<int, User>', $_wrapped); ;
 
 $_shaped = Nested::times(3)->shaped()['factory']->make();
-                                                                     \Psalm\Testing\assertType('User|Collection<int, User>', $_shaped);;
+assertType('User|Collection<int, User>', $_shaped); ;
 
 $_deferred = Nested::times(3)->deferred()()->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_deferred);;
+assertType('User|Collection<int, User>', $_deferred); ;
 
 $_unpack = Nested::times(3)->unpack([[]])->make();
-                                                                     \Psalm\Testing\assertType('User|Collection<int, User>', $_unpack);;
+assertType('User|Collection<int, User>', $_unpack); ;
 
 $_namedUnpack = Nested::times(3)->namedUnpack(['state' => []])->make();
-                                                                          \Psalm\Testing\assertType('User|Collection<int, User>', $_namedUnpack);;
+assertType('User|Collection<int, User>', $_namedUnpack); ;
 
 $_preset = Nested::times(3)->preset()->make();
-                                                                     \Psalm\Testing\assertType('User|Collection<int, User>', $_preset);;
+assertType('User|Collection<int, User>', $_preset); ;
 
 $_plain = Nested::times(3)->plain()->make();
-                                                               \Psalm\Testing\assertType('Collection<int, User>', $_plain);;
+assertType('Collection<int, User>', $_plain); ;
 
 // ----- Magic `for*` / `has*` forwards to has() / for(), which must be Laravel's on the receiver and its descendants -----
 /**
@@ -243,7 +244,7 @@ final class MagicChild extends Magic
 function magicTyped(Magic $factory): void
 {
     $_magic = $factory->viaMagic()->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_magic);;
+    assertType('User|Collection<int, User>', $_magic); ;
 }
 
 /**
@@ -278,5 +279,5 @@ final class MagicOnly extends Factory
 }
 
 $_magicOverridden = MagicOnly::new()->viaMagic()->make();
-                                                                              \Psalm\Testing\assertType('User|Collection<int, User>', $_magicOverridden);;
+assertType('User|Collection<int, User>', $_magicOverridden); ;
 ?>

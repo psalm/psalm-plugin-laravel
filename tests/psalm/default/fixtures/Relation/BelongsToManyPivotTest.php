@@ -5,6 +5,7 @@ use App\Models\MechanicSpecialization;
 use App\Models\SpecializationPivot;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use function Psalm\Testing\assertType;
 
 /**
  * Regression tests for https://github.com/psalm/psalm-plugin-laravel/issues/709
@@ -38,7 +39,7 @@ function test_four_template_params_accepted(BelongsToMany $relation): BelongsToM
 function test_first_infers_pivot_intersection(BelongsToMany $relation): void
 {
     $_ = $relation->first();
-                                                                                                       \Psalm\Testing\assertType('MechanicSpecialization&object{pivot: SpecializationPivot}|null', $_);
+    assertType('MechanicSpecialization&object{pivot: SpecializationPivot}|null', $_);
 }
 
 /**
@@ -49,7 +50,7 @@ function test_first_infers_pivot_intersection(BelongsToMany $relation): void
 function test_firstOrFail_infers_pivot_intersection(BelongsToMany $relation): void
 {
     $_ = $relation->firstOrFail();
-                                                                                                  \Psalm\Testing\assertType('MechanicSpecialization&object{pivot: SpecializationPivot}', $_);
+    assertType('MechanicSpecialization&object{pivot: SpecializationPivot}', $_);
 }
 
 // --- using() narrows TPivotModel on the returned relation ---
@@ -64,7 +65,7 @@ function test_firstOrFail_infers_pivot_intersection(BelongsToMany $relation): vo
 function test_using_narrows_pivot_class(BelongsToMany $relation): BelongsToMany
 {
     $narrowed = $relation->using(SpecializationPivot::class);
-                                                                                                                             \Psalm\Testing\assertType('BelongsToMany<MechanicSpecialization, Mechanic, SpecializationPivot, \'pivot\'>', $narrowed);
+    assertType('BelongsToMany<MechanicSpecialization, Mechanic, SpecializationPivot, \'pivot\'>', $narrowed);
 
     return $narrowed;
 }
@@ -86,6 +87,6 @@ function test_model_method_with_4_params_returns_correctly(): BelongsToMany
 function test_belongsToMany_firstWhere_arrow_closure(BelongsToMany $relation): void
 {
     $_ = $relation->firstWhere(fn ($q) => $q->where('name', 'x'));
-                                                                                                       \Psalm\Testing\assertType('MechanicSpecialization&object{pivot: SpecializationPivot}|null', $_);
+    assertType('MechanicSpecialization&object{pivot: SpecializationPivot}|null', $_);
 }
 ?>

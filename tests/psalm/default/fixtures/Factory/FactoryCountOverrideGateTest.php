@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // A factory that overrides how the count is set, kept, or constructed owns its count: the plugin never narrows it.
 
@@ -38,7 +39,7 @@ final class ConfiguredFactory extends UserFactory
 }
 
 $_configured = ConfiguredFactory::new()->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_configured);;
+assertType('User|Collection<int, User>', $_configured); ;
 
 // ----- state() runs inside new(), so an override of it owns the count -----
 final class StateOverrideFactory extends UserFactory
@@ -55,10 +56,10 @@ final class StateOverrideFactory extends UserFactory
 }
 
 $_stateNew = StateOverrideFactory::new()->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_stateNew);;
+assertType('User|Collection<int, User>', $_stateNew); ;
 
 $_stateTimes = StateOverrideFactory::times(3)->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_stateTimes);;
+assertType('User|Collection<int, User>', $_stateTimes); ;
 
 // ----- A constructor with its own default count -----
 final class DefaultCountFactory extends UserFactory
@@ -70,13 +71,13 @@ final class DefaultCountFactory extends UserFactory
 }
 
 $_ctorNew = DefaultCountFactory::new()->make();
-                                                                      \Psalm\Testing\assertType('User|Collection<int, User>', $_ctorNew);;
+assertType('User|Collection<int, User>', $_ctorNew); ;
 
 $_ctorDirect = (new DefaultCountFactory())->make();
-                                                                         \Psalm\Testing\assertType('User|Collection<int, User>', $_ctorDirect);;
+assertType('User|Collection<int, User>', $_ctorDirect); ;
 
 $_ctorNull = (new DefaultCountFactory(null))->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_ctorNull);;
+assertType('User|Collection<int, User>', $_ctorNull); ;
 
 // ----- count() that ignores its argument: factory(3), times(), forEachSequence() all route through it -----
 final class NoCountFactory extends UserFactory
@@ -98,13 +99,13 @@ final class NoCountUser extends Model
 }
 
 $_viaModel = NoCountUser::factory(3)->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_viaModel);;
+assertType('User|Collection<int, User>', $_viaModel); ;
 
 $_viaTimes = NoCountFactory::times(3)->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_viaTimes);;
+assertType('User|Collection<int, User>', $_viaTimes); ;
 
 $_viaSequence = NoCountFactory::new()->forEachSequence(['x' => 1])->make();
-                                                                          \Psalm\Testing\assertType('User|Collection<int, User>', $_viaSequence);;
+assertType('User|Collection<int, User>', $_viaSequence); ;
 
 final class NewFactoryUser extends Model
 {
@@ -117,7 +118,7 @@ final class NewFactoryUser extends Model
 }
 
 $_viaNewFactory = NewFactoryUser::factory(3)->make();
-                                                                            \Psalm\Testing\assertType('User|Collection<int, User>', $_viaNewFactory);;
+assertType('User|Collection<int, User>', $_viaNewFactory); ;
 
 // ----- newInstance() rebuilds the factory behind every state()/count() call -----
 final class ResetInstanceFactory extends UserFactory
@@ -134,10 +135,10 @@ final class ResetInstanceFactory extends UserFactory
 }
 
 $_resetByState = (new ResetInstanceFactory(3))->state([])->make();
-                                                                           \Psalm\Testing\assertType('User|Collection<int, User>', $_resetByState);;
+assertType('User|Collection<int, User>', $_resetByState); ;
 
 $_resetByCount = ResetInstanceFactory::new()->count(3)->make();
-                                                                           \Psalm\Testing\assertType('User|Collection<int, User>', $_resetByCount);;
+assertType('User|Collection<int, User>', $_resetByCount); ;
 
 // ----- An override on an ancestor reaches every descendant -----
 abstract class OverridingBase extends UserFactory
@@ -155,7 +156,7 @@ final class InheritingFactory extends OverridingBase
 }
 
 $_inherited = InheritingFactory::new()->count(3)->make();
-                                                                        \Psalm\Testing\assertType('User|Collection<int, User>', $_inherited);;
+assertType('User|Collection<int, User>', $_inherited); ;
 
 // ----- A plain subclass keeps the exact count -----
 final class PlainFactory extends UserFactory
@@ -163,10 +164,10 @@ final class PlainFactory extends UserFactory
 }
 
 $_plain = PlainFactory::new()->make();
-                                              \Psalm\Testing\assertType('User', $_plain);;
+assertType('User', $_plain); ;
 
 $_plainCounted = PlainFactory::times(3)->make();
-                                                                      \Psalm\Testing\assertType('Collection<int, User>', $_plainCounted);;
+assertType('Collection<int, User>', $_plainCounted); ;
 
 // ----- A user's own TCount template is not the plugin's: it is never rewritten -----
 /**
@@ -184,5 +185,5 @@ final class OwnCountFactory extends Factory
 }
 
 $_ownCount = OwnCountFactory::new()->count(3)->make();
-                                                                  \Psalm\Testing\assertType('Collection<int, User>', $_ownCount);;
+assertType('Collection<int, User>', $_ownCount); ;
 ?>

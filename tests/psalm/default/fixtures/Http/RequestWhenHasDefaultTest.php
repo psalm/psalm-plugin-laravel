@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use function Psalm\Testing\assertType;
 
 /**
  * Laravel 13.20+ declares `@template TReturnDefault = never` on the `InteractsWithData` conditionals. The
@@ -12,24 +13,24 @@ use Illuminate\Http\Request;
 function when_has_without_default(Request $request): void
 {
     $_result = $request->whenHas('key', static fn(): int => 1);
-                                                        \Psalm\Testing\assertType('1|Request', $_result);
+    assertType('1|Request', $_result);
 }
 
 function when_has_with_default(Request $request): void
 {
     $_result = $request->whenHas('key', static fn(): int => 1, static fn(): string => 'x');
-                                                            \Psalm\Testing\assertType('\'x\'|1|Request', $_result);
+    assertType('\'x\'|1|Request', $_result);
 }
 
 function when_filled_without_default(Request $request): void
 {
     $_result = $request->whenFilled('key', static fn(): int => 1);
-                                                        \Psalm\Testing\assertType('1|Request', $_result);
+    assertType('1|Request', $_result);
 }
 
 function when_missing_with_default(Request $request): void
 {
     $_result = $request->whenMissing('key', static fn(): int => 1, static fn(): string => 'x');
-                                                            \Psalm\Testing\assertType('\'x\'|1|Request', $_result);
+    assertType('\'x\'|1|Request', $_result);
 }
 ?>

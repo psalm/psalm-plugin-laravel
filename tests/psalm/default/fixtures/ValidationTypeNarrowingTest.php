@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use function Psalm\Testing\assertType;
 
 class StoreUserRequest extends FormRequest
 {
@@ -23,39 +24,39 @@ function testValidatedSingleField(StoreUserRequest $request): void
 {
     // string rule → string
     $_name = $request->validated('name');
-                                                  
 
     // integer rule → int|numeric-string
-    $_age = $request->validated('age'); \Psalm\Testing\assertType('string', $_name);
-                                                             
+    $_age = $request->validated('age');
+    assertType('string', $_name);
 
     // numeric rule → float|int|numeric-string
-    $_score = $request->validated('score'); \Psalm\Testing\assertType('int|numeric-string', $_age);
-                                                                     
+    $_score = $request->validated('score');
+    assertType('int|numeric-string', $_age);
 
     // in rule → literal union
-    $_role = $request->validated('role'); \Psalm\Testing\assertType('float|int|numeric-string', $_score);
-                                                                  
+    $_role = $request->validated('role');
+    assertType('float|int|numeric-string', $_score);
 
     // nullable string → null|string
-    $_bio = $request->validated('bio'); \Psalm\Testing\assertType('\'admin\'|\'guest\'|\'user\'', $_role);
-                                                       \Psalm\Testing\assertType('null|string', $_bio);
+    $_bio = $request->validated('bio');
+    assertType('\'admin\'|\'guest\'|\'user\'', $_role);
+    assertType('null|string', $_bio);
 }
 
 function testValidatedWithDefault(StoreUserRequest $request): void
 {
     // validated('field', default) → union of rule type and default type
     $_nameWithDefault = $request->validated('name', 'anonymous');
-                                                             
 
-    $_ageWithDefault = $request->validated('age', 0); \Psalm\Testing\assertType('string', $_nameWithDefault);
-                                                                           \Psalm\Testing\assertType('0|int|numeric-string', $_ageWithDefault);
+    $_ageWithDefault = $request->validated('age', 0);
+    assertType('string', $_nameWithDefault);
+    assertType('0|int|numeric-string', $_ageWithDefault);
 }
 
 function testValidatedFullShape(StoreUserRequest $request): void
 {
     $_all = $request->validated();
-                                                                                                                                                                                              \Psalm\Testing\assertType('array{age: int|numeric-string, bio?: null|string, name: string, nickname?: string, role?: \'admin\'|\'guest\'|\'user\', score: float|int|numeric-string}', $_all);
+    assertType('array{age: int|numeric-string, bio?: null|string, name: string, nickname?: string, role?: \'admin\'|\'guest\'|\'user\', score: float|int|numeric-string}', $_all);
 }
 
 class WildcardRequest extends FormRequest
@@ -75,20 +76,20 @@ class WildcardRequest extends FormRequest
 function testWildcardRules(WildcardRequest $request): void
 {
     $_all = $request->validated();
-                                                                                                                               \Psalm\Testing\assertType('array{tags: list<string>, items: list<array{id: int|numeric-string, name: string}>}', $_all);
+    assertType('array{tags: list<string>, items: list<array{id: int|numeric-string, name: string}>}', $_all);
 }
 
 function testSafeReturnsValidatedInput(StoreUserRequest $request): void
 {
     $_safe = $request->safe();
-                                                                                                 \Psalm\Testing\assertType('\\Illuminate\\Support\\ValidatedInput<StoreUserRequest>', $_safe);
+    assertType('\\Illuminate\\Support\\ValidatedInput<StoreUserRequest>', $_safe);
 }
 
 function testSafeWithKeys(StoreUserRequest $request): void
 {
     // safe(['key1', 'key2']) → partial array shape with only those fields
     $_partial = $request->safe(['name', 'age']);
-                                                                                            \Psalm\Testing\assertType('array{name: string, age: int|numeric-string}', $_partial);
+    assertType('array{name: string, age: int|numeric-string}', $_partial);
 }
 
 function testSafeInputNarrowsType(StoreUserRequest $request): void
@@ -96,17 +97,17 @@ function testSafeInputNarrowsType(StoreUserRequest $request): void
     // safe() returns ValidatedInput<StoreUserRequest>, so input('field') is narrowed
     $safe = $request->safe();
     $_name = $safe->input('name');
-                                                  
 
-    $_age = $safe->input('age'); \Psalm\Testing\assertType('string', $_name);
-                                                             
+    $_age = $safe->input('age');
+    assertType('string', $_name);
 
     // str()/string() always return Stringable regardless of rule — fall through to stub
-    $_nameStr = $safe->str('name'); \Psalm\Testing\assertType('int|numeric-string', $_age);
-                                                                             
+    $_nameStr = $safe->str('name');
+    assertType('int|numeric-string', $_age);
 
-    $_nameString = $safe->string('name'); \Psalm\Testing\assertType('\\Illuminate\\Support\\Stringable', $_nameStr);
-                                                                                 \Psalm\Testing\assertType('\\Illuminate\\Support\\Stringable', $_nameString);
+    $_nameString = $safe->string('name');
+    assertType('\\Illuminate\\Support\\Stringable', $_nameStr);
+    assertType('\\Illuminate\\Support\\Stringable', $_nameString);
 }
 
 class AcceptDeclineRequest extends FormRequest
@@ -123,10 +124,10 @@ class AcceptDeclineRequest extends FormRequest
 function testAcceptedDeclinedTypes(AcceptDeclineRequest $request): void
 {
     $_terms = $request->validated('terms');
-                                                                         
 
-    $_optOut = $request->validated('opt_out'); \Psalm\Testing\assertType('\'1\'|\'on\'|\'true\'|\'yes\'|1|true', $_terms);
-                                                                             \Psalm\Testing\assertType('\'0\'|\'false\'|\'no\'|\'off\'|0|false', $_optOut);
+    $_optOut = $request->validated('opt_out');
+    assertType('\'1\'|\'on\'|\'true\'|\'yes\'|1|true', $_terms);
+    assertType('\'0\'|\'false\'|\'no\'|\'off\'|0|false', $_optOut);
 }
 
 function testInlineValidate(\Illuminate\Http\Request $request): void
@@ -136,7 +137,7 @@ function testInlineValidate(\Illuminate\Http\Request $request): void
         'count' => 'required|integer',
         'label' => 'required|string',
     ]);
-                                                                                            \Psalm\Testing\assertType('array{count: int|numeric-string, label: string}', $_data);
+    assertType('array{count: int|numeric-string, label: string}', $_data);
 }
 
 function testInlineValidateArrayFormat(\Illuminate\Http\Request $request): void
@@ -146,7 +147,7 @@ function testInlineValidateArrayFormat(\Illuminate\Http\Request $request): void
         'id' => ['required', 'uuid'],
         'active' => ['boolean'],
     ]);
-                                                                                         \Psalm\Testing\assertType('array{active?: \'0\'|\'1\'|0|1|bool, id: string}', $_data);
+    assertType('array{active?: \'0\'|\'1\'|0|1|bool, id: string}', $_data);
 }
 
 class NestedAddressRequest extends FormRequest
@@ -163,7 +164,7 @@ class NestedAddressRequest extends FormRequest
 function testNestedDotNotationShape(NestedAddressRequest $request): void
 {
     $_all = $request->validated();
-                                                                                            \Psalm\Testing\assertType('array{address: array{city: string, zip: string}}', $_all);
+    assertType('array{address: array{city: string, zip: string}}', $_all);
 }
 
 class MixedFlatAndNestedRequest extends FormRequest
@@ -181,7 +182,7 @@ class MixedFlatAndNestedRequest extends FormRequest
 function testMixedFlatAndNestedShape(MixedFlatAndNestedRequest $request): void
 {
     $_all = $request->validated();
-                                                                                                             \Psalm\Testing\assertType('array{address: array{city: string, street: string}, name: string}', $_all);
+    assertType('array{address: array{city: string, street: string}, name: string}', $_all);
 }
 
 class DeepNestedRequest extends FormRequest
@@ -198,7 +199,7 @@ class DeepNestedRequest extends FormRequest
 function testDeepNestingShape(DeepNestedRequest $request): void
 {
     $_all = $request->validated();
-                                                                                                               \Psalm\Testing\assertType('array{billing: array{address: array{city: string, street: string}}}', $_all);
+    assertType('array{billing: array{address: array{city: string, street: string}}}', $_all);
 }
 
 class OptionalNestedFieldRequest extends FormRequest
@@ -215,7 +216,7 @@ class OptionalNestedFieldRequest extends FormRequest
 function testOptionalNestedField(OptionalNestedFieldRequest $request): void
 {
     $_all = $request->validated();
-                                                                                                \Psalm\Testing\assertType('array{contact: array{email: string, phone?: string}}', $_all);
+    assertType('array{contact: array{email: string, phone?: string}}', $_all);
 }
 
 class NullableNestedFieldRequest extends FormRequest
@@ -232,14 +233,14 @@ class NullableNestedFieldRequest extends FormRequest
 function testNullableNestedField(NullableNestedFieldRequest $request): void
 {
     $_all = $request->validated();
-                                                                                               \Psalm\Testing\assertType('array{user: array{bio?: null|string, name: string}}', $_all);
+    assertType('array{user: array{bio?: null|string, name: string}}', $_all);
 }
 
 function testNestedDotNotationSingleField(NestedAddressRequest $request): void
 {
     // validated('field') still works with dot-notation keys
     $_city = $request->validated('address.city');
-                                                   \Psalm\Testing\assertType('string', $_city);
+    assertType('string', $_city);
 }
 
 function testInlineValidateDotNotation(\Illuminate\Http\Request $request): void
@@ -248,7 +249,7 @@ function testInlineValidateDotNotation(\Illuminate\Http\Request $request): void
         'user.name' => 'required|string',
         'user.email' => 'required|email',
     ]);
-                                                                                            \Psalm\Testing\assertType('array{user: array{email: string, name: string}}', $_data);
+    assertType('array{user: array{email: string, name: string}}', $_data);
 }
 
 // --- Edge cases: dot-notation combined with wildcards ---
@@ -270,7 +271,7 @@ function testNestedDotNotationWithWildcardSibling(NestedWithWildcardRequest $req
     // Wildcard (tags.*) resolved to list<string> by resolveRules(),
     // then dot-notation nesting groups tags and description under meta.
     $_all = $request->validated();
-                                                                                                       \Psalm\Testing\assertType('array{meta: array{description: string, tags: list<string>}}', $_all);
+    assertType('array{meta: array{description: string, tags: list<string>}}', $_all);
 }
 
 // --- Edge case: parent key with own rule alongside nested children ---
@@ -292,7 +293,7 @@ function testParentWithOwnRuleAndChildren(ParentWithOwnRuleRequest $request): vo
     // Parent 'user' has its own 'array' rule, but children provide the precise shape.
     // The nested shape takes precedence over the parent's generic array type.
     $_all = $request->validated();
-                                                                                           \Psalm\Testing\assertType('array{user: array{email: string, name: string}}', $_all);
+    assertType('array{user: array{email: string, name: string}}', $_all);
 }
 
 // --- Edge case: safe() with nested dot-notation keys ---
@@ -302,13 +303,13 @@ function testSafeWithNestedDotNotationKeys(NestedAddressRequest $request): void
     // safe() with dot-notation keys filters by exact flat key,
     // then buildArrayShape() nests the result.
     $_partial = $request->safe(['address.city']);
-                                                                                   \Psalm\Testing\assertType('array{address: array{city: string}}', $_partial);
+    assertType('array{address: array{city: string}}', $_partial);
 }
 
 function testSafeWithAllNestedDotNotationKeys(NestedAddressRequest $request): void
 {
     $_all = $request->safe(['address.city', 'address.zip']);
-                                                                                            \Psalm\Testing\assertType('array{address: array{city: string, zip: string}}', $_all);
+    assertType('array{address: array{city: string, zip: string}}', $_all);
 }
 
 function testSafeInputWithDotNotationKey(NestedAddressRequest $request): void
@@ -317,7 +318,7 @@ function testSafeInputWithDotNotationKey(NestedAddressRequest $request): void
     // then does a flat key lookup — same as validated('address.city').
     $safe = $request->safe();
     $_city = $safe->input('address.city');
-                                                   \Psalm\Testing\assertType('string', $_city);
+    assertType('string', $_city);
 }
 
 // --- Edge case: optional parent group with sometimes|array ---
@@ -337,6 +338,6 @@ function testOptionalParentGroupWithChildren(OptionalParentGroupRequest $request
 {
     // Parent 'settings' is sometimes|array, so the nested group is possibly undefined.
     $_all = $request->validated();
-                                                                                  \Psalm\Testing\assertType('array{settings?: array{theme: string}}', $_all);
+    assertType('array{settings?: array{theme: string}}', $_all);
 }
 ?>

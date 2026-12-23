@@ -2,6 +2,7 @@
 
 use Illuminate\Redis\Connections\Connection;
 use Illuminate\Support\Facades\Redis;
+use function Psalm\Testing\assertType;
 
 /**
  * Commands neither the stub nor \Redis declares (Redis module commands, Predis-only commands)
@@ -10,9 +11,9 @@ use Illuminate\Support\Facades\Redis;
 function redis_unlisted_commands_are_not_sealed(Connection $connection): void
 {
     $_json = $connection->jsonGet('document');
-                                                 
 
-    $_facadeJson = Redis::connection()->jsonGet('document'); \Psalm\Testing\assertType('mixed', $_json);
-                                                        \Psalm\Testing\assertType('mixed', $_facadeJson);
+    $_facadeJson = Redis::connection()->jsonGet('document');
+    assertType('mixed', $_json);
+    assertType('mixed', $_facadeJson);
 }
 ?>

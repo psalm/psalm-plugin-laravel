@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\ServiceProvider;
+use function Psalm\Testing\assertType;
 
 // Called inside a method: $this is ClosureCommand in the callback, restored after.
 class ConsoleServiceProvider extends ServiceProvider
@@ -11,13 +12,13 @@ class ConsoleServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Artisan::command('inspire', function (): void {
-                                                                                                
-            $this->comment('x'); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
+            $this->comment('x');
+            assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
         });
 
         // restored
-                                                                                           
-        $this->commands([]); \Psalm\Testing\assertType('\\App\\Providers\\ConsoleServiceProvider&static', $this);
+        $this->commands([]);
+        assertType('\\App\\Providers\\ConsoleServiceProvider&static', $this);
     }
 }
 
@@ -29,8 +30,8 @@ class ConsoleSelfArgProvider extends ServiceProvider
     public function boot(): void
     {
         Artisan::command(self::sig(), function (): void {
-                                                                                                
-            $this->comment('x'); \Psalm\Testing\assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
+            $this->comment('x');
+            assertType('\\Illuminate\\Foundation\\Console\\ClosureCommand', $this);
         });
 
         Artisan::command(static::sig(), function (): void {

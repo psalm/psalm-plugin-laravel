@@ -6,6 +6,7 @@ use App\Models\Shop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use function Psalm\Testing\assertType;
 
 /**
  * Relation bodies with a null exit (https://github.com/psalm/psalm-plugin-laravel/issues/1613).
@@ -19,35 +20,35 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 function issue1613_bare_return_guard_call(Shop $shop): ?HasOne
 {
     $relation = $shop->guardedInvoice();
-                                                                          \Psalm\Testing\assertType('HasOne<Invoice, Shop>|null', $relation);
+    assertType('HasOne<Invoice, Shop>|null', $relation);
     return $relation;
 }
 
 function issue1613_bare_return_guard_property(Shop $shop): ?Invoice
 {
     $invoice = $shop->guardedInvoice;
-                                                           \Psalm\Testing\assertType('Invoice|null', $invoice);
+    assertType('Invoice|null', $invoice);
     return $invoice;
 }
 
 function issue1613_null_return_guard_call(Shop $shop): ?BelongsTo
 {
     $relation = $shop->guardedOwner();
-                                                                              \Psalm\Testing\assertType('BelongsTo<Customer, Shop>|null', $relation);
+    assertType('BelongsTo<Customer, Shop>|null', $relation);
     return $relation;
 }
 
 function issue1613_null_return_guard_property(Shop $shop): ?Customer
 {
     $owner = $shop->guardedOwner;
-                                                          \Psalm\Testing\assertType('Customer|null', $owner);
+    assertType('Customer|null', $owner);
     return $owner;
 }
 
 function issue1613_delegation_to_nullable_target_declines(Shop $shop): HasOne
 {
     $relation = $shop->latestGuardedInvoice();
-                                                                    \Psalm\Testing\assertType('HasOne<Model, Model>', $relation);
+    assertType('HasOne<Model, Model>', $relation);
     return $relation;
 }
 ?>

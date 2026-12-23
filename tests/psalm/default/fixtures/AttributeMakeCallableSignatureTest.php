@@ -3,6 +3,7 @@
 namespace Tests\Psalm\LaravelPlugin\Sandbox;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use function Psalm\Testing\assertType;
 
 /**
  * Attribute::make() must accept closures with 0, 1, or 2 parameters for both
@@ -95,7 +96,7 @@ function test_set_shorthand_single_param(): Attribute
 function test_get_template_inference(): Attribute
 {
     $attr = Attribute::get(fn (mixed $value): int => (int) $value);
-                                                                 \Psalm\Testing\assertType('Attribute<int, never>', $attr);
+    assertType('Attribute<int, never>', $attr);
     return $attr;
 }
 
@@ -103,7 +104,7 @@ function test_get_template_inference(): Attribute
 function test_set_template_inference(): Attribute
 {
     $attr = Attribute::set(fn (string $value): string => \strtolower($value));
-                                                                    \Psalm\Testing\assertType('Attribute<never, string>', $attr);
+    assertType('Attribute<never, string>', $attr);
     return $attr;
 }
 ?>

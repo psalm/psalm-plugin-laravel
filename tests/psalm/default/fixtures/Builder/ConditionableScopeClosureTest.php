@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 /**
  * Pins scope calls inside when()/unless() closures — the most common real-world conditional
@@ -29,15 +30,15 @@ use Illuminate\Database\Eloquent\Builder;
 function test_scope_inside_when_arrow_closure_keeps_builder(bool $flag): void
 {
     $_result = Customer::query()->when($flag, fn ($q) => $q->active());
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Closure RETURNS void; the unannotated param is the receiver builder. */
 function test_when_closure_parameter_is_receiver(bool $flag): void
 {
     Customer::query()->when($flag, function ($q): void {
-                                                             
-        $q->active(); \Psalm\Testing\assertType('Builder<Customer>', $q);
+        $q->active();
+        assertType('Builder<Customer>', $q);
     });
 }
 
@@ -45,15 +46,15 @@ function test_when_closure_parameter_is_receiver(bool $flag): void
 function test_scope_inside_unless_arrow_closure_keeps_builder(bool $flag): void
 {
     $_result = Customer::query()->unless($flag, fn ($q) => $q->active());
-                                                                \Psalm\Testing\assertType('Builder<Customer>', $_result);
+    assertType('Builder<Customer>', $_result);
 }
 
 /** Annotating the closure param keeps working and resolves the scope with no errors. */
 function test_when_annotated_closure_resolves_scope(bool $flag): void
 {
     Customer::query()->when($flag, /** @param Builder<Customer> $q */ function ($q): void {
-                                                             
-        $q->active(); \Psalm\Testing\assertType('Builder<Customer>', $q);
+        $q->active();
+        assertType('Builder<Customer>', $q);
     });
 }
 ?>

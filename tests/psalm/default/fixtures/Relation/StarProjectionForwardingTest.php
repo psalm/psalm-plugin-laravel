@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use function Psalm\Testing\assertType;
 
 /**
  * A `*` type argument of a relation is a marker on the receiver's atomic, not part of its
@@ -29,7 +30,7 @@ function takes_model_relation(HasMany $_relation): void {}
 function star_related_model_through_mixin(HasMany $relation): void
 {
     $_result = $relation->where('id', 1);
-                                                                   \Psalm\Testing\assertType('HasMany<*, Customer>', $_result);
+    assertType('HasMany<*, Customer>', $_result);
 }
 
 /**
@@ -40,10 +41,10 @@ function star_related_model_through_mixin(HasMany $relation): void
 function star_related_model_through_call(Relation $relation): void
 {
     $_where = $relation->where('id', 1);
-                                                                         
 
-    $_limit = $relation->limit(3); \Psalm\Testing\assertType('Relation<*, Customer, mixed>', $_where);
-                                                                          \Psalm\Testing\assertType('Relation<*, Customer, mixed>', $_limit);
+    $_limit = $relation->limit(3);
+    assertType('Relation<*, Customer, mixed>', $_where);
+    assertType('Relation<*, Customer, mixed>', $_limit);
 }
 
 /**
@@ -54,7 +55,7 @@ function star_related_model_through_call(Relation $relation): void
 function star_declaring_model(HasMany $relation): void
 {
     $_result = $relation->where('id', 1);
-                                                                  \Psalm\Testing\assertType('HasMany<Vehicle, *>', $_result);
+    assertType('HasMany<Vehicle, *>', $_result);
 }
 
 /**
@@ -65,10 +66,10 @@ function star_declaring_model(HasMany $relation): void
 function no_star(HasMany $relation): void
 {
     $_where = $relation->where('id', 1);
-                                                                       
 
-    $_limit = $relation->limit(3); \Psalm\Testing\assertType('HasMany<Vehicle, Customer>', $_where);
-                                                                        \Psalm\Testing\assertType('HasMany<Vehicle, Customer>', $_limit);
+    $_limit = $relation->limit(3);
+    assertType('HasMany<Vehicle, Customer>', $_where);
+    assertType('HasMany<Vehicle, Customer>', $_limit);
 }
 
 /**
@@ -97,5 +98,5 @@ function star_write_through_covariant_mixin_is_rejected(HasMany $relation, Build
     $relation->mergeConstraintsFrom($vehicles); // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::mergeConstraintsFrom expects Illuminate\Database\Eloquent\Builder<never>, but Illuminate\Database\Eloquent\Builder<App\Models\Vehicle> provided"
 
     $_model = $relation->getModel();
-                                                   \Psalm\Testing\assertType('Model', $_model);
+    assertType('Model', $_model);
 }

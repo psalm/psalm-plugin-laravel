@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 final class PropFetchIssetItem
 {
@@ -23,9 +24,9 @@ function issetOnProxyFetch(Collection $p): void
 
     $_empty = empty($p->keyBy->parent);
     $_afterEmpty = $p->keyBy->parent;
-                                                                         
 
-    $_read = $p->filter->parent; \Psalm\Testing\assertType('PropFetchIssetItem|null', $_afterEmpty);
+    $_read = $p->filter->parent;
+    assertType('PropFetchIssetItem|null', $_afterEmpty);
     $_reread = isset($p->filter->parent) ? 'set' : 'unset'; // error: RedundantCondition "Type Illuminate\Support\Collection<int, PropFetchIssetItem> for $p->filter->parent is always isset", TypeDoesNotContainType "Cannot resolve types for $p->filter->parent with type Illuminate\Support\Collection<int, PropFetchIssetItem> and !isset assertion"
 }
 ?>

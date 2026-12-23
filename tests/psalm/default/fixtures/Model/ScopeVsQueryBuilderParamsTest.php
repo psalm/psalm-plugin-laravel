@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use App\Models\CollidingScopeModel;
+use function Psalm\Testing\assertType;
 
 /**
  * A scope whose name matches a Query\Builder-only method must win in the params provider,
@@ -32,7 +33,7 @@ use App\Models\CollidingScopeModel;
 function test_scope_int_param_accepted(): void
 {
     $_result = CollidingScopeModel::orderBy(5);
-                                                                                                                   \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
 }
 
 /** Negative: scope int param rejects a string — verified against the SCOPE signature. */
@@ -45,7 +46,7 @@ function test_scope_int_param_rejects_string(): void
 function test_aggregate_scope_unaffected(): void
 {
     $_result = CollidingScopeModel::count();
-                                                                                                                   \Psalm\Testing\assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
+    assertType('Illuminate\\Database\\Eloquent\\Builder<App\\Models\\CollidingScopeModel>', $_result);
 }
 
 // @todo-by https://github.com/vimeo/psalm/issues/11880 convert this test to assert the correct output

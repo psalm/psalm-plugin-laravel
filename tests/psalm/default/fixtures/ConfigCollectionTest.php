@@ -3,6 +3,7 @@
 use Illuminate\Config\Repository;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Config;
+use function Psalm\Testing\assertType;
 
 /**
  * Repository::collection()/Config::collection()/config()->collection() narrow
@@ -23,19 +24,19 @@ use Illuminate\Support\Facades\Config;
 function repo_collection(Repository $config): void
 {
     $_result = $config->collection('auth.defaults');
-                                                                                      \Psalm\Testing\assertType('Collection<\'guard\'|\'passwords\', string>', $_result);
+    assertType('Collection<\'guard\'|\'passwords\', string>', $_result);
 }
 
 function facade_collection(): void
 {
     $_result = Config::collection('auth.defaults');
-                                                                                      \Psalm\Testing\assertType('Collection<\'guard\'|\'passwords\', string>', $_result);
+    assertType('Collection<\'guard\'|\'passwords\', string>', $_result);
 }
 
 function helper_chained_collection(): void
 {
     $_result = config()->collection('auth.defaults');
-                                                                                      \Psalm\Testing\assertType('Collection<\'guard\'|\'passwords\', string>', $_result);
+    assertType('Collection<\'guard\'|\'passwords\', string>', $_result);
 }
 
 function collection_scalar_value_defers_to_stub(Repository $config): void
@@ -43,7 +44,7 @@ function collection_scalar_value_defers_to_stub(Repository $config): void
     // `app.name` is a string, not an array — collection() would throw at runtime,
     // so the handler declines and the stub's generic type wins.
     $_result = $config->collection('app.name');
-                                                                           \Psalm\Testing\assertType('Collection<array-key, mixed>', $_result);
+    assertType('Collection<array-key, mixed>', $_result);
 }
 
 function facade_collection_rejects_scalar_default(): void

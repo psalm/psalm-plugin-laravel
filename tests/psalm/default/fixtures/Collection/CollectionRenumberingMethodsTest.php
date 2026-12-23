@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 /**
  * `pop($n)`, `shift($n)` and `shuffle()` build a list at runtime, so the result is keyed by
@@ -15,23 +16,23 @@ final class CollectionRenumberingMethodsTest
     public function popAndShift(Collection $items): void
     {
         $_one = $items->pop();
-                                                       
 
-        $_oneExplicit = $items->shift(1); \Psalm\Testing\assertType('int|null', $_one);
-                                                               
+        $_oneExplicit = $items->shift(1);
+        assertType('int|null', $_one);
 
-        $_manyPop = $items->pop(3); \Psalm\Testing\assertType('int|null', $_oneExplicit);
-                                                                       
+        $_manyPop = $items->pop(3);
+        assertType('int|null', $_oneExplicit);
 
-        $_manyShift = $items->shift(2); \Psalm\Testing\assertType('Collection<int, int>', $_manyPop);
-                                                                          \Psalm\Testing\assertType('Collection<int, int>', $_manyShift);
+        $_manyShift = $items->shift(2);
+        assertType('Collection<int, int>', $_manyPop);
+        assertType('Collection<int, int>', $_manyShift);
     }
 
     /** @param Collection<string, int> $items */
     public function shuffleRenumbers(Collection $items): void
     {
         $_shuffled = $items->shuffle();
-                                                                         \Psalm\Testing\assertType('Collection<int, int>', $_shuffled);
+        assertType('Collection<int, int>', $_shuffled);
     }
 
     /**
@@ -42,23 +43,23 @@ final class CollectionRenumberingMethodsTest
     public function concatKeepsKeyOrInt(Collection $items, array $strings, array $floats): void
     {
         $_concat = $items->concat($strings);
-                                                                                    
 
-        $_concatKeyed = $items->concat($floats); \Psalm\Testing\assertType('Collection<int|string, int|string>', $_concat);
-                                                                                         \Psalm\Testing\assertType('Collection<int|string, float|int>', $_concatKeyed);
+        $_concatKeyed = $items->concat($floats);
+        assertType('Collection<int|string, int|string>', $_concat);
+        assertType('Collection<int|string, float|int>', $_concatKeyed);
     }
 
     /** @param EloquentCollection<int, Customer> $customers */
     public function eloquentCollection(EloquentCollection $customers): void
     {
         $_one = $customers->shift();
-                                                            
 
-        $_many = $customers->pop(2); \Psalm\Testing\assertType('Customer|null', $_one);
-                                                                                 
+        $_many = $customers->pop(2);
+        assertType('Customer|null', $_one);
 
-        $_shuffled = $customers->shuffle(); \Psalm\Testing\assertType('EloquentCollection<int, Customer>', $_many);
-                                                                                      \Psalm\Testing\assertType('EloquentCollection<int, Customer>', $_shuffled);
+        $_shuffled = $customers->shuffle();
+        assertType('EloquentCollection<int, Customer>', $_many);
+        assertType('EloquentCollection<int, Customer>', $_shuffled);
     }
 }
 ?>

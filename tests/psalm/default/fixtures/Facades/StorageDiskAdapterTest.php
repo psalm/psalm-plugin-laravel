@@ -4,6 +4,7 @@ use Illuminate\Contracts\Filesystem\Factory;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Support\Facades\Storage;
+use function Psalm\Testing\assertType;
 
 /**
  * Issue #802: `Storage::disk()` narrows to the concrete
@@ -26,40 +27,40 @@ use Illuminate\Support\Facades\Storage;
 
 function test_disk_s3_returns_adapter(): FilesystemAdapter
 {
-                                                            
-    $disk = Storage::disk('s3'); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = Storage::disk('s3');
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
 
 function test_disk_local_returns_adapter(): FilesystemAdapter
 {
-                                                            
-    $disk = Storage::disk('local'); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = Storage::disk('local');
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
 
 function test_disk_public_returns_adapter(): FilesystemAdapter
 {
-                                                            
-    $disk = Storage::disk('public'); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = Storage::disk('public');
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
 
 function test_disk_no_arg_returns_adapter(): FilesystemAdapter
 {
-                                                            
-    $disk = Storage::disk(); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = Storage::disk();
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
 
 function test_disk_literal_null_returns_adapter(): FilesystemAdapter
 {
-                                                            
-    $disk = Storage::disk(null); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = Storage::disk(null);
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
@@ -70,24 +71,24 @@ function test_disk_literal_null_returns_adapter(): FilesystemAdapter
  */
 function test_disk_dynamic_name_returns_adapter(string $name): FilesystemAdapter
 {
-                                                            
-    $disk = Storage::disk($name); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = Storage::disk($name);
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
 
 function test_disk_unknown_name_returns_adapter(): FilesystemAdapter
 {
-                                                            
-    $disk = Storage::disk('disk-that-is-not-in-filesystems-config'); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = Storage::disk('disk-that-is-not-in-filesystems-config');
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
 
 function test_drive_alias_returns_adapter(): FilesystemAdapter
 {
-                                                            
-    $disk = Storage::drive('s3'); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = Storage::drive('s3');
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
@@ -116,16 +117,16 @@ function test_temporary_upload_url_is_reachable(): array
 
 function test_manager_disk_returns_adapter(FilesystemManager $mgr): FilesystemAdapter
 {
-                                                            
-    $disk = $mgr->disk('s3'); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = $mgr->disk('s3');
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }
 
 function test_factory_contract_disk_returns_adapter(Factory $factory): FilesystemAdapter
 {
-                                                            
-    $disk = $factory->disk('s3'); \Psalm\Testing\assertType('FilesystemAdapter', $disk);
+    $disk = $factory->disk('s3');
+    assertType('FilesystemAdapter', $disk);
 
     return $disk;
 }

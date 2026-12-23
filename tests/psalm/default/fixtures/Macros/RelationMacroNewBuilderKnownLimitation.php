@@ -3,6 +3,7 @@
 use App\Models\Customer;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use function Psalm\Testing\assertType;
 
 /**
  * Known limitation: `newBuilderMacro` is declared `Builder` and returns ANOTHER builder
@@ -12,6 +13,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 function builder_macro_returning_a_new_builder(Customer $customer): void
 {
     $_ = $customer->vehicles()->newBuilderMacro();
-                                                                   \Psalm\Testing\assertType('HasMany<Vehicle, Customer>', $_);
+    assertType('HasMany<Vehicle, Customer>', $_);
 }
 ?>

@@ -9,6 +9,7 @@ use App\Models\DocblockBuilderOwner;
 use App\Models\Supplier;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 /*
  * Aggregate constraint closures keep the stub's contract wherever the key or the receiver does not name exactly one
@@ -23,28 +24,28 @@ function takes_mixed(mixed $_value): void {}
 function test_keys_that_are_not_a_relation_name(): void
 {
     Customer::query()->withCount(['vehicles.workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->withCount(['vehicles:id' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->withCount(['vehicles:id as electric_count' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->withCount(['vehicles  as electric_count' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->withCount(['missingRelation' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->withCount([' as electric_count' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 
@@ -52,12 +53,12 @@ function test_keys_that_are_not_a_relation_name(): void
 function test_numeric_and_nested(): void
 {
     Customer::query()->withCount([function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->withCount(['vehicles' => ['workOrders' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]]);
 }
 
@@ -69,12 +70,12 @@ function test_numeric_and_nested(): void
 function test_partly_dynamic_literal(array $extra, string $key): void
 {
     Customer::query()->withCount([$key => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     Customer::query()->withCount([...$extra, 'vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 
@@ -82,16 +83,16 @@ function test_partly_dynamic_literal(array $extra, string $key): void
 function test_unproven_related_builder(): void
 {
     DamageReport::query()->withCount(['reportable' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     CustomRelationOwner::query()->withCount(['swapped' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     DocblockBuilderOwner::query()->withCount(['children' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 
@@ -103,16 +104,16 @@ function test_unproven_receivers(bool $flag, Customer|Supplier $either, Builder 
 {
     $builder = $flag ? Customer::query() : Supplier::query();
     $builder->withCount(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     $either->loadCount(['vehicles' => function ($q): void {
-                                                          
-        takes_mixed($q); \Psalm\Testing\assertType('Builder<Model>', $q);
+        takes_mixed($q);
+        assertType('Builder<Model>', $q);
     }]);
     $template->withCount(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
 }
 
@@ -140,12 +141,12 @@ final class CountOverridingBuilder extends Builder
 function test_overriding_builders(CountOverridingBuilder $counting, CombiningModel $combining): void
 {
     $counting->withCount(['vehicles' => function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                 
-        takes_mixed($q); \Psalm\Testing\assertType('mixed', $q);
+        takes_mixed($q);
+        assertType('mixed', $q);
     }]);
     $combining->loadCount(['vehicles' => function ($q): void {
-                                                          
-        takes_mixed($q); \Psalm\Testing\assertType('Builder<Model>', $q);
+        takes_mixed($q);
+        assertType('Builder<Model>', $q);
     }]);
 }
 
@@ -156,8 +157,8 @@ function test_by_reference_and_variadic_params(): void
         takes_mixed($q);
     }]);
     Customer::query()->withCount(['vehicles' => function (...$q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-                                                                   
-        takes_mixed($q); \Psalm\Testing\assertType('array<array-key, mixed>', $q);
+        takes_mixed($q);
+        assertType('array<array-key, mixed>', $q);
     }]);
 }
 

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Response;
 /**
  * `Response::make()` forwards to `Illuminate\Routing\ResponseFactory::make()`, whose
  * `$content` is an html sink. The concrete-receiver form is covered by
- * TaintedHtmlResponseFactory.phpt; this pins the facade static form.
+ * TaintedHtmlResponseFactory.php; this pins the facade static form.
  */
 
 function facadeStaticMakeIsTainted(Request $request): void

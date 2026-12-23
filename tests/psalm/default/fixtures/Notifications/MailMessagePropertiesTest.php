@@ -3,6 +3,7 @@
 use Illuminate\Mail\Attachment;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\HtmlString;
+use function Psalm\Testing\assertType;
 
 // Shapes follow what MailMessage's own setters write: from() stores [address, name],
 // replyTo() appends [address, name] pairs, attach() stores a path (MailChannel accepts any Mail\Message::attach() input), attachData()
@@ -10,20 +11,20 @@ use Illuminate\Support\HtmlString;
 
 function mail_message_properties(MailMessage $mail): void
 {
-                                                                              
-    $view = $mail->view; \Psalm\Testing\assertType('array<array-key, mixed>|null|string', $view);
+    $view = $mail->view;
+    assertType('array<array-key, mixed>|null|string', $view);
 
-                                                                                                                            
-    $from = $mail->from; \Psalm\Testing\assertType('array{0?: array<array-key, mixed>|string, 1?: null|string, ...<array-key, mixed>}', $from);
+    $from = $mail->from;
+    assertType('array{0?: array<array-key, mixed>|string, 1?: null|string, ...<array-key, mixed>}', $from);
 
-                                                                                                                                                
-    $replyTo = $mail->replyTo; \Psalm\Testing\assertType('array<array-key, array{0: array<array-key, mixed>|string, 1?: null|string, ...<array-key, mixed>}>', $replyTo);
+    $replyTo = $mail->replyTo;
+    assertType('array<array-key, array{0: array<array-key, mixed>|string, 1?: null|string, ...<array-key, mixed>}>', $replyTo);
 
-                                                                                                                                                                                                                
-    $attachments = $mail->attachments; \Psalm\Testing\assertType('array<array-key, array{file: Illuminate\\Contracts\\Mail\\Attachable|Illuminate\\Mail\\Attachment|string, options: array<array-key, mixed>, ...<array-key, mixed>}>', $attachments);
+    $attachments = $mail->attachments;
+    assertType('array<array-key, array{file: Illuminate\\Contracts\\Mail\\Attachable|Illuminate\\Mail\\Attachment|string, options: array<array-key, mixed>, ...<array-key, mixed>}>', $attachments);
 
-                                                                                                                                                                          
-    $rawAttachments = $mail->rawAttachments; \Psalm\Testing\assertType('array<array-key, array{data: resource|string, name: string, options: array<array-key, mixed>, ...<array-key, mixed>}>', $rawAttachments);
+    $rawAttachments = $mail->rawAttachments;
+    assertType('array<array-key, array{data: resource|string, name: string, options: array<array-key, mixed>, ...<array-key, mixed>}>', $rawAttachments);
 
     echo \count([$view, $from, $replyTo, $attachments, $rawAttachments]);
 }
@@ -55,8 +56,8 @@ function mail_message_drop_attachments(MailMessage $mail): void
 // The view() branch of render() returns Mailer::render(), a plain string.
 function rendered(MailMessage $mail): HtmlString|string
 {
-                                                            
-    $html = $mail->render(); \Psalm\Testing\assertType('HtmlString|string', $html);
+    $html = $mail->render();
+    assertType('HtmlString|string', $html);
 
     return $html;
 }

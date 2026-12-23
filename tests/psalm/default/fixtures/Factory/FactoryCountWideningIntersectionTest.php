@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use function Psalm\Testing\assertType;
 
 // Widening a failed `static` replaces only the factory atomic's count: declared intersection members and `&static`
 // survive, at any depth.
@@ -66,15 +67,15 @@ final class MarkedChild extends F implements Marker
 function widened(F $f): void
 {
     $_marker = $f->marked()->marker();
-                                                  \Psalm\Testing\assertType('int', $_marker);;
+    assertType('int', $_marker); ;
 
     foreach ($f->markedList() as $item) {
         $_item = $item->marker();
-                                                    \Psalm\Testing\assertType('int', $_item);;
+        assertType('int', $_item); ;
     }
 
     $_made = $f->marked()->make();
-                                                                       \Psalm\Testing\assertType('User|Collection<int, User>', $_made);;
+    assertType('User|Collection<int, User>', $_made); ;
 }
 
 widened(new MarkedChild());

@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Http\RedirectResponse;
+use function Psalm\Testing\assertType;
 
 /**
  * RedirectResponse::onlyInput() / exceptInput() have no formal parameters in
@@ -12,24 +13,24 @@ use Illuminate\Http\RedirectResponse;
 function redirect_only_input_variadic(RedirectResponse $r): void
 {
     $_none = $r->onlyInput();
-                                                            
 
-    $_single = $r->onlyInput('email'); \Psalm\Testing\assertType('RedirectResponse', $_none);
-                                                              
+    $_single = $r->onlyInput('email');
+    assertType('RedirectResponse', $_none);
 
-    $_variadic = $r->onlyInput('email', 'password', 'remember'); \Psalm\Testing\assertType('RedirectResponse', $_single);
-                                                                 \Psalm\Testing\assertType('RedirectResponse', $_variadic);
+    $_variadic = $r->onlyInput('email', 'password', 'remember');
+    assertType('RedirectResponse', $_single);
+    assertType('RedirectResponse', $_variadic);
 }
 
 function redirect_except_input_variadic(RedirectResponse $r): void
 {
     $_none = $r->exceptInput();
-                                                            
 
-    $_single = $r->exceptInput('password'); \Psalm\Testing\assertType('RedirectResponse', $_none);
-                                                              
+    $_single = $r->exceptInput('password');
+    assertType('RedirectResponse', $_none);
 
-    $_variadic = $r->exceptInput('password', '_token', '_method'); \Psalm\Testing\assertType('RedirectResponse', $_single);
-                                                                 \Psalm\Testing\assertType('RedirectResponse', $_variadic);
+    $_variadic = $r->exceptInput('password', '_token', '_method');
+    assertType('RedirectResponse', $_single);
+    assertType('RedirectResponse', $_variadic);
 }
 ?>

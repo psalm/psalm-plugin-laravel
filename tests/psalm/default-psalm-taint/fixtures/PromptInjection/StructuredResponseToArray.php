@@ -22,7 +22,7 @@ function castStructuredPayload(\Laravel\Ai\Responses\StructuredAgentResponse $re
 }
 
 function offsetGetStructuredPayload(\Laravel\Ai\Responses\StructuredAgentResponse $response): void {
-    // The sugar form `$response['body']` is pinned by StructuredResponseArrayAccess.phpt.
+    // The sugar form `$response['body']` is pinned by StructuredResponseArrayAccess.php.
     \Illuminate\Support\Facades\DB::select('SELECT * FROM notes WHERE body = ' . (string) $response->offsetGet('body')); // error: TaintedSql "Detected tainted SQL"
 }
 ?>
