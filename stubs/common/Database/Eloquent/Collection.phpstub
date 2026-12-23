@@ -71,12 +71,12 @@ class Collection extends BaseCollection implements QueueableCollection
      *
      * Laravel returns static (Eloquent\Collection) when all mapped values are Model instances,
      * and falls back to Support\Collection (via toBase()) otherwise. The conditional return type
-     * mirrors this runtime behavior.
+     * mirrors this runtime behavior. A mixed value gives the base collection, see `mapToGroups()`.
      *
      * @template TMapValue
      *
      * @param  callable(TModel, TKey): TMapValue  $callback
-     * @psalm-return (TMapValue is \Illuminate\Database\Eloquent\Model ? static<TKey, TMapValue> : \Illuminate\Support\Collection<TKey, TMapValue>)
+     * @psalm-return (\ArrayObject<int, TMapValue> is \ArrayObject<int, mixed> ? \Illuminate\Support\Collection<TKey, TMapValue> : (TMapValue is \Illuminate\Database\Eloquent\Model ? static<TKey, TMapValue> : \Illuminate\Support\Collection<TKey, TMapValue>))
      */
     public function map(callable $callback) {}
 
@@ -87,7 +87,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * @template TMapWithKeysValue
      *
      * @param  callable(TModel, TKey): array<TMapWithKeysKey, TMapWithKeysValue>  $callback
-     * @psalm-return (TMapWithKeysValue is \Illuminate\Database\Eloquent\Model ? static<TMapWithKeysKey, TMapWithKeysValue> : \Illuminate\Support\Collection<TMapWithKeysKey, TMapWithKeysValue>)
+     * @psalm-return (\ArrayObject<int, TMapWithKeysValue> is \ArrayObject<int, mixed> ? \Illuminate\Support\Collection<TMapWithKeysKey, TMapWithKeysValue> : (TMapWithKeysValue is \Illuminate\Database\Eloquent\Model ? static<TMapWithKeysKey, TMapWithKeysValue> : \Illuminate\Support\Collection<TMapWithKeysKey, TMapWithKeysValue>))
      */
     public function mapWithKeys(callable $callback) {}
 
