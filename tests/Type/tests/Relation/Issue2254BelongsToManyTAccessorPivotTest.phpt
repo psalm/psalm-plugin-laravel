@@ -10,8 +10,7 @@ use App\Models\Mechanic;
 /**
  * Laravel 13.41 changed the BelongsToMany docblocks from `object{pivot: TPivotModel}` to
  * `object{TAccessor: TPivotModel}`. Psalm reads `TAccessor` as a literal property name, so every method the
- * stubs do not re-declare lost `->pivot` (#2254). Traces, not check-type: Psalm compares object shapes inside
- * an intersection by name only, so check-type cannot pin the keys. The or-create methods return the model with
+ * stubs do not re-declare lost `->pivot` (#2254). The or-create methods return the model with
  * an optional `pivot` (#2364).
  */
 function belongs_to_many_methods_keep_pivot_shape(Mechanic $mechanic): void

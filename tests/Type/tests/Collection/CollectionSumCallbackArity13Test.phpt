@@ -9,6 +9,15 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\LazyCollection;
 
+/** @extends Collection<string, int> */
+final class ArityInts extends Collection {}
+
+function subclass_sum_callback_receives_key_on_13(ArityInts $items): void
+{
+    $_sum = $items->sum(fn (int $item, string $key): bool => $item > \strlen($key));
+    /** @psalm-check-type-exact $_sum = int */
+}
+
 /**
  * Laravel 13.2.0 made sum() pass the key as a second callback argument
  * (`$callback($item, $key)`); stubs/13/ declares it, 12.x calls with the item only.

@@ -12,8 +12,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * `using(X::class)` + `withPivot()` / `withTimestamps()` refines the custom pivot to `X&object{col: T}` (#1998),
  * whatever the call order. Psalm reads a native or provider-backed property before an object shape but an
  * `@property`-only column from the shape, so each column carries X's own answer. Inline classes are never in
- * the model registry here: past a native property or an `@property`, a column reads `mixed`. Traces, not
- * check-type: Psalm compares object shapes inside an intersection by name only.
+ * the model registry here: past a native property or an `@property`, a column reads `mixed`.
  */
 class User extends Model {}
 
