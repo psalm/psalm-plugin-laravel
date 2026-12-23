@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797993118204,
+  "lastUpdate": 1797993742787,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22080,6 +22080,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 976,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "623250d2ae2fbc6b18bccf60a252a7122b0cb69c",
+          "message": "feat(rules): report unknown columns in literal column lists of Eloquent reads (#2560)\n\n* feat(rules): report unknown columns in literal column lists of Eloquent reads\n\n- check `get()`, `first()`, `find()`, `paginate()` and siblings on a chain that starts at a static model call\n- skip a model that declares the called method itself\n\n* docs(rules): use the shared typo fixture in the column list example",
+          "timestamp": "2026-12-23T03:38:21+01:00",
+          "tree_id": "8d4a07765a4ae20af9f53a3de00ee8a8c6f3b4f4",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/623250d2ae2fbc6b18bccf60a252a7122b0cb69c"
+        },
+        "date": 1797993740575,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.4,
+            "range": "± 0.25",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 974,
             "unit": "MB"
           }
         ]
