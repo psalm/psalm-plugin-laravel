@@ -92,7 +92,7 @@ function model_results_stay_eloquent(EloquentCollection $customers): void
     }
 
     $_flat = $customers->flatMap(static fn (Customer $c): array => [$c]);
-    /** @psalm-check-type-exact $_flat = EloquentCollection<int, Customer> */
+    /** @psalm-check-type-exact $_flat = Collection<int, Customer> */
 }
 
 /**

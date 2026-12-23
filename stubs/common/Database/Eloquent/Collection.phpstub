@@ -109,11 +109,13 @@ class Collection extends BaseCollection implements QueueableCollection
     public function mapToGroups(callable $callback) {}
 
     /**
+     * `collapse()` goes through `toBase()`, so the result is a base collection for models too.
+     *
      * @template TFlatMapKey of array-key
      * @template TFlatMapValue
      *
      * @param  callable(TModel, TKey): (\Illuminate\Support\Collection<TFlatMapKey, TFlatMapValue>|array<TFlatMapKey, TFlatMapValue>)  $callback
-     * @return (\ArrayObject<int, TFlatMapValue> is \ArrayObject<int, mixed> ? \Illuminate\Support\Collection<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue> : (TFlatMapValue is \Illuminate\Database\Eloquent\Model ? static<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue> : \Illuminate\Support\Collection<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue>))
+     * @return \Illuminate\Support\Collection<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue>
      */
     public function flatMap(callable $callback) {}
 
