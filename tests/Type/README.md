@@ -1,33 +1,47 @@
 # PHPT tests
 
-These tests are written using PHPT: syntax, originally created to test PHP interpreter itself.
+Write new type tests as fixtures of the [psalm-tester suites](../psalm/README.md). This directory holds the `.phpt` tests
+that `psalm-tester migrate` could not convert, and the files both kinds share: the macro and relation autoloaders, the
+stubs and `psalm.xml`.
 
-For the basic usage, please check [alies-dev/psalm-tester](https://github.com/alies-dev/psalm-tester).
+What is still here, and why:
 
-To go deeper with PHPT syntax, please check [PHPT](https://qa.php.net/phpt_details.php) official guide.
+| Tests | Reason |
+|---|---|
+| 28 | a `@psalm-check-type` that `migrate` does not turn into an `assertType()`: before a `return` or `throw` that calls something (13), on a class member or a clause (7), where the exact `assertType()` gives another verdict (8) |
+| 7 | `--CONFLICTS--`: the test needs a Psalm run of its own |
+| 5 | an expected message that spans several lines (`offset 0 expects ...`) |
+| 5 | a `--SKIPIF--` that asks `MailAddressGuard`, which no `requires` line can express |
+| 4 | the converted test reported something else in its suite |
+| 3 | a docblock with more than the `@psalm-check-type` tag |
+| 2 | an issue on a line that cannot hold a marker |
+| 1 | a `@psalm-check-type` that the test expects to fail |
+| 1 | a `--SKIPIF--` that checks for an extension before it loads the autoloader |
+
+To convert one, rewrite it by hand as a fixture and delete the `.phpt` file.
+
+The format is [PHPT](https://qa.php.net/phpt_details.php), run by [psalm-tester](https://github.com/alies-dev/psalm-tester)
+through PHPUnit:
+
+```bash
+composer test:type:phpt                                    # all of them
+composer test:type:phpt -- --filter=CollectionMethodsTest  # one
+```
 
 ## Conventions
 
 - When asserting error output, use `--EXPECTF--` (not `--EXPECT--`) with `%d` for line numbers (e.g., `ErrorType on line %d: message`).
   This prevents tests from breaking when lines shift due to unrelated edits.
-- A test that needs taint analysis or a non-default config declares an `--ARGS--` section before `--FILE--`:
-  `--no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis --threads=1` for taint, or
-  `--no-progress --no-diff --config=./tests/Type/psalm-with-optin-custom-issues.xml` for opt-in rules and the other
-  non-default plugin settings. Without it the test runs under plain defaults, where a negative
-  (empty-`--EXPECTF--`) taint or opt-in-rule test passes vacuously.
-- A test of what the plugin reads from the user's own application (the auth user model, the `api` guard, settings
-  whose default depends on the boot) uses `--no-progress --no-diff --config=./tests/Type/app/psalm.xml`: it boots
-  `tests/Type/app/bootstrap/app.php`. Every other config boots the Testbench fallback, as a package does, with
-  `resolveConfigReturnTypes` turned on in `psalm.xml` and left unset in `psalm-with-optin-custom-issues.xml`.
+- A test that needs taint analysis declares an `--ARGS--` section before `--FILE--`:
+  `--no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis --threads=1`. Without it the test runs under
+  plain defaults, where a negative (empty-`--EXPECTF--`) taint test passes vacuously. Opt-in rules and tests of an
+  application's own files have no `.phpt` config any more: they are [suites](../psalm/README.md).
 - Every distinct `--ARGS--` string (and every `--CONFLICTS--` fixture) is its own Psalm process, and each one pays a
-  full Laravel boot (about 8 seconds of CPU, which dominates a small CI runner). Copy one of the three strings above
-  verbatim instead of inventing a variant, and add a setting to `psalm-with-optin-custom-issues.xml` rather than
-  creating another `psalm-*.xml`. `--threads=1` is shared by every taint fixture because Psalm's parallel workers
+  full Laravel boot (about 8 seconds of CPU, which dominates a small CI runner). Copy the string above verbatim instead
+  of inventing a variant. `--threads=1` is shared by every taint fixture because Psalm's parallel workers
   can drop cross-method taint edges when they merge their graphs.
 - A phpt that needs `laravel/ai` runs only in the laravel/ai CI jobs, which select it with `LARAVEL_AI_PHPT_FILTER` in
-  `.github/workflows/tests.yml` (currently the `PromptInjection/` directory plus `Collection/TextResponseCollectionTypesTest`).
-  The main type cells skip it because `laravel/ai` is not installed there. Add a new laravel/ai phpt outside
-  `PromptInjection/` to that filter, otherwise it runs nowhere.
+  `.github/workflows/tests.yml` (the `PromptInjection/` directory).
 
 ### `--EXPECTF--` format specifiers
 
@@ -76,8 +90,7 @@ Hard-won rules. Each of these has silently produced a test that passes while ass
    --FILE--
    ```
 
-   `LaravelVersion::skipFrom()` covers the reverse (behavior only on older lines); `CarbonVersion`
-   does the same for Carbon-gated stubs. The `--SKIPIF--` script runs in a bare process from the
+   The `--SKIPIF--` script runs in a bare process from the
    project root, hence the `getcwd()` autoload require.
 
 4. **Reuse the shared app models, do not declare models inline.** Under the strict type-test config
@@ -101,7 +114,7 @@ Hard-won rules. Each of these has silently produced a test that passes while ass
    at the source class's caveats section explaining why the gap is accepted rather than fixed. It
    passes every run, by design, and only a future code change that closes the gap will turn it red,
    which is the signal to rename the fixture and rewrite it as positive coverage
-   (`StructuredArrayElementRead.phpt` is the worked example of that promotion).
+   (`StructuredArrayElementRead.php` is the worked example of that promotion).
 
    `--XFAIL--` is for a fixture whose `--EXPECTF--` already encodes the desired, not-yet-implemented
    output. It reports incomplete while the behavior is missing (not a failure) and turns into a hard

@@ -6,7 +6,7 @@
             <resolveDynamicWhereClauses value="true"/>
             <!-- Off by default on the Testbench fallback this suite boots; the Config* fixtures assert the types. -->
             <resolveConfigReturnTypes value="true"/>
-            <!-- On by default; fixtures name views that do not exist. Covered under psalm-with-optin-custom-issues.xml. -->
+            <!-- On by default; fixtures name views that do not exist. Covered by the default-psalm-with-optin-custom-issues suite. -->
             <findMissingViews value="false"/>
         </pluginClass>
     </plugins>

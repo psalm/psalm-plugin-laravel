@@ -53,10 +53,10 @@ When an upstream Psalm limitation blocks every stub shape, record the probed alt
 
 ## Tests
 
-- **A phpt exercising taint or an opt-in rule needs `--ARGS--` before `--FILE--`**: copy the block from `tests/Type/README.md` verbatim. Without it a `Safe*` test passes vacuously. Every new `--ARGS--` variant costs its own Psalm boot.
-- **Write one "must stay silent" phpt per rule** listing every syntax shape that should defer, each line commented with the reason.
+- **A test of taint or an opt-in rule belongs in the suite that turns it on** ([tests/psalm/README.md](../../tests/psalm/README.md)). In `default` a `Safe*` test passes vacuously. Every new suite costs its own Psalm boot.
+- **Write one "must stay silent" fixture per rule** listing every syntax shape that should defer, each line commented with the reason.
 - **Name taint tests by outcome** (`Safe*`, `Tainted*`). Suffix an accepted soundness gap with `KnownLimitation`, with a docblock pointing at the source class's caveats.
-- **Unit tests gate version-dependent behavior on a capability probe** (`class_exists(...)` or a behavior check, then `markTestSkipped()`), never a version number. Phpt files use `--SKIPIF--` with `LaravelVersion`.
+- **Unit tests gate version-dependent behavior on a capability probe** (`class_exists(...)` or a behavior check, then `markTestSkipped()`), never a version number. Type tests use `// psalm-tester: requires laravel/framework ...` lines.
 - **Behavior unobservable in process (issue emission, STDERR, whole-project rules) forks `vendor/bin/psalm` via Symfony Process** on a self-contained fixture:
     - `run()`, not `mustRun()`, with `--output-format=json --threads=1 --no-cache`.
     - The fixture ships a private-namespace `spl_autoload_register`, never the package autoloader.
@@ -64,4 +64,4 @@ When an upstream Psalm limitation blocks every stub shape, record the probed alt
     - Put the captured output in assertion messages.
 - **Reset handler statics via `ReflectionProperty` in `setUp()` / `tearDown()`, all interdependent statics together**, or tests become order dependent.
 - **Pair every positive branch assertion with a negative one** for the other branch's output, or a fallback path can satisfy it.
-- **Pure type-inference handlers are covered by phpt files.** PHPUnit directories exist only for handlers with stateful internal logic.
+- **Pure type-inference handlers are covered by type tests.** PHPUnit directories exist only for handlers with stateful internal logic.

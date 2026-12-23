@@ -25,21 +25,22 @@ COMPOSER_ROOT_VERSION=4.x-dev composer install
 
 ```bash
 composer test:unit   # PHPUnit unit tests
-composer test:type   # type tests (psalm-tester)
+composer test:type   # type tests (psalm-tester suites, then the remaining .phpt files)
 composer psalm       # self-analysis of the plugin source
 composer test:app    # create a fresh Laravel app, install the plugin, run Psalm on it
 LARAVEL_INSTALLER_VERSION=12.12.2 composer test:app
 
 # one test
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
-./vendor/bin/phpunit --filter=AuthTest tests/Type/
+composer psalm-tester -- run tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
+./vendor/bin/phpunit --filter=CollectionMethodsTest tests/Type/   # a remaining .phpt
 ```
 
 The `Base check` workflow runs the changed test files of a `fix` or `feat` PR against `src/` and `stubs/` of the base branch, and warns when none of them fails there. It never blocks a merge. Locally, after a commit: `PR_TITLE='fix: x' php bin/ci/base-check.php origin/4.x`.
 
 The `Silence check` workflow lists what a PR silences: suppressions, taint escapes, skipped or deleted tests, looser Psalm configs and grown baselines. It warns about a suppression without a reason, so write one behind the issue name: `@psalm-suppress MixedAssignment untyped data from an included file`. It never blocks a merge. Locally, after a commit: `php bin/ci/silence-check.php origin/4.x`.
 
-Which suite a test belongs to: [tests/README.md](../../tests/README.md). Type test format and traps: [tests/Type/README.md](../../tests/Type/README.md).
+Which suite a test belongs to: [tests/README.md](../../tests/README.md). Type test format: [tests/psalm/README.md](../../tests/psalm/README.md), and [tests/Type/README.md](../../tests/Type/README.md) for the remaining `.phpt` files.
 
 ### Code style
 
@@ -105,7 +106,7 @@ A stub overrides Laravel's signatures. Prefer it over a handler whenever a docbl
 Rules:
 
 - Check signatures against Laravel's code, not against its PHPDoc.
-- Add a type test in `tests/Type/tests/`.
+- Add a type test in `tests/psalm/`.
 - For taint annotations, read [Taint Analysis Stubs](taint-analysis.md).
 - A callback that runs bound to another object gets `@param-closure-this \Foo $callback`, not a handler. A facade needs a real static method in its stub for this, because `@method static` cannot carry the tag.
 - `stubs/gated/mail-address-sinks/` exists because a later stub cannot remove a sink. Its files repeat their `common` twins and add the sinks. Edit both; `MailAddressSinkStubParityTest` fails on drift.
@@ -148,18 +149,15 @@ A file in a version directory overrides `common` **per method**. For each method
 
 CI runs the type tests on the highest 12.x and 13.x, so a test for a `stubs/<version>/` override needs a gate:
 
-```
---SKIPIF--
+```php
 <?php
-require getcwd() . '/vendor/autoload.php';
-\Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('12.42.0');
---FILE--
-... assertion of the version-specific behavior ...
+// psalm-tester: requires laravel/framework >=12.42.0
+
+// ... assertion of the version-specific behavior ...
 ```
 
-- `skipFrom($version)` does the reverse, for behavior of older versions only.
-- The script runs in its own process from the project root, so it loads the autoloader through `getcwd()`.
-- Example: `tests/Type/tests/Http/PendingRequestTest.phpt`.
+- `requires laravel/framework <12.42.0` does the reverse, for behavior of older versions only.
+- Example: `tests/psalm/default/fixtures/Http/PendingRequestQueryTest.php`.
 
 ### The `laravel/ai` integration gate
 

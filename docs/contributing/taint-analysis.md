@@ -76,7 +76,7 @@ public function where($column, $operator = null, $value = null, $boolean = 'and'
 
 - **Wrong scope.** `@psalm-taint-source`, `@psalm-taint-sink` and `@psalm-flow` on a class docblock are ignored.
 - **Mistyped kind.** Psalm registers an unknown name as a new custom kind, so the annotation matches nothing.
-- **Conditional escape on a constructor** is parsed and never applied (`ConditionalTaintEscapeConstructorKnownLimitation.phpt`). Use a `RemoveTaintsInterface` handler. An argument Psalm cannot resolve keeps the taint, so a runtime value is still reported.
+- **Conditional escape on a constructor** is parsed and never applied (`ConditionalTaintEscapeConstructorKnownLimitation.php`). Use a `RemoveTaintsInterface` handler. An argument Psalm cannot resolve keeps the taint, so a runtime value is still reported.
 - **Variadic arguments.** `@psalm-variadic` relaxes the argument count only. The sink covers the first argument: in `delete($safe, $tainted)` the second one is not checked.
 - **Facade static calls.** A `@method` tag cannot carry a sink, so `Facade::method($tainted)` is checked only through one of these:
   1. an entry in `FacadeTaintForwardingHandler::FACADE_TARGETS`
@@ -128,10 +128,10 @@ $request->validate([
 
 ## Testing an annotation
 
-The self-analysis `psalm.xml` does not cover taint stubs. Add a phpt under `tests/Type/tests/TaintAnalysis/` with the taint `--ARGS--` line from the [type test guide](../../tests/Type/README.md), otherwise it passes without checking anything:
+The self-analysis `psalm.xml` does not cover taint stubs. Add a fixture under `tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/` (see the [type test guide](../../tests/psalm/README.md)). In another suite it passes without checking anything:
 
 ```bash
-./vendor/bin/phpunit --filter=TaintedHtmlUrlEDoesNotEscape tests/Type/
+composer psalm-tester -- run tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/TaintedHtmlUrlEDoesNotEscape.php
 ```
 
 - Cover the reported flow, the safe flow, and for an escape one kind it must **not** remove.
@@ -140,7 +140,7 @@ The self-analysis `psalm.xml` does not cover taint stubs. Add a phpt under `test
 
 ### Testing-time pitfall: Psalm's per-sink-node taint de-duplication
 
-All phpt files with the same arguments share one Psalm run and one taint graph. Psalm skips nodes it already visited, so two flows that meet before a shared sink can lose one report.
+All fixtures of a suite share one Psalm run and one taint graph. Psalm skips nodes it already visited, so two flows that meet before a shared sink can lose one report.
 
-- Route a second test of an already covered sink through a sink function declared in the test file, as `TaintedHtmlUrlEDoesNotEscape.phpt` does.
-- **An empty expectation against a shared sink proves nothing.** A test that expects no report needs its own sink and a positive control in the same file that does report, as in `CWE470/SafeRelationNameAllowlist.phpt`.
+- Route a second test of an already covered sink through a sink function declared in the test file, as `TaintedHtmlUrlEDoesNotEscape.php` does.
+- **An empty expectation against a shared sink proves nothing.** A test that expects no report needs its own sink and a positive control in the same file that does report, as in `CWE470/SafeRelationNameAllowlist.php`.
