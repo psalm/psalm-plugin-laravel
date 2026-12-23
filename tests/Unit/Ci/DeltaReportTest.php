@@ -308,6 +308,17 @@ final class DeltaReportTest extends TestCase
     }
 
     #[Test]
+    public function the_stub_location_in_a_message_does_not_make_an_issue_changed(): void
+    {
+        $message = static fn(string $location): string => "Detected the secret of decrypt ({$location}) compared";
+        $issue = $this->issue('TaintedTimingComparison', 1);
+        $this->side('app', 'base', issues: [['message' => $message('../../../plugin-base/stubs/common/helpers.phpstub:161:12')] + $issue], perf: [10.0, 80.0, 100.0]);
+        $this->side('app', 'head', issues: [['message' => $message('../../../plugin-pr/stubs/common/helpers.phpstub:170:12')] + $issue], perf: [10.0, 80.0, 100.0]);
+
+        $this->assertStringNotContainsString('changed', $this->tableRows($this->render(['app']))[0]);
+    }
+
+    #[Test]
     public function a_strictness_check_weighs_one(): void
     {
         $this->side('app', 'base', issues: true, perf: [10.0, 80.0, 100.0]);
