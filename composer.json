@@ -112,7 +112,6 @@
         "rector": "./vendor/bin/rector",
         "rector:dry": "./vendor/bin/rector --dry-run",
         "sa": "@psalm",
-        "sa:bl": "@psalm:baseline:regenerate",
         "test": [
             "@cs:check",
             "@psalm",

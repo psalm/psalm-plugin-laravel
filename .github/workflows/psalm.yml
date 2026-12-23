@@ -8,12 +8,9 @@ on:
       - 'psalm*'
       - 'composer.json'
       - '.github/workflows/psalm.yml'
+  # No paths filter: "Psalm" is a required check, and a workflow skipped by a filter leaves its
+  # required check pending forever.
   pull_request:
-    paths:
-      - '**.php'
-      - 'psalm*'
-      - 'composer.json'
-      - '.github/workflows/psalm.yml'
 
 permissions:
   contents: read
@@ -125,12 +122,14 @@ jobs:
       # for the slow-file check: Psalm's progress output, warnings included, goes there.
       - name: Run Psalm
         shell: bash
+        env:
+          SHEPHERD_FLAG: ${{ github.event_name == 'push' && '--shepherd' || '' }}
         run: >-
           ./vendor/bin/psalm
           --threads="$PSALM_THREADS"
           --scan-threads="$PSALM_SCAN_THREADS"
           --output-format=github
-          ${{ github.event_name == 'push' && '--shepherd' || '' }}
+          ${SHEPHERD_FLAG:+"$SHEPHERD_FLAG"}
           2> >(tee "$RUNNER_TEMP/psalm.err" >&2)
           | tee "$RUNNER_TEMP/psalm.out"
 
