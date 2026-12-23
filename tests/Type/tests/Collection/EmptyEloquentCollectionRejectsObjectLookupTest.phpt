@@ -10,4 +10,4 @@ function contains_object_on_empty_eloquent_collection(): bool
     return $customers->contains(new \stdClass());
 }
 --EXPECTF--
-IncompatibleTypeParameters on line %d: Type stdClass should be a subtype of Illuminate\Database\Eloquent\Model
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::contains expects Illuminate\Contracts\Auth\Authenticatable|Illuminate\Database\Eloquent\Model|array-key|callable[impure](never, never):bool, but stdClass provided
