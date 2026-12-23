@@ -226,7 +226,7 @@ final class ValidationRuleAnalyzerTest extends TestCase
         $this->assertNull(ValidationRuleAnalyzer::lookupRuleByKey($rules, $key));
     }
 
-    // --- Numeric range narrowing (#1234); happy paths live in ValidationRuleNumericRangeTest.phpt ---
+    // --- Numeric range narrowing (#1234); happy paths live in ValidationRuleNumericRangeTest.php ---
 
     /** @return iterable<string, array{string, string}> */
     public static function provideRangeNarrowing(): iterable

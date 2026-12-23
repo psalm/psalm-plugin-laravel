@@ -45,7 +45,7 @@ class Str
      * self-test harness did not cause `Str::plural($tainted)` to propagate taint to a
      * downstream HTML sink — Laravel's own method body is analysed and appears to break
      * the flow. Tracked separately; do not add these annotations until a TaintedHtmlStrPlural
-     * PHPT test in tests/Type/tests/TaintAnalysis/ actually fires.
+     * fixture in tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/ actually fires.
      *
      * @param  string|\Stringable  $value
      * @param  int|array|\Countable  $count

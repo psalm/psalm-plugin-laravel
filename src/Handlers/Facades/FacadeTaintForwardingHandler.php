@@ -42,7 +42,7 @@ use Psalm\Storage\MethodStorage;
  *
  * To extend: add `Facade::class => [TargetClass::class]` to {@see self::FACADE_TARGETS},
  * confirm the facade's `@method` tags mirror the target's real signatures, and add a
- * `.phpt` under `tests/Type/tests/TaintAnalysis/`. If the facade also has a plugin-owned
+ * fixture under `tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/`. If the facade also has a plugin-owned
  * real method under `stubs/<layer>/Support/Facades/`, put the sink on that method directly:
  * {@see FacadeStubPrecedenceHandler} removes its shadowing pseudo-method before this
  * handler runs, so there is intentionally no pseudo target to decorate. A facade stub whose

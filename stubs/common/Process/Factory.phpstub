@@ -9,10 +9,10 @@ namespace Illuminate\Process;
  *
  * Known limitation: a PendingProcess method returning `$this` (`path()`, `timeout()`, `env()`) is typed
  * `Factory`, not `PendingProcess`. Chains still resolve, because Factory forwards the next call again
- * (ProcessFactoryFluentReturnKnownLimitation.phpt). A static-form call (`Factory::run()`) also resolves through
+ * (ProcessFactoryFluentReturnKnownLimitation.php). A static-form call (`Factory::run()`) also resolves through
  * the mixin, though at runtime Macroable's `__callStatic()` throws BadMethodCallException for it.
  *
- * @todo-by https://github.com/vimeo/psalm/issues/14133 expect `PendingProcess` from `$this`-returning mixin calls and promote ProcessFactoryFluentReturnKnownLimitation.phpt to positive coverage
+ * @todo-by https://github.com/vimeo/psalm/issues/14133 expect `PendingProcess` from `$this`-returning mixin calls and promote ProcessFactoryFluentReturnKnownLimitation.php to positive coverage
  *
  * @mixin \Illuminate\Process\PendingProcess
  */

@@ -31,7 +31,7 @@ namespace Illuminate\Support;
  * `$value->tap()->sink($tainted)` does not flag. The gap is narrow: every sink reachable via
  * `tap()->method()` is also reachable by calling `method()` directly, where the sink still fires;
  * and re-dispatching per-argument sinks through `__call` is not expressible in a stub. Guarded by
- * tests/Type/tests/TaintAnalysis/SafeTapProxySinkKnownLimitation.phpt.
+ * tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/SafeTapProxySinkKnownLimitation.php.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1110
  *

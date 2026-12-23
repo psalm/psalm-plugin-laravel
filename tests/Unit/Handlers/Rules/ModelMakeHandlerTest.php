@@ -50,7 +50,7 @@ final class ModelMakeHandlerTest extends TestCase
     }
 
     // Case-insensitive method matching (strtolower) is tested end-to-end
-    // in ModelMakeDiscouragedTest.phpt via Article::Make() — can't unit-test
+    // in ModelMakeDiscouragedTest.php via Article::Make() — can't unit-test
     // meaningfully here because Codebase is final and both paths return null.
 
     private function createEvent(\PhpParser\Node\Expr $expr): AfterExpressionAnalysisEvent

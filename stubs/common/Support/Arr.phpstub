@@ -25,7 +25,7 @@ class Arr
      * retried with the value alone on `ArgumentCountError`, so a one-parameter callback is valid.
      * Psalm accepts that for closures and first-class callables of userland code only: a string or array callable,
      * or a first-class callable of a builtin, declaring fewer params than `callable(TValue, TKey)` is reported
-     * (known limitation, see ArrMapCallableKnownLimitation.phpt).
+     * (known limitation, see ArrMapCallableKnownLimitation.php).
      *
      * @template TKey of array-key
      * @template TValue
@@ -55,7 +55,7 @@ class Arr
 
     /**
      * Known limitation: a dot key removes a NESTED element (`forget()`); the stub keeps the nested value type (see
-     * ArrExceptDotKeyKnownLimitation.phpt).
+     * ArrExceptDotKeyKnownLimitation.php).
      *
      * @template TKey of array-key
      * @template TValue

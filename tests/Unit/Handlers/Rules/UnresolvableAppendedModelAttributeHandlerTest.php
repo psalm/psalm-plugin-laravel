@@ -14,8 +14,8 @@ use Psalm\Type;
 
 /**
  * Unit coverage for the pure verdict of {@see UnresolvableAppendedModelAttributeHandler}. The full
- * registry-driven path cannot be a phpt fixture: warm-up only loads autoloadable model classes
- * (ModelRegistrationHandler's `class_exists(autoload: true)` gate), and a `.phpt` model is not on the
+ * registry-driven path cannot be a type test: warm-up only loads autoloadable model classes
+ * (ModelRegistrationHandler's `class_exists(autoload: true)` gate), and a fixture's model is not on the
  * autoloader. So the detection logic is split into the pure, table-testable methods exercised here; the
  * end-to-end emission (warm-up through IssueBuffer) is guarded by
  * {@see \Tests\Psalm\LaravelPlugin\Unit\Handlers\EmissionAppTest} (a real Psalm

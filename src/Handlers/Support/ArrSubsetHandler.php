@@ -44,7 +44,7 @@ use Psalm\Type\Union;
  * top-level key). The shape cannot say that, so `except()` declines for a literal key containing a dot, and for
  * keys that may contain one (`string`, `mixed`, a template) unless no shape value may hold an array (or an
  * `ArrayAccess` object, which `forget()` also walks). A declined call keeps the stub's generic answer, which
- * also keeps the nested value type (see ArrExceptDotKeyKnownLimitation.phpt). `only()` has no dot notation.
+ * also keeps the nested value type (see ArrExceptDotKeyKnownLimitation.php). `only()` has no dot notation.
  *
  * Declines: anything but a static call written with the class name (an instance call, `$class::except()`,
  * `self::`/`static::`/`parent::`, a subclass: it may override `forget()`), a method the installed Laravel lacks

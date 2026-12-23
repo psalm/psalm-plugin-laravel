@@ -35,7 +35,7 @@ use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Enums\SerializedIntStatus;
 use Tests\Psalm\LaravelPlugin\Unit\Util\Ast\Concerns\InitializesPsalmConfigSingleton;
 
 /**
- * The schema, cast and accessor types `value()`, `valueOrFail()` and `soleValue()` read. Not a `.phpt`: the type-test harness runs no migrations, so `App\Models\*` fixtures have empty schemas there (see
+ * The schema, cast and accessor types `value()`, `valueOrFail()` and `soleValue()` read. Not a type test: the type-test harness runs no migrations, so `App\Models\*` fixtures have empty schemas there (see
  * {@see \Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent\Support\ModelPropertyResolverPluckSchemaTest}).
  */
 #[CoversClass(BuilderValueHandler::class)]

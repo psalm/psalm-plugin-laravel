@@ -29,7 +29,7 @@ use Traversable;
  * `(string) $response` was valid when it fatals at runtime, suppressing a real
  * `InvalidCast`. A stub that invents API is worse than no stub. Read `$text`
  * instead, which the handler sources. Pinned by
- * `StreamableResponseHasNoStringCast.phpt`.
+ * `StreamableResponseHasNoStringCast.php`.
  *
  * @template-implements IteratorAggregate<int, \Laravel\Ai\Streaming\Events\StreamEvent>
  */

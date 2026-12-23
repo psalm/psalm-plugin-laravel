@@ -201,8 +201,8 @@ Builder::macro('testBuilderMacro', static fn(): string => 'builder macro OK');
 );
 
 // Process\Factory and TestComponent forward unknown calls through a stub `@mixin` and are re-sealed by
-// RedeclaredClassSealHandler: a registered macro must still resolve (ProcessFactoryForwardingTest.phpt,
-// TestComponentTest.phpt).
+// RedeclaredClassSealHandler: a registered macro must still resolve (ProcessFactoryForwardingTest.php,
+// TestComponentTest.php).
 \Illuminate\Process\Factory::macro(
     'testProcessFactoryMacro',
     static fn(string $command): int => \strlen($command),
@@ -213,7 +213,7 @@ Builder::macro('testBuilderMacro', static fn(): string => 'builder macro OK');
 );
 
 // laravel/ai is optional (not a root dependency): its stubs seal Tools\Request, so a registered macro
-// must still resolve (PromptInjection/ToolRequestSealedMethods.phpt).
+// must still resolve (PromptInjection/ToolRequestSealedMethods.php).
 if (\class_exists(\Laravel\Ai\Tools\Request::class)) {
     \Laravel\Ai\Tools\Request::macro(
         'testToolRequestMacro',
@@ -231,13 +231,13 @@ if (\class_exists(\Laravel\Ai\Tools\Request::class)) {
 \Illuminate\Database\Eloquent\Relations\Relation::morphMap(['App\Models\Secret' => 'App\Models\Receipt']);
 
 // A boot-time Factory macro named like a relation forwarder (#2215): Laravel's `__call` serves the macro first,
-// so `FactoryRelationMethodProvider` must leave it to `MacroHandler` (FactoryRelationMagicMethodDeclineTest.phpt).
+// so `FactoryRelationMethodProvider` must leave it to `MacroHandler` (FactoryRelationMagicMethodDeclineTest.php).
 \Illuminate\Database\Eloquent\Factories\Factory::macro(
     'hasMacroCollision',
     static fn(string $label): int => \strlen($label),
 );
 
-// Macros reached through a relation (tests/Type/tests/Macros/RelationMacro*.phpt). `Relation::__call()` runs a
+// Macros reached through a relation (tests/psalm/default/fixtures/Macros/RelationMacro*.php). `Relation::__call()` runs a
 // Relation macro as is; anything else goes to the wrapped Eloquent builder, whose `__call()` runs a global Builder
 // macro, then a scope, and forwards the rest to the base query, discarding the result. The macros without a native
 // return type live in macro-fixtures-vendor-style.php, which Rector leaves alone.
@@ -341,14 +341,14 @@ Builder::macro('latestFirst', function (string $column): Builder {
 );
 
 // A boot-time Fluent macro: Laravel's `Fluent::__call()` serves a macro first, so the macro keeps its own return
-// type on the class and on subclasses (Support/FluentDynamicCallTest.phpt).
+// type on the class and on subclasses (Support/FluentDynamicCallTest.php).
 \Illuminate\Support\Fluent::macro(
     'fixtureFluentMacro',
     static fn(string $label): int => \strlen($label),
 );
 
 // Boot-time RedirectResponse macros, one named like a dynamic `with{Key}()`: Laravel's `__call` serves a macro first,
-// so `RedirectWithMethodProvider` must leave both to `MacroHandler` (Http/RedirectResponseDynamicWithTest.phpt).
+// so `RedirectWithMethodProvider` must leave both to `MacroHandler` (Http/RedirectResponseDynamicWithTest.php).
 \Illuminate\Http\RedirectResponse::macro(
     'withFixtureMacro',
     static fn(string $label): int => \strlen($label),

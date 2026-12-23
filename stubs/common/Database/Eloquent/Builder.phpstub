@@ -723,7 +723,7 @@ class Builder implements BuilderContract
      * `$callback` is a second relation name when it is a string (`with('posts', 'tags')`). Further
      * positional names (and the second one on the other `@psalm-variadic` relation-name methods,
      * such as `Model::load()`) have no parameter to carry a sink and are not checked
-     * (TaintedCallableRelationNameVariadicKnownLimitation.phpt).
+     * (TaintedCallableRelationNameVariadicKnownLimitation.php).
      *
      * @param  mixed  $relations
      * @param  \Closure|string|null  $callback

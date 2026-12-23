@@ -337,9 +337,9 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * Psalm cannot decide `\Closure` against an unbounded template, so the guards first rule out
      * non-callable values and only then split on `\Closure`. Since Psalm 7.14 (vimeo/psalm#12672) such
      * an argument, which may hold a Closure, resolves to `mixed`; see
-     * GetOrPutClosureDefaultUnboundedTemplateTest.phpt. Interfaces, iterables and bounded templates are
+     * GetOrPutClosureDefaultUnboundedTemplateTest.php. Interfaces, iterables and bounded templates are
      * decided since Psalm 7.12 (vimeo/psalm#12497); the invokable-interface case is pinned by
-     * GetOrPutInvokableInterfaceDefaultTest.phpt.
+     * GetOrPutInvokableInterfaceDefaultTest.php.
      *
      * @template TGetOrPutKey
      * @template TGetOrPutValue
@@ -371,7 +371,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * The if-false type is conditional because Psalm also applies the negated if-true `null` to the else branch,
      * so a plain `TValue` would drop null from a nullable TValue (`int|null` became `int`). A possibly-null
      * TValue resolves to `mixed` (no narrowing).
-     * Known limits: tests/Type/tests/Collection/CollectionEmptinessAssertionsKnownLimitation.phpt.
+     * Known limits: tests/psalm/default/fixtures/Collection/CollectionEmptinessAssertionsKnownLimitation.php.
      *
      * @psalm-mutation-free
      * @psalm-assert-if-true null $this->first()
@@ -386,7 +386,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * Only count() is asserted. first()/last() are not: Psalm keeps only the assertions every alternative of a
      * receiver union makes, and the expanded `TValue` assertions of `Collection<int, string>|Collection<int, int>`
      * differ, so first() would turn into `mixed` (a plain generic class reproduces it, see
-     * tests/Type/tests/Collection/CollectionEmptinessAssertionsKnownLimitation.phpt). `positive-int` has no
+     * tests/psalm/default/fixtures/Collection/CollectionEmptinessAssertionsKnownLimitation.php). `positive-int` has no
      * template, so it holds for every alternative.
      *
      * @psalm-mutation-free
@@ -489,7 +489,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      */
     public function chunkWhile(callable $callback) {}
 
-    // @todo-by https://github.com/vimeo/psalm/issues/12158 let these overrides reach subclasses, drop the Eloquent Collection tap()/pipe() redeclarations and check the subclass() case of CollectionCallbackParamsTest.phpt
+    // @todo-by https://github.com/vimeo/psalm/issues/12158 let these overrides reach subclasses, drop the Eloquent Collection tap()/pipe() redeclarations and check the subclass() case of CollectionCallbackParamsTest.php
     /**
      * Laravel's `callable($this)` gives an untyped closure param the unresolved `static` (the
      * enclosing class inside a class body), so every untyped closure was rejected. The callbacks

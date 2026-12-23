@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Loaded via the `autoloader` attribute in tests/psalm/default-psalm-with-optin-custom-issues/psalm.xml. Registers the relation
+ * Loaded via the `autoloader` attribute of the default-psalm-with-optin-custom-issues suite. Registers the relation
  * resolvers that UndefinedModelRelationResolverTest.php expects the rule to recognize, standing in for
  * what a real Laravel app does in `AppServiceProvider::boot()` (#2487).
  *

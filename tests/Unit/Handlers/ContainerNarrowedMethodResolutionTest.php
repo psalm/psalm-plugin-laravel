@@ -19,12 +19,11 @@ use Symfony\Component\Process\Process;
  * narrowing (`auth('web')`, `app('encrypter')`) must resolve against the real Laravel class, not
  * report `UndefinedMethod`.
  *
- * Why a real Psalm subprocess instead of a phpt: the bug only manifests under whole-program
- * analysis over a config's `<projectFiles>`. psalm-tester always passes the snippet as an explicit
- * file argument, and in that single-file mode Psalm scans the narrowed-to vendor class anyway, so a
- * phpt resolves the methods with or without the fix and would guard nothing. Each case points Psalm
- * at a self-contained fixture project the way a real application runs it, where the regression
- * actually reproduces. The cases share one run, memoized per process.
+ * Why a real Psalm subprocess instead of a type test: the bug only manifests under whole-program
+ * analysis over a config's `<projectFiles>`. With the file as an argument, as the type tests ran when this was
+ * written, Psalm scans the narrowed-to vendor class anyway and resolves the methods with or without the fix.
+ * Each case points Psalm at a self-contained fixture project the way a real application runs it, where the
+ * regression actually reproduces. The cases share one run, memoized per process.
  *
  * The fix in both cases replaced a full-class stub (`SessionGuard.phpstub` / `TokenGuard.phpstub`,
  * `Encryption/Encrypter.phpstub`), which shadowed a whole class to host its taint methods, with a

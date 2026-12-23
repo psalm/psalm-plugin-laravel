@@ -383,7 +383,7 @@ final class MacroRegistry
         // expands against the lhs caller via `TypeExpander::expandUnion` —
         // delivering fluent narrowing on `: static` closure return types. Issue
         // #899 §C signal 1; locked in by
-        // `tests/Type/tests/Macros/MacroFluentStaticTest.phpt`.
+        // `tests/psalm/default/fixtures/Macros/MacroFluentStaticTest.php`.
         $selfHostClass = null;
         $staticHostClass = null;
         if ($reflection instanceof \ReflectionMethod) {

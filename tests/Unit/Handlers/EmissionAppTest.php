@@ -26,15 +26,15 @@ use Psalm\LaravelPlugin\Handlers\Rules\UnresolvableAppendedModelAttributeHandler
 use Symfony\Component\Process\Process;
 
 /**
- * End-to-end guard for handler behavior that cannot be observed from a `.phpt` or in-process, run as
+ * End-to-end guard for handler behavior that cannot be observed from a type test or in-process, run as
  * ONE real `vendor/bin/psalm` over ONE fixture app (Fixtures/EmissionApp) that every test below reads
  * from. Each scenario lives in its own `app/<Scenario>/` directory, and a test asserts only on findings
  * from its own directory, so scenarios cannot interfere.
  *
- * Why not phpts: the psalm-tester harness boots the Testbench fallback (no migrations, routes, or
+ * Why not type tests: the psalm-tester harness boots the Testbench fallback (no migrations, routes, or
  * `config/filesystems.php` of the analysed project), passes the snippet as a file argument (Psalm only
  * runs whole-program dead-code detection over `<projectFiles>`), and never registers models for the
- * metadata warm-up (phpt-declared classes are not autoloadable, and `is_a(..., true)` must be able to
+ * metadata warm-up (classes declared in a type test are not autoloadable, and `is_a(..., true)` must be able to
  * fire a class file to reproduce the autoload crashes). The fixture therefore has a real
  * `bootstrap/app.php`, migrations, a disk config, a route file, and a private-namespace autoloader.
  *

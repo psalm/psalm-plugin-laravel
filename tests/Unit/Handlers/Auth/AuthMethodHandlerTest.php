@@ -58,7 +58,7 @@ final class AuthMethodHandlerTest extends TestCase
     /**
      * Covers the FALLBACK arm only: an event built without a statements source cannot read the
      * facade's declared `@method static` params. The live-storage arm is pinned by
-     * `tests/Type/tests/Auth/AuthEnumGuardTest.phpt`, which needs Laravel 13.5.0 for the
+     * `tests/psalm/default-psalm/fixtures/Auth/AuthEnumGuardTest.php`, which needs Laravel 13.5.0 for the
      * `\UnitEnum` widening to be observable at all.
      */
     public function testGetMethodParamsForGuardFallsBackWithoutSource(): void

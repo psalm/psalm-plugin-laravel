@@ -22,7 +22,7 @@ use Psalm\Type\Union;
 /**
  * Early-exit gates of {@see LlmOutputTaintHandler}. Which classes resolve
  * to a source, and the taint flow itself, need a real Psalm analyzer and are
- * covered by the PHPT suite under `tests/Type/tests/PromptInjection/`.
+ * covered by the type tests in `tests/psalm/default-psalm-taint/fixtures/PromptInjection/`.
  */
 #[CoversClass(LlmOutputTaintHandler::class)]
 final class LlmOutputTaintHandlerTest extends TestCase

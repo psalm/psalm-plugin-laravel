@@ -226,7 +226,7 @@ final class FactoryModelBindingHandler implements AfterCodebasePopulatedInterfac
 
     /**
      * Runtime path first (autoloadable factories in real apps), static
-     * fallback for classes Psalm scanned but PHP cannot load (phpt inline
+     * fallback for classes Psalm scanned but PHP cannot load (fixture inline
      * classes).
      */
     private static function resolveModelFqcn(ClassLikeStorage $storage, Codebase $codebase): ?string

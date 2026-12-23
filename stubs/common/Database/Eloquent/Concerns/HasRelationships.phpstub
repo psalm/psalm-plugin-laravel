@@ -68,7 +68,7 @@ trait HasRelationships
      *
      * A direct `$this->morphTo()` in a method declaring `@return MorphTo<Concrete|..., self>` gets the declared
      * related side instead, via ModelRelationReturnTypeHandler::morphToType()
-     * (tests/Type/tests/Relation/MorphToDeclaredRelatedModelTest.phpt). That covers `$this->morphTo()` and the
+     * (tests/psalm/default/fixtures/Relation/MorphToDeclaredRelatedModelTest.php). That covers `$this->morphTo()` and the
      * `self::`/`static::` forms Psalm forwards as `$this`; a closure, another receiver, `parent::` or a trait alias
      * keeps this type.
      *

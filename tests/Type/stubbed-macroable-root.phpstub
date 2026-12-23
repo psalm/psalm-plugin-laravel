@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * Psalm-only view of `App\Services\StubbedMacroableService` for `AppFacadeForwardingRootTest.phpt`:
+ * Psalm-only view of `App\Services\StubbedMacroableService` for `AppFacadeForwardingRootTest.php`:
  * Psalm records the root as the declaring class of `__call`, although PHP runs Macroable's.
  */
 

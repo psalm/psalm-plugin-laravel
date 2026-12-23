@@ -27,7 +27,7 @@ use Psalm\Storage\MethodStorage;
  * registering a `params_provider` for a class — even one that returns `null` for
  * non-macro methods — perturbs Psalm's argument-count diagnostics for *real*
  * methods on the same class (regression observed against
- * `Variadic/AuditRejectionsTest.phpt` for `Stringable::trim` / `ltrim` / `rtrim`).
+ * `Variadic/NegativeTest.php` for `Stringable::trim` / `ltrim` / `rtrim`).
  *
  * Writing into `ClassLikeStorage::$pseudo_methods` and `$pseudo_static_methods` is
  * the same shape Psalm uses for `@method` annotations: methods that exist only when
@@ -128,7 +128,7 @@ use Psalm\Storage\MethodStorage;
  *   match), and `MissingMethodCallHandler::handleMagicMethod()` runs the
  *   pseudo-method's `return_type` through `TypeExpander::expandUnion` with the
  *   lhs caller as `$static_class_type`. Locked in by
- *   `tests/Type/tests/Macros/MacroFluentStaticTest.phpt`. What is still out of
+ *   `tests/psalm/default/fixtures/Macros/MacroFluentStaticTest.php`. What is still out of
  *   scope: closures with NO native return type whose body is structurally
  *   `return $this;`, and `@return static` / `@psalm-return $this` docblock-only
  *   annotations. Both require Strategy C (AST scan) to reach inside the

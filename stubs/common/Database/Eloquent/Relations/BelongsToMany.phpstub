@@ -56,7 +56,7 @@ class BelongsToMany extends Relation
      *
      * Caveat: after `->as('membership')` the runtime sets only `membership`, never `pivot`, but Psalm cannot
      * substitute TAccessor as a property name (vimeo/psalm#14196), so every shape here keeps the literal `pivot`
-     * key and `->pivot` is accepted on an aliased relation. Pinned by BelongsToManyAliasedAccessorKnownLimitation.phpt (#2364).
+     * key and `->pivot` is accepted on an aliased relation. Pinned by BelongsToManyAliasedAccessorKnownLimitation.php (#2364).
      */
 
     /**
