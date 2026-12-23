@@ -30,6 +30,35 @@ final class ReadSetResolver
     }
 
     /**
+     * Whether the template, or anything it statically includes, reads `$name`. Unlike {@see self::reads()}
+     * this is best effort: an include that cannot be resolved counts as not reading it, so MissingViewData
+     * stays silent on a declaration nothing visible uses. A template whose own reads are unknown may read it.
+     *
+     * @param array<string, true> $visited
+     */
+    public static function mayRead(string $viewName, string $name, array &$visited = []): bool
+    {
+        if (isset($visited[$viewName])) {
+            return false;
+        }
+
+        $visited[$viewName] = true;
+        $contract = ContractRegistry::contractFor($viewName);
+
+        if ($contract instanceof ViewDataContract && ($contract->readsUnknown || \in_array($name, $contract->readVariables, true))) {
+            return true;
+        }
+
+        foreach (ContractRegistry::dataIncludesFor($viewName)[0] ?? [] as $included) {
+            if (self::mayRead($included, $name, $visited)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param array<string, true> $visited passed by reference so a diamond or a cycle in the include
      *        graph is walked once. A revisit contributing nothing is correct: the caller is building
      *        one union, and the first visit already folded that template's reads into it.

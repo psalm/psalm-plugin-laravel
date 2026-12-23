@@ -26,7 +26,9 @@ use Psalm\LaravelPlugin\Issues\UnusedViewData;
  *    feed it ({@see MissingViewData}, {@see InvalidViewData}), including the data Laravel and
  *    Livewire add at render time and the `@include` family;
  *  - a data key no template in the include chain reads or declares is reported
- *    ({@see UnusedViewData}; its cases live in `app/UnusedData`).
+ *    ({@see UnusedViewData}; its cases live in `app/UnusedData`);
+ *  - a `@var` declaration nothing is seen to read is no missing variable (cases in
+ *    `app/StaleDeclaration`).
  *
  * One run serves every case: the fixture holds a file per behavior and each case asserts only the
  * issues of the files it owns. A view name or file basename must therefore stay unique across the
@@ -1228,5 +1230,26 @@ final class ViewContractValidationTest extends TestCase
         $issues = $this->unusedIssues();
 
         $this->assertSame([], $this->forFile($issues, 'Suppressed.php'), \var_export($issues, true));
+    }
+
+    #[Test]
+    public function a_declaration_nothing_reads_is_not_a_missing_variable(): void
+    {
+        $issues = $this->contractIssues();
+
+        $this->assertSame([], $this->forFile($issues, 'StaleVar.php'), \var_export($issues, true));
+        // Best effort: an include that cannot be resolved counts as not reading the variable.
+        $this->assertSame([], $this->forFile($issues, 'UnreadBehindDynamicInclude.php'), \var_export($issues, true));
+    }
+
+    #[Test]
+    public function a_declaration_that_may_be_read_stays_a_missing_variable(): void
+    {
+        $issues = $this->contractIssues();
+
+        // `$note` is read only by the `@include`d partial, which inherits the scope.
+        $this->assertReportsOnly($issues, 'ReadInPartial.php', 'note');
+        // `extract()` hides which names the template reads.
+        $this->assertReportsOnly($issues, 'UnknownReads.php', 'label');
     }
 }
