@@ -171,6 +171,9 @@ final class IndirectMethodReferencesTest extends TestCase
             'Conventions\OnlyFromTraitBoot',          // bootHasHookedNumber()
             'HookedObserver::created',                // observer registered in boot()
             'HookedObserver::calledByCreated',
+            'HookedObserver::__construct',            // built by the container
+            'HookedObserver::$afterCommit',
+            'Conventions\InjectedIntoObserver',
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
@@ -203,6 +206,7 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedNotification::viaQueues',                     // read for ShouldQueue only
             'HookedProvider::unusedProviderHelper',
             'HookedObserver::unusedObserverMethod',
+            'HookedObserver::$unusedObserverProperty',
             'HookedJob::viaQueues',                              // a notification hook
             'HookedJob::broadcastOn',                            // an event hook
             'HookedRequest::unusedRequestHelper',

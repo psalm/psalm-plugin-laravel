@@ -195,6 +195,15 @@ final class HookedModel extends Model
 /** Referenced only from boot(), which Laravel calls. */
 final class HookedObserver
 {
+    public bool $afterCommit = true;
+
+    public bool $unusedObserverProperty = true;
+
+    public function __construct(InjectedIntoObserver $dependency)
+    {
+        \assert(\is_object($dependency));
+    }
+
     public function created(HookedModel $model): void
     {
         $this->calledByCreated($model);
@@ -205,6 +214,14 @@ final class HookedObserver
     private function calledByCreated(HookedModel $model): void
     {
         $model->save();
+    }
+}
+
+final class InjectedIntoObserver
+{
+    public function __construct()
+    {
+        \assert(\class_exists(self::class));
     }
 }
 

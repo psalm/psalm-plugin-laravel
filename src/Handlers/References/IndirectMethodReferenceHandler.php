@@ -107,11 +107,15 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         'dispatchable' => ['entries' => ['__construct' => [false, false]]],
         // `make:event` scaffolds broadcastOn() even without ShouldBroadcast.
         'event' => ['hooks' => ['broadcastOn']],
-        // HasEvents::getObservableEvents().
-        'observer' => ['hooks' => [
-            'retrieved', 'creating', 'created', 'updating', 'updated', 'saving', 'saved', 'restoring', 'restored',
-            'replicating', 'trashed', 'deleting', 'deleted', 'forceDeleting', 'forceDeleted',
-        ]],
+        // HasEvents::getObservableEvents(); Events\Dispatcher::createClassCallable() builds the observer.
+        'observer' => [
+            'hooks' => [
+                'retrieved', 'creating', 'created', 'updating', 'updated', 'saving', 'saved', 'restoring', 'restored',
+                'replicating', 'trashed', 'deleting', 'deleted', 'forceDeleting', 'forceDeleted',
+            ],
+            'properties' => ['afterCommit'],
+            'container' => true,
+        ],
         // NotificationSender::queueNotification()
         'queuedNotification' => ['hooks' => ['viaConnections', 'viaQueues']],
 
