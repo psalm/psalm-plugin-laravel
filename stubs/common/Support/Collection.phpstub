@@ -447,6 +447,27 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     public function chunk($size, $preserveKeys = true) {}
 
     /**
+     * Nests `static` like `chunk()`, see there. Same for `splitIn()` and `sliding()`.
+     *
+     * @param  int  $numberOfGroups
+     * @return (TValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Support\Collection<int, static<TKey, TValue>> : static<int, static<TKey, TValue>>)
+     */
+    public function split($numberOfGroups) {}
+
+    /**
+     * @param  int  $numberOfGroups
+     * @return (TValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Support\Collection<int, static<TKey, TValue>> : static<int, static<TKey, TValue>>)
+     */
+    public function splitIn($numberOfGroups) {}
+
+    /**
+     * @param  positive-int  $size
+     * @param  positive-int  $step
+     * @return (TValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Support\Collection<int, static<TKey, TValue>> : static<int, static<TKey, TValue>>)
+     */
+    public function sliding($size = 2, $step = 1) {}
+
+    /**
      * Chunk the collection into chunks with a callback.
      *
      * The chunk is a plain `Collection` (built by `LazyCollection::chunkWhile()`); it becomes `static`
