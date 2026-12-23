@@ -39,10 +39,11 @@ use Psalm\Type\TaintKind;
  *
  *  - {@see Encrypter::encrypt()} / {@see Encrypter::encryptString()} turn a value into ciphertext, so
  *    a `user_secret` / `system_secret` taint is *escaped* from the result (was `@psalm-taint-escape
- *    user_secret` + `system_secret`). The `@psalm-flow ($value) -> return` is preserved so any
+ *    user_secret` + `system_secret`). `secret_key` is escaped too: Psalm drops it with `system_secret`
+ *    only when it parses the docblock tag. The `@psalm-flow ($value) -> return` is preserved so any
  *    *other* taint kind still propagates through the call unchanged.
  *  - {@see Encrypter::decrypt()} / {@see Encrypter::decryptString()} turn ciphertext back into
- *    plaintext, so those same secret taints are *restored* (was `@psalm-taint-unescape user_secret` +
+ *    plaintext, so `user_secret` / `system_secret` are *restored* (was `@psalm-taint-unescape user_secret` +
  *    `system_secret`), again flowing the payload through to the return.
  */
 final class EncrypterTaintHandler implements AfterClassLikeVisitInterface
@@ -74,7 +75,7 @@ final class EncrypterTaintHandler implements AfterClassLikeVisitInterface
             $method = self::resolveMethod($event, $storage, $method_name);
 
             if ($method instanceof MethodStorage) {
-                $method->removed_taints |= TaintKind::USER_SECRET | TaintKind::SYSTEM_SECRET;
+                $method->removed_taints |= TaintKind::USER_SECRET | TaintKind::SYSTEM_SECRET | TaintKind::SECRET_KEY;
                 self::flowFirstParamToReturn($method);
             }
         }

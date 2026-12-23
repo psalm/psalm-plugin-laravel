@@ -119,6 +119,8 @@ function aggregates(Request $request, Builder $query): void
     $query->withSum(includes($request), 'id');
     $query->withAvg(includes($request), 'id');
     $query->withExists(includes($request));
+    // A literal array whose constraint closure the plugin types keeps the sink on its other entries.
+    $query->withCount(['comments' => static fn ($q) => $q->where('id', 1), includes($request)]);
 }
 
 function forwardedForms(Request $request, RnAuthor $author): void
@@ -140,6 +142,7 @@ function modelLoading(Request $request, RnAuthor $author, RnComment $comment): v
     $author->loadSum(includes($request), 'id');
     $author->loadAvg(includes($request), 'id');
     $author->loadExists(includes($request));
+    $author->loadSum(['comments' => static fn ($q) => $q->where('id', 1), includes($request)], 'id');
     $comment->loadMorph(includes($request), []);
     $comment->loadMorph('commentable', [RnAuthor::class => [includes($request)]]);
     $comment->loadMorphCount('commentable', [RnAuthor::class => [includes($request)]]);
@@ -174,6 +177,8 @@ function collectionLoading(Request $request, Collection $authors, Collection $co
 }
 ?>
 --EXPECTF--
+TaintedCallable on line %d: Detected tainted text
+TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text

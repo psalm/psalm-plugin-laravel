@@ -690,7 +690,7 @@ final class RelationMethodParser
      * null when no such method resolves (scopes, macros, custom builder methods).
      *
      * @param class-string<Relation> $relationClass
-     * @param-out bool $preservesReceiver true only for a real relation method; a macro can intercept forwarding
+     * @param-out bool $preservesReceiver whether the call is known to return the relation, not merely unresolved
      */
     private static function chainCallKeepsRelation(Codebase $codebase, string $relationClass, string $methodName, ?bool &$preservesReceiver): ?bool
     {
@@ -701,18 +701,23 @@ final class RelationMethodParser
             return false;
         }
 
+        // Relation::__call() runs a macro before it forwards. MacroRegistry fills only after the model warm-up.
+        /** @var array<string, mixed> $macros */
+        $macros = (new \ReflectionProperty($relationClass, 'macros'))->getValue();
+        if (\array_key_exists($methodName, \array_change_key_case($macros))) {
+            return null;
+        }
+
         $onRelation = ReturnTypeResolver::declaredMethodReturnsOnlySelf($codebase, $relationClass, $methodName, false);
         if ($onRelation !== null) {
-            // Some fluent methods (e.g. latest()) exist only in the stub and still go through __call.
-            $preservesReceiver = $onRelation
-                && \method_exists($relationClass, $methodName)
-                && (new \ReflectionMethod($relationClass, $methodName))->isPublic();
-
-            return $onRelation;
+            return $preservesReceiver = $onRelation;
         }
 
         $onEloquent = ReturnTypeResolver::declaredMethodReturnsOnlySelf($codebase, EloquentBuilder::class, $methodName, true);
         if ($onEloquent === null && ReturnTypeResolver::declaredMethodReturnsOnlySelf($codebase, QueryBuilder::class, $methodName, true) === null) {
+            // SoftDeletingScope registers these on the builder; each returns the builder.
+            $preservesReceiver = \in_array($methodName, ['withtrashed', 'onlytrashed', 'withouttrashed'], true);
+
             return null;
         }
 
@@ -724,7 +729,7 @@ final class RelationMethodParser
             return false;
         }
 
-        return $onEloquent ?? true;
+        return $preservesReceiver = $onEloquent ?? true;
     }
 
     /**

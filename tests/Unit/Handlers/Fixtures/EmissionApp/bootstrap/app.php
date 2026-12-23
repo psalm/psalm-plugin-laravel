@@ -31,6 +31,9 @@ Builder::macro('whereTagId', static fn(string $tag): string => $tag);
 Relation::macro('whereFilterType', static fn(string $type): string => $type);
 QueryBuilder::macro('whereOwnerId', static fn(int $id): string => (string) $id);
 
+// RelationReturn: Relation::__call runs this macro instead of forwarding to the query builder method of that name.
+Relation::macro('inRandomOrder', static fn(): string => 'intercepted');
+
 // RequestValidateThrows: replaces Laravel's `validateWithBag` macro once the framework registered it. The
 // replacement carries no ValidationException guarantee, so MacroHandler must not attach the framework throws.
 $app->booted(static fn() => Request::macro('validateWithBag', static fn(string $errorBag, array $rules): array => []));

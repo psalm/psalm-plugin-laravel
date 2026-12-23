@@ -204,6 +204,7 @@ Most taint kind names are defined in [`Psalm\Type\TaintKind::TAINT_NAMES`](https
 | `file`          | Path traversal                            | `Filesystem::get()`, `response()->download()` | N/A                                           |
 | `user_secret`   | Password/token exposure in logs or output | `echo`, log sinks, `md5()`, `sha1()`          | `Hash::make()`, `Encrypter::encrypt()`        |
 | `system_secret` | Internal secret exposure                  | `echo`, log sinks, `md5()`, `sha1()`          | `Hash::make()`, `Encrypter::encrypt()`        |
+| `secret_key`    | Timing attack on a secret (CWE-208)       | `===`, `strcmp()` (Psalm's `TaintedTimingComparison`) | `Hash::make()`, `Encrypter::encrypt()` |
 
 ### All available kinds
 
@@ -227,11 +228,14 @@ Most taint kind names are defined in [`Psalm\Type\TaintKind::TAINT_NAMES`](https
 | `extract`            | `INPUT_EXTRACT`            | Values passed to `extract()`                               |
 | `user_secret`        | `USER_SECRET`              | User-supplied secrets (passwords, tokens)                  |
 | `system_secret`      | `SYSTEM_SECRET`            | System secrets (API keys, encryption keys)                 |
+| `secret_key`         | `SECRET_KEY`               | Secrets to compare with `hash_equals()` (tokens, signatures, hashes of secrets). A source or a docblock escape of `system_secret` implies it; `user_secret` does not. |
 | `llm_prompt`         | `INPUT_LLM_PROMPT`         | Strings interpolated into LLM prompts (prompt injection)   |
 | `input`              | `ALL_INPUT`                | Alias: all input-related kinds combined (excludes secrets) |
 | `tainted`            | `ALL_INPUT`                | Alias: same as `input`                                     |
 | `input_except_sleep` | `ALL_INPUT & ~INPUT_SLEEP` | All input kinds except `sleep` (used by `filter_var()`)    |
 | `html_url`           | (custom, plugin-defined)   | URL emitted into an HTML attribute (`href`, `src`, …). Distinct from `html` because HTML-escaping (`e()`) blocks attribute breakout but NOT scheme injection (`javascript:`, `data:`). Distinct from `ssrf` because the threat is client-side XSS, not server-side request forgery. NOT a member of the `input` alias: must be sourced explicitly. |
+
+Handler code that writes `removed_taints` directly must add `SECRET_KEY` with `SYSTEM_SECRET`, because Psalm couples the two only for docblock escapes (`EncrypterTaintHandler`).
 
 Handler code that sources or strips "all input" uses `Codebase::getInputTaints()`, never `TaintKind::ALL_INPUT`. The former also holds the custom taints a project declares in `psalm.xml` and aliases into `input` (`<taintAnalysis><taints><taint name="..."><alias name="input"/></taint></taints></taintAnalysis>`). Validation rule escapes are built from built-in kinds; `ValidationTaintHandler` widens one that clears every built-in input kind (`uuid`, `in`, `enum`, ...) to those custom taints too, while a partial escape (`email`, `ip`) keeps them. Pinned by `TaintedCustomInputTaintGuardSource.phpt`.
 
@@ -693,50 +697,6 @@ $dataTable = new $class(); // no TaintedCallable
 The closure may also be the field's whole rule (`'dataTable' => /** @psalm-taint-escape callable */ function (…) {}`), without the wrapping array.
 
 Tag semantics and the trust model are the class-level ones described above: bare form only (the conditional form is parameter-scoped and is ignored), any `TaintKind` name including the `input` alias, and no annotation means no escape. Placement is what scopes the escape, so a docblock on a neighbouring string rule in the same array does not carry it.
-
-## Plugin-emitted taint sinks (handler-driven)
-
-Some taint sinks are not expressible as `@psalm-taint-sink` docblocks because they target language constructs (comparison operators) or call shapes that the stub parser cannot annotate. These sinks are registered programmatically by handlers in `src/Handlers/Rules/`.
-
-### `TimingUnsafeComparisonHandler`: CWE-208
-
-Detects timing-unsafe comparisons of secret-tainted values. The handler registers a taint sink (matching `USER_SECRET | SYSTEM_SECRET`) at every:
-
-- Strict and loose equality / inequality operator: `===`, `==`, `!==`, `!=`
-- The spaceship operator `<=>` (compares byte-by-byte; its `-1`/`0`/`1` result leaks ordering like `strcmp()`)
-- Variable-time string-compare function: `strcmp()`, `strcasecmp()`, `strncmp()`, `strncasecmp()`, `substr_compare()`
-
-Comparisons against a literal scalar (`null`, `''`, `'sentinel'`, `42`, `false`) are skipped: the literal IS the known half of the comparison, so no character-by-character information about the secret leaks. Idiomatic defensive checks (`if ($token === null)`, `if ($apiKey === '')`) do not trigger the handler.
-
-The literal carve-out matches by **AST shape**, not by Psalm's inferred type. Integer/float/string scalars, magic constants (`__FILE__`, `__LINE__`, ...), `null`/`true`/`false`, unary `+`/`-` over a literal, and concatenation of two literals all count. Class constants (`Foo::BAR`) and enum cases (`Status::Active`) are **not** exempt, an attacker-controlled indirection could resolve to one at runtime, so the handler errs on flagging.
-
-When a value carrying `user_secret` or `system_secret` taint flows into one of these sinks, Psalm emits `TaintedUserSecret` or `TaintedSystemSecret`. The fix is to use `hash_equals()` for constant-time comparison.
-
-```php
-// Triggers TaintedUserSecret
-function check(\Illuminate\Foundation\Auth\User $user, string $given): bool {
-    return $user->getAuthPassword() === $given;
-}
-
-// Safe: hash_equals() is not watched as a sink
-function checkSafe(\Illuminate\Foundation\Auth\User $user, string $given): bool {
-    return hash_equals($user->getAuthPassword(), $given);
-}
-```
-
-**Runtime cost.** The handler hooks `AfterExpressionAnalysisInterface`, which fires per expression. It exits immediately when `Codebase::$taint_flow_graph` is null (i.e. when taint analysis is off), so the only cost in regular analysis is that null check. Sinks are added through the public `Codebase` taint API (`addTaintSink()`, `addTaintPath()`), and only where `Codebase::tracksTaintFlow()` holds, so a scope suppressing `TaintedInput` gets no timing sinks, like core sinks.
-
-**Issue-message limitation.** Psalm 7 hardcodes the issue message per taint kind in `TaintFlowGraph::connectSinksAndSources()`, so the emitted text is the generic `"Detected tainted user secret leaking"` rather than something CWE-208-specific. Tracked upstream as [vimeo/psalm#11762](https://github.com/vimeo/psalm/issues/11762); the handler will switch to a CWE-tagged message once a custom-message API lands. The data-flow trace itself still pinpoints the timing-unsafe comparison site, so the report is actionable today. <!-- @todo-by https://github.com/vimeo/psalm/issues/11762 switch the handler to a CWE-tagged message -->
-
-**Scope.** Only secret-tainted operands are flagged. Plain `===` on user input (e.g. `$request->input('name') === 'admin'`) is not reported, because the sink does not match `INPUT_*` taint kinds.
-
-**Known gaps.** These shapes are NOT currently watched, even when one operand carries secret taint:
-
-- `switch ($secret) { case $candidate: }`: `switch`/`case` uses `==` semantics but lives in `Stmt\Switch_`/`Stmt\Case_`, not a `BinaryOp` node, so it bypasses the operator branch.
-- `match ($secret) { 'literal' => ... }`: same reason. Note: `match` against a literal arm would be exempt by the literal carve-out anyway, but `match` against a variable arm would slip through.
-- Partial-leak operations: `str_starts_with`, `str_ends_with`, `str_contains` on a secret; `preg_match` with an attacker-controlled pattern; `in_array($secret, $list, false)` / `array_search($secret, $list, false)`; fluent chains like `Str::of($secret)->is($candidate)`.
-
-These are tracked as follow-ups. Until they are covered, treat the handler as a high-signal first-line check rather than a complete CWE-208 audit.
 
 ## Stub authoring checklist
 

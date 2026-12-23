@@ -31,6 +31,11 @@ class OpenTargetBook extends Model implements PublisherSource
         return $this->inheritedPublisher();
     }
 
+    public function orderedCustomers(): HasMany
+    {
+        return $this->hasMany(Customer::class)->where('active', true)->orderBy('id')->latest();
+    }
+
     public function lateBoundVolumes(): HasMany
     {
         return $this->hasMany(static::class);

@@ -581,6 +581,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderScopeHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/BuilderPluckHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderPluckHandler::class);
+        require_once __DIR__ . '/Handlers/Eloquent/BuilderValueHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\BuilderValueHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/BuilderAggregateHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderAggregateHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/ModelAttributeTaintSourceHandler.php';
@@ -764,13 +766,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // model whose column schema is unknown (migrations disabled), so it never floods.
         require_once __DIR__ . '/Handlers/Rules/UnknownModelAttributeHandler.php';
         $registration->registerHooksFromClass(Handlers\Rules\UnknownModelAttributeHandler::class);
-
-        // Detects timing-unsafe comparisons of secret-tainted values (CWE-208).
-        // The hook is a no-op outside `--taint-analysis` runs (early-exits when
-        // taint_flow_graph is null), so per-expression overhead in normal analysis
-        // is negligible.
-        require_once __DIR__ . '/Handlers/Rules/TimingUnsafeComparisonHandler.php';
-        $registration->registerHooksFromClass(Handlers\Rules\TimingUnsafeComparisonHandler::class);
 
         require_once __DIR__ . '/Handlers/Rules/UndefinedBuilderMethodHandler.php';
         $registration->registerHooksFromClass(Handlers\Rules\UndefinedBuilderMethodHandler::class);

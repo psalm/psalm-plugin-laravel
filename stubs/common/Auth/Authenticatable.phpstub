@@ -13,6 +13,7 @@ trait Authenticatable
      * @return string
      *
      * @psalm-taint-source user_secret
+     * @psalm-taint-source secret_key
      */
     public function getAuthPassword() {}
 
@@ -24,6 +25,7 @@ trait Authenticatable
      * @return string|null
      *
      * @psalm-taint-source user_secret
+     * @psalm-taint-source secret_key
      */
     public function getRememberToken() {}
 }

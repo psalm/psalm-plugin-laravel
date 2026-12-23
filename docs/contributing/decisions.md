@@ -347,7 +347,10 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 
 **Shared path logic:** only the segmentation (`Support\RelationPath`) is shared with `UndefinedModelRelationHandler`. The walks differ (existence check that tolerates gaps vs an exact Relation type that declines on a `MorphTo`), so those guards stay at their consumer. `with('relation', fn)` on a Builder uses the plain slot mechanism; `Model::with('a', fn)` is `func_get_args()` at runtime (the closure lands under a numeric key and is never applied), so it declines.
 
-**See:** [#1945](https://github.com/psalm/psalm-plugin-laravel/issues/1945), `tests/Type/tests/Relation/EagerLoadConstraintParam*Test.phpt`.
+**Aggregate constraints (#1778):** closures of `withCount([...])`, `withSum([...], ...)` and the other aggregates, and of their `load*()` counterparts, reuse this params answer and its receiver gates. The slot is the related model's builder, because every aggregate ends in `Builder::withAggregate()`, which runs the constraint through `callScope()` on `$relation->getRelated()->newQuery()`. For the same reason the Eloquent Collection stubs declare `callable(Builder)` where Laravel's docblock says `Relation`.
+- **Accepted limit:** a userland override of `withAggregate()` or `loadAggregate()` that hands the constraint something else is not detected. Only an override of the called method, or of a method on the eager-load path, declines.
+
+**See:** [#1945](https://github.com/psalm/psalm-plugin-laravel/issues/1945), [#1778](https://github.com/psalm/psalm-plugin-laravel/issues/1778), `tests/Type/tests/Relation/EagerLoadConstraintParam*Test.phpt`, `tests/Type/tests/Relation/AggregateConstraintParam*Test.phpt`.
 
 ### Relation delegation through a typed model property (#2532)
 
@@ -969,6 +972,17 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 **Exception:** Sinks for high-severity, targeted operations remain valid, e.g., `Redis::eval($script)` (Lua injection) or `DB::unprepared($sql)` (SQL injection), because user input reaching this is almost always a real vulnerability.
 
 **Exception:** Psalm's `log` sink on the `Log` facade level methods, `logger()` and `info()`. It accepts only the personal data taint bit (`TaintKind::PII`, which the `pii` and `log` names both produce). Request input never carries that bit, only an explicit source does, so logging request input still reports nothing.
+
+### Timing-unsafe comparisons are left to Psalm (#2396)
+
+**Decision:** Psalm's `TaintedTimingComparison` owns CWE-208. The plugin only marks Laravel's secrets `secret_key` (`getAuthPassword()`, `getRememberToken()`), next to `user_secret`, which feeds the leak sinks. `decrypt()` needs no extra tag: `system_secret` implies `secret_key`.
+
+**Rejected:** a type gate in the plugin's former comparison handler.
+- It duplicates Psalm's operand check.
+- One `decrypt()` leak is reported three times: `TaintedTimingComparison`, `TaintedUserSecret` and `TaintedSystemSecret`.
+- It keeps the false positives of secrets pooled through properties. Psalm reports a secret that arrives through a property or an argument only against user input.
+
+**Backport:** Psalm 6 has no such rule, so `3.x` must keep its `TimingUnsafeComparisonHandler` and fixtures.
 
 ### Mail: only sender and recipient addresses are header sinks (#1958)
 
