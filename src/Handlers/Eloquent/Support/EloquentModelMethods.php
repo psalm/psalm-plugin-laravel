@@ -6,18 +6,18 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent\Support;
 
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\MethodStorage;
 
 /**
  * Classification and traversal helpers for the methods Eloquent dispatches indirectly: query scopes
- * (legacy `scopeXxx()` and `#[Scope]`-attributed) and legacy attribute accessors/mutators
- * (`getXxxAttribute()` / `setXxxAttribute()`).
+ * (legacy `scopeXxx()` and `#[Scope]`-attributed), legacy attribute accessors/mutators
+ * (`getXxxAttribute()` / `setXxxAttribute()`) and trait boot/initialize hooks.
  *
- * These four primitives were originally private to {@see \Psalm\LaravelPlugin\Handlers\Diagnostics\SuppressHandler}
- * (#874, #1048). They live here because three independent handlers now need the same classification:
- *  - SuppressHandler silences PossiblyUnusedMethod/UnusedMethod on them (they have no visible caller);
+ * Independent handlers need the same classification:
+ *  - {@see \Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceHandler} keeps them alive in dead-code search;
  *  - {@see \Psalm\LaravelPlugin\Handlers\Eloquent\BuilderScopeHandler} resolves #[Scope] call types;
  *  - {@see \Psalm\LaravelPlugin\Handlers\Rules\PublicScopeAccessorVisibilityHandler} enforces the
  *    protected-visibility convention (#695).
@@ -44,8 +44,7 @@ final class EloquentModelMethods
      * a parent appears on (and is yielded for) the parent when that parent is iterated separately, so a
      * caller looping the whole codebase sees each declaration once per declaring storage. A trait method
      * shared by N composing classes yields the SAME MethodStorage instance N times (once per composer);
-     * a caller that emits must dedupe on the storage identity (the suppressors here mutate idempotently
-     * so they do not).
+     * a caller that emits must dedupe on the storage identity.
      *
      * Mutation-free: only reads the storage graph and yields existing MethodStorage instances.
      *
@@ -262,5 +261,24 @@ final class EloquentModelMethods
         }
 
         return $casedName === 'initialize' . $traitBasename;
+    }
+
+    /**
+     * Whether Eloquent calls the method by a name it derives: a legacy accessor or mutator, a scope, or a
+     * trait boot/initialize hook. Only a trait method appears on another class than the one declaring it.
+     *
+     * @psalm-mutation-free
+     */
+    public static function isConventionHook(
+        string $lowercaseName,
+        MethodStorage $method,
+        MethodIdentifier $appearing,
+        MethodIdentifier $declaring,
+    ): bool {
+        return self::isLegacyAccessorMethodName($lowercaseName)
+            || self::isLegacyScopeMethodName($lowercaseName, $method->cased_name)
+            || self::hasScopeAttribute($method)
+            || ($appearing->fq_class_name !== $declaring->fq_class_name
+                && self::isTraitBootHook($method->cased_name, $declaring->fq_class_name, $method->is_static));
     }
 }

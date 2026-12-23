@@ -6,7 +6,6 @@ namespace Psalm\LaravelPlugin\Handlers\Diagnostics;
 
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
-use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
 use Psalm\Plugin\EventHandler\AfterClassLikeVisitInterface;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\Event\AfterClassLikeVisitEvent;
@@ -178,81 +177,10 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
         ],
     ];
 
-    /** @var array<string, array<string, list<string>>> */
+    /** @var array<string, array<string, list<lowercase-string>>> */
     private const METHOD_LEVEL_BY_PARENT_CLASS = [
         'MissingReturnType' => [
             'Illuminate\Database\Migrations\Migration' => ['up', 'down'],
-        ],
-        'PossiblyUnusedMethod' => [
-            // __construct included because Console commands are instantiated by the framework
-            // exclusively through the container: `Console\Kernel::resolve()` and `Application::call()`
-            // route through `Container::build()`, which reflects on `__construct` to inject
-            // dependencies. The class name never appears as `new ConcreteCommand(...)` in user code,
-            // so Psalm marks the constructor unreachable from any visible entry point. `handle`
-            // is here for the same dispatch reason (called via Container::call). See psalm/psalm-plugin-laravel#943.
-            'Illuminate\Console\Command' => ['__construct', 'handle'],
-            'Illuminate\Database\Migrations\Migration' => ['up', 'down'],
-            'Illuminate\Database\Seeder' => ['run'],
-            'Illuminate\Foundation\Http\FormRequest' => [
-                'after',
-                'authorize',
-                'rules',
-                'validator',
-                'validationRules',
-                'withValidator',
-            ],
-            // __construct included because Mailable subclasses typically have their `new` call
-            // sites only inside controller actions / service methods. Those enclosing methods
-            // are themselves only invoked by Laravel through reflection (router, container),
-            // so Psalm marks them unreachable from any visible entry point — and `new MyMail()`
-            // sitting inside them inherits that unreachability, leaving `__construct` reported
-            // as `PossiblyUnusedMethod`. Verified against a real-world app. The visibility
-            // filter in `suppressFrameworkHookMethod()` keeps non-public constructors flagged
-            // (a `protected __construct` would fail at `new` from outside the class anyway).
-            //
-            // `build` is dispatched via `Container::getInstance()->call([$this, 'build'])` from
-            // `Mailable::prepareMailableForDelivery()` — the call_user_func_array inside Container
-            // is in BoundMethod's lexical scope, which is unrelated to the user's Mailable, so
-            // public is required. envelope() / content() / attachments() live in
-            // suppressMailableLifecycleMethods() because they are invoked via $this->method() from
-            // Mailable's own parent code: public and protected overrides work, but PHP scopes
-            // private methods to the declaring subclass so a `private envelope()` cannot be
-            // resolved by the parent's $this->envelope() and is left flagged by design.
-            'Illuminate\Mail\Mailable' => ['__construct', 'build'],
-            // toXxx() channel-render methods are handled by suppressNotificationChannelMethods()
-            // because the set of channels is open-ended (core, first-party packages like
-            // laravel/slack-notification-channel, community packages from
-            // laravel-notification-channels.com, plus user-defined custom channels).
-            //
-            // Queue-only hooks (viaConnections / viaQueues) live in
-            // suppressNotificationQueueHooks() — NotificationSender::queueNotification() only
-            // reads them when the notification implements ShouldQueue. Listing them here would
-            // hide real dead code on synchronous notifications.
-            'Illuminate\Notifications\Notification' => [
-                // __construct included for the same reason as Mailable: see the comment above.
-                // The visibility filter keeps non-public constructors flagged.
-                '__construct',
-                'broadcastAs',
-                'broadcastOn',
-                'broadcastWith',
-                'shouldSend',
-                'via',
-            ],
-            // __construct included because service providers are instantiated by the framework
-            // via `Application::resolveProvider()`, which does `new $providerClass($this)` against
-            // the FQCN registered through `$this->app->register(Provider::class)` or
-            // `extra.laravel.providers` in composer.json. The class name never appears as
-            // `new ConcreteProvider(...)` in user code, so Psalm marks the constructor unreachable.
-            // `boot` is here for the same dispatch reason (called via Container::call).
-            // See psalm/psalm-plugin-laravel#943.
-            'Illuminate\Support\ServiceProvider' => ['__construct', 'boot'],
-        ],
-    ];
-
-    /** @var array<string, array<string, list<string>>> */
-    private const METHOD_LEVEL_BY_USED_TRAITS = [
-        'PossiblyUnusedMethod' => [
-            'Illuminate\Foundation\Events\Dispatchable' => ['broadcastOn'],
         ],
     ];
 
@@ -295,7 +223,7 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
                 continue;
             }
 
-            self::suppressByParentClass($classStorage, $provider);
+            self::suppressByParentClass($classStorage);
             self::suppressByUsedTraits($classStorage);
         }
 
@@ -341,10 +269,8 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
         $storage->initialized_properties[$propertyName] = true;
     }
 
-    private static function suppressByParentClass(
-        ClassLikeStorage $classStorage,
-        ClassLikeStorageProvider $provider,
-    ): void {
+    private static function suppressByParentClass(ClassLikeStorage $classStorage): void
+    {
         $parents = $classStorage->parent_classes;
 
         if ($parents === []) {
@@ -379,233 +305,12 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
                 }
 
                 foreach ($method_names as $method_name) {
-                    $method_storage = $classStorage->methods[\strtolower($method_name)] ?? null;
-                    if ($method_storage instanceof MethodStorage) {
-                        self::suppressFrameworkHookMethod($issue, $method_storage);
+                    $method_storage = $classStorage->methods[$method_name] ?? null;
+                    // Laravel calls up() and down() from outside the class, so a non-public one never runs.
+                    if ($method_storage instanceof MethodStorage && $method_storage->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+                        self::suppress($issue, $method_storage);
                     }
                 }
-            }
-        }
-
-        if (\in_array('Illuminate\Database\Eloquent\Model', $parents, true)) {
-            self::suppressEloquentAccessorMethods($classStorage, $provider);
-            self::suppressEloquentScopeMethods($classStorage, $provider);
-            self::suppressLegacyEloquentScopeMethods($classStorage, $provider);
-            self::suppressEloquentTraitBootMethods($classStorage, $provider);
-        }
-
-        if (\in_array('Illuminate\Notifications\Notification', $parents, true)) {
-            self::suppressNotificationChannelMethods($classStorage);
-            self::suppressNotificationQueueHooks($classStorage);
-        }
-
-        if (\in_array('Illuminate\Mail\Mailable', $parents, true)) {
-            self::suppressMailableLifecycleMethods($classStorage);
-        }
-    }
-
-    /**
-     * Suppress PossiblyUnusedMethod for legacy Eloquent accessor/mutator methods.
-     *
-     * Methods matching getXxxAttribute() and setXxxAttribute() are invoked via
-     * Eloquent's __get()/__set() magic when accessing $model->xxx — Psalm cannot
-     * see these call sites, so it incorrectly reports them as possibly unused.
-     *
-     * Visibility: Eloquent dispatches accessors via `$this->{'get'.$key.'Attribute'}(...)`
-     * inside `Model::mutateAttribute()` (in `HasAttributes::mutateAttribute()`). The call
-     * lives on `$this` from the Model parent's scope, so public and protected overrides
-     * work at runtime. PHP scopes `private` methods to the declaring subclass — the parent
-     * cannot resolve a private override and would fatal at runtime — so route through
-     * `suppressInternalDispatchMethod()`, which keeps `private` accessors flagged as the
-     * real bug they are.
-     *
-     * Trait-hosted accessors (e.g. a `HasSlug` trait declaring getSlugAttribute()) hit the same
-     * dispatch path, so resolve through appearingMethods() to reach the declaring storage rather
-     * than iterating the model's own `methods` (which never holds trait copies).
-     *
-     * Note: method names are stored lowercase in ClassLikeStorage.
-     */
-    private static function suppressEloquentAccessorMethods(
-        ClassLikeStorage $classStorage,
-        ClassLikeStorageProvider $provider,
-    ): void {
-        foreach (EloquentModelMethods::appearingMethods($classStorage, $provider) as $methodName => $methodStorage) {
-            if (EloquentModelMethods::isLegacyAccessorMethodName($methodName)) {
-                self::suppressInternalDispatchMethod('PossiblyUnusedMethod', $methodStorage);
-            }
-        }
-    }
-
-    /**
-     * Suppress PossiblyUnusedMethod / UnusedMethod for methods annotated with #[Scope].
-     *
-     * Eloquent dispatches modern scopes through `Builder::callNamedScope()` / `Builder::__call()`
-     * (which routes via `Model::__call()` and reflection). The call site `$builder->published()`
-     * never references the model method directly, so Psalm cannot link it back to the declaration
-     * and reports `PossiblyUnusedMethod` (or `UnusedMethod` under `findUnusedCode=true`). The plugin
-     * already covers the type/visibility side via `BuilderScopeHandler` / `ModelMethodHandler` —
-     * this fixes the suppression side. See psalm/psalm-plugin-laravel#874.
-     *
-     * Visibility: routed through `suppressInternalDispatchMethod()` so `public` and `protected`
-     * stay silenced, but `private` stays flagged. At runtime Eloquent invokes the scope on the
-     * model instance from `Builder`'s foreign scope — a `private` scope is unreachable from that
-     * dispatch site and would fatal, so leaving it reported surfaces the real bug.
-     */
-    private static function suppressEloquentScopeMethods(
-        ClassLikeStorage $classStorage,
-        ClassLikeStorageProvider $provider,
-    ): void {
-        foreach (EloquentModelMethods::appearingMethods($classStorage, $provider) as $methodStorage) {
-            if (!EloquentModelMethods::hasScopeAttribute($methodStorage)) {
-                continue;
-            }
-
-            self::suppressInternalDispatchMethod('PossiblyUnusedMethod', $methodStorage);
-            self::suppressInternalDispatchMethod('UnusedMethod', $methodStorage);
-        }
-    }
-
-    /**
-     * Suppress PossiblyUnusedMethod / UnusedMethod for legacy `scopeXxx()` Eloquent methods.
-     *
-     * Same dispatch problem as `#[Scope]` (see `suppressEloquentScopeMethods()` above), only
-     * older: `$builder->active()` resolves to `$model->scopeActive(...)` via
-     * `Model::callNamedScope()` (`{'scope'.ucfirst($scope)}(...)`). The call site never
-     * references the model method directly, so Psalm reports the scope method as unused.
-     * Sibling of psalm/psalm-plugin-laravel#874, deferred there to keep the diff focused.
-     *
-     * Detection: lowercase method key starts with `scope` AND the original-cased name has an
-     * uppercase ASCII letter directly after `scope` — the `scope` + StudlyCase convention Laravel
-     * resolves via `'scope'.ucfirst($scope)` in `Model::callNamedScope()`. PHP method dispatch is
-     * case-insensitive, so a `scopeactive()` method *is* technically reachable as `active()`; we
-     * still require the uppercase letter because matching lowercase-after-`scope` would over-suppress
-     * ordinary methods that only share the prefix (`scoped()`, `scopes()`, `scopedQuery()`). A literal
-     * `scope()` is already excluded earlier by the length guard. The convention gate trades a
-     * near-zero-frequency miss for far fewer false suppressions.
-     *
-     * Visibility: same routing as the modern variant — `private` stays flagged because the
-     * dispatch lives on `$this` in `Model::callNamedScope()` and a `private` override on a
-     * subclass would not be resolvable from the parent scope (PHP private scoping).
-     */
-    private static function suppressLegacyEloquentScopeMethods(
-        ClassLikeStorage $classStorage,
-        ClassLikeStorageProvider $provider,
-    ): void {
-        foreach (EloquentModelMethods::appearingMethods($classStorage, $provider) as $methodName => $methodStorage) {
-            if (!EloquentModelMethods::isLegacyScopeMethodName($methodName, $methodStorage->cased_name)) {
-                continue;
-            }
-
-            self::suppressInternalDispatchMethod('PossiblyUnusedMethod', $methodStorage);
-            self::suppressInternalDispatchMethod('UnusedMethod', $methodStorage);
-        }
-    }
-
-    /**
-     * Suppress PossiblyUnusedMethod / UnusedMethod for trait boot/initialize hooks.
-     *
-     * Model::bootTraits()/initializeTraits() invoke `boot{Trait}`/`initialize{Trait}` by reflection, so
-     * findUnusedCode reports them as unused (#1069). Classification (incl. the static-only boot rule)
-     * lives in {@see EloquentModelMethods::isTraitBootHook()}. Routed through suppressInternalDispatchMethod()
-     * so public/protected are silenced (Laravel's convention is `protected static`) and private stays
-     * flagged. The `#[Boot]`/`#[Initialize]` attributes (Laravel 12.x+) are a deferred follow-up.
-     */
-    private static function suppressEloquentTraitBootMethods(
-        ClassLikeStorage $classStorage,
-        ClassLikeStorageProvider $provider,
-    ): void {
-        foreach (EloquentModelMethods::appearingMethods($classStorage, $provider) as $methodStorage) {
-            // defining_fqcln is original-cased for scanned classes, so isTraitBootHook()'s case-sensitive
-            // match holds (MacroHandler lowercases it, but only for synthesized macros).
-            $definingFqcln = $methodStorage->defining_fqcln;
-
-            if ($definingFqcln === null || !$provider->has($definingFqcln)) {
-                continue;
-            }
-
-            if (!$provider->get($definingFqcln)->is_trait) {
-                continue;
-            }
-
-            if (!EloquentModelMethods::isTraitBootHook($methodStorage->cased_name, $definingFqcln, $methodStorage->is_static)) {
-                continue;
-            }
-
-            self::suppressInternalDispatchMethod('PossiblyUnusedMethod', $methodStorage);
-            self::suppressInternalDispatchMethod('UnusedMethod', $methodStorage);
-        }
-    }
-
-    /**
-     * Suppress PossiblyUnusedMethod for Notification toXxx() channel-render methods.
-     *
-     * Each notification channel calls $notification->to{ChannelName}(...) via method_exists()
-     * (e.g. DatabaseChannel calls toDatabase, BroadcastChannel calls toBroadcast, MailChannel
-     * calls toMail). The set of channels is open-ended — core ships only a few, but first-party
-     * packages (laravel/slack-notification-channel, laravel/vonage-notification-channel),
-     * community packages (see laravel-notification-channels.com), and user-defined custom
-     * channels each add their own. Listing every channel name explicitly is not maintainable, so
-     * suppress the whole prefix instead. The trade-off is mild: a method named "toCalendar"
-     * that the user genuinely never calls would be silently suppressed, but that's preferable
-     * to false-positive PossiblyUnusedMethod reports on real channel render hooks.
-     *
-     * Note: method names are stored lowercase in ClassLikeStorage.
-     */
-    private static function suppressNotificationChannelMethods(ClassLikeStorage $classStorage): void
-    {
-        foreach ($classStorage->methods as $methodName => $methodStorage) {
-            if (\preg_match('/^to.+/', $methodName)) {
-                self::suppressFrameworkHookMethod('PossiblyUnusedMethod', $methodStorage);
-            }
-        }
-    }
-
-    /**
-     * Suppress PossiblyUnusedMethod for Mailable lifecycle hooks invoked internally on `$this`.
-     *
-     * `envelope()` / `content()` / `attachments()` are called from `Mailable`'s own parent code
-     * via `$this->envelope()` / `$this->content()` / `$this->attachments()` (see
-     * `prepareMailableForDelivery()`, `ensureEnvelopeIsHydrated()`, etc.). The dispatch lives in
-     * the Mailable class hierarchy, so public and protected overrides work at runtime. PHP
-     * scopes `private` methods to the declaring subclass — the parent cannot resolve a private
-     * override and would fatal at runtime — so route through `suppressInternalDispatchMethod()`,
-     * which keeps `private` overrides flagged as the real bug they are.
-     *
-     * Contrast with `build`, which is dispatched via
-     * `Container::getInstance()->call([$this, 'build'])` from BoundMethod's foreign scope and
-     * so requires public visibility — that one stays in METHOD_LEVEL_BY_PARENT_CLASS, gated by
-     * `suppressFrameworkHookMethod()`.
-     */
-    private static function suppressMailableLifecycleMethods(ClassLikeStorage $classStorage): void
-    {
-        // Names are already lowercase, matching the keying convention of $classStorage->methods.
-        foreach (['envelope', 'content', 'attachments'] as $methodName) {
-            $methodStorage = $classStorage->methods[$methodName] ?? null;
-            if ($methodStorage instanceof MethodStorage) {
-                self::suppressInternalDispatchMethod('PossiblyUnusedMethod', $methodStorage);
-            }
-        }
-    }
-
-    /**
-     * Suppress PossiblyUnusedMethod for queue-only Notification hooks.
-     *
-     * `viaConnections()` and `viaQueues()` are only consulted from
-     * `NotificationSender::queueNotification()`, which is reached exclusively when
-     * `$notification instanceof ShouldQueue`. On synchronous notifications these methods
-     * are never called — let Psalm surface them as `PossiblyUnusedMethod` so the developer
-     * notices the dead code (likely indicates a forgotten `implements ShouldQueue`).
-     */
-    private static function suppressNotificationQueueHooks(ClassLikeStorage $classStorage): void
-    {
-        if (!isset($classStorage->class_implements[\strtolower('Illuminate\Contracts\Queue\ShouldQueue')])) {
-            return;
-        }
-
-        foreach (['viaConnections', 'viaQueues'] as $methodName) {
-            $methodStorage = $classStorage->methods[\strtolower($methodName)] ?? null;
-            if ($methodStorage instanceof MethodStorage) {
-                self::suppressFrameworkHookMethod('PossiblyUnusedMethod', $methodStorage);
             }
         }
     }
@@ -624,21 +329,6 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
                 }
             }
         }
-
-        foreach (self::METHOD_LEVEL_BY_USED_TRAITS as $issue => $methods_by_trait) {
-            foreach ($methods_by_trait as $trait => $method_names) {
-                if (!isset($classStorage->used_traits[\strtolower($trait)])) {
-                    continue;
-                }
-
-                foreach ($method_names as $method_name) {
-                    $method_storage = $classStorage->methods[\strtolower($method_name)] ?? null;
-                    if ($method_storage instanceof MethodStorage) {
-                        self::suppressFrameworkHookMethod($issue, $method_storage);
-                    }
-                }
-            }
-        }
     }
 
     private static function suppress(string $issue, ClassLikeStorage|PropertyStorage|MethodStorage $storage): void
@@ -646,42 +336,5 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
         if (!\in_array($issue, $storage->suppressed_issues, true)) {
             $storage->suppressed_issues[] = $issue;
         }
-    }
-
-    /**
-     * Suppress an issue on a method only if the method is public.
-     *
-     * Laravel dispatches framework hooks via `method_exists()` + `Container::call()`,
-     * `$instance->method()`, or reflection — all of which require the target method to be
-     * public. A non-public override of a framework hook (e.g. `protected function handle()`
-     * on a Console\Command, `private function up()` on a Migration) is a runtime bug, not
-     * a candidate for suppression. Skip non-public methods so Psalm can still surface them.
-     */
-    private static function suppressFrameworkHookMethod(string $issue, MethodStorage $methodStorage): void
-    {
-        if ($methodStorage->visibility !== ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
-            return;
-        }
-
-        self::suppress($issue, $methodStorage);
-    }
-
-    /**
-     * Suppress an issue on a method only if the method is public or protected.
-     *
-     * For hooks dispatched on `$this` from a parent class's own code (Eloquent accessors via
-     * `Model::mutateAttribute()`, Mailable lifecycle via `Mailable::ensureXIsHydrated()`),
-     * PHP scopes `private` overrides to the declaring subclass — so the parent's
-     * `$this->method()` call cannot resolve a private override and triggers a fatal error.
-     * `protected` works because the parent class is in the visibility chain. Skip `private`
-     * here so a `private getNameAttribute()` / `private envelope()` stays reported.
-     */
-    private static function suppressInternalDispatchMethod(string $issue, MethodStorage $methodStorage): void
-    {
-        if ($methodStorage->visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE) {
-            return;
-        }
-
-        self::suppress($issue, $methodStorage);
     }
 }

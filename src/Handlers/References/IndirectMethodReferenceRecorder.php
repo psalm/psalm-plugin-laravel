@@ -23,6 +23,8 @@ use Psalm\Internal\MethodIdentifier;
  * entrypoints, whose return value Laravel's dispatcher (eager-loading, the router, the console
  * kernel) actually consumes, so it is `true`. {@see recordClassReference()} takes the flag from the caller.
  *
+ * @todo-by https://github.com/vimeo/psalm/issues/18154 replace the made-up callers and the replay from AfterFileAnalysis with Psalm's entry point API
+ *
  * @internal
  */
 final class IndirectMethodReferenceRecorder

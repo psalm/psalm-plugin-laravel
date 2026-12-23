@@ -10,14 +10,21 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Seeder;
 use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
 use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Queue\Queueable as FoundationQueueable;
+use Illuminate\Mail\Mailable;
+use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\ServiceProvider;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
@@ -46,10 +53,9 @@ use Psalm\Type\Union;
  *
  * Controller and Command discovery is limited to Illuminate's base classes: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
- * registration, because doing so would broadly hide genuine dead-code findings. Independently of
- * the base class, {@see self::RULES} roots a concrete class by the contract Laravel calls it
- * through, as a class-conditional edge (alive class => entry method), so an unreferenced class
- * stays dead.
+ * registration, because doing so would broadly hide genuine dead-code findings. Every other
+ * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
+ * derived method name, so an unreferenced class stays dead.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -58,13 +64,17 @@ use Psalm\Type\Union;
 final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInterface, AfterFileAnalysisInterface
 {
     /**
-     * Convention rules, applied in order for every class whose predicate holds (see
-     * queueConventionReferences()). `entries`: public non-static method => [Laravel uses its return
-     * value, Laravel injects its parameters]. `hooks`/`properties`: what the queue reads off the
-     * object itself. `container`: the container builds the class, so its constructor and autowired
-     * dependencies are alive. Each name is verified against vendor: Pipeline::carry(),
+     * Convention rules, applied in order for every class that extends or implements the key, or whose
+     * predicate holds when the key is no class name (see queueConventionReferences()). `entries`: public
+     * method => [Laravel uses its return value, Laravel injects its parameters]; the first flag is also
+     * true where a discarded return value is idiomatic (`build()` returns `$this`).
+     * `hooks`/`properties`: what Laravel reads off the object itself. `selfHooks`: hooks the parent calls
+     * on `$this`, so a protected one works too. `container`: the container builds the class, so its
+     * constructor and autowired dependencies are alive. A `__construct` entry injects nothing: the `new`
+     * sits in Laravel or in code Laravel calls unseen. Each name is verified against vendor: Pipeline::carry(),
      * CallQueuedHandler, Queue::createObjectPayload(), Bus\UniqueLock/DebounceLock,
-     * Events\Dispatcher, SqsQueue and ReadsClassAttributes::getAttributeValue().
+     * Events\Dispatcher, SqsQueue, ReadsClassAttributes::getAttributeValue(), Migrator::runMethod(),
+     * Seeder::__invoke(), Application::bootProvider(), FormRequest, Mailable and NotificationSender.
      */
     private const RULES = [
         'invokable' => ['entries' => ['__invoke' => [true, true]], 'container' => true],
@@ -86,6 +96,33 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         // listener gets its event passed positionally by CallQueuedListener.
         'busJob' => ['entries' => ['handle' => [true, true]]],
         'dispatchable' => ['entries' => ['__construct' => [false, false]]],
+        // `make:event` scaffolds broadcastOn() even without ShouldBroadcast.
+        'event' => ['hooks' => ['broadcastOn']],
+        // HasEvents::getObservableEvents().
+        'observer' => ['hooks' => [
+            'retrieved', 'creating', 'created', 'updating', 'updated', 'saving', 'saved', 'restoring', 'restored',
+            'replicating', 'trashed', 'deleting', 'deleted', 'forceDeleting', 'forceDeleted',
+        ]],
+        // NotificationSender::queueNotification()
+        'queuedNotification' => ['hooks' => ['viaConnections', 'viaQueues']],
+
+        // A concrete command is also rooted by recordContainerReferences(); this row covers an abstract one.
+        Command::class => ['entries' => ['__construct' => [false, false], 'handle' => [true, true]]],
+        Migration::class => ['hooks' => ['up', 'down']],
+        Seeder::class => ['entries' => ['run' => [true, true]]],
+        ServiceProvider::class => ['entries' => ['__construct' => [false, false], 'boot' => [true, true]]],
+        FormRequest::class => [
+            'entries' => ['authorize' => [true, true], 'rules' => [true, true], 'after' => [true, true], 'validator' => [true, true]],
+            'selfHooks' => ['withValidator'],
+        ],
+        Mailable::class => [
+            'entries' => ['__construct' => [false, false], 'build' => [true, true]],
+            'selfHooks' => ['envelope', 'content', 'attachments'],
+        ],
+        Notification::class => [
+            'entries' => ['__construct' => [false, false]],
+            'hooks' => ['via', 'shouldSend', 'broadcastAs', 'broadcastWith'],
+        ],
     ];
 
     /** @var array<string, array{calling: MethodIdentifier, target: MethodIdentifier}> */
@@ -117,11 +154,12 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
-            if (!$storage->user_defined || $storage->abstract || $storage->is_interface || $storage->is_trait) {
+            if (!$storage->user_defined || $storage->is_interface || $storage->is_trait) {
                 continue;
             }
 
-            $framework = self::entrypointFramework($storage);
+            // Laravel instantiates only a concrete class, but it calls the hooks an abstract one declares.
+            $framework = $storage->abstract ? null : self::entrypointFramework($storage);
             if ($framework !== null) {
                 self::recordContainerReferences($codebase, $storage, $framework);
             }
@@ -237,16 +275,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
      */
     private static function queueConventionReferences(Codebase $codebase, ClassLikeStorage $storage): void
     {
-        $methods = [];
-        foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
-            // Only the constructor is kept at any visibility: `Dispatchable::dispatch()` runs `new static()`
-            // in the job's own scope. Every other entry point must be public.
-            if (($method['visibility'] === ClassLikeAnalyzer::VISIBILITY_PUBLIC || $method['name'] === '__construct')
-                && !$method['storage']->is_static
-            ) {
-                $methods[$method['name']] = $method;
-            }
-        }
+        $ancestors = $storage->parent_classes + $storage->class_implements;
+        $isModel = isset($ancestors[\strtolower(Model::class)]);
+        $isNotification = isset($ancestors[\strtolower(Notification::class)]);
 
         $traits = $storage->used_traits;
         foreach ($storage->parent_classes as $parent) {
@@ -254,22 +285,51 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         // `Foundation\Queue\Queueable` (the `make:job` scaffold) composes Bus `Dispatchable` and `Queueable`.
-        $dispatchable = isset($traits[\strtolower(BusDispatchable::class)])
+        $dispatchableJob = isset($traits[\strtolower(BusDispatchable::class)])
             || isset($traits[\strtolower(FoundationQueueable::class)]);
+        $event = isset($traits[\strtolower(EventsDispatchable::class)]);
+
+        $methods = [];
+        $protected = [];
+        foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
+            $isPublic = $method['visibility'] === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+
+            // Names Laravel derives (an attribute, a scope, a trait, a channel); RULES holds the fixed ones.
+            if (($isModel && $method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PRIVATE
+                    && EloquentModelMethods::isConventionHook($method['name'], $method['storage'], $method['appearing'], $method['declaring']))
+                || ($isNotification && $isPublic && \preg_match('/^to./', $method['name']) === 1)
+            ) {
+                self::queueClassReference($storage->name, $method['declaring'], true);
+            }
+
+            // Entry points must be public, static ones included: PHP calls them through an instance too.
+            // Only `Dispatchable::dispatch()` runs `new static()` in the class's own scope.
+            if ($isPublic || ($method['name'] === '__construct' && ($dispatchableJob || $event))) {
+                $methods[$method['name']] = $method;
+            } elseif ($method['visibility'] === ClassLikeAnalyzer::VISIBILITY_PROTECTED) {
+                $protected[$method['name']] = $method;
+            }
+        }
+
         $active = [
             'invokable' => isset($methods['__invoke']),
             // A native `Closure` on `$next` is all that tells a pipe from any other class with a
             // public handle(); a docblock does not count.
             'pipe' => isset($methods['handle']) && self::isNativeClosure($methods['handle']['storage']->params[1] ?? null),
-            // Events `Dispatchable::dispatch()` runs `new static()` too, but an event has no job `handle()`.
-            'dispatchable' => $dispatchable || isset($traits[\strtolower(EventsDispatchable::class)]),
-            'busJob' => $dispatchable || isset($traits[\strtolower(BusQueueable::class)]),
+            // Both dispatch() traits run `new static()`, but an event has no job `handle()`.
+            'dispatchable' => $dispatchableJob || $event,
+            'event' => $event,
+            'busJob' => $dispatchableJob || isset($traits[\strtolower(BusQueueable::class)]),
+            // An observer has no base class: the `make:observer` name is all that tells it apart.
+            'observer' => \str_ends_with($storage->name, 'Observer'),
         ];
-        $active['queued'] = $active['busJob'] || ClassLineage::isA($codebase, $storage->name, ShouldQueue::class);
+        $shouldQueue = ClassLineage::isA($codebase, $storage->name, ShouldQueue::class);
+        $active['queued'] = $active['busJob'] || $shouldQueue;
+        $active['queuedNotification'] = $isNotification && $shouldQueue;
         $active['unique'] = $active['queued'] && ClassLineage::isA($codebase, $storage->name, ShouldBeUnique::class);
 
         foreach (self::RULES as $rule => $config) {
-            if (!($active[$rule] ?? false)) {
+            if (!($active[$rule] ?? isset($ancestors[\strtolower($rule)]))) {
                 continue;
             }
 
@@ -287,6 +347,14 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 }
             }
 
+            foreach ($config['selfHooks'] ?? [] as $hook) {
+                $name = \strtolower($hook);
+                $method = $methods[$name] ?? $protected[$name] ?? null;
+                if ($method !== null) {
+                    self::queueClassReference($storage->name, $method['declaring'], true);
+                }
+            }
+
             // Read from outside the class (`isset($job->tries)`), so public non-static only. The edge
             // targets the declaring class's node, the one Psalm checks for unused properties.
             foreach ($config['properties'] ?? [] as $name) {
@@ -300,7 +368,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             }
 
             // The container needs a public constructor; `dispatch()`'s `new static()` does not (see RULES).
-            if (($config['container'] ?? false) && ($methods['__construct']['visibility'] ?? null) === ClassLikeAnalyzer::VISIBILITY_PUBLIC) {
+            if (($config['container'] ?? false) && !$storage->abstract
+                && ($methods['__construct']['visibility'] ?? null) === ClassLikeAnalyzer::VISIBILITY_PUBLIC
+            ) {
                 self::queueConstructorReference($codebase, $storage->name, $methods['__construct']['declaring']);
             }
         }

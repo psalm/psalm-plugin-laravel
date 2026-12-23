@@ -56,12 +56,7 @@ class ExampleMail extends Mailable
 /**
  * Legacy build()-style mailable.
  *
- * Smoke fixture for the `Illuminate\Mail\Mailable => ['build']` entry. `build()` is
- * dispatched via `Container::getInstance()->call([$this, 'build'])` from a foreign scope,
- * so the visibility filter applies and only public overrides are suppressed. The default
- * type-test config has `findUnusedCode` off, so this fixture only exercises the plugin
- * code path today; it becomes a real regression guard once #869's findUnusedCode lock-in
- * lands.
+ * Type smoke fixture: `findUnusedCode` is off here, IndirectMethodReferencesTest covers dead code.
  */
 class LegacyExampleMail extends Mailable
 {
@@ -75,13 +70,8 @@ class LegacyExampleMail extends Mailable
 }
 
 /**
- * Negative-path fixture for `suppressFrameworkHookMethod()`.
- *
- * The visibility filter is meant to keep non-public framework hooks reported as real bugs.
- * A `protected function build()` cannot be reached by `Container::call([$this, 'build'])`
- * from BoundMethod's foreign scope, so under #869's findUnusedCode lock-in this method
- * should raise `PossiblyUnusedMethod` (proving the filter still fires). Until then it
- * is a smoke fixture documenting the intent.
+ * A `protected function build()` cannot be reached by `Container::call([$this, 'build'])` from
+ * BoundMethod's scope. IndirectMethodReferencesTest checks that dead-code search reports it.
  */
 class ProtectedBuildMail extends Mailable
 {

@@ -11,19 +11,16 @@ use Illuminate\Database\Eloquent\Model;
  *
  * Eloquent dispatches `$builder->active()` through `Model::callNamedScope()` which calls
  * `$this->{'scope'.ucfirst($scope)}(...)` (see vendor/laravel/framework/.../Model.php:1981).
- * Psalm cannot link the call site back to `scopeActive()` and reports PossiblyUnusedMethod
- * (UnusedMethod under findUnusedCode=true). SuppressHandler::suppressLegacyEloquentScopeMethods()
- * silences the public+protected variants Eloquent can actually dispatch on.
+ * Psalm cannot link the call site back to `scopeActive()`, so IndirectMethodReferenceHandler
+ * records the public and protected variants Eloquent can dispatch as called.
  *
  * Same caveats as the modern #[Scope] sibling test:
- *  - Lock-in under findUnusedCode is deferred to #869 (default type-test config has it off).
+ *  - `findUnusedCode` is off here, EmissionAppTest covers dead code.
  *  - Private negative case is structurally unflaggable in Psalm 7: ClassLikes.php:1994 skips
  *    unused-method emission on private methods of classes with __call, and Model declares __call.
  *
- * Under the default config (findUnusedCode off) this fixture emits NOTHING: PossiblyUnusedMethod is
- * suppressed by SuppressHandler, and the public `scopeActive()` is no longer flagged either, because
- * legacy `scopeXxx()` scopes are Laravel's documented `public` idiom and PublicScopeAccessorVisibilityHandler
- * deliberately ignores them.
+ * This fixture emits NOTHING: legacy `scopeXxx()` scopes are Laravel's documented `public` idiom, so
+ * PublicScopeAccessorVisibilityHandler deliberately ignores the public `scopeActive()`.
  */
 final class LegacyScopeModel extends Model
 {

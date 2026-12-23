@@ -20,4 +20,10 @@ final class PrivateConstructorEvent
     {
         \assert($this->payload !== '');
     }
+
+    /** @return list<string> */
+    public function broadcastOn(): array
+    {
+        return [];
+    }
 }

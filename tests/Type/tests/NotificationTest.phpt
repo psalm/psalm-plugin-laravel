@@ -144,10 +144,8 @@ class ExampleNotification extends Notification implements ShouldQueue
 /**
  * Synchronous (non-ShouldQueue) notification.
  *
- * Locks in the negative case for `suppressNotificationQueueHooks()`: viaConnections()
- * and viaQueues() are queue-only hooks (NotificationSender::queueNotification()), so
- * declaring them on a non-ShouldQueue notification is dead code that should still
- * raise PossiblyUnusedMethod once #869 enables findUnusedCode locking for these tests.
+ * viaConnections() and viaQueues() are queue-only hooks (NotificationSender::queueNotification()),
+ * so they are dead code here. IndirectMethodReferencesTest checks that they stay reported.
  */
 class SyncExampleNotification extends Notification
 {
@@ -161,8 +159,7 @@ class SyncExampleNotification extends Notification
     }
 
     /**
-     * Dead code on a synchronous notification — left here so a future regression of the
-     * ShouldQueue gate would surface a real `PossiblyUnusedMethod`.
+     * Queue-only hook, dead on a synchronous notification.
      * @return array<string, string>
      */
     public function viaConnections(): array
