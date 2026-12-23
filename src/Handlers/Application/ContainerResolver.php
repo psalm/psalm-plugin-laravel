@@ -6,6 +6,7 @@ namespace Psalm\LaravelPlugin\Handlers\Application;
 
 use PhpParser\Node\Arg;
 use Psalm\Codebase;
+use Psalm\Internal\Analyzer\NamespaceAnalyzer;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
@@ -278,6 +279,15 @@ final class ContainerResolver
 
         // A binding can resolve to a class-name string (`fn () => Foo::class`) as well as to a path.
         if ($concreteClass !== null) {
+            // Collision and Testbench bind the exception handler contract to a class `@internal` to them: code that
+            // asks for the contract may not call its methods, and an app in production runs another handler.
+            $storage = ClassLineage::storage($codebase, $concreteClass);
+            $contract = $storage->class_implements[\strtolower($abstract)] ?? null;
+
+            if ($contract !== null && !NamespaceAnalyzer::isWithinAny($abstract, $storage->internal ?? [])) {
+                $concreteClass = $contract;
+            }
+
             return new Union([
                 new TNamedObject($concreteClass),
             ]);

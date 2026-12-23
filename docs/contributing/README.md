@@ -14,6 +14,13 @@ The app is needed at boot time to read config values (e.g. `auth.php` guards), r
 When run inside a Laravel project, the plugin loads the project's own `bootstrap/app.php`, so it sees the real config, routes, and providers.
 When no `bootstrap/app.php` is found (e.g. analyzing a Laravel package, or running the plugin's own tests), it falls back to [Orchestra Testbench](https://github.com/orchestral/testbench) which provides a minimal Laravel app skeleton.
 
+The skeleton is not the app that will use the package, so on the fallback (`ApplicationProvider::getBootMode() === 'testbench_fallback'`) the plugin does not type:
+
+- config values: the two config handlers are not registered unless [`resolveConfigReturnTypes`](../config.md#resolveconfigreturntypes) is `true`
+- the auth user model: `Auth::user()` and the guards' `user()` are typed as `Illuminate\Contracts\Auth\Authenticatable|null`, `Request::user()` stays `mixed`
+
+Guard classes (`auth('web')`) and container bindings are still read from the skeleton. In every boot mode, a contract bound to another vendor's `@internal` class resolves to the contract itself. Rationale: [decisions](decisions.md#a-package-boot-types-no-config-values-and-no-user-model-2152).
+
 See `ApplicationProvider::doGetApp()` for the resolution logic.
 
 ```mermaid

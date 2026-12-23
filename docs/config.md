@@ -74,7 +74,11 @@ Disable if dynamic where resolution conflicts with your codebase.
 
 ## `resolveConfigReturnTypes`
 
-**default**: `true`
+**default**: on for an application, off for a package (a project without `bootstrap/app.php`)
+
+- A package is analyzed on an Orchestra Testbench skeleton. The app that uses the package sets the real values, so types read from the skeleton report valid code: `config('package.optional') === false`, `config('app.name') ?? 'x'`, `(int) config('package.ttl')`.
+- With the setting off, `config()` and `Repository::get()` keep Laravel's declared `mixed`.
+- An explicit value always wins. In a package, `<resolveConfigReturnTypes value="true" />` types `config()` from the skeleton plus the config your service provider merges.
 
 When enabled, the plugin narrows `config('some.key')`, `Config::get('some.key')`, and `Repository::get('some.key')` (both the concrete `\Illuminate\Config\Repository` and the contract) from `mixed` to the runtime type reflected from the booted Laravel app. `Config::array('some.key')` and `config()->array('some.key')` return the reflected array type, and `collection()` wraps it in `Collection<key, value>`; a non-array value, an absent key or an empty array keeps the declared return type.
 
@@ -91,7 +95,7 @@ Closure values stored in config reflect to `\Closure`. Closure defaults resolve 
 
 ### When to disable
 
-When you always use `Config::integer()`, `Config::string()` and the other scalar typed calls consistently. `array()` and `collection()` are narrowed by this flag too, so disabling it also returns them to `array<array-key, mixed>` and `Collection<array-key, mixed>`.
+In an application, when you always use `Config::integer()`, `Config::string()` and the other scalar typed calls consistently. `array()` and `collection()` are narrowed by this flag too, so disabling it also returns them to `array<array-key, mixed>` and `Collection<array-key, mixed>`.
 
 ### Example
 
@@ -342,7 +346,7 @@ vendor/bin/psalm-laravel analyze --experimental --plugin-option=modelProperties.
 ```
 
 * Keys mirror the XML names; nested settings use a dot (`modelProperties.columnFallback`). `psalm-laravel analyze --help` lists every key with its values.
-* Values: `true` or `false` for every flag, including the tri-state ones (`findOctaneIncompatibleBinding`, `findPromptInjection` and the four `experimental`-derived rules), so an override can force them but cannot restore auto-detection. `modelProperties.columnFallback` takes `migrations` or `none`; `findMissingTranslations.keys` takes `all` or `short`.
+* Values: `true` or `false` for every flag, including the tri-state ones (`resolveConfigReturnTypes`, `findOctaneIncompatibleBinding`, `findPromptInjection` and the four `experimental`-derived rules), so an override can force them but cannot restore auto-detection. `modelProperties.columnFallback` takes `migrations` or `none`; `findMissingTranslations.keys` takes `all` or `short`.
 * Path settings (`configDirectory`, `blade cacheDir`) are XML-only.
 * `--plugin-option=KEY=VALUE` is repeatable (`=` form only); a repeated key is last-wins. `--blade` / `--no-blade` are shorthands for `blade=true|false` and `--experimental` for `experimental=true`, ordered with `--plugin-option`. Precedence per key: command line > `psalm.xml` > default.
 * There is no environment-variable form for a bare `vendor/bin/psalm`; edit `psalm.xml` there.
