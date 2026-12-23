@@ -92,6 +92,36 @@ class Collection extends BaseCollection implements QueueableCollection
     public function mapWithKeys(callable $callback) {}
 
     /**
+     * The `EnumeratesValues` trait declares `static<K, V>`, which fails the `TModel of Model` bound for
+     * non-model values (#1699). Same for `flatMap()` and `mapInto()`. A user subclass keeps the trait
+     * declaration (vimeo/psalm#12158).
+     *
+     * @template TMapToGroupsKey of array-key
+     * @template TMapToGroupsValue
+     *
+     * @param  callable(TModel, TKey): array<TMapToGroupsKey, TMapToGroupsValue>  $callback
+     * @return \Illuminate\Support\Collection<TMapToGroupsKey, (TMapToGroupsValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Database\Eloquent\Collection<int, TMapToGroupsValue> : \Illuminate\Support\Collection<int, TMapToGroupsValue>)>
+     */
+    public function mapToGroups(callable $callback) {}
+
+    /**
+     * @template TFlatMapKey of array-key
+     * @template TFlatMapValue
+     *
+     * @param  callable(TModel, TKey): (\Illuminate\Support\Collection<TFlatMapKey, TFlatMapValue>|array<TFlatMapKey, TFlatMapValue>)  $callback
+     * @return (TFlatMapValue is \Illuminate\Database\Eloquent\Model ? static<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue> : \Illuminate\Support\Collection<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue>)
+     */
+    public function flatMap(callable $callback) {}
+
+    /**
+     * @template TMapIntoValue
+     *
+     * @param  class-string<TMapIntoValue>  $class
+     * @return \Illuminate\Support\Collection<TKey, TMapIntoValue>
+     */
+    public function mapInto($class) {}
+
+    /**
      * Load a set of relationships onto the collection.
      *
      * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
