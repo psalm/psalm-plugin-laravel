@@ -46,7 +46,7 @@ jobs:
         with:
           # Pin to immutable SHA, not branch name, to close TOCTOU window
           # from a force-push landing mid-run between checkout and commit.
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
