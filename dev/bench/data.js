@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798018918245,
+  "lastUpdate": 1798020986780,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22285,6 +22285,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 29.88,
             "range": "± 0.29",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 974,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "90a8ef8505b94e05310f0ed7495494df6d2d83b3",
+          "message": "fix(collections): accept any model in Eloquent `contains()`, `diff()` and `intersect()` (#2575)\n\n* fix(collections): accept any model in Eloquent `contains()`, `diff()` and `intersect()`\n\nLaravel 13.36+ types `belongsToMany()->get()` items with their pivot, so\n`TModel` rejected a plain model. `contains()`, `doesntContain()`,\n`diff()` and `intersect()` only compare the argument and never store it,\nso they now take any model.\n\n- `diff()` and `intersect()` match by primary key only: another model\n  is no longer reported, an accepted gap pinned by a test\n- `merge()` stores the argument and keeps Laravel's declaration\n- both collection classes stay invariant; pivot results are declared as\n  `Collection<int, covariant Tag>`\n\nFixes #2363\nRefs #1860\n\n* fix(collections): accept an `Authenticatable` in Eloquent `contains()` and `doesntContain()`\n\n- an auth user typed as the contract became `InvalidArgument` once the parameter took any model instead of `TModel`\n- `diff()` and `intersect()` are unchanged",
+          "timestamp": "2026-12-23T11:12:38+01:00",
+          "tree_id": "b981175bfda2d533a4f6da58e776e52fa5dbe64c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/90a8ef8505b94e05310f0ed7495494df6d2d83b3"
+        },
+        "date": 1798020984874,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.32,
+            "range": "± 0.31",
             "unit": "s"
           },
           {
