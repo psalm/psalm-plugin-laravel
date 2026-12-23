@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798052914092,
+  "lastUpdate": 1798058717552,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22395,6 +22395,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0a8aebcad61f7e6417d3e2675cca4ab081992ed4",
+          "message": "fix(collections): type `sum()`, `duplicates()` and `groupBy()` on `LazyCollection` like the runtime (#2585)\n\nfix(collections): type LazyCollection sum(), duplicates() and groupBy() like the runtime\n\n- sum() returns int or int|float like Collection::sum() instead of mixed\n- duplicates() and duplicatesStrict() on Collection, LazyCollection and Enumerable\n  accept any callback and return its results, not the items\n- groupBy() on a LazyCollection, also as `$lazy->groupBy->field`, returns\n  Support\\Collection groups",
+          "timestamp": "2026-12-23T21:41:52+01:00",
+          "tree_id": "90e88ce0121e807b94b53ebbe54b04ae33ca56fb",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/0a8aebcad61f7e6417d3e2675cca4ab081992ed4"
+        },
+        "date": 1798058715191,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.31,
+            "range": "± 0.86",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
