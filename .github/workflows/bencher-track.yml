@@ -71,7 +71,7 @@ jobs:
           if [[ "$EVENT" == pull_request ]]; then
             read -r number base base_sha < <(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$HEAD_OWNER:$BRANCH" \
               --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | \"\(.number) \(.base.ref) \(.base.sha)\"") \
-              || { echo "::error::No open PR has head $HEAD_SHA"; exit 1; }
+              || { echo "::notice::Skipped: the PR was merged, closed or updated since $HEAD_SHA was built"; exit 0; }
             args=(--branch "pr-$number" --ci-number "$number" --start-point "$base" --start-point-hash "$base_sha"
               --start-point-clone-thresholds --start-point-reset)
           else
