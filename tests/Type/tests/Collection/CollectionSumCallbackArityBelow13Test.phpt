@@ -7,6 +7,7 @@ require getcwd() . '/vendor/autoload.php';
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
+use Illuminate\Support\LazyCollection;
 
 /**
  * Every 12.x sum() calls `$callback($item)` with one argument, so a callback that requires the
@@ -32,6 +33,15 @@ function enumerable_sum_untyped_callback_on_12(Enumerable $items): void
         return $item;
     });
 }
+
+/**
+ * @param LazyCollection<string, int> $items
+ */
+function lazy_sum_callback_receives_item_only_on_12(LazyCollection $items): void
+{
+    $items->sum(fn (int $item, string $key): int => $item + \strlen($key));
+}
 ?>
 --EXPECTF--
 InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::sum expects callable[impure](int):(float|int|numeric-string)|null|string, but Closure[pure](int, string):int%S provided
+InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\LazyCollection::sum expects callable[impure](int):(float|int|numeric-string)|null|string, but Closure[pure](int, string):int%S provided

@@ -2,6 +2,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Collection;
+use Illuminate\Support\LazyCollection;
 
 final class SumItem
 {
@@ -75,6 +76,25 @@ final class CollectionSumTest
             return $item->quantity;
         });
     }
+
+    /**
+     * @param LazyCollection<int, int> $ints
+     * @param LazyCollection<int, SumItem> $items
+     */
+    public function lazyCollection(LazyCollection $ints, LazyCollection $items): void
+    {
+        $_ints = $ints->sum();
+        /** @psalm-check-type-exact $_ints = int */
+
+        $_int = $items->sum(fn (SumItem $item): int => $item->quantity);
+        /** @psalm-check-type-exact $_int = int */
+
+        $_lazyFloat = $items->sum(fn (SumItem $item): float => $item->price);
+        /** @psalm-trace $_lazyFloat */
+
+        $_lazyField = $items->sum('price');
+        /** @psalm-trace $_lazyField */
+    }
 }
 ?>
 --EXPECTF--
@@ -82,3 +102,5 @@ Trace on line %d: $_sum: float|int
 Trace on line %d: $_float: float|int
 Trace on line %d: $_string: float|int
 Trace on line %d: $_sum: float|int
+Trace on line %d: $_lazyFloat: float|int
+Trace on line %d: $_lazyField: float|int
