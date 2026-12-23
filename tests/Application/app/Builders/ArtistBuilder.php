@@ -23,7 +23,7 @@ class ArtistBuilder extends FavoriteableBuilder
      * abstract parent, or `withRatingSubquery()` is a false UndefinedMagicMethod.
      *
      * This INSIDE-builder-body chain is the regression guard the type test cannot provide:
-     * psalm-tester passes the phpt snippet as an explicit file argument, so referenced classes
+     * a psalm-tester suite analyzes only its own fixtures, so referenced classes
      * are only reflected, never analyzed — method bodies here ARE analyzed because the
      * application test's <projectFiles> covers app/. Issue #1216's real-world error site was
      * exactly such an in-body chain.

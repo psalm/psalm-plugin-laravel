@@ -381,7 +381,7 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
      *
      * Known limitation: for any other template list we decline, so Psalm projects the stub's `static<array-key, TValue>`
      * through `@extends`. A subclass template that no parent template binds makes it drop all type arguments; see
-     * Issue2005KeyByForeignTemplateListKnownLimitation.phpt.
+     * Issue2005KeyByForeignTemplateListKnownLimitation.php.
      *
      * `$dispatched` lists the methods the answered shape runs through at runtime: a subclass must inherit each from
      * Laravel's collections (`newInstance()` exists from 13.x only, so a class without it passes).

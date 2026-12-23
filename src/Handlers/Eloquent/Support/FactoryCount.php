@@ -690,7 +690,7 @@ final class FactoryCount
 
     /**
      * Every atomic is Model or a Model subclass. Lineage from Psalm's storage ({@see ClassLineage}):
-     * PHPT fixture models declared inline are scanned but not autoloadable.
+     * Models declared inline in a type test are scanned but not autoloadable.
      *
      * @psalm-mutation-free
      */

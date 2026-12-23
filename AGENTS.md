@@ -15,7 +15,7 @@ Psalm 6 and Psalm 7 diverge in API, so a `4.x` change backported to `3.x` must t
 - `TaintKind` is an int bitmask on Psalm 7 (`TaintKind::ALL_INPUT`, `1 << n`) and a set of strings (`'sql'`, `'html'`) on Psalm 6.
 - Psalm 6 rejects `@psalm-mutation-free`, `@psalm-external-mutation-free`, and `@psalm-pure` when a callee lacks the annotation; Psalm 7 accepts more.
 - `@psalm-capabilities`, `@psalm-purity-template`, `@psalm-purity-from-template`, and `Closure[...]` purity syntax are Psalm 7 only (`docs/contributing/purity.md`).
-- Issue message wording differs; a phpt `--EXPECT--` copied across majors needs re-checking.
+- Issue message wording differs; an expected message copied across majors needs re-checking.
 
 ## Read before re-deriving
 
@@ -23,7 +23,7 @@ These documents are maintained and source-verified. Consult them before explorin
 
 | Topic | Where |
 |---|---|
-| How to add a stub or handler; boot flow, hook phases, stub layout/merging, version dirs, SKIPIF gating, experimental issue lifecycle | `docs/contributing/README.md` |
+| How to add a stub or handler; boot flow, hook phases, stub layout/merging, version dirs, version gating, experimental issue lifecycle | `docs/contributing/README.md` |
 | Strategy: principles, version policy, scope, stub or handler, taint philosophy, performance budget | `docs/contributing/decisions.md` |
 | How Laravel `__call` / `__callStatic` / macros / forwarding resolve, and the handlers modeling them | `docs/contributing/laravel-magic-call-patterns.md` |
 | Taint annotation authoring | `docs/contributing/taint-analysis.md` |
@@ -34,7 +34,7 @@ These documents are maintained and source-verified. Consult them before explorin
 | Purity policy and capability traps | `docs/contributing/purity.md` |
 | Keeping self-analysis at 100% type coverage | `docs/contributing/type-coverage.md` |
 | Handler, stub, and test authoring patterns | `docs/contributing/code-patterns.md` |
-| Type test (.phpt) format and assertions | `tests/Type/README.md` |
+| Type test format, suites, running and blessing one | `tests/psalm/README.md` |
 | Application fixture and archetype models (reuse before adding) | `tests/Application/README.md` |
 | Custom issue documentation, one page per `src/Issues/` class | `docs/issues/<Name>.md` + `docs/issues/index.md` |
 | Plugin XML config flags (opt-in issues, `columnFallback`, ...) | `docs/config.md` |
@@ -48,7 +48,7 @@ Use these forms by default (verbose output only when debugging):
 
 ```bash
 composer test:unit -- --no-progress --colors=never --display-errors --display-warnings  # PHPUnit unit tests
-composer test:type -- --no-progress                                    # type tests (psalm-tester)
+composer test:type                                                     # type tests (psalm-tester suites)
 composer test:app                                                      # plugin on a fresh Laravel app
 composer psalm -- --no-progress --no-suggestions --output-format=compact  # self-analysis
 composer cs                                                            # auto-fix code style (quiet flags baked in)
@@ -57,7 +57,7 @@ vendor/bin/structarmed analyse --no-progress                           # archite
 
 # single test file, cheaper than the suite
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
-./vendor/bin/phpunit --filter=AuthTest tests/Type/
+composer test:type -- tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
 ```
 
 Gotchas:
@@ -103,7 +103,7 @@ Fixes #2345
 - **After**: only the lines whose result changes, with the new result (`// no issue`, `// TaintedSql`, the new type).
 - Several fixes in one PR: a `###` heading per fix, each with its own sentence and Before/After pair.
 - No code example fits (CI, docs, performance, boot): one plain sentence. Numbers only when they are the change.
-- Reviewer notes, one line each, only for what the diff does not show: a behavior change users must act on, a known limitation and its `*KnownLimitation.phpt`, the upstream issue a workaround waits for.
+- Reviewer notes, one line each, only for what the diff does not show: a behavior change users must act on, a known limitation and its `*KnownLimitation.php` fixture, the upstream issue a workaround waits for.
 - Leave out background, implementation walkthroughs, lists of handled edge cases, test lists, checklists, and measurements that are not the point.
 - End with `Fixes #123` for each issue the branch fully fixes, otherwise `Refs #123`.
 - After a rebase or a scope change, recheck the title and the Before block against the current base.
@@ -151,24 +151,24 @@ Pattern catalog: `docs/contributing/code-patterns.md`. Non-negotiables:
 - `src/Stubs/` providers plus `stubs/` files. Layout and merging rules: contributing README.
 - `src/Cli/`: the `psalm-laravel` binary (init, add GitHub, diagnose, analyze). `<ignoreFiles>` skips analysis, not scanning: a dir listed in `<projectFiles>` under an ignored parent gets scanned but never analyzed and silently reports zero issues.
 - `src/Issues/`: custom issue classes, each paired with `docs/issues/<Name>.md` via `DOCUMENTATION_URL`.
-- `tests/Type/` phpt type tests, `tests/Unit/` PHPUnit, `tests/Application/` integration against a real app.
+- `tests/psalm/` type test suites, `tests/Type/` their support files, `tests/Unit/` PHPUnit, `tests/Application/` integration against a real app.
 
 ## Tests: where a regression goes
 
 | Bug kind | Home |
 |---|---|
-| Wrong inferred type, stub or handler regression | `tests/Type/tests/*.phpt` |
+| Wrong inferred type, stub or handler regression | `tests/psalm/<suite>/fixtures/` |
 | Internal logic (config parsing, schema aggregation, registries) | `tests/Unit/` |
 | CLI command behavior and output | `tests/Unit/Cli/` |
 | Boot behavior, fresh-app integration, whole-project scans | `tests/Application/` |
 
-Prefer Type over Unit when both fit (suite overview: `tests/README.md`). A test asserting a `stubs/<version>/` override needs a `--SKIPIF--` section with `LaravelVersion::skipBelow()` (worked example in the contributing README).
+Prefer Type over Unit when both fit (suite overview: `tests/README.md`). A test asserting a `stubs/<version>/` override needs a `// psalm-tester: requires laravel/framework >=X.Y.Z` line (worked example in the contributing README).
 
-Regression phpts use minimal abstracted fixtures (house style), but reduce toward them FROM the reported shape while the test stays red: simplifying before the first honest failure can delete the trigger (a trait, a docblock, a magic `__get` is often load-bearing).
+Regression fixtures use minimal abstracted fixtures (house style), but reduce toward them FROM the reported shape while the test stays red: simplifying before the first honest failure can delete the trigger (a trait, a docblock, a magic `__get` is often load-bearing).
 
-- Taint, opt-in-rule and application-boot phpts need one of the three `--ARGS--` strings from `tests/Type/README.md` (taint, `tests/Type/psalm-with-optin-custom-issues.xml`, or `tests/Type/app/psalm.xml` for what the plugin reads from the user's own app), or they pass vacuously under plain defaults. Never invent a variant: each distinct `--ARGS--` string is its own Psalm boot.
-- Unit tests gate version-dependent behavior on capability probes (`class_exists` + `markTestSkipped`), never version numbers; phpts use `--SKIPIF--`.
-- A deliberately accepted soundness gap gets a `*KnownLimitation.phpt` test pointing at the source caveat docblock.
+- Taint, opt-in-rule and application-boot tests belong in the suite of `tests/psalm/README.md` that turns them on (`default-psalm-taint`, `default-psalm-with-optin-custom-issues`, or `default-psalm` for what the plugin reads from the user's own app), or they pass vacuously under plain defaults. Do not add a suite for one setting: each suite is its own Psalm boot.
+- Unit tests gate version-dependent behavior on capability probes (`class_exists` + `markTestSkipped`), never version numbers; type tests use `requires` lines.
+- A deliberately accepted soundness gap gets a `*KnownLimitation.php` fixture pointing at the source caveat docblock.
 
 ## Debugging
 

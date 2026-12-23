@@ -38,7 +38,7 @@
         "vimeo/psalm": "^7.48.0@stable"
     },
     "require-dev": {
-        "alies-dev/psalm-tester": "^0.4",
+        "alies-dev/psalm-tester": "dev-feat/tester-1.1-adoption as 1.0.0",
         "boundwize/structarmed": "^0.24",
         "brianium/paratest": "^7.7",
         "friendsofphp/php-cs-fixer": "^3.94",
@@ -54,6 +54,12 @@
         "laravel/framework": "<12.27 || 13.0.0 || >=13.1 <13.20",
         "orchestra/testbench-core": "<10.0"
     },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/alies-dev/psalm-tester"
+        }
+    ],
     "minimum-stability": "dev",
     "prefer-stable": true,
     "autoload": {
@@ -109,6 +115,10 @@
         "php-cs-fixer:dry": "php-cs-fixer fix --no-interaction --ansi --verbose --dry-run",
         "php-cs-fixer:run": "php-cs-fixer fix --no-interaction --ansi --quiet",
         "psalm": "psalm --find-dead-code --find-unused-psalm-suppress --long-progress",
+        "psalm-tester": [
+            "Composer\\Config::disableProcessTimeout",
+            "COMPOSER=composer.fixture.json ASSET_URL='(null)' psalm-tester"
+        ],
         "rector": "./vendor/bin/rector",
         "rector:dry": "./vendor/bin/rector --dry-run",
         "sa": "@psalm",
@@ -127,11 +137,7 @@
             "@test:app"
         ],
         "test:app": "./tests/Application/laravel-test.sh",
-        "test:type": [
-            "Composer\\Config::disableProcessTimeout",
-            "./bin/ci/check-phpt-conventions.sh",
-            "phpunit --testsuite=type"
-        ],
+        "test:type": "@psalm-tester run",
         "test:unit": "paratest --processes=auto --testsuite=unit --display-deprecations --display-notices --display-phpunit-notices",
         "test:unit:fast": "phpunit --testsuite=unit --exclude-group=subprocess --display-deprecations --display-notices --display-phpunit-notices"
     }

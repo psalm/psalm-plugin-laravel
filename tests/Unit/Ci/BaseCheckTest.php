@@ -23,6 +23,14 @@ final class BaseCheckTest extends TestCase
         file_put_contents($log, "<testsuites><testcase class='FooTest' name='foo'>{$verdict}</testcase></testsuites>");
         PHP;
 
+    /** The JSON report of one fixture, which fails like the fake PHPUnit's test. */
+    private const FAKE_PSALM_TESTER = <<<'PHP'
+        <?php
+        $fixture = end($argv);
+        $red = str_contains((string) file_get_contents($fixture), 'needs the fix') && !is_file('src/Added.php');
+        echo json_encode(['suites' => [['files' => [['file' => $fixture, 'verdict' => $red ? 'fail' : 'pass']]]]]);
+        PHP;
+
     private string $repository;
 
     #[\Override]
@@ -31,6 +39,7 @@ final class BaseCheckTest extends TestCase
         $this->repository = \sys_get_temp_dir() . '/base-check-test-' . \bin2hex(\random_bytes(6));
         \mkdir($this->repository . '/vendor/bin', 0o777, true);
         $this->write('vendor/bin/phpunit', self::FAKE_PHPUNIT);
+        $this->write('vendor/bin/psalm-tester', self::FAKE_PSALM_TESTER);
         $this->write('src/Existing.php', 'base');
         $this->write('stubs/a.phpstub', 'base');
         $this->write('tests/Unit/FooTest.php', 'base');
@@ -63,6 +72,27 @@ final class BaseCheckTest extends TestCase
         $this->write('tests/Unit/FooTest.php', 'asserts nothing about the fix');
 
         $this->assertStringContainsString('fails without this change', $this->check('feat!: add foo'));
+    }
+
+    #[Test]
+    public function a_suite_fixture_that_fails_without_the_change_passes_the_check(): void
+    {
+        $this->write('src/Added.php', 'fix');
+        $this->write('tests/psalm/default/fixtures/Foo.php', 'needs the fix');
+
+        $output = $this->check('fix(eloquent): handle foo');
+
+        $this->assertStringContainsString('`tests/psalm/default/fixtures/Foo.php`', $output);
+        $this->assertStringNotContainsString('::warning', $output);
+    }
+
+    #[Test]
+    public function a_suite_fixture_that_passes_without_the_change_is_reported(): void
+    {
+        $this->write('src/Added.php', 'fix');
+        $this->write('tests/psalm/default/fixtures/Foo.php', 'asserts nothing about the fix');
+
+        $this->assertStringContainsString('fails without this change', $this->check('fix: handle foo'));
     }
 
     #[Test]

@@ -158,7 +158,7 @@ class Builder implements BuilderContract
      * with the `where()` sibling). `$column` is wrapped as a raw identifier while `$value` is bound, so
      * the sink belongs on `$column` alone.
      * No `@psalm-taint-specialize` — it would break the `@psalm-flow` of non-SQL taint through
-     * `$value` (see TaintedShellWhereValueFlowPreserved.phpt).
+     * `$value` (see TaintedShellWhereValueFlowPreserved.php).
      *
      * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
      * @param  mixed  $value

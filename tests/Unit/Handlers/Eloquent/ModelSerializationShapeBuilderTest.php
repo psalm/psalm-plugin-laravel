@@ -35,10 +35,10 @@ use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Enums\SerializedIntStatus;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Enums\SerializedPlainStatus;
 
 /**
- * Unit coverage for {@see ModelSerializationShapeBuilder}. The COLUMN shape can't be a `.phpt` (the
+ * Unit coverage for {@see ModelSerializationShapeBuilder}. The COLUMN shape can't be a type test (the
  * harness runs no migrations, so app models have empty schemas — #1167); it is driven here from a
  * hand-built {@see ModelMetadata} via `overrideForTesting()` against a real {@see Codebase}. The
- * APPENDS shape needs no schema and is asserted end-to-end in ToArrayShapeTest.phpt.
+ * APPENDS shape needs no schema and is asserted end-to-end in ToArrayShapeTest.php.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/923
  */

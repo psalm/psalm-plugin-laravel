@@ -10,10 +10,9 @@ on:
     paths:
       - '**.php'
       - '**.phpstub'
-      - '**.phpt'
+      - 'tests/psalm/**'
       - 'composer.json'
       - '.github/workflows/tests.yml'
-      - 'bin/ci/check-phpt-conventions.sh'
   # No paths filter: "Tests passed" is a required check, and a workflow skipped by a filter
   # leaves its required check pending forever.
   pull_request:
@@ -35,28 +34,8 @@ env:
   # (composer.json `conflict` turns that into a solve error). Stating the branch version keeps the root
   # a valid 4.x.
   COMPOSER_ROOT_VERSION: 4.x-dev
-  # PHPUnit --filter regex over psalm-tester data-set names (phpt paths relative to
-  # tests/Type/tests): the laravel/ai-dependent phpts, run by the laravel/ai jobs.
-  LARAVEL_AI_PHPT_FILTER: 'PromptInjection/|Collection/TextResponseCollectionTypesTest'
 
 jobs:
-
-  phpt_conventions:
-    name: PHPT conventions
-    runs-on: ubuntu-latest
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Check PHPT type-test conventions
-        run: bash bin/ci/check-phpt-conventions.sh
 
   unit_tests:
     name: Unit test P${{ matrix.php }} | L${{ matrix.laravel || 'lockfile' }}${{ matrix.in_process && ' | in-process' || '' }}
@@ -189,9 +168,9 @@ jobs:
   # `on:` block above) exercise those installs independently of PHP-file changes.
   #
   # What this catches: laravel/ai failing to install; a stubbed class being
-  # renamed/removed (every PromptInjection phpt SKIPIFs on class presence, so
+  # renamed/removed (every PromptInjection test is skipped without its classes, so
   # all-skipped trips the guard below); regressions in the laravel/ai-dependent
-  # phpts (see LARAVEL_AI_PHPT_FILTER); and, via
+  # type tests; and, via
   # bin/ci/check-laravel-ai-stub-parity.php, a stubbed method's parameter count,
   # parameter names, or native parameter/return types drifting on a laravel/ai
   # release. That last one is otherwise invisible: a registered stub overrides the
@@ -200,10 +179,7 @@ jobs:
   # tests/Unit/Ci/LaravelAiStubParityCheckerTest.php, because a gap in the guard
   # looks exactly like a clean run.
   #
-  # Only the laravel/ai-dependent phpts run here (the full suite runs in type_tests).
-  # Trade-off: non-ai phpts are no longer run with laravel/ai installed, so an
-  # interaction where installed laravel/ai stubs change unrelated phpt results
-  # would go unnoticed.
+  # The suites run whole here, so a laravel/ai stub that changes an unrelated fixture shows up.
   type_tests_laravel_ai:
     name: Type test (laravel/ai ${{ matrix.laravel_ai_version }})
     runs-on: ubuntu-latest
@@ -254,7 +230,7 @@ jobs:
       - name: Check laravel/ai stub-vs-vendor signature parity
         # Psalm's registered stubs win over the real vendor class during analysis
         # (redeclaration is the declarative default for these stubs), so a stub whose
-        # signature drifts from a newer laravel/ai release passes every phpt and
+        # signature drifts from a newer laravel/ai release passes every type test and
         # app-leg check below silently: Psalm never notices, because it never looks at
         # the vendor source once a stub claims the class. This step is the missing
         # check: it reflects the installed classes directly and diffs parameter count,
@@ -263,35 +239,31 @@ jobs:
         # Psalm.
         run: php bin/ci/check-laravel-ai-stub-parity.php
 
-      - name: Run laravel/ai Psalm/Type tests
-        run: composer test:type -- --filter "$LARAVEL_AI_PHPT_FILTER" --log-junit=/tmp/type-tests-junit.xml --no-progress
+      - name: Run Psalm/Type tests
+        run: composer test:type
 
       - name: Report type-test failure against the selected laravel/ai constraint
-        # The laravel/ai phpts failed under this leg's resolved laravel/ai release.
+        # The type tests failed under this leg's resolved laravel/ai release.
         # This may be a plugin regression, or a stubbed class renamed/removed
-        # upstream (the SKIPIF guard below would also catch that). A stubbed method's
+        # upstream (the guard below would also catch that). A stubbed method's
         # native signature drifting is covered separately by the parity check above,
         # not by this suite: Psalm resolves calls here against the registered
         # stubs, not the vendor source. Scroll up to the psalm-tester
-        # diff for the exact failing issue/class/line.
+        # output for the exact failing issue/class/line.
         if: failure()
         env:
           LARAVEL_AI_VERSION: ${{ matrix.laravel_ai_version }}
         run: |
           echo "::error::laravel/ai type tests failed against laravel/ai constraint" \
-            "'$LARAVEL_AI_VERSION'. See the psalm-tester diff above for the exact failure." \
+            "'$LARAVEL_AI_VERSION'. See the psalm-tester output above for the exact failure." \
             "Reproduce locally with:" \
-            "composer require --dev 'laravel/ai:$LARAVEL_AI_VERSION' && composer test:type -- --filter '$LARAVEL_AI_PHPT_FILTER'"
+            "composer require --dev 'laravel/ai:$LARAVEL_AI_VERSION' && composer test:type"
 
-      - name: Verify the PromptInjection phpt suite actually ran
-        # Every PromptInjection phpt carries a --taint-analysis ARGS section and a
-        # SKIPIF gate on laravel/ai class presence, so a run where the package failed
-        # to install, or where the SKIPIF check itself drifted, SKIPs every phpt and
-        # composer test:type still exits 0. A canary that goes silently green is worse
-        # than no canary, so assert real execution instead of trusting the exit code
-        # alone. Reads the JUnit log the previous step already produced rather than
-        # running phpunit a second time.
-        run: php bin/ci/assert-tests-ran.php /tmp/type-tests-junit.xml PromptInjection
+      - name: Verify the PromptInjection type tests actually ran
+        # Every PromptInjection fixture is skipped without laravel/ai (its `requires` lines), so a run where the package
+        # failed to install, or where the checked class drifted, exits 0. A canary that goes silently green is worse
+        # than no canary: psalm-tester exits 255 for a selection whose fixtures are all skipped.
+        run: composer test:type -- tests/psalm/default-psalm-taint/fixtures/PromptInjection
 
   # This intentionally separate job is visible only on the scheduled/manual
   # workflow paths and never blocks a change when unreleased laravel/ai APIs
@@ -330,11 +302,11 @@ jobs:
       - name: Check laravel/ai stub-vs-vendor signature parity
         run: php bin/ci/check-laravel-ai-stub-parity.php
 
-      - name: Run laravel/ai Psalm/Type tests
-        run: composer test:type -- --filter "$LARAVEL_AI_PHPT_FILTER" --log-junit=/tmp/type-tests-laravel-ai-1.x-dev-junit.xml --no-progress
+      - name: Run Psalm/Type tests
+        run: composer test:type
 
-      - name: Verify the PromptInjection phpt suite actually ran
-        run: php bin/ci/assert-tests-ran.php /tmp/type-tests-laravel-ai-1.x-dev-junit.xml PromptInjection
+      - name: Verify the PromptInjection type tests actually ran
+        run: composer test:type -- tests/psalm/default-psalm-taint/fixtures/PromptInjection
 
   # Psalm 7 requires this plugin, so the plugin's dependency floors are Psalm's: a project on Symfony Console 6.4
   # (Symfony 6.4 LTS apps) must still be able to install Psalm, and the CLI must run there.
@@ -382,7 +354,7 @@ jobs:
     name: Tests passed
     # Without always(), a failed dependency skips this job, and a skipped required check counts as passed.
     if: always()
-    needs: [phpt_conventions, unit_tests, type_tests, type_tests_laravel_ai, symfony_console_6]
+    needs: [unit_tests, type_tests, type_tests_laravel_ai, symfony_console_6]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

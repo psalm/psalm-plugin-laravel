@@ -64,7 +64,7 @@ final class LlmOutputTaintHandler implements AddTaintsInterface
             'Laravel\\Ai\\Responses\\Data\\Step',
             'Laravel\\Ai\\Gateway\\StepResponse',
         ],
-        // No phpt pins a flow: payloads leave only through `Collection` reads,
+        // No type test pins a flow: payloads leave only through `Collection` reads,
         // where Psalm drops the edge. Stays registered for when it doesn't.
         'citations' => [
             'Laravel\\Ai\\Responses\\StreamableAgentResponse',

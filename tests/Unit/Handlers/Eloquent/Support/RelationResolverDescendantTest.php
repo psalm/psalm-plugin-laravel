@@ -14,7 +14,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
 
 /**
  * Storage built by hand under names that exist nowhere on disk. A subclass scanned before a
- * `class_alias()` declaration keeps the alias as its `parent_classes` key, which a phpt cannot
+ * `class_alias()` declaration keeps the alias as its `parent_classes` key, which a type test cannot
  * reproduce: Psalm crashes analysing such a class, and with the alias declared first it records
  * the real name.
  */

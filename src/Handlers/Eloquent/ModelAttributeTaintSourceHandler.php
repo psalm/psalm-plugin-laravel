@@ -30,7 +30,7 @@ use Psalm\Type\Union;
  *
  * Holds no static state, so it needs no `reset()`.
  *
- * Not sources (pinned by `TaintedPiiModelAttributeKnownLimitation.phpt`): `getAttribute('email')`,
+ * Not sources (pinned by `TaintedPiiModelAttributeKnownLimitation.php`): `getAttribute('email')`,
  * `$user['email']`, the whole model (`toArray()`, `toJson()`, `(string) $user`) and values read
  * without the model (`pluck('email')`, query builder rows).
  *

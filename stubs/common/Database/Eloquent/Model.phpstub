@@ -290,7 +290,7 @@ abstract class Model implements ArrayAccess, Arrayable, CanBeEscapedWhenCastToSt
      * name when the model's own class or a trait declares it (not the Model base class, not the
      * query builder), so it carries the same sink as the nested relation names. The `$relations`
      * sink also takes the taint of its keys, which only look up a morph class: a request-chosen
-     * key is a false positive (TaintedCallableRelationNameMorphKeyKnownLimitation.phpt). The
+     * key is a false positive (TaintedCallableRelationNameMorphKeyKnownLimitation.php). The
      * `loadMorph*()` variants below and on Eloquent\Collection share both.
      *
      * @param  string  $relation

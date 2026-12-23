@@ -46,7 +46,7 @@ use Psalm\Type\TaintKind;
  *
  * The deleted SessionGuard stub additionally carried `@psalm-flow ($passwordHash) -> return`, which
  * re-propagated non-secret taints through the HMAC. That is intentionally dropped: a hex digest is
- * injection-inert, so the propagation was over-conservative (see SafeHtmlHashPasswordForCookie.phpt).
+ * injection-inert, so the propagation was over-conservative (see SafeHtmlHashPasswordForCookie.php).
  */
 final class GuardTaintHandler implements AfterClassLikeVisitInterface
 {

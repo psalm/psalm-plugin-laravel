@@ -158,7 +158,7 @@ function findings(string $base): array
         }
     }
 
-    $deleted = git(['diff', '--name-only', '--diff-filter=D', '-M', $base, 'HEAD', '--', 'tests/*.phpt', 'tests/*Test.php']);
+    $deleted = git(['diff', '--name-only', '--diff-filter=D', '-M', $base, 'HEAD', '--', 'tests/*.phpt', 'tests/*Test.php', 'tests/psalm/*/fixtures/*.php']);
     foreach (array_filter(explode("\n", $deleted)) as $test) {
         $new[] = ['kind' => 'deleted test', 'file' => $test, 'line' => 1, 'text' => basename($test), 'warn' => false];
     }

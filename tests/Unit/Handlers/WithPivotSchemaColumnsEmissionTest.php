@@ -15,7 +15,7 @@ use Symfony\Component\Process\Process;
 /**
  * End-to-end guard for `withPivot()` column types read from the pivot table's migration (#1944).
  *
- * The psalm-tester harness boots Testbench with no migrations, so a phpt only ever sees `mixed`
+ * The psalm-tester harness boots Testbench with no migrations, so a type test only ever sees `mixed`
  * columns. This points a real Psalm subprocess at a fixture project with pivot-table migrations.
  */
 #[CoversClass(PivotColumnResolver::class)]

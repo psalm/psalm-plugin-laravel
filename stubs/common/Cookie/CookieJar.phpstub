@@ -101,9 +101,9 @@ class CookieJar implements QueueingFactory
      * Psalm cannot decide `\Closure` against an unbounded template, so the guards first rule out
      * non-callable defaults and only then split on `\Closure`. Since Psalm 7.14 (vimeo/psalm#12672) such
      * an argument, which may hold a Closure, resolves to `mixed`; see
-     * GetOrPutClosureDefaultUnboundedTemplateTest.phpt. Interfaces, iterables and bounded templates are
+     * GetOrPutClosureDefaultUnboundedTemplateTest.php. Interfaces, iterables and bounded templates are
      * decided since Psalm 7.12 (vimeo/psalm#12497); the invokable-interface case is pinned by
-     * GetOrPutInvokableInterfaceDefaultTest.phpt.
+     * GetOrPutInvokableInterfaceDefaultTest.php.
      *
      * @template TQueuedDefault
      * @template TQueuedClosureReturn

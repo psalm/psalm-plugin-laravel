@@ -18,7 +18,7 @@ declare(strict_types=1);
  */
 
 const SOURCE_PATHS = ['src', 'stubs'];
-const PHPT_ROOT = 'tests/Type/tests/';
+const SUITE_FIXTURE = '~^tests/psalm/[^/]+/fixtures/.+\.php$~';
 
 /** @param list<string> $arguments */
 function git(array $arguments): string
@@ -51,14 +51,50 @@ function runPhpunit(array $arguments): array
 
     $results = [];
     foreach ($xml === false ? [] : ($xml->xpath('//testcase') ?: []) as $test) {
-        $name = preg_match('/ with data set "(.+\.phpt)"$/', (string) $test['name'], $match) === 1
-            ? $match[1]
-            : $test['class'] . '::' . $test['name'];
+        $name = $test['class'] . '::' . $test['name'];
         $results[$name] = match (true) {
             isset($test->failure) || isset($test->error) => 'failed',
             isset($test->skipped) => 'skipped',
             default => 'passed',
         };
+    }
+
+    return $results;
+}
+
+/**
+ * A scoped run: Psalm analyses only the given fixtures of the psalm-tester suites.
+ *
+ * @param list<string> $fixtures
+ * @return array<string, 'passed'|'failed'|'skipped'> empty when psalm-tester gave no report
+ */
+function runSuites(array $fixtures): array
+{
+    $process = proc_open(
+        [PHP_BINARY, 'vendor/bin/psalm-tester', 'run', '--format=json', ...$fixtures],
+        [1 => ['pipe', 'w'], 2 => STDERR],
+        $pipes,
+        null,
+        // As in the `psalm-tester` script of composer.json.
+        ['COMPOSER' => 'composer.fixture.json', 'ASSET_URL' => '(null)'] + getenv(),
+    );
+    $output = $process === false ? '' : (string) stream_get_contents($pipes[1]);
+    if ($process !== false) {
+        proc_close($process);
+    }
+
+    $results = [];
+    foreach (json_decode($output, true)['suites'] ?? [] as $suite) {
+        foreach ($suite['files'] as $file) {
+            if (in_array($file['file'], $fixtures, true)) {
+                $results[$file['file']] = match ($file['verdict']) {
+                    'pass' => 'passed',
+                    'skipped' => 'skipped',
+                    // An unchecked fixture is the crash case: the base branch cannot analyse it.
+                    default => 'failed',
+                };
+            }
+        }
     }
 
     return $results;
@@ -102,17 +138,17 @@ if (git(['status', '--porcelain', '--', ...SOURCE_PATHS]) !== '') {
     exit(2);
 }
 
-$phpts = [];
+$fixtures = [];
 $unitTests = [];
 foreach (explode("\n", git(['diff', '--name-only', '--diff-filter=d', $base, 'HEAD', '--', 'tests'])) as $file) {
-    if (str_starts_with($file, PHPT_ROOT) && str_ends_with($file, '.phpt')) {
-        $phpts[] = preg_quote(substr($file, strlen(PHPT_ROOT)), '/');
+    if (preg_match(SUITE_FIXTURE, $file) === 1) {
+        $fixtures[] = $file;
     } elseif (str_starts_with($file, 'tests/Unit/') && str_ends_with($file, 'Test.php')) {
         $unitTests[] = $file;
     }
 }
 
-if ($phpts === [] && $unitTests === []) {
+if ($fixtures === [] && $unitTests === []) {
     warn('This pull request changes `src/` or `stubs/`, but adds or changes no type test and no unit test.');
     exit(0);
 }
@@ -122,11 +158,7 @@ try {
     git(['restore', '--source', $base, '--worktree', '--', ...SOURCE_PATHS]);
 
     $results = [
-        ...($phpts === [] ? [] : runPhpunit([
-            'tests/Type',
-            '--filter',
-            '/ with data set "(?:' . implode('|', $phpts) . ')"$/',
-        ])),
+        ...($fixtures === [] ? [] : runSuites($fixtures)),
         ...($unitTests === [] ? [] : runPhpunit($unitTests)),
     ];
 } finally {
@@ -150,5 +182,5 @@ if ($failed !== []) {
         count($passed),
     ));
 } else {
-    warn('No changed test ran on the base branch: all were skipped, or PHPUnit did not start. See the job log.');
+    warn('No changed test ran on the base branch: all were skipped, or the test runner did not start. See the job log.');
 }

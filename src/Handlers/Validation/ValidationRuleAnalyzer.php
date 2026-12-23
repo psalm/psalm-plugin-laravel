@@ -227,7 +227,7 @@ final class ValidationRuleAnalyzer
      * (`'preferences.*.email'` accessed as `'preferences.us-west.email'`)
      * are out of scope — see issue #838's "Out of scope" section. The
      * nested case is locked in by
-     * `SafeInlineValidateNestedWildcardKnownLimitation.phpt` so any future
+     * `SafeInlineValidateNestedWildcardKnownLimitation.php` so any future
      * deeper-walk implementation is a deliberate, reviewed change.
      *
      * Narrow-case soundness note: on a scalar rule like

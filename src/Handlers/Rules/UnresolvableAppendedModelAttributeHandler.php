@@ -103,7 +103,7 @@ final class UnresolvableAppendedModelAttributeHandler implements AfterCodebasePo
     /**
      * The `$appends` entries no accessor or cast backs, in declaration order. Pure verdict, split out so
      * it can be unit-tested without a warmed codebase (the registry only warms autoloadable model
-     * classes, so this is not reachable from a phpt fixture).
+     * classes, so this is not reachable from a type test fixture).
      *
      * @param list<non-empty-string> $appends
      * @param array<non-empty-lowercase-string, true> $backedKeys Normalized identities Laravel can resolve.
@@ -196,7 +196,7 @@ final class UnresolvableAppendedModelAttributeHandler implements AfterCodebasePo
 
     /**
      * Normalized identity set of every declared cast key. Public for unit testing (the registry path is
-     * not reachable from a phpt fixture; see {@see unresolvedAppends()}).
+     * not reachable from a type test fixture; see {@see unresolvedAppends()}).
      *
      * @param array<non-empty-string, CastInfo> $casts
      * @return array<non-empty-lowercase-string, true>

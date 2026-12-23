@@ -6,7 +6,7 @@ nav_order: 1
 
 # Architecture Decisions
 
-The decisions that set the strategy of the plugin. A decision belongs here only when it constrains work across features. The rationale, accepted gaps and dead ends of one handler or stub belong in its docblock, and an accepted gap is pinned by a `*KnownLimitation.phpt` test.
+The decisions that set the strategy of the plugin. A decision belongs here only when it constrains work across features. The rationale, accepted gaps and dead ends of one handler or stub belong in its docblock, and an accepted gap is pinned by a `*KnownLimitation.php` test.
 
 ## Principles
 
@@ -60,4 +60,4 @@ The decisions that set the strategy of the plugin. A decision belongs here only 
 
 - The plugin stays within about 5% of the time and memory of a run without it.
 - Work in a method or property handler does not grow with the size of the codebase: check the method name first and read storage last.
-- Test time is the number of Psalm boots, not the number of tests. Share `--ARGS--` groups instead of deleting tests.
+- Test time is the number of Psalm boots, not the number of tests. Share suites instead of deleting tests.

@@ -57,7 +57,7 @@ use Psalm\Type\Union;
  * Accepted soundness gap (receiver mutation): a failed proof widens the factory the method RETURNS, never the
  * variable it was called on. `$f->change();` with a discarded result (or a reused factory whose state closure
  * changes `$this->count`) leaves `$f` at its old count; Psalm keeps the receiver's own type across a call.
- * Pinned by `FactoryCountReceiverMutationKnownLimitation.phpt`.
+ * Pinned by `FactoryCountReceiverMutationKnownLimitation.php`.
  *
  * `when()` / `unless()` are NOT in the keep list: their callback's return value replaces `$this`
  * (`$callback($this, $value) ?? $this`) and may carry another count.

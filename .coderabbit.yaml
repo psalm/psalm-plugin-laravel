@@ -40,10 +40,10 @@ reviews:
         - Handlers must return null when unsure; a non-null answer overrides Psalm's inference permanently.
         - New handlers need a paired `require_once` in Plugin::registerHandlers().
         - Narrowing must apply only to a receiver resolved to exactly one known class.
-    - path: "tests/Type/**/*.phpt"
+    - path: "tests/psalm/*/fixtures/**/*.php"
       instructions: |
-        - Taint and opt-in-rule tests need an `--ARGS--` section, otherwise they pass vacuously.
-        - Tests for stubs/<version>/ overrides need a `--SKIPIF--` with LaravelVersion::skipBelow().
+        - Expectations are `// error: IssueType "message part"` markers and `assertType()` calls. A taint fixture belongs in the default-psalm-taint suite and an opt-in-rule fixture in default-psalm-with-optin-custom-issues, otherwise it passes vacuously.
+        - Tests for stubs/<version>/ overrides need a `// psalm-tester: requires laravel/framework >=X.Y.Z` line.
     - path: "resources/boost/**"
       instructions: |
         - This text becomes instructions for the coding agents of plugin users. Require a type test or a source reference for each new claim about what Psalm or the plugin reports.
@@ -73,7 +73,8 @@ reviews:
           Applies when the PR title starts with `fix`. Pass if it does not.
           Fail if no test under tests/ is added or changed.
           Fail if the changed test would also pass without the change to src/ or stubs/: for example, it asserts no issue
-          where none was reported before, or a taint phpt has no `--ARGS--` section with `--taint-analysis`.
+          where none was reported before, or a taint fixture is not in
+          tests/psalm/default-psalm-taint or tests/psalm/isolated.
           Name the test and the assertion that proves the fix.
   finishing_touches:
     docstrings:

@@ -108,7 +108,7 @@ jobs:
 
       - name: Run Type tests
         if: ${{ !cancelled() && steps.installed.outcome == 'success' }}
-        run: composer test:type -- --no-progress
+        run: composer test:type
 
       - name: Run self-analysis
         if: ${{ !cancelled() && steps.installed.outcome == 'success' }}

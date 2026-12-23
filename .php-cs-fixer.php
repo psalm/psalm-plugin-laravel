@@ -31,7 +31,9 @@ return (new Config())
             ])
             // Laravel writes packages.php/services.php into fixture bootstrap/cache dirs when
             // tests boot the app; those generated files must never be style-checked.
-            ->notPath('#(Fixtures/.+|Type/app)/bootstrap/cache/#')
+            ->notPath('#(Fixtures/.+|psalm/default-psalm)/bootstrap/cache/#')
+            // Fixtures of the psalm-tester suites: line numbers and odd code are what they test.
+            ->notPath('#psalm/[^/]+/fixtures/#')
             ->in(__DIR__ . '/bin/ci')
             ->append([
                 __FILE__,

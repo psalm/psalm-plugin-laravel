@@ -514,7 +514,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * Caveat: static analysis cannot express object identity. A macro declared to return its host that returns
      * ANOTHER object of that class (`$this->getModel()->newQuery()`, `clone $this`) is typed as the relation too,
      * the approximation {@see decorateBuilderReturn()} makes for custom builder methods
-     * (RelationMacroNewBuilderKnownLimitation.phpt).
+     * (RelationMacroNewBuilderKnownLimitation.php).
      *
      * Caveat: the Builder macro lookup sits after the real Builder and Query\Builder methods and the model-trait
      * builder methods, so a Builder macro named like a fluent Builder or Query\Builder method keeps that method's

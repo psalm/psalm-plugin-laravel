@@ -1,0 +1,42 @@
+<?php declare(strict_types=1);
+
+namespace SafeNamedArgumentVariadicRespreadFileFilesReporterShape;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
+
+/**
+ * Trait shape from lorisleiva/laravel-actions: a static entry point re-spreads its variadic
+ * arguments onto an instance method — reproducing #1395's original report.
+ */
+trait AsObject
+{
+    public static function run(mixed ...$arguments): mixed
+    {
+        return (new static())->handle(...$arguments); // error: MixedArgument "Argument 1 of SafeNamedArgumentVariadicRespreadFileFilesReporterShape\ListChangelogEntriesAction::handle cannot be mixed, expecting null|string", MixedArgument "Argument 2 of SafeNamedArgumentVariadicRespreadFileFilesReporterShape\ListChangelogEntriesAction::handle cannot be mixed, expecting int"
+    }
+}
+
+final class ListChangelogEntriesAction
+{
+    use AsObject;
+
+    /** @return list<\Symfony\Component\Finder\SplFileInfo> */
+    public function handle(?string $directory = null, int $page = 1): array
+    {
+        $directory ??= '/changelog';
+        echo $page;
+
+        return array_values(File::files($directory));
+    }
+}
+
+/**
+ * #1395: `run(page: ...)` is captured by the variadic and re-spread onto `handle()`, where plain
+ * Psalm also reports it against `$directory` (vimeo/psalm#12252, TaintedFile). Must stay silent.
+ */
+function controllerAction(Request $request): mixed
+{
+    return ListChangelogEntriesAction::run(page: (string) $request->input('page'));
+}
+?>

@@ -1012,7 +1012,7 @@ final class HigherOrderCollectionProxyHandler implements
      *
      * Caveat: the projected key is kept only when it is a flat union of plain int/string key types. A compound
      * `@extends` mapping that still names a template (`Collection<K|int, V>`) falls back to `array-key` rather
-     * than leak the unresolved template; see HigherOrderProxyCompoundKeyKnownLimitation.phpt.
+     * than leak the unresolved template; see HigherOrderProxyCompoundKeyKnownLimitation.php.
      *
      * @psalm-mutation-free
      */
