@@ -29,20 +29,19 @@ This branch is `4.x`: Psalm 7, Laravel 12 and 13 (exact constraints: `composer.j
 
 ## Handlers
 
-- Handlers depend on Psalm APIs and Laravel knowledge, not on each other. Flag a handler importing another handler.
 - Flag static state on `ClassLikeStorage::$custom_metadata` holding non-scalar values: it does not survive forked workers.
 
 ## Taint annotations
 
 - Annotations added to an underlying class (for example `Connection`) must also appear on the facade stub (`DB`), and vice versa.
-- Generated alias stubs (`aliases.phpstub`, bare `class X extends Y {}`) carry no taint annotations; a fix that relies on them is incomplete.
+- Generated alias stubs (`aliases.phpstub`, `class_alias()` lines) carry no taint annotations; a fix that relies on them is incomplete.
 - A full-class taint stub for a class reached only through a return-type-provider narrowing (`auth('web')`, `app('encrypter')`) becomes the sole class definition and strips every non-stubbed method. That case needs a scan-phase handler on the real `MethodStorage`.
 
 ## Type tests
 
 - `@psalm-check-type-exact` fires only as an inline statement-attached docblock. It is dead inside a method or class docblock.
 - Namespaced phpt code needs a leading backslash on class names, and every class used by `check-type-exact` must be imported.
-- `--EXPECTF--` with `%A` is a lower bound and cannot assert an exact count or absence. Negatives need a separate test with an empty `--EXPECT--`.
+- `--EXPECTF--` with `%A` is a lower bound and cannot assert an exact count or absence. Negatives need a separate test with an empty `--EXPECTF--`.
 - Reuse the model archetypes in `tests/Application/app/Models/` before declaring inline models; inline models break scope calls at `errorLevel=1`.
 
 ## Error handling
