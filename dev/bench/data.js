@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797993742787,
+  "lastUpdate": 1798015974575,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22110,6 +22110,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 39.4,
             "range": "± 0.25",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 974,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "dfb6f502f4eb98c77fdff6828771d7ddfba7036e",
+          "message": "fix(packages): stop typing config values and the auth user from the Testbench skeleton (#2562)\n\n* fix(container): resolve a contract bound to an `@internal` class to itself\n\nCollision replaces the exception handler in every console boot and Testbench\nin every package boot, so `app(ExceptionHandler::class)->report($e)` was an\nInternalMethod.\n\nRefs #2152\n\n* fix(auth): type the user of a package as `Authenticatable`\n\nThe Testbench skeleton or workbench model is not the one of the app that\nuses the package, and naming it reported UndefinedClass.\n\nThe fixtures that assert an application's user model and `api` guard now\nboot a fixture application instead of a guard injected into every package\nboot.\n\nRefs #2152\n\n* fix(config): leave `config()` untyped in packages by default\n\nThe app that uses a package sets its config, so types read from the\nTestbench skeleton reported valid checks and casts as redundant.\nAn explicit `resolveConfigReturnTypes` still wins.\n\nRefs #2152\n\n* docs(contributing): describe what a package boot does not type\n\nRefs #2152",
+          "timestamp": "2026-12-23T09:48:54+01:00",
+          "tree_id": "9528c54f437038d7a7764cc24602ee9dadb5c76a",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/dfb6f502f4eb98c77fdff6828771d7ddfba7036e"
+        },
+        "date": 1798015973067,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.04,
+            "range": "± 0.16",
             "unit": "s"
           },
           {
