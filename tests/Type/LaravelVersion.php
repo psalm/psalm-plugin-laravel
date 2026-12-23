@@ -22,7 +22,7 @@ use Illuminate\Foundation\Application;
  *   require getcwd() . '/vendor/autoload.php';
  *   \Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('12.42.0');
  *
- * Each method echoes a `skip ...` message (which the runner detects) when the test must not run.
+ * It echoes a `skip ...` message (which the runner detects) when the test must not run.
  */
 final class LaravelVersion
 {
@@ -31,14 +31,6 @@ final class LaravelVersion
     {
         if (\version_compare(Application::VERSION, $version, '<')) {
             echo 'skip needs Laravel >= ' . $version . ' (installed ' . Application::VERSION . ')';
-        }
-    }
-
-    /** Skip when the installed Laravel is $version or newer (for behavior only present on older lines). */
-    public static function skipFrom(string $version): void
-    {
-        if (\version_compare(Application::VERSION, $version, '>=')) {
-            echo 'skip needs Laravel < ' . $version . ' (installed ' . Application::VERSION . ')';
         }
     }
 }

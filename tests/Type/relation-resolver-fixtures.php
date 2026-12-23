@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Loaded via the `autoloader` attribute in psalm-with-optin-custom-issues.xml. Registers the relation
- * resolvers that UndefinedModelRelationResolverTest.phpt expects the rule to recognize, standing in for
+ * Loaded via the `autoloader` attribute in tests/psalm/default-psalm-with-optin-custom-issues/psalm.xml. Registers the relation
+ * resolvers that UndefinedModelRelationResolverTest.php expects the rule to recognize, standing in for
  * what a real Laravel app does in `AppServiceProvider::boot()` (#2487).
  *
  * Kept apart from macro-fixtures.php: that autoloader also installs global `Relation::morphMap()` entries
