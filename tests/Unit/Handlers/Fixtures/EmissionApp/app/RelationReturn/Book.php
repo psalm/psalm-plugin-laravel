@@ -168,6 +168,27 @@ final class Book extends Model
         return $this->belongsToMany(Customer::class)->as('membership')->latest();
     }
 
+    public function unscopedCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class)->withoutGlobalScopes();
+    }
+
+    public function trashedCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class)->withTrashed();
+    }
+
+    public function interceptedCustomer(): BelongsTo
+    {
+        // bootstrap/app.php registers a relation macro under this query builder method's name.
+        return $this->belongsTo(Customer::class)->inRandomOrder();
+    }
+
+    public function scopedCustomer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class)->unknownScope();
+    }
+
     /** @param class-string<Pivot> $table */
     public function dynamicPivotTable(string $table): BelongsToMany
     {
@@ -366,6 +387,10 @@ function checkRelations(Book $book, bool $include): void
     /** @psalm-check-type-exact $forwardedDelegate = BelongsToMany<Customer, Book, Pivot, 'membership'> */
     $forwardedStub = $book->forwardedStub();
     /** @psalm-check-type-exact $forwardedStub = BelongsToMany<Customer, Book, Pivot, 'membership'> */
+    $unscopedCustomer = $book->unscopedCustomer();
+    /** @psalm-check-type-exact $unscopedCustomer = BelongsTo<Customer, Book> */
+    $trashedCustomer = $book->trashedCustomer();
+    /** @psalm-check-type-exact $trashedCustomer = BelongsTo<Customer, Book> */
     $dynamicPivot = $book->dynamicUsing(Pivot::class);
     /** @psalm-check-type-exact $dynamicPivot = BelongsToMany<Customer, Book, Pivot, 'pivot'> */
     $knownAccessor = $book->delegatedKnownAccessor();
