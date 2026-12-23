@@ -53,7 +53,7 @@ If a property is not declared via PHPDoc, this setting instructs the plugin how 
 
 ### `columnFallback` values
 
-- `migrations` — Parses SQL schema dumps (`php artisan schema:dump`) and PHP migration files to infer column names and types (e.g. `$user->email` resolves to `string`).
+- `migrations` — Parses SQL schema dumps (`php artisan schema:dump`) and PHP migration files to infer column names and types (e.g. `$user->email` resolves to `string`). Literal `CREATE TABLE` and `ALTER TABLE` SQL passed to `DB::statement()` or `DB::unprepared()` in a migration is applied too; interpolated or concatenated SQL is skipped.
 - `none` — Disables migration-based column inference. Use this if you declare column types via `@property` annotations, or if your migrations can't be statically parsed (dynamic schema changes).
 
 ## `resolveDynamicWhereClauses`

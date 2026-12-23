@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PhpParser;
 use PhpParser\NodeFinder;
@@ -143,6 +144,12 @@ final class SchemaAggregator
 
             $this->trackSchemaVariable($stmt->expr, $schema_vars);
 
+            $sql = self::rawSql($stmt->expr);
+            if ($sql !== null) {
+                (new SqlSchemaParser())->addToAggregator($sql, $this);
+                continue;
+            }
+
             $schema_call = $this->extractSchemaCall($stmt->expr, $schema_vars);
             if ($schema_call === null || !$schema_call->name instanceof PhpParser\Node\Identifier) {
                 continue;
@@ -170,6 +177,20 @@ final class SchemaAggregator
                     $this->renameTable($schema_call);
             }
         }
+    }
+
+    /** Literal SQL of a `DB::statement()` / `DB::unprepared()` call. */
+    private static function rawSql(PhpParser\Node\Expr $expr): ?string
+    {
+        return $expr instanceof PhpParser\Node\Expr\StaticCall
+            && $expr->class instanceof PhpParser\Node\Name
+            && \in_array($expr->class->getAttribute('resolvedName'), [DB::class, 'DB'], true)
+            && $expr->name instanceof PhpParser\Node\Identifier
+            && \in_array($expr->name->toLowerString(), ['statement', 'unprepared'], true)
+            && ($expr->args[0] ?? null) instanceof PhpParser\Node\Arg
+            && $expr->args[0]->value instanceof PhpParser\Node\Scalar\String_
+            ? $expr->args[0]->value->value
+            : null;
     }
 
     /**
