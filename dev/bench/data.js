@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798017789069,
+  "lastUpdate": 1798018222039,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22220,6 +22220,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 974,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f710e87efbdf1521a306b5363eecde7b5e3a58fb",
+          "message": "docs(contributing): keep only strategy in decisions and cut recoverable text (#2570)\n\n* docs(contributing): keep strategy in decisions, drop recoverable text\n\n- `decisions.md` holds only decisions that constrain work across\n  features. Rationale, gaps and dead ends of one handler or stub move\n  to its docblock.\n- The other contributor docs keep rules and silent traps. What the code,\n  the tests or the Psalm docs already say is gone.\n- Claims that no longer hold on Psalm 7.48 are corrected or removed.\n\nSource, stub and test files change in comments only.\n\n* docs(contributing): keep facts Psalm does not document\n\nAlso gives the rationale added to decisions on 4.x since then a home in\ndocblocks and the topic pages.\n\n* docs(dead-code): list the accepted gaps of convention edges",
+          "timestamp": "2026-12-23T09:26:05Z",
+          "tree_id": "95f3762234841a4c3c0e4e26dd1769a0a03901fb",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/f710e87efbdf1521a306b5363eecde7b5e3a58fb"
+        },
+        "date": 1798018219966,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.12,
+            "range": "± 0.07",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 975,
             "unit": "MB"
           }
         ]
