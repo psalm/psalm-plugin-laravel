@@ -35,6 +35,8 @@ LARAVEL_INSTALLER_VERSION=12.12.2 composer test:app
 ./vendor/bin/phpunit --filter=AuthTest tests/Type/
 ```
 
+The `Base check` workflow runs the changed test files of a `fix` or `feat` PR against `src/` and `stubs/` of the base branch, and warns when none of them fails there. It never blocks a merge. Locally, after a commit: `PR_TITLE='fix: x' php bin/ci/base-check.php origin/4.x`.
+
 Which suite a test belongs to: [tests/README.md](../../tests/README.md). Type test format and traps: [tests/Type/README.md](../../tests/Type/README.md).
 
 ### Code style
