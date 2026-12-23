@@ -1097,7 +1097,7 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 ### Dead code on Psalm 7: edges, not suppressions
 
 **Decision:** `IndirectMethodReferenceHandler` is the only place that tells Psalm "Laravel calls this method". Conventions are class-conditional edges: the class is alive, so this member is alive.
-- Fixed names are rows in `RULES`, keyed by the framework class or by a named predicate. They cover invokables, pipes, jobs, commands, migrations, seeders, providers, form requests, mailables, notifications and observers (recognised by the `Observer` name suffix).
+- Fixed names are rows in `RULES`, keyed by the framework class or by a named predicate. They cover invokables, pipes, jobs, commands, migrations, seeders, providers, form requests, mailables, notifications, observers (recognised by the `Observer` name suffix) and listeners (recognised by a `handle()` whose first parameter is named `$event`, as every `make:listener` stub writes it).
 - Names Laravel derives are matched in the method loop: notification `toXxx()`, model scopes, legacy accessors and mutators, trait `boot{Trait}()` / `initialize{Trait}()`.
 - Abstract classes are included. Psalm links an overridden method to its override, never back, so `abstract public function rules()` has no other caller.
 - The edge is sourced at the class node (`Context::$self`, no file path), so an unreferenced class stays `UnusedClass`.
@@ -1125,7 +1125,7 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 - A pipe needs a *native* `Closure` (or `?Closure`) on `handle()`'s second parameter.
 - `viaConnections()` and `viaQueues()` need a notification that implements `ShouldQueue`. `broadcastOn()` needs the events `Dispatchable` trait.
 - Hooks the vendor parent declares (`Notification::broadcastOn()`, `FormRequest::validationRules()`) need no rule: Psalm never reports an override of a vendor method.
-- Not covered: route actions on non-controller classes, auto-discovered listeners.
+- Not covered: route actions on non-controller classes, event subscribers, and a listener that only event discovery finds (it stays `UnusedClass`).
 
 **Known limitations (accepted):**
 - A class registered only in `boot()` that no row covers (a policy, a view composer, a Fortify or Jetstream action) gets its methods reported, where a wrong `UnusedClass` used to hide them.
