@@ -1072,30 +1072,51 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 
 ### SuppressHandler: suppress known false positives from Laravel conventions
 
-**Decision:** The plugin programmatically suppresses Psalm issues that are false positives caused by Laravel conventions (e.g. `PropertyNotSetInConstructor` for Command classes, `UnusedClass` for service providers). Suppressions are declared as data in `SuppressHandler` constants, keyed by parent class, trait, interface, or FQCN.
+**Decision:** The plugin suppresses Psalm issues that Laravel conventions make false (e.g. `PropertyNotSetInConstructor` for Command classes, `UnusedClass` for service providers). Suppressions are data in `SuppressHandler` constants, keyed by parent class, trait or FQCN.
 
-**Why:** Laravel conventions (constructor property promotion deferred to framework, class discovery via config) trigger Psalm issues that are technically correct but practically useless. Asking every Laravel user to suppress these manually would be noisy and repetitive. Centralizing them in the plugin keeps user code clean.
+**Why:** Every Laravel project would otherwise repeat the same suppressions.
 
 **Boundaries:**
-- Only suppress issues that are *always* false positives for the given Laravel base class or trait
-- Prefer parent-class/trait matching over FQCN matching (FQCN breaks for custom namespaces)
-- Never suppress issues that *could* be legitimate bugs (e.g. don't suppress `InvalidReturnType` just because it's common)
+- Only suppress issues that are *always* false positives for the given Laravel base class or trait.
+- Prefer parent-class/trait matching over FQCN matching (FQCN breaks for custom namespaces).
+- Never suppress issues that *could* be legitimate bugs (e.g. `InvalidReturnType`, just because it is common).
+- Never suppress an unused method or property. A member Laravel calls or reads gets an edge (next section).
 
-### Dead code on Psalm 7: edges, not suppressions, for convention entry points
+### Dead code on Psalm 7: edges, not suppressions
 
-**Decision:** Methods Laravel calls by convention (invokable `__invoke`, pipe `handle`/`terminate`, queued/bus job `handle`/`failed`, `Dispatchable` constructors) and the hooks the queue reads off a job (`$tries`, `middleware()`, `uniqueId()`, ...) are rooted by class-conditional edges ("class is alive => this member is alive") in `IndirectMethodReferenceHandler::RULES`, not by `SuppressHandler` entries. The edge is sourced at the class node (`Context::$self`, no file path), so an unreferenced job stays `UnusedClass`.
+**Decision:** `IndirectMethodReferenceHandler` is the only place that tells Psalm "Laravel calls this method". Conventions are class-conditional edges: the class is alive, so this member is alive.
+- Fixed names are rows in `RULES`, keyed by the framework class or by a named predicate. They cover invokables, pipes, jobs, commands, migrations, seeders, providers, form requests, mailables, notifications and observers (recognised by the `Observer` name suffix).
+- Names Laravel derives are matched in the method loop: notification `toXxx()`, model scopes, legacy accessors and mutators, trait `boot{Trait}()` / `initialize{Trait}()`.
+- Abstract classes are included. Psalm links an overridden method to its override, never back, so `abstract public function rules()` has no other caller.
+- The edge is sourced at the class node (`Context::$self`, no file path), so an unreferenced class stays `UnusedClass`.
+- Hooks of framework base classes record their return value as used. Laravel discards some of them (`build()`), but returning `$this` there is the idiom.
+- Three kinds have an unconditional edge: controller actions, a public non-static `handle()` of a concrete command, and relationship methods.
+- A live constructor is not injection. The public constructor of a command, provider, mailable or notification is alive with its class, because its `new` sits in Laravel or in code Laravel calls unseen. Its typed parameters get an edge only where the container builds the class (invokables, pipes, controllers and commands), and never for an abstract class.
 
-**Why:** Psalm 7 resolves dead code by reachability, so an uncalled entry method is never alive and its private dependencies cascade into error-level `UnusedProperty`/`UnusedMethod`. A suppression hides only the entry point's own issue and adds no edge.
+**Why:** Psalm 7 resolves dead code by reachability. An uncalled hook is never alive, so the private helpers, properties and classes that only it uses are reported too. A suppression hides only the hook's own issue and adds no edge.
+
+**Classes Laravel discovers itself:** the edge needs a live class, and these get no root.
+- A named migration and an unreferenced seeder stay `UnusedClass`, together with what only they use. A root on every seeder would hide seeders that nothing calls. Anonymous migrations are alive through their file.
+- An unreferenced provider with only `boot()` gets no `UnusedClass` itself (`SuppressHandler`), but a class that only its `boot()` uses is still reported. Scanning `bootstrap/` and `config/`, as `psalm-laravel init` sets up, makes it referenced. A provider with `register()` is alive, because that method overrides a vendor one.
 
 **Probed dead ends:**
 - Suppression: adds no edge.
+- Hooks declared in stubs of the framework parents (an override of a vendor method is alive in Psalm): `MethodSignatureMismatch` on valid hooks with injected parameters, `MissingOverrideAttribute` whose suggested `#[\Override]` is a PHP fatal, `OverriddenMethodAccess` on a protected `envelope()`. It also roots dead classes, and it cannot express derived names.
 - Mutating `MethodStorage::$public_api`: an unconditional root, even for dead classes, and it mutates Psalm storage.
 - Call-site AST hooks on `Route::*` / `dispatch()`: too many syntactic forms; string aliases (`'Plain@show'`) need a booted app.
 - Roots from the booted router: deferred; needs a trusted boot and goes stale with route caching and env.
 
-**Boundaries:** concrete user classes; public non-static members (the `Dispatchable` constructor at any visibility); a pipe needs a *native* `Closure` (or `?Closure`) on `handle()`'s second parameter. Not covered: route actions on non-controller classes, auto-discovered listeners, the remaining `SuppressHandler` convention entries.
+**Boundaries:**
+- Hooks are public. `withValidator()`, `envelope()`, `content()`, `attachments()`, scopes, accessors and trait hooks may be protected, because the framework parent calls them on `$this`. The `Dispatchable` constructor may have any visibility.
+- `FormRequest::after()` and `validator()` are covered only when public, although a protected one works too.
+- Static hooks count, because PHP calls a static method through an instance. Hook properties must not be static.
+- A pipe needs a *native* `Closure` (or `?Closure`) on `handle()`'s second parameter.
+- `viaConnections()` and `viaQueues()` need a notification that implements `ShouldQueue`. `broadcastOn()` needs the events `Dispatchable` trait.
+- Hooks the vendor parent declares (`Notification::broadcastOn()`, `FormRequest::validationRules()`) need no rule: Psalm never reports an override of a vendor method.
+- Not covered: route actions on non-controller classes, auto-discovered listeners.
 
 **Known limitations (accepted):**
+- No rules for listeners, policies, view composers and Fortify or Jetstream actions registered only in `boot()`. Their methods are reported, where a wrong `UnusedClass` used to hide them. The observer row covers event methods only.
 - A `ShouldQueue`-only class (no bus trait) gets no `handle` parameter injection: it may be a listener, and `CallQueuedListener` passes the event positionally. `make:job` always adds `Queueable`.
 - Used traits are read from the class and its parents only, not from traits composed of other traits, and a `class_alias()`ed trait is not recognised.
 
