@@ -78,6 +78,12 @@ function mixed_results_stay_mixed(EloquentCollection $customers, \stdClass $conf
     /** @psalm-check-type-exact $_ids = list<mixed> */
     $_count = takes_ids($_ids);
 
+    $_map = $customers->map(static fn (Customer $_c): mixed => $config->id);
+    /** @psalm-check-type-exact $_map = Collection<int, mixed> */
+
+    $_keyed = $customers->mapWithKeys(static fn (Customer $_c): array => ['a' => $config->id]);
+    /** @psalm-check-type-exact $_keyed = Collection<'a', mixed> */
+
     $_groups = $customers->mapToGroups(static fn (Customer $_c): array => ['a' => $config->id]);
     /** @psalm-check-type-exact $_groups = Collection<'a', Collection<int, mixed>> */
 }
