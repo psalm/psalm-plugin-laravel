@@ -3,8 +3,10 @@
 
 namespace App\Sandbox\EloquentCollectionAcceptsAnyModel;
 
+use App\Models\Customer;
 use App\Models\MechanicSpecialization;
 use App\Models\Vehicle;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -42,6 +44,17 @@ function lookups(
 }
 
 /**
+ * An auth user is often typed as the contract, not as the user model.
+ *
+ * @param EloquentCollection<int, Customer> $customers
+ */
+function auth_user(EloquentCollection $customers, Authenticatable $user): void
+{
+    $_ = $customers->contains($user);
+    $_ = $customers->doesntContain($user);
+}
+
+/**
  * `concat()` combines a pivot result with plain models.
  *
  * @param EloquentCollection<int, MechanicSpecialization&object{pivot: Pivot}> $pivots
@@ -75,8 +88,8 @@ function non_models_are_rejected(EloquentCollection $plain): void
 }
 --EXPECTF--
 InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::merge expects iterable<array-key, App\Models\MechanicSpecialization>, but Illuminate\Database\Eloquent\Collection<int, App\Models\Vehicle> provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::contains expects Illuminate\Database\Eloquent\Model|array-key|callable[impure](App\Models\MechanicSpecialization, int):bool, but stdClass provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::doesntContain expects Illuminate\Database\Eloquent\Model|array-key|callable[impure](App\Models\MechanicSpecialization, int):bool, but stdClass provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::contains expects Illuminate\Database\Eloquent\Model|array-key|callable[impure](App\Models\MechanicSpecialization, int):bool, but Closure[read-props](App\Models\Vehicle):bool provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::contains expects Illuminate\Contracts\Auth\Authenticatable|Illuminate\Database\Eloquent\Model|array-key|callable[impure](App\Models\MechanicSpecialization, int):bool, but stdClass provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::doesntContain expects Illuminate\Contracts\Auth\Authenticatable|Illuminate\Database\Eloquent\Model|array-key|callable[impure](App\Models\MechanicSpecialization, int):bool, but stdClass provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::contains expects Illuminate\Contracts\Auth\Authenticatable|Illuminate\Database\Eloquent\Model|array-key|callable[impure](App\Models\MechanicSpecialization, int):bool, but Closure[read-props](App\Models\Vehicle):bool provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::diff expects iterable<array-key, Illuminate\Database\Eloquent\Model>, but list{1, 2} provided
 InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::intersect expects iterable<array-key, Illuminate\Database\Eloquent\Model>, but list{'x'} provided

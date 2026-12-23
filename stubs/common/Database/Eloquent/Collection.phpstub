@@ -71,10 +71,9 @@ class Collection extends BaseCollection implements QueueableCollection
      * their pivot, so `TModel` rejects a plain `Tag`, and on a `Collection<int, covariant Tag>` it is `never`.
      * A model argument goes through `Model::is()`, which compares key, table and connection, not the PHP
      * class, so a model of another table is never contained.
-     * An argument typed as an interface (`Authenticatable`) is `InvalidArgument`, where `TModel` gave
-     * `ArgumentTypeCoercion`: Psalm collapses `TModel|Model` to `Model`.
+     * An auth user is often typed as the `Authenticatable` contract; the Eloquent user provider returns a model.
      *
-     * @param  (callable(TModel, TKey): bool)|\Illuminate\Database\Eloquent\Model|array-key  $key
+     * @param  (callable(TModel, TKey): bool)|\Illuminate\Database\Eloquent\Model|\Illuminate\Contracts\Auth\Authenticatable|array-key  $key
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return bool
@@ -84,7 +83,7 @@ class Collection extends BaseCollection implements QueueableCollection
     public function contains($key, $operator = null, $value = null) {}
 
     /**
-     * @param  (callable(TModel, TKey): bool)|\Illuminate\Database\Eloquent\Model|array-key  $key
+     * @param  (callable(TModel, TKey): bool)|\Illuminate\Database\Eloquent\Model|\Illuminate\Contracts\Auth\Authenticatable|array-key  $key
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return bool
