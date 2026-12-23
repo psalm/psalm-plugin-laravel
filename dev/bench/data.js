@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798016584262,
+  "lastUpdate": 1798017789069,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22185,6 +22185,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 976,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9d086da4fcf8bd0f39a68259bb87510faf15eb25",
+          "message": "fix(dead-code): stop reporting `handle()` and the constructor of event listeners (#2571)\n\nfix(dead-code): keep what Laravel uses of a live event listener alive\n\nA listener has no base class. The rule recognises it by a public `handle()` whose first parameter is named `$event`, as every `make:listener` stub writes it.",
+          "timestamp": "2026-12-23T10:17:50+01:00",
+          "tree_id": "227248c6728a1cca4f3015505d5dd91fe5975517",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/9d086da4fcf8bd0f39a68259bb87510faf15eb25"
+        },
+        "date": 1798017787307,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.46,
+            "range": "± 0.25",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 974,
             "unit": "MB"
           }
         ]
