@@ -75,7 +75,7 @@ Gotchas:
 
 ### Pull request descriptions
 
-The title is the release-note line: the user-visible change, imperative, symbols in backticks, no issue number.
+The title is the release-note line in Conventional Commits form, checked by `pr_title.yml`: ``feat(eloquent): type relations registered with `resolveRelationUsing()` ``. The description is the user-visible change: imperative, lowercase first letter, symbols in backticks, no issue number, no final period. The type picks the release-notes section and the version bump (types: `CONTRIBUTING.md`, "Pull requests").
 
 The body is as short as possible: what changes for plugin users, shown with code.
 

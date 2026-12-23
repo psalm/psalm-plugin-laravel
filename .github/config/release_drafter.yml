@@ -1,0 +1,84 @@
+# @see https://github.com/release-drafter/release-drafter (README at the version pinned in .github/workflows/pr_release_drafter.yml)
+#
+# The type of the Conventional Commits PR title (CONTRIBUTING.md#pull-requests) picks the section and the version:
+# `feat` and breaking changes raise the minor version, every other change the patch version. Majors follow Psalm majors
+# and are released by hand. Each change lands in its first matching section.
+
+name-template: 'v$RESOLVED_VERSION'
+tag-template: 'v$RESOLVED_VERSION'
+categories:
+  - type: 'pre-exclude'
+    when:
+      label: 'release:skip-changelog'
+
+  - title: 'Breaking changes'
+    exclusive: true
+    semver-increment: 'minor'
+    when:
+      conventional:
+        breaking: true
+
+  # A Conventional Commits type cannot say that a change removes or deprecates something, so labels do.
+  - title: 'Removed'
+    exclusive: true
+    when:
+      label: 'release:removed'
+
+  - title: 'Deprecations'
+    exclusive: true
+    when:
+      label: 'release:deprecation'
+
+  - title: 'Features'
+    exclusive: true
+    when:
+      conventional:
+        type: 'feat'
+
+  - title: 'Fixes'
+    exclusive: true
+    when:
+      conventional:
+        type: 'fix'
+
+  - title: 'Performance'
+    exclusive: true
+    when:
+      conventional:
+        type: 'perf'
+
+  - title: 'Docs'
+    exclusive: true
+    when:
+      conventional:
+        type: 'docs'
+
+  - title: 'Internal changes'
+    exclusive: true
+    when:
+      conventional:
+        types: ['refactor', 'test', 'build', 'ci', 'chore', 'revert']
+
+  - title: 'Titles without a Conventional Commits type'
+
+  # Separate from the Features section, so a `feat` change listed under Removed still raises the minor version.
+  - type: 'version-resolver'
+    semver-increment: 'minor'
+    when:
+      conventional:
+        type: 'feat'
+
+replacers:
+  # The section already says the type, so the entry keeps only the description.
+  - target: change-title
+    search: '/^(?:feat|fix|perf|refactor|test|docs|build|ci|chore|revert)(?:\([^)]*\))?!?: (.*)$/'
+    replace: '\u$1'
+
+category-template: '### $TITLE'
+change-template: '* $TITLE by @$AUTHOR in #$NUMBER'
+template: |
+  ## What's Changed
+
+  $CHANGES
+
+  **Full Changelog**: https://github.com/$OWNER/$REPOSITORY/compare/$PREVIOUS_TAG...$RESOLVED_TAG

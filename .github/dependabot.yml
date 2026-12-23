@@ -5,7 +5,9 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     assignees: [alies-dev]
-    labels: [dependencies, release:internal]
+    labels: [dependencies]
+    commit-message:
+      prefix: ci
     schedule:
       interval: monthly
     # Hold back action releases younger than a week: compromised releases are usually pulled within days.
