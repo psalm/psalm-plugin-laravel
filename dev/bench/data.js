@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798023038382,
+  "lastUpdate": 1798052914092,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22360,6 +22360,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 973,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "179a9bf29da5284e1eee570babdb3d04bb62227d",
+          "message": "build(deps): require Psalm 7.49.0 (#2582)\n\n- drop the restore of eager-load closure params: Psalm now forgets the type itself (vimeo/psalm#18200)\n- expect the `mixed` pivot column that object shapes now report, and the false ImplicitToStringCast of vimeo/psalm#18264",
+          "timestamp": "2026-12-23T20:05:23+01:00",
+          "tree_id": "5059b65390d9ffae6066d9aa417754552fb28172",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/179a9bf29da5284e1eee570babdb3d04bb62227d"
+        },
+        "date": 1798052912498,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.45,
+            "range": "± 0.38",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
