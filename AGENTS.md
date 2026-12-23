@@ -120,6 +120,15 @@ Each rule exists because violating it shipped a bug. The pointer holds the full 
 7. Grep the diff for `CLAUDE` before committing. Comments and docs state facts directly and never cite agent instruction files.
 8. Fix upstream first. When a bug or gap lives in vimeo/psalm, laravel/framework or another dependency, fix or report it there (a psalm.dev reproduction for Psalm) before writing plugin code, and say which layer owns it. A plugin-level workaround is the exception, for when upstream cannot fix it in time or declines. Every workaround links its upstream issue or PR with `@todo-by <URL> <what to remove or change once it lands>` next to the workaround code (handler docblock, stub method or the line itself). The `todo-by` CI workflow fails once that issue or PR closes, so the workaround is revisited instead of left behind. When a Psalm fix merges before it is released, keep the URL in the comment and switch the tag to `@todo-by >v<latest Psalm release>`: `todo-by.toml` resolves version triggers to the latest vimeo/psalm release.
 
+## Before writing code
+
+Most oversized PRs here guarded shapes no application contains. Settle these two before the first line of `src/` or `stubs/`, and write them into the issue:
+
+1. **Real use.** Name the code in a real application that the change fixes or helps, and count the call sites in the apps of `bin/ci/test-apps.yml`. No occurrence there and no user report: propose to close the issue instead.
+2. **Expected size**, in added lines of `src/` plus `stubs/`. Usual sizes: false positive fix 100, narrowing or inference 150, new rule 300.
+
+At 1.5 times the expected size, stop: look for a smaller design (a stub, an existing resolver, declining the rare shape) or ask the maintainer with the reason. Do not guard a shape without an occurrence, let the handler decline it.
+
 ## Writing code
 
 Pattern catalog with evidence: `docs/contributing/code-patterns.md`. Non-negotiables:
