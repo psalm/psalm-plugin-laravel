@@ -187,10 +187,12 @@ foreach ($findings as $finding) {
     if ($finding['warn']) {
         // The message must stay on one line and free of the data of the change, which could hold a workflow command.
         printf(
-            "::warning file=%s,line=%d,title=Silence check::New %s. Fix the cause, or give the reason next to it.\n",
+            "::warning file=%s,line=%d,title=Silence check::%s\n",
             strtr($finding['file'], ['%' => '%25', ',' => '%2C', ':' => '%3A']),
             $finding['line'],
-            $finding['kind'],
+            $finding['kind'] === 'config'
+                ? 'This config or baseline lets more issues through than before. Fix the cause, or explain it in the pull request.'
+                : 'New suppression. Fix the cause, or suppress only the exact issue and write the reason behind its name.',
         );
     }
 }

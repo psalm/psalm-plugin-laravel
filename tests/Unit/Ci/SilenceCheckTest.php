@@ -123,7 +123,7 @@ final class SilenceCheckTest extends TestCase
         \preg_match_all('/^::.*$/m', $this->check(), $commands);
 
         $this->assertSame(
-            ['::warning file=src/B.php,line=2,title=Silence check::New suppression. Fix the cause, or give the reason next to it.'],
+            ['::warning file=src/B.php,line=2,title=Silence check::New suppression. Fix the cause, or suppress only the exact issue and write the reason behind its name.'],
             $commands[0],
         );
     }
