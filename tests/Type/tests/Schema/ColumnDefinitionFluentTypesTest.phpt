@@ -4,7 +4,7 @@
 use Illuminate\Database\Schema\ColumnDefinition;
 use Illuminate\Database\Schema\ForeignKeyDefinition;
 
-// The fluent methods come from the vendor class-level @method tags; only lock()/onDelete()/onUpdate()
+// The fluent methods come from the vendor class-level @method tags; only onDelete()/onUpdate()
 // are stubbed. Pins that the slim stub re-declaration keeps the reflected @method list resolvable
 // and that chains keep their receiver type.
 function fluentChains(ColumnDefinition $c, ForeignKeyDefinition $f): void {
