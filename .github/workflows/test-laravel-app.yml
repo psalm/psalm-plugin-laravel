@@ -21,6 +21,9 @@ on:
     # Weekly on Friday at 06:00 UTC
     - cron: "0 6 * * 5"
 
+permissions:
+  contents: read
+
 # Cancel superseded runs on the same branch/PR to save CI minutes on fast pushes.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -72,8 +75,9 @@ jobs:
           coverage: none
 
       - name: Build a Laravel project and run Psalm on it
-        run: |
-          LARAVEL_INSTALLER_VERSION=${{ matrix.laravel-installer-version }} ./tests/Application/laravel-test.sh --verbose
+        env:
+          LARAVEL_INSTALLER_VERSION: ${{ matrix.laravel-installer-version }}
+        run: ./tests/Application/laravel-test.sh --verbose
 
       - run: |
           echo "Psalm analysis failed on a fresh Laravel project. Please consider updating baseline: tests/Application/laravel-test-psalm-baseline.xml"
