@@ -8,7 +8,7 @@ description: >
   Requires psalm-plugin-laravel installed.
 metadata:
   author: alies-dev
-  version: '1.2'
+  version: '1.3'
 ---
 
 # Psalm Security Analysis for Laravel
@@ -58,16 +58,16 @@ Use the compact stdout output to assess the scope. For individual findings, quer
 
 ```bash
 # All taint issue types found
-jq -r '[.issues[].type] | unique[]' /tmp/psalm_taint.json | grep Tainted
+jq -r '[.[].type] | unique[]' /tmp/psalm_taint.json | grep Tainted
 
 # Full trace for a specific issue type
-jq '.issues[] | select(.type == "TaintedSql")' /tmp/psalm_taint.json
+jq '.[] | select(.type == "TaintedSql")' /tmp/psalm_taint.json
 
 # Issues in a specific directory
-jq '.issues[] | select(.file_path | contains("app/Http"))' /tmp/psalm_taint.json
+jq '.[] | select(.file_path | contains("app/Http"))' /tmp/psalm_taint.json
 
 # Affected files (unique)
-jq -r '.issues[] | select(.type | startswith("Tainted")) | .file_name' /tmp/psalm_taint.json | sort -u
+jq -r '.[] | select(.type | startswith("Tainted")) | .file_name' /tmp/psalm_taint.json | sort -u
 ```
 
 ### Triage each finding
@@ -97,7 +97,7 @@ Then read the caller to see how arguments are passed, whether they originate fro
 Group findings by type (SQL injection, open redirect, SSRF, etc.) and severity. For each:
 
 - Confirmed real: document file, line, input source, sink, fix. For fix patterns by issue type, see `references/fixing.md`.
-- False positive: document why (allowlist protection, admin-only, model-generated value, etc.). Fix or escape first: escape inline with `@psalm-taint-escape <kind>`. If that needs a refactor, record a baseline entry for the single finding. Use `@psalm-suppress TaintedInput -- reason` last, because it stops taint tracking for the whole annotated scope. Full decision guide, syntax pitfalls, and common FP patterns in `references/fixing.md`.
+- False positive: document why (allowlist protection, model-generated value, etc.). Escape the value with `@psalm-taint-escape <kind>`, or suppress the specific issue on the one sink statement with `@psalm-suppress Tainted<Issue> -- reason`. Never use `@psalm-suppress TaintedInput`. Syntax pitfalls and common FP patterns are in `references/fixing.md`.
 
 ## How taint analysis works
 
@@ -118,23 +118,23 @@ Psalm tracks data from **sources** (user input) through the code to **sinks** (d
 
 - SQL: `DB::statement()`, `DB::unprepared()`, `DB::select()`, `DB::insert()`, `DB::update()`, `DB::delete()`, `whereRaw()`, `selectRaw()`, `orderByRaw()`, `groupByRaw()`, `havingRaw()`, and other raw query methods
 - Shell: `Process::run()`, `Process::start()`, `Process::command()`
-- HTML/XSS: `Response::make()`, `response()`, `View::share()`, `HtmlString`, `Mailable::html()`, `MailMessage::line()`, `MailMessage::subject()` (includes `TaintedHtml` for raw output and `TaintedTextWithQuotes` for attribute injection via quote chars)
-- SSRF: `PendingRequest::get()`, `PendingRequest::post()`, `PendingRequest::put()`, `PendingRequest::send()` and other HTTP client methods (note: `Http::get()` facade calls may not propagate taint due to a known `__callStatic` limitation; call the underlying class directly for reliable detection)
+- HTML/XSS: `Response::make()`, `response()`, `View::share()`, `HtmlString`, `Mailable::html()`, `MailMessage::line()`, `MailMessage::greeting()` (includes `TaintedHtml` for raw output and `TaintedTextWithQuotes` for attribute injection via quote chars)
+- SSRF: `Http::get()`, `Http::post()`, `Http::put()`, `Http::send()` and other HTTP client methods, on the facade and on `PendingRequest`
 - File: `Storage::get()`, `Storage::put()`, `Storage::delete()`, `File::get()`, `File::delete()`, and related filesystem methods
-- Redirect: `redirect()->to()`, `Redirect::away()`, `Redirect::guest()`, `Redirect::intended()`
-- Mail headers: `Mailable::to()`, `Mailable::cc()`, `Mailable::bcc()`, `Mailable::subject()`, `MailMessage::cc()`, `MailMessage::subject()`
+- Redirect (`TaintedRedirect`): `redirect()`, `Redirect::to()`, `Redirect::away()`, `Redirect::intended()`
+- Mail headers: address setters of `Mailable` and `MailMessage` (`to()`, `cc()`, `bcc()`, `replyTo()`), only when the installed Laravel and symfony/mime both lack the CRLF address check
 - Cookie: `CookieJar::make()`, `CookieJar::forever()`, `cookie()` helper; `$path` and `$domain` parameters on `Cookie`/`CookieJar` methods (including `expire()`, `forget()`) are header-injection sinks
-- Redis: `Redis::eval()`, `Redis::executeRaw()` (Lua script injection sinks; note facade calls may not propagate taint due to the `__callStatic` limitation; the stubs target `PhpRedisConnection` directly)
-- Secret leaking: `TaintedUserSecret` and `TaintedSystemSecret` fire when encrypted or hashed values (marked as secrets by `bcrypt()`, `encrypt()`, etc.) reach HTML output
+- Redis: `eval()` and `executeRaw()` on `PhpRedisConnection` (Lua script injection)
+- Secret leaking: `TaintedUserSecret` and `TaintedSystemSecret` fire when a decrypted value (`decrypt()`) or a stored password hash reaches output
 
 **Escapes** (what removes taint):
 
 - HTML: `e()` helper, `Js::from()`, `Js::encode()` (remove `html` taint)
 - SQL: `DB::escape()`, `Connection::escape()` (remove `sql` taint)
-- Crypto: `encrypt()` helper, `bcrypt()` helper, `Encrypter::encrypt()`, `HashManager::make()` (remove `user_secret`/`system_secret` taint; facade calls like `Crypt::encrypt()` may not propagate due to `__callStatic` limitation)
+- Crypto: `encrypt()` helper, `bcrypt()` helper, `Encrypter::encrypt()`, `HashManager::make()` (remove `user_secret`/`system_secret` taint)
 - Parameterized queries (`DB::select('...?', [$value])`) are safe. Only string interpolation into raw SQL is flagged.
 
-> **Note**: `Str::of($input)` and `str($input)` propagate input taint to the returned `Stringable` but do not escape it. Psalm cannot track taint through subsequent chain calls (`->upper()`, `->slug()`) due to a `$this` flow limitation.
+> **Note**: `Str::of($input)` and `str($input)` keep the taint, also through chained calls such as `->upper()` and `->slug()`.
 
 ## Severity Classification
 
@@ -149,7 +149,7 @@ Open redirect in an auth flow (post-login redirect) is always HIGH. It enables p
 
 ## Baseline policy
 
-Fix or escape taint findings first. When neither is practical, a `psalm-baseline.xml` entry hides one finding and keeps every other flow visible, unlike `@psalm-suppress TaintedInput`. Some projects forbid `<Tainted*>` baseline entries and enforce it in CI. Check for such a rule before baselining:
+Fix or escape taint findings first. A `psalm-baseline.xml` entry is for a backlog of existing findings, not for new ones. Some projects forbid `<Tainted*>` baseline entries and enforce it in CI. Check for such a rule before baselining:
 
 ```yaml
 - name: Ensure psalm-baseline.xml does not hide taint findings
@@ -168,10 +168,10 @@ After fixing taint issues, scrub leftover `<Tainted*>` entries from the baseline
 
 Load when a finding is confirmed real and needs a code fix, or when writing a `@psalm-taint-escape` / `@psalm-suppress` annotation. Contents:
 
-- Per-issue-type fix patterns (`TaintedSql`, `TaintedShell`, `TaintedHtml` / `TaintedTextWithQuotes`, `TaintedSSRF`, `TaintedFile`, `TaintedHeader`, `TaintedCallable`)
+- Per-issue-type fix patterns (`TaintedSql`, `TaintedShell`, `TaintedHtml` / `TaintedTextWithQuotes`, `TaintedSSRF`, `TaintedFile`, `TaintedRedirect`, `TaintedHeader`, `TaintedCallable`)
 - Cross-function taint flow fixes
-- Suppression mechanics: escape vs suppress decision table, kinds list, `strval()` vs cast, preserving `class-string<T>`, mail chain extraction, re-assignment trap
-- Common false positive patterns (validated input, Eloquent, Blade, integer casting, runtime validation, model-generated values, cloud API clients, `Js::from()` with secrets, allowlist-protected file access, `url` validation rule, hidden findings)
+- Silencing false positives: escape, suppress or baseline, with the issue-to-kind table
+- Common false positive patterns (validated input, `url` validation rule, runtime checks, Blade, external API clients)
 
 ## Reporting plugin false positives
 
