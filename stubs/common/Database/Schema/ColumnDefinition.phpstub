@@ -5,12 +5,8 @@ namespace Illuminate\Database\Schema;
 use Illuminate\Support\Fluent;
 
 /**
- * Only lock() and length() are stubbed; every other fluent method resolves from the class-level @method tags
+ * Only length() is stubbed; every other fluent method resolves from the class-level @method tags
  * in Laravel's source (kept when Psalm merges this declaration into the reflected class).
- *
- * Laravel documents lock() with the same four-literal union, but Psalm does not enforce a
- * union of 4+ literals in an @method param (3 are enforced). A real method is checked,
- * so lock() is declared here.
  *
  * length() is missing from Laravel's @method list, yet it works: Fluent::__call() stores the
  * `length` attribute that the grammars read for string and char columns. The class is sealed
@@ -23,14 +19,6 @@ use Illuminate\Support\Fluent;
  */
 class ColumnDefinition extends Fluent
 {
-    // @todo-by >v7.47.0 https://github.com/vimeo/psalm/issues/12247 is fixed by https://github.com/vimeo/psalm/pull/18029, merged after 7.47.0: drop this lock() redeclaration, the @method tag in Laravel's source then suffices
-    /**
-     * Specify the DDL lock mode for the column operation (MySQL).
-     *
-     * @param 'none'|'shared'|'default'|'exclusive' $value
-     */
-    public function lock(string $value): static {}
-
     /** Set the column length (string and char columns). */
     public function length(int $length): static {}
 }
