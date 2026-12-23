@@ -1097,13 +1097,13 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 ### Dead code on Psalm 7: edges, not suppressions
 
 **Decision:** `IndirectMethodReferenceHandler` is the only place that tells Psalm "Laravel calls this method". Conventions are class-conditional edges: the class is alive, so this member is alive.
-- Fixed names are rows in `RULES`, keyed by the framework class or by a named predicate. They cover invokables, pipes, jobs, commands, migrations, seeders, providers, form requests, mailables, notifications and observers (recognised by the `Observer` name suffix).
+- Fixed names are rows in `RULES`, keyed by the framework class or by a named predicate. They cover invokables, pipes, jobs, commands, migrations, seeders, providers, form requests, mailables, notifications, observers (recognised by the `Observer` name suffix) and listeners (recognised by a `handle()` whose first parameter is named `$event`, as every `make:listener` stub writes it).
 - Names Laravel derives are matched in the method loop: notification `toXxx()`, model scopes, legacy accessors and mutators, trait `boot{Trait}()` / `initialize{Trait}()`.
 - Abstract classes are included. Psalm links an overridden method to its override, never back, so `abstract public function rules()` has no other caller.
 - The edge is sourced at the class node (`Context::$self`, no file path), so an unreferenced class stays `UnusedClass`.
 - Hooks of framework base classes record their return value as used. Laravel discards some of them (`build()`), but returning `$this` there is the idiom.
 - Three kinds have an unconditional edge: controller actions, a public non-static `handle()` of a concrete command, and relationship methods.
-- A live constructor is not injection. The public constructor of a command, provider, mailable or notification is alive with its class, because its `new` sits in Laravel or in code Laravel calls unseen. Its typed parameters get an edge only where the container builds the class (invokables, pipes, controllers and commands), and never for an abstract class.
+- A live constructor is not injection. The public constructor of a command, provider, mailable or notification is alive with its class, because its `new` sits in Laravel or in code Laravel calls unseen. Its typed parameters get an edge only where the container builds the class (rows with `container`, controllers and commands), and never for an abstract class.
 
 **Why:** Psalm 7 resolves dead code by reachability. An uncalled hook is never alive, so the private helpers, properties and classes that only it uses are reported too. A suppression hides only the hook's own issue and adds no edge.
 
@@ -1125,10 +1125,10 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 - A pipe needs a *native* `Closure` (or `?Closure`) on `handle()`'s second parameter.
 - `viaConnections()` and `viaQueues()` need a notification that implements `ShouldQueue`. `broadcastOn()` needs the events `Dispatchable` trait.
 - Hooks the vendor parent declares (`Notification::broadcastOn()`, `FormRequest::validationRules()`) need no rule: Psalm never reports an override of a vendor method.
-- Not covered: route actions on non-controller classes, auto-discovered listeners.
+- Not covered: route actions on non-controller classes, event subscribers, and a listener that only event discovery finds (it stays `UnusedClass`).
 
 **Known limitations (accepted):**
-- No rules for listeners, policies, view composers and Fortify or Jetstream actions registered only in `boot()`. Their methods are reported, where a wrong `UnusedClass` used to hide them. The observer row covers event methods only.
+- A class registered only in `boot()` that no row covers (a policy, a view composer, a Fortify or Jetstream action) gets its methods reported, where a wrong `UnusedClass` used to hide them.
 - A `ShouldQueue`-only class (no bus trait) gets no `handle` parameter injection: it may be a listener, and `CallQueuedListener` passes the event positionally. `make:job` always adds `Queueable`.
 - Used traits are read from the class and its parents only, not from traits composed of other traits, and a `class_alias()`ed trait is not recognised.
 

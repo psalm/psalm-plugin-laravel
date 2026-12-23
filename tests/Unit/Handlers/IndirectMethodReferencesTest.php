@@ -148,6 +148,12 @@ final class IndirectMethodReferencesTest extends TestCase
             'Conventions\PrivateConstructorJob',      // dispatch() runs `new static` in class scope: a private ctor is fine
             'Conventions\PrivateConstructorEvent::__construct', // events dispatch() runs `new static` in class scope: a private ctor is fine
             'Conventions\QueuedListener::',           // ShouldQueue alone roots handle(), so the private property it reads is alive
+            'PlainListener::handle',                  // first parameter named $event
+            'PlainListener::$readByHandle',
+            'PlainListener::__construct',             // built by the container
+            'PlainListener::$afterCommit',
+            'Conventions\InjectedIntoListener',
+            'ListenerWithQueueName::$queue',
             // Framework base classes: what only a hook uses is alive with the hook.
             'HookedMail::$readByBuild',               // build()
             'HookedMail::$readByEnvelope',            // protected envelope(), called on $this
@@ -191,6 +197,10 @@ final class IndirectMethodReferencesTest extends TestCase
             'PrivateConstructorEvent::handle',                   // an event is not a bus job: handle() is no entry point
             'NonUniqueQueuedJob::uniqueId',                      // uniqueness hooks are read only for ShouldBeUnique
             'QueuedListenerEvent::__construct',                  // ShouldQueue-only handle() parameters are not injected
+            'PlainListener::unusedListenerHelper',
+            'PlainListener::$queue',                             // read for ShouldQueue only
+            'SyncJobWithQueueName::$queue',
+            'ListenerWithoutEventName::handle',                  // no parameter named $event
             'HookedMail::$unusedMailProperty',
             'PassedToMail::__construct',                         // a typed constructor parameter of a mailable is not injected
             'ProtectedBuildMail::build',                         // the container calls build() from outside
@@ -231,6 +241,7 @@ final class IndirectMethodReferencesTest extends TestCase
             'Conventions\UnreferencedMail',
             'Conventions\NamedMigration',         // discovered by Laravel, but no edge roots a class
             'Conventions\UnreferencedSeeder',
+            'Conventions\UnregisteredListener',
             'Conventions\UnregisteredObserver',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
@@ -245,6 +256,7 @@ final class IndirectMethodReferencesTest extends TestCase
         $this->assertStringNotContainsString('function __invoke(InvokeParamDependency', $deadReturns, 'Expected the invokable return value to read as used.');
         $this->assertStringNotContainsString('function handle(string $request, \Closure $next)', $deadReturns, 'Expected the middleware return value to read as used.');
         $this->assertStringNotContainsString('function uniqueId(): string', $deadReturns, 'Expected a queue hook return value to read as used.');
+        $this->assertStringNotContainsString('function handle(ListenedEvent $event): bool', $deadReturns, 'Expected the listener return value to read as used.');
         $this->assertStringNotContainsString('function build(): static', $deadReturns, 'Expected the fluent return value of build() to read as used.');
         $this->assertStringContainsString('function discarded(', $deadReturns, 'Expected a discarded return value to remain reportable.');
 

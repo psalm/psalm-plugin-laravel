@@ -90,6 +90,10 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 'shouldBeEncrypted',
             ],
         ],
+        // Bus\Dispatcher, Events\Dispatcher and NotificationSender read these only for ShouldQueue.
+        'shouldQueue' => ['properties' => ['connection', 'queue', 'delay']],
+        // Events\Dispatcher::createClassCallable() builds the listener; `handle()` returning false stops the event.
+        'listener' => ['entries' => ['handle' => [true, false]], 'properties' => ['afterCommit'], 'container' => true],
         // Laravel reads these only for ShouldBeUnique (PendingDispatch, Events\Dispatcher, Queue, CallQueuedHandler).
         'unique' => ['hooks' => ['uniqueId', 'uniqueVia', 'uniqueFor'], 'properties' => ['uniqueFor']],
         // Only a bus job goes through `Dispatcher::dispatchNow()`'s `Container::call()`; a queued
@@ -316,6 +320,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             // A native `Closure` on `$next` is all that tells a pipe from any other class with a
             // public handle(); a docblock does not count.
             'pipe' => isset($methods['handle']) && self::isNativeClosure($methods['handle']['storage']->params[1] ?? null),
+            // A listener has no base class: the parameter name in every `make:listener` stub tells it apart.
+            'listener' => ($methods['handle']['storage']->params[0]->name ?? null) === 'event',
             // Both dispatch() traits run `new static()`, but an event has no job `handle()`.
             'dispatchable' => $dispatchableJob || $event,
             'event' => $event,
@@ -324,6 +330,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'observer' => \str_ends_with($storage->name, 'Observer'),
         ];
         $shouldQueue = ClassLineage::isA($codebase, $storage->name, ShouldQueue::class);
+        $active['shouldQueue'] = $shouldQueue;
         $active['queued'] = $active['busJob'] || $shouldQueue;
         $active['queuedNotification'] = $isNotification && $shouldQueue;
         $active['unique'] = $active['queued'] && ClassLineage::isA($codebase, $storage->name, ShouldBeUnique::class);
