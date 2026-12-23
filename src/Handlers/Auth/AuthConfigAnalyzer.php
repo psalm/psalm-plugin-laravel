@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Auth;
 
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Bootstrap\ConfigRepositoryProvider;
 
 final class AuthConfigAnalyzer
@@ -48,6 +49,11 @@ final class AuthConfigAnalyzer
      */
     public function getAuthenticatableFQCN(?string $guard = null): ?string
     {
+        // The app that uses the package chooses the user model, so only the contract is known.
+        if (ApplicationProvider::getBootMode() === 'testbench_fallback') {
+            return \Illuminate\Contracts\Auth\Authenticatable::class;
+        }
+
         if ($guard === null) {
             $guard = $this->getDefaultGuard();
 
