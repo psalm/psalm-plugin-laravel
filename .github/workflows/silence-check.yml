@@ -1,0 +1,44 @@
+name: Silence check
+
+# Advisory, so it must not become a required check: `paths` skips it on some pull requests.
+on:
+  pull_request:
+    paths:
+      - '**.php'
+      - '**.phpstub'
+      - '**.phpt'
+      - '**.xml'
+      - '**.xml.dist'
+      - '.github/workflows/silence-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  silence_check:
+    name: Fixed, not silenced
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Harden the runner (Block all outbound calls except allowlist)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+
+      # The merge commit of the pull request and, as its first parent, the base branch.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # The PHP of the runner image is enough: the script needs no Composer package.
+      - name: List what the change silences
+        run: php bin/ci/silence-check.php HEAD^1
