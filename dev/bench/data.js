@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797989373309,
+  "lastUpdate": 1797991982561,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22005,6 +22005,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 37.26,
             "range": "± 0.7",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 975,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "442b14bda1533c0fa3c970b013c8fe1dd25518a0",
+          "message": "feat(config): type `Config::array()` from the reflected config value (#2550)\n\n- `collection()` now wraps the `array()` result, as Laravel does\n- a non-array value, an absent key or an empty array keeps the declared type",
+          "timestamp": "2026-12-23T03:07:13+01:00",
+          "tree_id": "eefa427472e451d123a545ba105a92ff5af5c89f",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/442b14bda1533c0fa3c970b013c8fe1dd25518a0"
+        },
+        "date": 1797991980832,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.47,
+            "range": "± 0.44",
             "unit": "s"
           },
           {
