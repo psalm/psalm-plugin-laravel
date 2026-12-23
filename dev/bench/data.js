@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798020986780,
+  "lastUpdate": 1798023038382,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22325,6 +22325,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 974,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "374ce6c5ce8ca33a9e05caa980faa0213db98cc6",
+          "message": "refactor(dead-code): record Laravel's indirect calls when Psalm analyzes a file (#2577)\n\n- Psalm drops the references of a file before it analyzes the file, so recording them after that needs no queue and no replay\n- replaces the made-up calling method and plugin file path with the class or its own file",
+          "timestamp": "2026-12-23T11:47:27+01:00",
+          "tree_id": "21aeb4e389ebc2f93f540975c6d3039eb7db1ea6",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/374ce6c5ce8ca33a9e05caa980faa0213db98cc6"
+        },
+        "date": 1798023036853,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 27.79,
+            "range": "± 0.34",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 973,
             "unit": "MB"
           }
         ]
