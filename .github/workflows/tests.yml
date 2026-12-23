@@ -10,11 +10,9 @@ on:
     paths:
       - '**.php'
       - '**.phpstub'
-      - '**.phpt'
       - 'tests/psalm/**'
       - 'composer.json'
       - '.github/workflows/tests.yml'
-      - 'bin/ci/check-phpt-conventions.sh'
   # No paths filter: "Tests passed" is a required check, and a workflow skipped by a filter
   # leaves its required check pending forever.
   pull_request:
@@ -36,28 +34,8 @@ env:
   # (composer.json `conflict` turns that into a solve error). Stating the branch version keeps the root
   # a valid 4.x.
   COMPOSER_ROOT_VERSION: 4.x-dev
-  # PHPUnit --filter regex over the data-set names of tests/Type (phpt paths relative to
-  # tests/Type/tests): the laravel/ai-dependent phpts, run by the laravel/ai jobs.
-  LARAVEL_AI_PHPT_FILTER: 'PromptInjection/'
 
 jobs:
-
-  phpt_conventions:
-    name: PHPT conventions
-    runs-on: ubuntu-latest
-    steps:
-      - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
-        with:
-          egress-policy: audit
-
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Check PHPT type-test conventions
-        run: bash bin/ci/check-phpt-conventions.sh
 
   unit_tests:
     name: Unit test P${{ matrix.php }} | L${{ matrix.laravel || 'lockfile' }}${{ matrix.in_process && ' | in-process' || '' }}
@@ -180,12 +158,8 @@ jobs:
           LARAVEL_CONSTRAINT: ${{ matrix.laravel }}
         run: composer update --with="laravel/framework:$LARAVEL_CONSTRAINT" --no-interaction --no-progress --prefer-dist --prefer-stable
 
-      - name: Run the psalm-tester suites
-        run: composer psalm-tester -- run
-
-      - name: Run the remaining .phpt type tests
-        if: ${{ !cancelled() }}
-        run: composer test:type:phpt
+      - name: Run Psalm/Type tests
+        run: composer test:type
 
   # This job verifies the laravel/ai stubs. The plugin supports laravel/ai
   # `>=1.0.0 <2.0.0` only; the exact 1.0.0 floor leg proves the lower bound
@@ -205,9 +179,7 @@ jobs:
   # tests/Unit/Ci/LaravelAiStubParityCheckerTest.php, because a gap in the guard
   # looks exactly like a clean run.
   #
-  # The psalm-tester suites run whole here, so a laravel/ai stub that changes an unrelated
-  # fixture shows up. Of the .phpt files only the laravel/ai-dependent ones run
-  # (LARAVEL_AI_PHPT_FILTER); type_tests runs all of them.
+  # The suites run whole here, so a laravel/ai stub that changes an unrelated fixture shows up.
   type_tests_laravel_ai:
     name: Type test (laravel/ai ${{ matrix.laravel_ai_version }})
     runs-on: ubuntu-latest
@@ -267,11 +239,8 @@ jobs:
         # Psalm.
         run: php bin/ci/check-laravel-ai-stub-parity.php
 
-      - name: Run the psalm-tester suites
-        run: composer psalm-tester -- run
-
-      - name: Run the laravel/ai .phpt type tests
-        run: composer test:type:phpt -- --filter "$LARAVEL_AI_PHPT_FILTER" --log-junit=/tmp/type-tests-junit.xml --no-progress
+      - name: Run Psalm/Type tests
+        run: composer test:type
 
       - name: Report type-test failure against the selected laravel/ai constraint
         # The type tests failed under this leg's resolved laravel/ai release.
@@ -291,13 +260,10 @@ jobs:
             "composer require --dev 'laravel/ai:$LARAVEL_AI_VERSION' && composer test:type"
 
       - name: Verify the PromptInjection type tests actually ran
-        # Every PromptInjection test is skipped without laravel/ai (`requires` in a fixture, SKIPIF in a .phpt), so
-        # a run where the package failed to install, or where that check itself drifted, exits 0. A canary that goes
-        # silently green is worse than no canary. psalm-tester exits 255 for a selection whose fixtures are all
-        # skipped; the .phpt side reads the JUnit log the previous step already produced.
-        run: |
-          composer psalm-tester -- run tests/psalm/default-psalm-taint/fixtures/PromptInjection
-          php bin/ci/assert-tests-ran.php /tmp/type-tests-junit.xml PromptInjection
+        # Every PromptInjection fixture is skipped without laravel/ai (its `requires` lines), so a run where the package
+        # failed to install, or where the checked class drifted, exits 0. A canary that goes silently green is worse
+        # than no canary: psalm-tester exits 255 for a selection whose fixtures are all skipped.
+        run: composer test:type -- tests/psalm/default-psalm-taint/fixtures/PromptInjection
 
   # This intentionally separate job is visible only on the scheduled/manual
   # workflow paths and never blocks a change when unreleased laravel/ai APIs
@@ -336,16 +302,11 @@ jobs:
       - name: Check laravel/ai stub-vs-vendor signature parity
         run: php bin/ci/check-laravel-ai-stub-parity.php
 
-      - name: Run the psalm-tester suites
-        run: composer psalm-tester -- run
-
-      - name: Run the laravel/ai .phpt type tests
-        run: composer test:type:phpt -- --filter "$LARAVEL_AI_PHPT_FILTER" --log-junit=/tmp/type-tests-laravel-ai-1.x-dev-junit.xml --no-progress
+      - name: Run Psalm/Type tests
+        run: composer test:type
 
       - name: Verify the PromptInjection type tests actually ran
-        run: |
-          composer psalm-tester -- run tests/psalm/default-psalm-taint/fixtures/PromptInjection
-          php bin/ci/assert-tests-ran.php /tmp/type-tests-laravel-ai-1.x-dev-junit.xml PromptInjection
+        run: composer test:type -- tests/psalm/default-psalm-taint/fixtures/PromptInjection
 
   # Psalm 7 requires this plugin, so the plugin's dependency floors are Psalm's: a project on Symfony Console 6.4
   # (Symfony 6.4 LTS apps) must still be able to install Psalm, and the CLI must run there.
@@ -393,7 +354,7 @@ jobs:
     name: Tests passed
     # Without always(), a failed dependency skips this job, and a skipped required check counts as passed.
     if: always()
-    needs: [phpt_conventions, unit_tests, type_tests, type_tests_laravel_ai, symfony_console_6]
+    needs: [unit_tests, type_tests, type_tests_laravel_ai, symfony_console_6]
     runs-on: ubuntu-latest
     permissions: {}
     steps:

@@ -111,7 +111,7 @@ final class SilenceCheckTest extends TestCase
         ]];
         yield 'mention in prose' => [['src/B.php' => "<?php\n// Reads the `@psalm-suppress Foo` tag.\n"]];
         yield 'mention in a string' => [['src/B.php' => "<?php\n\$tag = '/** @psalm-suppress ' . \$rule;\n"]];
-        yield 'fixture of a test' => [['tests/Type/tests/a.php' => "<?php\n/** @psalm-suppress MixedAssignment */\n"]];
+        yield 'fixture of a test' => [['tests/psalm/default/fixtures/a.php' => "<?php\n/** @psalm-suppress MixedAssignment */\n"]];
         yield 'renamed test' => [['tests/Unit/ATest.php' => null, 'tests/Unit/BTest.php' => "<?php\n"]];
         yield 'stricter config' => [['psalm.xml' => \str_replace('<directory name="vendor"/>', '', self::CONFIG)]];
         yield 'smaller baseline' => [['psalm-baseline.xml' => '<files/>']];

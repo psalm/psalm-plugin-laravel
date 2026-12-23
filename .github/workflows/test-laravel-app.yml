@@ -89,7 +89,7 @@ jobs:
         # within the supported `>=1.0.0 <2.0.0` gate, so a failure here may be a plugin regression
         # rather than something specific to this app fixture. It is NOT proof of a
         # stubbed method's native signature drifting: this leg resolves calls through
-        # the same registered stubs as the phpt suite, so that class of drift stays
+        # the same registered stubs as the type tests, so that class of drift stays
         # invisible here too (psalm/psalm-plugin-laravel#1331). Scroll up to the compact
         # psalm output for the exact failing issue/class/line.
         if: ${{ failure() && matrix.php-version != '8.2' }}

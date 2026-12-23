@@ -137,16 +137,7 @@
             "@test:app"
         ],
         "test:app": "./tests/Application/laravel-test.sh",
-        "test:type": [
-            "Composer\\Config::disableProcessTimeout",
-            "@psalm-tester run @no_additional_args",
-            "@test:type:phpt"
-        ],
-        "test:type:phpt": [
-            "Composer\\Config::disableProcessTimeout",
-            "./bin/ci/check-phpt-conventions.sh",
-            "phpunit --testsuite=type"
-        ],
+        "test:type": "@psalm-tester run",
         "test:unit": "paratest --processes=auto --testsuite=unit --display-deprecations --display-notices --display-phpunit-notices",
         "test:unit:fast": "phpunit --testsuite=unit --exclude-group=subprocess --display-deprecations --display-notices --display-phpunit-notices"
     }

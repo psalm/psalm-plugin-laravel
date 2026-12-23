@@ -18,7 +18,6 @@ declare(strict_types=1);
  */
 
 const SOURCE_PATHS = ['src', 'stubs'];
-const PHPT_ROOT = 'tests/Type/tests/';
 const SUITE_FIXTURE = '~^tests/psalm/[^/]+/fixtures/.+\.php$~';
 
 /** @param list<string> $arguments */
@@ -52,9 +51,7 @@ function runPhpunit(array $arguments): array
 
     $results = [];
     foreach ($xml === false ? [] : ($xml->xpath('//testcase') ?: []) as $test) {
-        $name = preg_match('/ with data set "(.+\.phpt)"$/', (string) $test['name'], $match) === 1
-            ? $match[1]
-            : $test['class'] . '::' . $test['name'];
+        $name = $test['class'] . '::' . $test['name'];
         $results[$name] = match (true) {
             isset($test->failure) || isset($test->error) => 'failed',
             isset($test->skipped) => 'skipped',
@@ -141,20 +138,17 @@ if (git(['status', '--porcelain', '--', ...SOURCE_PATHS]) !== '') {
     exit(2);
 }
 
-$phpts = [];
 $fixtures = [];
 $unitTests = [];
 foreach (explode("\n", git(['diff', '--name-only', '--diff-filter=d', $base, 'HEAD', '--', 'tests'])) as $file) {
-    if (str_starts_with($file, PHPT_ROOT) && str_ends_with($file, '.phpt')) {
-        $phpts[] = preg_quote(substr($file, strlen(PHPT_ROOT)), '/');
-    } elseif (preg_match(SUITE_FIXTURE, $file) === 1) {
+    if (preg_match(SUITE_FIXTURE, $file) === 1) {
         $fixtures[] = $file;
     } elseif (str_starts_with($file, 'tests/Unit/') && str_ends_with($file, 'Test.php')) {
         $unitTests[] = $file;
     }
 }
 
-if ($phpts === [] && $fixtures === [] && $unitTests === []) {
+if ($fixtures === [] && $unitTests === []) {
     warn('This pull request changes `src/` or `stubs/`, but adds or changes no type test and no unit test.');
     exit(0);
 }
@@ -164,11 +158,6 @@ try {
     git(['restore', '--source', $base, '--worktree', '--', ...SOURCE_PATHS]);
 
     $results = [
-        ...($phpts === [] ? [] : runPhpunit([
-            'tests/Type',
-            '--filter',
-            '/ with data set "(?:' . implode('|', $phpts) . ')"$/',
-        ])),
         ...($fixtures === [] ? [] : runSuites($fixtures)),
         ...($unitTests === [] ? [] : runPhpunit($unitTests)),
     ];
