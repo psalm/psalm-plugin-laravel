@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798018222039,
+  "lastUpdate": 1798018918245,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22255,6 +22255,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 975,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "baf1540ba9a28bc8174ef4667b1b15fda8f2e216",
+          "message": "fix(collections): keep a `mixed` callback value `mixed` in `map()` and `mapWithKeys()` of Eloquent collections (#2573)\n\nfix(collections): keep a mixed callback value mixed in `map()` and `mapWithKeys()` of Eloquent collections\n\n- the result was a union of both collections, and `all()` on it gave `Model|mixed`",
+          "timestamp": "2026-12-23T10:38:39+01:00",
+          "tree_id": "f09b1c742f74d1baead350757e1be6d7823b709c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/baf1540ba9a28bc8174ef4667b1b15fda8f2e216"
+        },
+        "date": 1798018916502,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.88,
+            "range": "± 0.29",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 974,
             "unit": "MB"
           }
         ]
