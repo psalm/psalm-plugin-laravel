@@ -27,6 +27,7 @@ How to write and review taint annotations for this plugin. Annotation syntax is 
 
 - Kind names are the keys of `Psalm\Type\TaintKind::TAINT_NAMES`. `input` means every input kind, without secrets and personal data.
 - Handler code that sources or strips all input uses `Codebase::getInputTaints()`, never `TaintKind::ALL_INPUT`: only the former holds the custom kinds a project aliases into `input`.
+- `secret_key` marks a secret that Psalm's `TaintedTimingComparison` checks. A docblock with `system_secret` implies it, `user_secret` does not. Handler code that writes `removed_taints` directly adds `SECRET_KEY` itself.
 
 ## Critical rule: always pair `@psalm-taint-escape` with `@psalm-flow`
 

@@ -286,6 +286,7 @@ final class ContainerResolver
         if ($concreteClass !== null) {
             // Collision and Testbench bind the exception handler contract to a class `@internal` to them: code that
             // asks for the contract may not call its methods, and an app in production runs another handler.
+            // Other bindings keep the concrete: packages call HTTP kernel methods its contract does not declare.
             $storage = ClassLineage::storage($codebase, $concreteClass);
             $contract = $storage->class_implements[\strtolower($abstract)] ?? null;
 

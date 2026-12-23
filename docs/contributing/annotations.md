@@ -16,6 +16,10 @@ An unknown `@psalm-` tag is an error, but an unknown unprefixed or `@phpstan-` t
 
 Do not use bare `param-taint` / `return-taint`: Psalm reads them only as a MediaWiki shim.
 
+## Which spelling wins
+
+One docblock with several return tags: `@psalm-return` beats `@phpstan-return`, which beats `@return`. PHPStan ignores `@psalm-*`, so keep a plain `@return` where both tools must agree.
+
 ## Accepted but not listed upstream
 
 | Tag | Target | Effect |
@@ -23,6 +27,9 @@ Do not use bare `param-taint` / `return-taint`: Psalm reads them only as a Media
 | `@psalm-variadic` | function-like | Accepts any number of arguments without `...` |
 | `@psalm-scope-this Foo` | statement holding a closure | `$this` inside is `Foo` |
 | `@since X.Y` | stubbed class, function-like | PHP version that introduced the symbol |
+| `@psalm-override-property-visibility`, `@psalm-override-method-visibility` | class | `@property` / `@method` overrides the visibility of the real member |
+
+Psalm also reads attributes such as `#[Psalm\Pure]`, `#[Psalm\Immutable]`, `#[Psalm\Readonly]` and `#[Psalm\Internal]` by name. It ships no classes for them, so prefer the docblock tag: the attribute reports `UndefinedAttributeClass` unless the project declares the class.
 
 `@psalm-stub-override` catches a stale stub but does not change merge order.
 

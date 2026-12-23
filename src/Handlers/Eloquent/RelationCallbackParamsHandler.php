@@ -112,6 +112,7 @@ use Psalm\Type\Union;
  *
  * Aggregate constraints (#1778): a closure value of a literal `withCount()`/`withSum()`/.../`loadCount()`/... relations
  * array is typed as the related model's builder ({@see aggregateProperties()}), behind the same receiver gates.
+ * Accepted limit: a userland `withAggregate()`/`loadAggregate()` that passes the constraint something else is not detected.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1676
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1945

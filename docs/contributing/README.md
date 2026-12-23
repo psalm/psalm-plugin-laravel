@@ -45,8 +45,9 @@ PER Coding Style 3.0. `composer cs` fixes style issues, `composer rector` applie
 
 A maintainer can comment `/psalm-delta` on a PR to compare base and head on the apps in [`bin/ci/test-apps.yml`](../../bin/ci/test-apps.yml). The result is a comment and never fails the PR.
 
-- `/psalm-delta` runs the `default` group. `/psalm-delta octane vito` adds groups and apps to it. `/psalm-delta all` runs everything, `/psalm-delta help` lists the names.
+- `/psalm-delta` runs the `default` group plus the groups that `paths:` in the registry declares for the changed files. `/psalm-delta octane vito` adds groups and apps to it. `/psalm-delta all` runs everything, `/psalm-delta help` lists the names.
 - Flags go to `psalm-laravel analyze` on both sides, e.g. `/psalm-delta blade --blade`. Allowed are the ones under `flags:` in `test-apps.yml` and any `--plugin-option=KEY=VALUE`. A flag that the base does not know yet crashes the base side.
+- A zero delta proves something only if the selected apps use the feature. Search the apps for the changed method and name the ones that call it.
 - Locally (needs `yq`): `bash bin/ci/delta.sh --apps "octane vito" <pr-branch>`.
 
 ## How the plugin works
@@ -55,6 +56,7 @@ The plugin boots a Laravel application, then changes Psalm's inference through s
 
 - In a Laravel project it loads the project's own `bootstrap/app.php`, so it sees the real config, providers and aliases.
 - Without that file (a package, or the plugin's own tests) it uses an [Orchestra Testbench](https://github.com/orchestral/testbench) app. See `ApplicationProvider::doGetApp()`.
+- The Testbench app is not the app that will use the package. There the plugin types no config values (unless [`resolveConfigReturnTypes`](../config.md#resolveconfigreturntypes) is `true`) and types the auth user as the `Authenticatable` contract. Gate new config or auth inference on `ApplicationProvider::getBootMode()`.
 
 `Plugin::__invoke()` runs these steps in order:
 

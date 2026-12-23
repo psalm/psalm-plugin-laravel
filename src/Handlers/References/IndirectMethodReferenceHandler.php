@@ -57,6 +57,12 @@ use Psalm\Type\Union;
  * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
  * derived method name, so an unreferenced class stays dead.
  *
+ * Do not declare the hooks in stubs of the framework parents instead: valid hooks with injected parameters
+ * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
+ * dead classes get rooted.
+ *
+ * Accepted gap: methods of listeners, policies and view composers registered only in `boot()` are reported.
+ *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
  * @internal
