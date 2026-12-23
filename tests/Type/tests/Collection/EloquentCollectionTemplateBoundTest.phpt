@@ -59,6 +59,29 @@ function non_model_results_widen(EloquentCollection $customers): void
     /** @psalm-check-type-exact $_into = Collection<int, ArrayObject> */
 }
 
+/** @param list<int> $ids */
+function takes_ids(array $ids): int
+{
+    return \count($ids);
+}
+
+/**
+ * A mixed value is not narrowed to `Model|mixed`, which an argument check rejects as InvalidArgument.
+ *
+ * @param EloquentCollection<int, Customer> $customers
+ */
+function mixed_results_stay_mixed(EloquentCollection $customers, \stdClass $config): void
+{
+    $_flat = $customers->flatMap(static fn (Customer $_c): array => [$config->id]);
+    /** @psalm-check-type-exact $_flat = Collection<int, mixed> */
+    $_ids = $_flat->unique()->values()->all();
+    /** @psalm-check-type-exact $_ids = list<mixed> */
+    $_count = takes_ids($_ids);
+
+    $_groups = $customers->mapToGroups(static fn (Customer $_c): array => ['a' => $config->id]);
+    /** @psalm-check-type-exact $_groups = Collection<'a', Collection<int, mixed>> */
+}
+
 /** @param EloquentCollection<int, Customer> $customers */
 function model_results_stay_eloquent(EloquentCollection $customers): void
 {
@@ -94,3 +117,4 @@ function other_collections_keep_static(BoundBag $bag, LazyCollection $lazy): voi
 }
 ?>
 --EXPECTF--
+MixedArgumentTypeCoercion on line %d: Argument 1 of takes_ids expects list<int>, but parent type list<mixed> provided

@@ -96,11 +96,15 @@ class Collection extends BaseCollection implements QueueableCollection
      * non-model values (#1699). Same for `flatMap()` and `mapInto()`. A user subclass keeps the trait
      * declaration (vimeo/psalm#12158).
      *
+     * `V is Model` alone takes both branches for a mixed value and narrows the first to `Model`, so a
+     * later `all()` is `list<Model|mixed>`. The invariant `ArrayObject` condition holds for
+     * mixed (and never), not for a model.
+     *
      * @template TMapToGroupsKey of array-key
      * @template TMapToGroupsValue
      *
      * @param  callable(TModel, TKey): array<TMapToGroupsKey, TMapToGroupsValue>  $callback
-     * @return \Illuminate\Support\Collection<TMapToGroupsKey, (TMapToGroupsValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Database\Eloquent\Collection<int, TMapToGroupsValue> : \Illuminate\Support\Collection<int, TMapToGroupsValue>)>
+     * @return \Illuminate\Support\Collection<TMapToGroupsKey, (\ArrayObject<int, TMapToGroupsValue> is \ArrayObject<int, mixed> ? \Illuminate\Support\Collection<int, TMapToGroupsValue> : (TMapToGroupsValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Database\Eloquent\Collection<int, TMapToGroupsValue> : \Illuminate\Support\Collection<int, TMapToGroupsValue>))>
      */
     public function mapToGroups(callable $callback) {}
 
@@ -109,7 +113,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * @template TFlatMapValue
      *
      * @param  callable(TModel, TKey): (\Illuminate\Support\Collection<TFlatMapKey, TFlatMapValue>|array<TFlatMapKey, TFlatMapValue>)  $callback
-     * @return (TFlatMapValue is \Illuminate\Database\Eloquent\Model ? static<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue> : \Illuminate\Support\Collection<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue>)
+     * @return (\ArrayObject<int, TFlatMapValue> is \ArrayObject<int, mixed> ? \Illuminate\Support\Collection<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue> : (TFlatMapValue is \Illuminate\Database\Eloquent\Model ? static<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue> : \Illuminate\Support\Collection<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue>))
      */
     public function flatMap(callable $callback) {}
 
