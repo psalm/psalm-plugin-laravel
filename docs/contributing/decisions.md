@@ -1103,7 +1103,7 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 - The edge is sourced at the class node (`Context::$self`, no file path), so an unreferenced class stays `UnusedClass`.
 - Hooks of framework base classes record their return value as used. Laravel discards some of them (`build()`), but returning `$this` there is the idiom.
 - Three kinds have an unconditional edge: controller actions, a public non-static `handle()` of a concrete command, and relationship methods.
-- A live constructor is not injection. The public constructor of a command, provider, mailable or notification is alive with its class, because its `new` sits in Laravel or in code Laravel calls unseen. Its typed parameters get an edge only where the container builds the class (invokables, pipes, controllers and commands), and never for an abstract class.
+- A live constructor is not injection. The public constructor of a command, provider, mailable or notification is alive with its class, because its `new` sits in Laravel or in code Laravel calls unseen. Its typed parameters get an edge only where the container builds the class (rows with `container`, controllers and commands), and never for an abstract class.
 
 **Why:** Psalm 7 resolves dead code by reachability. An uncalled hook is never alive, so the private helpers, properties and classes that only it uses are reported too. A suppression hides only the hook's own issue and adds no edge.
 
@@ -1128,9 +1128,10 @@ The strip cannot be limited to that shape: telling a re-spreading callee apart n
 - Not covered: route actions on non-controller classes, auto-discovered listeners.
 
 **Known limitations (accepted):**
-- No rules for listeners, policies, view composers and Fortify or Jetstream actions registered only in `boot()`. Their methods are reported, where a wrong `UnusedClass` used to hide them. The observer row covers event methods only.
+- A class registered only in `boot()` that no row covers (a policy, a view composer, a Fortify or Jetstream action) gets its methods reported, where a wrong `UnusedClass` used to hide them.
 - A `ShouldQueue`-only class (no bus trait) gets no `handle` parameter injection: it may be a listener, and `CallQueuedListener` passes the event positionally. `make:job` always adds `Queueable`.
 - Used traits are read from the class and its parents only, not from traits composed of other traits, and a `class_alias()`ed trait is not recognised.
+- A controller without Illuminate's base class, recognised by its `Controller` name suffix, gets only the seven resource actions, also when no route uses them. Registrations through `Route::controller()` or `'Controller@method'` are not read, so other actions there are still reported.
 
 
 ## Blade Template Analysis
