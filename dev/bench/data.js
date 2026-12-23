@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797991982561,
+  "lastUpdate": 1797993118204,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22045,6 +22045,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 975,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0e3cddea1a869074a9799fbb6daa7f3232bd4e4e",
+          "message": "fix(taint)!: leave timing-unsafe comparisons to Psalm's `TaintedTimingComparison` (#2561)\n\nfix(taint)!: leave timing-unsafe comparisons to Psalm's TaintedTimingComparison\n\nThe plugin's own CWE-208 rule ignored operand types and reported\ncomparisons that cannot leak a secret byte by byte: arrays, ints, class\nnames and counts. Psalm ships the same rule with a type filter, so the\nplugin now only marks Laravel's secrets.\n\n- Mark getAuthPassword() and getRememberToken() `secret_key`, the kind\n  Psalm compares; `user_secret` stays for the leak sinks\n- Escape `secret_key` in Encrypter::encrypt*(): Psalm couples it with\n  `system_secret` only for docblock escapes\n\nRefs #2396\n\nBREAKING CHANGE: a secret in a timing-unsafe comparison is reported as\nTaintedTimingComparison instead of TaintedUserSecret or\nTaintedSystemSecret. Baseline entries and suppressions of those issues\nat comparisons are stale. Values marked only `user_secret` are no longer\ntiming-checked: add `secret_key` next to it. Also no longer reported:\nordering with `<`, `<=`, `>` and `>=`, and a secret that arrives through\nan argument or property and is not compared with user input.",
+          "timestamp": "2026-12-23T03:27:32+01:00",
+          "tree_id": "3d5c924220def9f49b31dd9f14cf0f8da114fb5a",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/0e3cddea1a869074a9799fbb6daa7f3232bd4e4e"
+        },
+        "date": 1797993115921,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.15,
+            "range": "± 0.31",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 976,
             "unit": "MB"
           }
         ]
