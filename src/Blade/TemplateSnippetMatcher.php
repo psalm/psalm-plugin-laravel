@@ -29,8 +29,9 @@ final class TemplateSnippetMatcher
      * line-by-line instead would miss it and false-drop.
      *
      * Blade comments come out of $source first, because Blade itself removes them before it
-     * compiles anything else: `f('a', {{-- why --}} 'b')` reaches the shadow as `f('a', 'b')`, so
-     * leaving the comment in the template would make the author's own call unfindable.
+     * compiles anything but stored `@php` blocks: `f('a', {{-- why --}} 'b')` reaches the shadow as
+     * `f('a', 'b')`, so leaving the comment in the template would make the author's own call
+     * unfindable.
      *
      * Marker comments come out of $snippet for the mirror-image reason: a multi-line call written
      * inside `@php` or a raw `<?php` block carries one at the head of each of its lines (#1544), and
@@ -49,48 +50,41 @@ final class TemplateSnippetMatcher
     }
 
     /**
-     * {@see self::occursIn()}, with two of Blade's own raw-text rewrites additionally mirrored
-     * onto $source before matching: `@@foo` unescaping ({@see BladeCompiler::compileStatements()},
-     * the pattern that keeps `$match[1]` when it contains a second `@`) and `##BEGIN/END-COMPONENT-
-     * CLASS##` marker removal ({@see BladeCompiler::compileString()}). Both reach inside an
-     * author's argument text (the unescape runs on every inline-HTML token, quotes included), so a
-     * call they touched is absent from the raw source and would otherwise be misread as
-     * compiler-generated (#1540).
+     * {@see self::occursIn()}, or a match once both sides are canonicalized
+     * ({@see self::canonical()}), so that Blade's raw-text rewrites inside an author's argument text
+     * do not make the call look compiler-generated (#1540):
      *
-     * Two variants are tried, because Blade's rewrites are not uniform across the template:
-     * markers-only for raw `<?php ?>` and stored `@php` blocks (exempt from the unescape but not
-     * from the final marker strip), then the full mirror in Blade's own order (comments removed
-     * first, `@@` unescaped during the token pass, markers stripped last) for everything else.
+     * - `##BEGIN/END-COMPONENT-CLASS##` marker removal ({@see BladeCompiler::compileString()}),
+     * - comment removal ({@see BladeCompiler::compileComments()}),
+     * - `"` to `'` inside a component tag's `@class(...)`/`@style(...)`
+     *   ({@see ComponentTagCompiler::parseComponentTagClassStatements()}),
+     * - `@@foo` unescaping ({@see BladeCompiler::compileStatements()}),
+     * - `@json`'s re-spacing of its comma-split argument.
      *
-     * Used only by gates where a match keeps the issue (the arity gate, the compiled `$attributes`
-     * check): {@see self::occursIn()} itself backs the echo-argument gate too, in the OPPOSITE
-     * polarity (a non-match keeps the issue there), and mirroring there would newly match
-     * `{{ old('@@foo') }}` and drop a genuine finding instead of keeping one.
-     *
-     * Only turns non-matches into matches, so it can only shrink what those gates drop, never
-     * grow it. Not exhaustive: a registered precompiler or `prepareStringsForCompilationUsing()`
-     * callback can rewrite template text arbitrarily and is not mirrored here, so a call whose text
-     * one of THOSE rewrote can still be misjudged as generated.
+     * Each step only merges texts, so the result matches everything the plain comparison does. Used
+     * only by gates where a match keeps the issue: the echo-argument gate, where a non-match keeps
+     * it, uses {@see self::occursIn()}. Not mirrored: Blade syntax inside a string literal, and
+     * precompiler, `Blade::extend()` and `prepareStringsForCompilationUsing()` rewrites.
      *
      * @psalm-pure
      */
     public static function occursInWithRawTextRewrites(string $snippet, string $source, string $markerPrefix): bool
     {
-        if (self::occursIn($snippet, $source, $markerPrefix)) {
-            return true;
-        }
+        return self::occursIn($snippet, $source, $markerPrefix)
+            || \str_contains(self::canonical($source), self::canonical(MarkerComment::strip($snippet, $markerPrefix)));
+    }
 
-        $markers = ['##BEGIN-COMPONENT-CLASS##', '##END-COMPONENT-CLASS##'];
+    /**
+     * Component-class markers and Blade comments out, double quotes as single, every `@` run as one
+     * `@`, no whitespace.
+     *
+     * @psalm-pure
+     */
+    private static function canonical(string $text): string
+    {
+        $text = \str_replace(['##BEGIN-COMPONENT-CLASS##', '##END-COMPONENT-CLASS##', '"'], ['', '', "'"], $text);
 
-        if (self::occursIn($snippet, \str_replace($markers, '', $source), $markerPrefix)) {
-            return true;
-        }
-
-        $rewritten = (string) \preg_replace(self::BLADE_COMMENT_PATTERN, '', $source);
-        $rewritten = (string) \preg_replace('/\B@(@\w+(?:::\w+)?)/', '$1', $rewritten);
-        $rewritten = \str_replace($markers, '', $rewritten);
-
-        return self::occursIn($snippet, $rewritten, $markerPrefix);
+        return (string) \preg_replace([self::BLADE_COMMENT_PATTERN, '/\s+/', '/@+/'], ['', '', '@'], $text);
     }
 
     /**

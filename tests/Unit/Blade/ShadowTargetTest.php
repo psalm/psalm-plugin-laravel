@@ -10,8 +10,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Blade\MarkerComment;
+use Psalm\LaravelPlugin\Blade\ParsedTemplate;
+use Psalm\LaravelPlugin\Blade\ShadowCompiler;
 use Psalm\LaravelPlugin\Blade\ShadowEntry;
-use Psalm\LaravelPlugin\Blade\ShadowResult;
 use Psalm\LaravelPlugin\Blade\ShadowTarget;
 use Psalm\LaravelPlugin\Blade\TemplateSnippetMatcher;
 
@@ -45,9 +46,10 @@ final class ShadowTargetTest extends TestCase
     public function the_compile_time_prefix_survives_a_template_that_changed_afterwards(): void
     {
         $compiler = new BladeCompiler(new Filesystem(), \sys_get_temp_dir());
-        $result = (new \Psalm\LaravelPlugin\Blade\ShadowCompiler($compiler))->compile(self::TEMPLATE, self::SOURCE);
-
-        $this->assertInstanceOf(ShadowResult::class, $result);
+        $shadowCompiler = new ShadowCompiler($compiler);
+        $blade = $shadowCompiler->compileBlade(self::TEMPLATE, self::SOURCE);
+        $this->assertIsString($blade);
+        $shadowCompiler->shadow(self::SOURCE, ParsedTemplate::parse($blade));
 
         $compiled = MarkerComment::prefixFor(self::SOURCE);
         $changed = self::SOURCE . "{{-- a footer appended after the compile --}}\n";
