@@ -15,7 +15,7 @@ final class ArityInts extends Collection {}
 function subclass_sum_callback_receives_key_on_13(ArityInts $items): void
 {
     $_sum = $items->sum(fn (int $item, string $key): bool => $item > \strlen($key));
-    /** @psalm-check-type-exact $_sum = int */
+    /** @psalm-check-type-exact $_sum = float|int */
 }
 
 /**

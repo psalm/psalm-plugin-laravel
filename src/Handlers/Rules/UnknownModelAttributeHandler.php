@@ -594,7 +594,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         $names = [];
 
         foreach ($columns instanceof Array_ ? $columns->items : [] as $item) {
-            if ($item->key === null && $item->value instanceof String_ && \preg_match('/^\w+$/D', $item->value->value) === 1) {
+            if ($item !== null && $item->key === null && $item->value instanceof String_ && \preg_match('/^\w+$/D', $item->value->value) === 1) {
                 $names[] = $item->value;
             }
         }

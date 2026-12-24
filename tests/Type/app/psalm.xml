@@ -23,8 +23,6 @@
     </plugins>
     <issueHandlers>
         <!-- See ../psalm.xml. -->
-        <MissingPureAnnotation errorLevel="info" />
-        <MissingTypeArguments errorLevel="info" />
         <MissingOverrideAttribute errorLevel="suppress" />
     </issueHandlers>
 </psalm>

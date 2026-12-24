@@ -162,12 +162,12 @@ class Collection extends BaseCollection implements QueueableCollection
      *
      * Laravel returns static (Eloquent\Collection) when all mapped values are Model instances,
      * and falls back to Support\Collection (via toBase()) otherwise. The conditional return type
-     * mirrors this runtime behavior. A mixed value gives the base collection, see `mapToGroups()`.
+     * mirrors this runtime behavior.
      *
      * @template TMapValue
      *
      * @param  callable(TModel, TKey): TMapValue  $callback
-     * @psalm-return (\ArrayObject<int, TMapValue> is \ArrayObject<int, mixed> ? \Illuminate\Support\Collection<TKey, TMapValue> : (TMapValue is \Illuminate\Database\Eloquent\Model ? static<TKey, TMapValue> : \Illuminate\Support\Collection<TKey, TMapValue>))
+     * @psalm-return (TMapValue is \Illuminate\Database\Eloquent\Model ? static<TKey, TMapValue> : \Illuminate\Support\Collection<TKey, TMapValue>)
      */
     public function map(callable $callback) {}
 
@@ -178,7 +178,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * @template TMapWithKeysValue
      *
      * @param  callable(TModel, TKey): array<TMapWithKeysKey, TMapWithKeysValue>  $callback
-     * @psalm-return (\ArrayObject<int, TMapWithKeysValue> is \ArrayObject<int, mixed> ? \Illuminate\Support\Collection<TMapWithKeysKey, TMapWithKeysValue> : (TMapWithKeysValue is \Illuminate\Database\Eloquent\Model ? static<TMapWithKeysKey, TMapWithKeysValue> : \Illuminate\Support\Collection<TMapWithKeysKey, TMapWithKeysValue>))
+     * @psalm-return (TMapWithKeysValue is \Illuminate\Database\Eloquent\Model ? static<TMapWithKeysKey, TMapWithKeysValue> : \Illuminate\Support\Collection<TMapWithKeysKey, TMapWithKeysValue>)
      */
     public function mapWithKeys(callable $callback) {}
 
@@ -187,15 +187,14 @@ class Collection extends BaseCollection implements QueueableCollection
      * non-model values (#1699). Same for `flatMap()` and `mapInto()`. A user subclass keeps the trait
      * declaration (vimeo/psalm#12158).
      *
-     * `V is Model` alone takes both branches for a mixed value and narrows the first to `Model`, so a
-     * later `all()` is `list<Model|mixed>`. The invariant `ArrayObject` condition holds for
-     * mixed (and never), not for a model.
+     * A mixed value takes both branches. 4.x tells it apart with an invariant `ArrayObject` condition, which
+     * Psalm 6 cannot evaluate (the whole call becomes `never`).
      *
      * @template TMapToGroupsKey of array-key
      * @template TMapToGroupsValue
      *
      * @param  callable(TModel, TKey): array<TMapToGroupsKey, TMapToGroupsValue>  $callback
-     * @return \Illuminate\Support\Collection<TMapToGroupsKey, (\ArrayObject<int, TMapToGroupsValue> is \ArrayObject<int, mixed> ? \Illuminate\Support\Collection<int, TMapToGroupsValue> : (TMapToGroupsValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Database\Eloquent\Collection<int, TMapToGroupsValue> : \Illuminate\Support\Collection<int, TMapToGroupsValue>))>
+     * @return \Illuminate\Support\Collection<TMapToGroupsKey, (TMapToGroupsValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Database\Eloquent\Collection<int, TMapToGroupsValue> : \Illuminate\Support\Collection<int, TMapToGroupsValue>)>
      */
     public function mapToGroups(callable $callback) {}
 

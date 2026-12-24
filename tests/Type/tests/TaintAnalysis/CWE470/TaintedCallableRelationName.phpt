@@ -258,3 +258,5 @@ TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text
 TaintedCallable on line %d: Detected tainted text
+TaintedCallable on line %d: Detected tainted text
+TaintedCallable on line %d: Detected tainted text

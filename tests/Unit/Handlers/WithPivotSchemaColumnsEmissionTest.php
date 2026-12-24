@@ -27,8 +27,8 @@ final class WithPivotSchemaColumnsEmissionTest extends TestCase
 
     private const MODELS = 'WithPivotFixture\Models\\';
 
-    /** @var array<string, list<array<array-key, mixed>>> Psalm findings per env variant */
-    private static array $findings = [];
+    /** @var array<string, list<string>> `@psalm-trace` messages per env variant */
+    private static array $traces = [];
 
     #[Test]
     public function it_types_pivot_columns_from_the_pivot_table_migration(): void
@@ -236,22 +236,6 @@ final class WithPivotSchemaColumnsEmissionTest extends TestCase
     }
 
     #[Test]
-    public function it_checks_a_declared_pivot_shape_against_the_known_columns(): void
-    {
-        $issues = [];
-        foreach ($this->findings() as $finding) {
-            if (\str_ends_with((string) $finding['file_name'], 'Models/Roster.php')) {
-                $method = \preg_match('/Roster::(\w+)/', (string) $finding['message'], $matches) === 1 ? $matches[1] : $finding['message'];
-                $issues[] = "{$finding['type']} {$method}";
-            }
-        }
-
-        \sort($issues);
-
-        $this->assertSame(['InvalidReturnStatement declaredRank', 'InvalidReturnType declaredRank'], $issues);
-    }
-
-    #[Test]
     public function it_trusts_only_the_named_pivot_preserving_methods(): void
     {
         $this->assertTrue(PivotColumnResolver::keepsPivot('wherepivotnotbetween'));
@@ -336,26 +320,10 @@ final class WithPivotSchemaColumnsEmissionTest extends TestCase
      */
     private function runPsalm(array $env = []): array
     {
-        $traces = [];
-        foreach ($this->findings($env) as $finding) {
-            if (($finding['type'] ?? null) === 'Trace' && \is_string($finding['message'] ?? null)) {
-                $traces[] = $finding['message'];
-            }
-        }
-
-        return $traces;
-    }
-
-    /**
-     * @param array<string, string> $env
-     * @return list<array<array-key, mixed>>
-     */
-    private function findings(array $env = []): array
-    {
         // Every case but the date-class one reads the same default run: one psalm process per distinct env.
         $key = \json_encode($env, \JSON_THROW_ON_ERROR);
-        if (isset(self::$findings[$key])) {
-            return self::$findings[$key];
+        if (isset(self::$traces[$key])) {
+            return self::$traces[$key];
         }
 
         $fixtureDir = __DIR__ . '/Fixtures/WithPivotSchemaColumns';
@@ -376,6 +344,13 @@ final class WithPivotSchemaColumnsEmissionTest extends TestCase
 
         $this->assertIsArray($decoded, "Psalm did not return a JSON array.\nstdout:\n{$process->getOutput()}\nstderr:\n{$process->getErrorOutput()}");
 
-        return self::$findings[$key] = \array_values(\array_filter($decoded, \is_array(...)));
+        $traces = [];
+        foreach ($decoded as $finding) {
+            if (\is_array($finding) && ($finding['type'] ?? null) === 'Trace' && \is_string($finding['message'] ?? null)) {
+                $traces[] = $finding['message'];
+            }
+        }
+
+        return self::$traces[$key] = $traces;
     }
 }

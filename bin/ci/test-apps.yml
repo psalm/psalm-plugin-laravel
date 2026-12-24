@@ -81,10 +81,8 @@ flags:
 # What a `/psalm-delta` without group or app names adds to `default`, because the default apps
 # rarely use every feature: fnmatch() glob over the files the PR changes (`*` also matches `/`)
 # => groups, app names and flags. Every matching line applies. `/psalm-delta default` adds nothing.
+# No Blade entries: 3.x ignores `--blade`.
 paths:
-  "src/Blade/*": blade --blade
-  "src/Handlers/Views/*": blade --blade
-  "stubs/*/View/*": blade --blade
   "src/Handlers/Eloquent/*": eloquent
   "src/Handlers/Collections/*": eloquent
   "src/Handlers/Magic/*": eloquent

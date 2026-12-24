@@ -16,12 +16,12 @@ trait EnumeratesValues
     /**
      * Same contract as the `common` declaration, with the key passed to the callback.
      *
-     * @template TCallbackReturn of int|float|numeric-string|bool|null
+     * @template TCallbackReturn of int|float|numeric-string|null
      *
-     * @param  (callable(TValue, TKey): TCallbackReturn)|string|null  $callback
+     * @param  (callable(TValue, TKey): TCallbackReturn)|(callable(TValue, TKey): (bool|null))|string|null  $callback
      * @return ($callback is null
      *  ? (TValue is int ? int : int|float)
-     *  : ($callback is string ? int|float : (TCallbackReturn is int|bool|null ? int : int|float))
+     *  : ($callback is string ? int|float : (TCallbackReturn is int|null ? int : int|float))
      * )
      */
     public function sum($callback = null) {}

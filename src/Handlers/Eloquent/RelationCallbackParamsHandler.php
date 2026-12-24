@@ -1013,10 +1013,13 @@ final class RelationCallbackParamsHandler implements
         $properties = [];
 
         foreach ($relations->items as $item) {
-            $closure = $item?->value;
+            // php-parser types array items as nullable for the list() placeholder; an array literal has none.
+            if ($item === null || !$item->key instanceof String_) {
+                continue;
+            }
 
-            if (!$item?->key instanceof String_
-                || (!$closure instanceof Closure && !$closure instanceof ArrowFunction)
+            $closure = $item->value;
+            if ((!$closure instanceof Closure && !$closure instanceof ArrowFunction)
                 || ($closure->params[0]->byRef ?? false)
                 || ($closure->params[0]->variadic ?? false)
             ) {

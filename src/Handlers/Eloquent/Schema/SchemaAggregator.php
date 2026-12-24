@@ -197,14 +197,16 @@ final class SchemaAggregator
     /** Literal SQL of a `DB::statement()` / `DB::unprepared()` call. */
     private static function rawSql(PhpParser\Node\Expr $expr): ?string
     {
+        $sql = $expr instanceof PhpParser\Node\Expr\StaticCall ? $expr->args[0] ?? null : null;
+
         return $expr instanceof PhpParser\Node\Expr\StaticCall
             && $expr->class instanceof PhpParser\Node\Name
             && \in_array($expr->class->getAttribute('resolvedName'), [DB::class, 'DB'], true)
             && $expr->name instanceof PhpParser\Node\Identifier
             && \in_array($expr->name->toLowerString(), ['statement', 'unprepared'], true)
-            && ($expr->args[0] ?? null) instanceof PhpParser\Node\Arg
-            && $expr->args[0]->value instanceof PhpParser\Node\Scalar\String_
-            ? $expr->args[0]->value->value
+            && $sql instanceof PhpParser\Node\Arg
+            && $sql->value instanceof PhpParser\Node\Scalar\String_
+            ? $sql->value->value
             : null;
     }
 

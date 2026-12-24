@@ -110,6 +110,5 @@ function test_load_count_wrong_param_type_errors(Shop $shop): Shop
 }
 ?>
 --EXPECTF--
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::loadSum expects array<array-key, array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>):mixed|string>|string, but non-empty-array<string, Closure[pure](Illuminate\Database\Eloquent\Relations\Relation):Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>> provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Collection::loadSum expects array<array-key, array<array-key, mixed>|callable(Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>):mixed|string>|string, but non-empty-array<string, pure-Closure(Illuminate\Database\Eloquent\Relations\Relation):Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>> provided
 InvalidArgument on line %d: Argument 1 of App\Models\Shop::loadCount expects %s, but %s provided
-  offset 'workOrders' expects %s, %s provided

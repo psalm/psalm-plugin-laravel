@@ -134,7 +134,7 @@ final class CollectionSumTest
         /** @psalm-check-type-exact $_nullableInt = int */
 
         $_bool = $items->sum(fn (): bool => true);
-        /** @psalm-check-type-exact $_bool = int */
+        /** @psalm-trace $_bool */
 
         $_nullableFloat = $items->sum(fn (SumItem $item): ?float => $item->tax);
         /** @psalm-trace $_nullableFloat */
@@ -216,8 +216,9 @@ Trace on line %d: $_string: float|int
 Trace on line %d: $_sum: float|int
 Trace on line %d: $_lazyFloat: float|int
 Trace on line %d: $_lazyField: float|int
+Trace on line %d: $_bool: float|int
 Trace on line %d: $_nullableFloat: float|int
-InvalidScalarArgument on line %d: %A
+InvalidArgument on line %d: %A
 Trace on line %d: $_bare: float|int
 Trace on line %d: $_field: float|int
 Trace on line %d: $_field: float|int

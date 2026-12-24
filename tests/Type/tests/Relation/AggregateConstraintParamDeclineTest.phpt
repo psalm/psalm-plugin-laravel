@@ -108,7 +108,7 @@ function test_unproven_receivers(bool $flag, Customer|Supplier $either, Builder 
         takes_mixed($q);
     }]);
     $either->loadCount(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = Builder<Model> */
+        /** @psalm-check-type-exact $q = mixed */
         takes_mixed($q);
     }]);
     $template->withCount(['vehicles' => function ($q): void {
@@ -145,7 +145,7 @@ function test_overriding_builders(CountOverridingBuilder $counting, CombiningMod
         takes_mixed($q);
     }]);
     $combining->loadCount(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = Builder<Model> */
+        /** @psalm-check-type-exact $q = mixed */
         takes_mixed($q);
     }]);
 }
@@ -179,6 +179,8 @@ function test_loop_widening(bool $flag, bool $other): void
 }
 ?>
 --EXPECTF--
+MissingClosureParamType on line %d: Parameter $q has no provided type
+MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type

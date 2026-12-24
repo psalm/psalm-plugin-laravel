@@ -178,5 +178,4 @@ function test_declared_types(Customer $customer): void
 }
 ?>
 --EXPECTF--
-InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Builder::withCount expects array{vehicles?: Closure[impure](App\Builders\VehicleBuilder<App\Models\Vehicle>):mixed, ...<array-key, mixed>}, but array{vehicles: Closure[%s](Illuminate\Database\Eloquent\Relations\Relation):void} provided
-  offset 'vehicles' expects Closure[impure](App\Builders\VehicleBuilder<App\Models\Vehicle>):mixed, Closure[%s](Illuminate\Database\Eloquent\Relations\Relation):void provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Builder::withCount expects array{vehicles?: Closure(App\Builders\VehicleBuilder<App\Models\Vehicle>):mixed, ...<array-key, mixed>}, but array{vehicles: %sClosure(Illuminate\Database\Eloquent\Relations\Relation):void} provided

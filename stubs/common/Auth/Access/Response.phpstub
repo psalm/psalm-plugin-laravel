@@ -6,8 +6,8 @@ use Illuminate\Contracts\Support\Arrayable;
 use Stringable;
 
 /**
- * The factories only build a new Response from their arguments, so they are pure: a discarded call is reported
- * (UnusedMethodCall) and they are callable from pure and mutation-free contexts.
+ * The factories only build a new Response from their arguments, so they are pure and callable from pure and
+ * mutation-free contexts.
  */
 class Response implements Arrayable, Stringable
 {

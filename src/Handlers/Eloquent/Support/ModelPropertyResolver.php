@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
+use PhpParser\Node\Expr\MethodCall;
 use Psalm\Codebase;
 use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 // UnionTypeComparator is in Psalm\Internal\* but is the established convention for
@@ -30,6 +31,7 @@ use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TIterable;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -109,11 +111,23 @@ final class ModelPropertyResolver
         $typeParams = $event->getTemplateTypeParameters();
         $receiver = $typeParams === null ? new TNamedObject($class) : new TGenericObject($class, $typeParams);
         $codebase = $event->getSource()->getCodebase();
+        $model = ClassLineage::projectedTemplate($codebase, $receiver, Builder::class, 'TModel');
 
-        return self::extractExactlyOneModelFromUnion(
-            ClassLineage::projectedTemplate($codebase, $receiver, Builder::class, 'TModel'),
-            $codebase,
-        );
+        // Psalm 6 does not bind the mixin's type params: for `$user->posts()->value()` TModel arrives as the relation's
+        // own `TRelatedModel`, so its value is read from the type of the relation.
+        $forwarded = $model instanceof Union && $model->isSingle() ? $model->getSingleAtomic() : null;
+        $stmt = $event->getStmt();
+        if ($forwarded instanceof TTemplateParam && $stmt instanceof MethodCall) {
+            $relation = $event->getSource()->getNodeTypeProvider()->getType($stmt->var);
+            $relation = $relation instanceof Union && $relation->isSingle() ? $relation->getSingleAtomic() : null;
+            /** @var class-string $definingClass */
+            $definingClass = $forwarded->defining_class;
+            $model = $relation instanceof TNamedObject
+                ? ClassLineage::projectedTemplate($codebase, $relation, $definingClass, $forwarded->param_name)
+                : null;
+        }
+
+        return self::extractExactlyOneModelFromUnion($model, $codebase);
     }
 
     /**

@@ -21,18 +21,16 @@ use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
  */
 final class RedeclaredClassSealHandler implements AfterCodebasePopulatedInterface
 {
-    /** Only classes whose `__call` throws for an unknown name, or that the config sealed before a stub re-declared them. */
+    /** Only classes whose `__call` throws for an unknown name belong here; a class without one needs no seal. */
     private const METHOD_SEALED_CLASSES = [
         'Illuminate\Http\Client\Factory',
-        'Illuminate\Http\Resources\Json\AnonymousResourceCollection',
         'Illuminate\Process\Factory',
         'Illuminate\Testing\TestComponent',
         'Laravel\Ai\Tools\Request',
     ];
 
-    /** Only classes whose `__get` fails for an unknown name, or that the config sealed before a stub re-declared them. */
+    /** Only classes whose `__get` fails for an unknown name belong here. */
     private const PROPERTY_SEALED_CLASSES = [
-        'Illuminate\Http\Resources\Json\AnonymousResourceCollection',
         'Illuminate\Testing\TestComponent',
     ];
 

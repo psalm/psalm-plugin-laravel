@@ -5,18 +5,6 @@ namespace App\Policies;
 
 use Illuminate\Auth\Access\Response;
 
-function discarded(bool $allowed): Response
-{
-    if (!$allowed) {
-        Response::deny('Not yours.');
-        Response::denyWithStatus(403);
-        Response::denyAsNotFound();
-    }
-    Response::allow();
-
-    return Response::allow();
-}
-
 /** @psalm-pure */
 function pureCaller(bool $allowed): Response
 {
@@ -33,7 +21,3 @@ final class PostPolicy
 }
 ?>
 --EXPECTF--
-UnusedMethodCall on line %d: The call to Illuminate\Auth\Access\Response::deny is not used
-UnusedMethodCall on line %d: The call to Illuminate\Auth\Access\Response::denyWithStatus is not used
-UnusedMethodCall on line %d: The call to Illuminate\Auth\Access\Response::denyAsNotFound is not used
-UnusedMethodCall on line %d: The call to Illuminate\Auth\Access\Response::allow is not used

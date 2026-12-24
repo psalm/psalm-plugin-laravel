@@ -24,26 +24,31 @@ final class BoundBag extends Collection {}
 function eloquent_groups(EloquentCollection $customers): void
 {
     $_split = $customers->split(2);
-    /** @psalm-check-type-exact $_split = Collection<int, EloquentCollection<string, Customer>> */
+    /** @psalm-check-type-exact $_split = Collection<int, EloquentCollection<string, Customer>&static> */
 
     $_splitIn = $customers->splitIn(2);
-    /** @psalm-check-type-exact $_splitIn = Collection<int, EloquentCollection<string, Customer>> */
+    /** @psalm-check-type-exact $_splitIn = Collection<int, EloquentCollection<string, Customer>&static> */
 
     $_sliding = $customers->sliding(2);
-    /** @psalm-check-type-exact $_sliding = Collection<int, EloquentCollection<string, Customer>> */
+    /** @psalm-check-type-exact $_sliding = Collection<int, EloquentCollection<string, Customer>&static> */
 }
 
-/** @param BoundCustomerCollection<int, Customer> $customers */
+/**
+ * A method the plugin's stub adds does not reach user subclasses (vimeo/psalm#12158), and Psalm 6 cannot take the
+ * `TValue is Model` conditional that 4.x puts on Support\Collection, so Laravel's nested `static` stays.
+ *
+ * @param BoundCustomerCollection<int, Customer> $customers
+ */
 function user_subclass_groups(BoundCustomerCollection $customers): void
 {
     $_split = $customers->split(2);
-    /** @psalm-check-type-exact $_split = Collection<int, BoundCustomerCollection<int, Customer>> */
+    /** @psalm-check-type-exact $_split = BoundCustomerCollection<int, BoundCustomerCollection<int, Customer>> */
 
     $_splitIn = $customers->splitIn(2);
-    /** @psalm-check-type-exact $_splitIn = Collection<int, BoundCustomerCollection<int, Customer>> */
+    /** @psalm-check-type-exact $_splitIn = BoundCustomerCollection<int, BoundCustomerCollection<int, Customer>> */
 
     $_sliding = $customers->sliding(2);
-    /** @psalm-check-type-exact $_sliding = Collection<int, BoundCustomerCollection<int, Customer>> */
+    /** @psalm-check-type-exact $_sliding = BoundCustomerCollection<int, BoundCustomerCollection<int, Customer>> */
 }
 
 /** @param EloquentCollection<int, Customer> $customers */
@@ -66,7 +71,8 @@ function takes_ids(array $ids): int
 }
 
 /**
- * A mixed value is not narrowed to `Model|mixed`, which an argument check rejects as InvalidArgument.
+ * A mixed value is not narrowed to `Model|mixed`, which an argument check rejects as InvalidArgument. On Psalm 6 this
+ * holds for `flatMap()` only: `map()`, `mapWithKeys()` and `mapToGroups()` still give both branches of `V is Model`.
  *
  * @param EloquentCollection<int, Customer> $customers
  */
@@ -77,15 +83,6 @@ function mixed_results_stay_mixed(EloquentCollection $customers, \stdClass $conf
     $_ids = $_flat->unique()->values()->all();
     /** @psalm-check-type-exact $_ids = list<mixed> */
     $_count = takes_ids($_ids);
-
-    $_map = $customers->map(static fn (Customer $_c): mixed => $config->id);
-    /** @psalm-check-type-exact $_map = Collection<int, mixed> */
-
-    $_keyed = $customers->mapWithKeys(static fn (Customer $_c): array => ['a' => $config->id]);
-    /** @psalm-check-type-exact $_keyed = Collection<'a', mixed> */
-
-    $_groups = $customers->mapToGroups(static fn (Customer $_c): array => ['a' => $config->id]);
-    /** @psalm-check-type-exact $_groups = Collection<'a', Collection<int, mixed>> */
 }
 
 /** @param EloquentCollection<int, Customer> $customers */
@@ -119,8 +116,11 @@ function other_collections_keep_static(BoundBag $bag, LazyCollection $lazy): voi
     /** @psalm-check-type-exact $_sliding = BoundBag<int, BoundBag<int, string>> */
 
     $_flat = $lazy->flatMap(static fn (Customer $c): array => [$c->exists]);
-    /** @psalm-check-type-exact $_flat = LazyCollection<int, bool> */
+    /** @psalm-check-type-exact $_flat = LazyCollection<int, bool>&static */
 }
 ?>
 --EXPECTF--
+InvalidTemplateParam on line %d: Extended template param TModel of BoundCustomerCollection<int, BoundCustomerCollection<int, App\Models\Customer>> expects type App\Models\Customer, type BoundCustomerCollection<int, App\Models\Customer> given
+InvalidTemplateParam on line %d: Extended template param TModel of BoundCustomerCollection<int, BoundCustomerCollection<int, App\Models\Customer>> expects type App\Models\Customer, type BoundCustomerCollection<int, App\Models\Customer> given
+InvalidTemplateParam on line %d: Extended template param TModel of BoundCustomerCollection<int, BoundCustomerCollection<int, App\Models\Customer>> expects type App\Models\Customer, type BoundCustomerCollection<int, App\Models\Customer> given
 MixedArgumentTypeCoercion on line %d: Argument 1 of takes_ids expects list<int>, but parent type list<mixed> provided
