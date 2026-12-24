@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 # Repository rules live in AGENTS.md, which CodeRabbit auto-discovers, and in
-# .github/skills/code-review/SKILL.md, which is not a default guideline pattern and is
+# .agents/skills/code-review/SKILL.md, which is not a default guideline pattern and is
 # wired in via knowledge_base.code_guidelines.filePatterns below. Keep rules there, not here.
 language: en-US
 
@@ -96,8 +96,8 @@ reviews:
 knowledge_base:
   code_guidelines:
     filePatterns:
-      # Object form: a plain string entry would scope the rules to .github/skills/code-review/ only.
-      - files: ".github/skills/code-review/SKILL.md"
+      # Object form: a plain string entry would scope the rules to .agents/skills/code-review/ only.
+      - files: ".agents/skills/code-review/SKILL.md"
         applyTo: "**"
 
 chat:
