@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798113205471,
+  "lastUpdate": 1798143889372,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22500,6 +22500,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "dde497a52990c43bc70147e51d40e7053227c96e",
+          "message": "fix: adapt to Psalm 7.51 (#2596)",
+          "timestamp": "2026-12-24T21:20:54+01:00",
+          "tree_id": "b71215dbecb2b923ad87f9328f3d483681e6ac2c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/dde497a52990c43bc70147e51d40e7053227c96e"
+        },
+        "date": 1798143886991,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 32.25,
+            "range": "± 0.32",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
