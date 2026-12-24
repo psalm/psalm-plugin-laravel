@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent\Schema;
 
 /**
- * Parses SQL schema dump files (from `php artisan schema:dump`) and populates
- * SchemaAggregator with discovered tables and columns.
+ * Parses SQL schema dump files (from `php artisan schema:dump`) and raw SQL of migrations,
+ * and populates SchemaAggregator with discovered tables and columns.
  *
  * Supports MySQL (mysqldump), PostgreSQL (pg_dump), and SQLite (sqlite3 .schema) output formats.
  * SQL schema dumps represent the base state from squashed migrations —
@@ -75,9 +75,11 @@ final class SqlSchemaParser
     public function addToAggregator(string $sql, SchemaAggregator $aggregator): void
     {
         foreach (self::statements($sql) as [$statement, $dialect]) {
-            if (\preg_match('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?' . self::QUALIFIED_NAME . '\s*\(/i', $statement, $match)) {
+            // `CREATE TABLE copy (LIKE original)` declares no columns of its own.
+            if (\preg_match('/^\s*CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?' . self::QUALIFIED_NAME . '\s*\((?!\s*LIKE\b)/i', $statement, $match)) {
                 $body = self::extractParenBody($statement, \strlen($match[0]), $dialect);
-                if ($body === null) {
+                $name = $this->normalizeIdentifier($match[2], $dialect);
+                if ($body === null || ($match[1] !== '' && self::existingName($aggregator->tables, $name, $dialect) !== null)) {
                     continue;
                 }
 
@@ -91,7 +93,7 @@ final class SqlSchemaParser
                     $this->addPrimaryKey($table, $keys, $definition, $dialect);
                 }
 
-                $aggregator->setTable($this->normalizeIdentifier($match[1], $dialect), $table);
+                $aggregator->setTable($name, $table);
                 $this->primaryKeys[$table] = $keys;
             } elseif (\preg_match('/^\s*ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?' . self::QUALIFIED_NAME . '\s*\*?\s+(.+)$/isD', $statement, $match)) {
                 $name = self::existingName($aggregator->tables, $this->normalizeIdentifier($match[1], $dialect), $dialect);

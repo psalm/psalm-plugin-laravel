@@ -15,6 +15,12 @@ This branch is `3.x`: Psalm 6 (`vimeo/psalm ^6.16`), Laravel `^11.35 || ^12.14 |
 2. Verify every claim about Laravel or Psalm behavior against `vendor/laravel/framework/` or `vendor/vimeo/psalm/` source, never against memory or Laravel's own PHPDoc.
 3. Report a finding only when you can name the concrete input that breaks and the smallest fix.
 
+## Size
+
+- Compare the added lines in `src/` and `stubs/` with the expected size in the linked issue, or with the usual sizes in `AGENTS.md`, "Before writing code". Above 1.5 times without a stated reason, name the smaller design.
+- Flag a guard or branch for a shape that neither the issue nor an app in `bin/ci/test-apps.yml` contains.
+- A zero `/psalm-delta` is evidence only if the measured apps call the changed feature.
+
 ## Stubs
 
 - A method typed in `stubs/common/` must exist with that signature on every supported Laravel major (11, 12, 13). Newer-only behavior belongs in `stubs/<version>/`.
@@ -23,20 +29,19 @@ This branch is `3.x`: Psalm 6 (`vimeo/psalm ^6.16`), Laravel `^11.35 || ^12.14 |
 
 ## Handlers
 
-- Handlers depend on Psalm APIs and Laravel knowledge, not on each other. Flag a handler importing another handler.
 - Flag static state on `ClassLikeStorage::$custom_metadata` holding non-scalar values: it does not survive forked workers.
 
 ## Taint annotations
 
 - Annotations added to an underlying class (for example `Connection`) must also appear on the facade stub (`DB`), and vice versa.
-- Generated alias stubs (`aliases.phpstub`, bare `class X extends Y {}`) carry no taint annotations; a fix that relies on them is incomplete.
+- Generated alias stubs (`aliases.phpstub`, `class_alias()` lines) carry no taint annotations; a fix that relies on them is incomplete.
 - A full-class taint stub for a class reached only through a return-type-provider narrowing (`auth('web')`, `app('encrypter')`) becomes the sole class definition and strips every non-stubbed method. That case needs a scan-phase handler on the real `MethodStorage`.
 
 ## Type tests
 
 - `@psalm-check-type-exact` fires only as an inline statement-attached docblock. It is dead inside a method or class docblock.
 - Namespaced phpt code needs a leading backslash on class names, and every class used by `check-type-exact` must be imported.
-- `--EXPECTF--` with `%A` is a lower bound and cannot assert an exact count or absence. Negatives need a separate test with an empty `--EXPECT--`.
+- `--EXPECTF--` with `%A` is a lower bound and cannot assert an exact count or absence. Negatives need a separate test with an empty `--EXPECTF--`.
 - Reuse the model archetypes in `tests/Application/app/Models/` before declaring inline models; inline models break scope calls at `errorLevel=1`.
 
 ## Error handling

@@ -1,0 +1,51 @@
+name: Base check
+
+# Advisory, so it must not become a required check: `paths` skips it on most pull requests.
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'stubs/**'
+      - 'bin/ci/base-check.php'
+      - '.github/workflows/base-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  base_check:
+    name: Tests fail without the change
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      # The merge commit of the pull request and, as its first parent, the base branch.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          ini-values: opcache.enable_cli=1, opcache.jit=tracing, opcache.jit_buffer_size=256M, zend.assertions=1
+          coverage: none
+          tools: composer:v2
+
+      - name: Install composer dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Run the changed tests against the base branch
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: php bin/ci/base-check.php HEAD^1

@@ -8,9 +8,11 @@ declare(strict_types=1);
  * Usage:
  *   yq -o=json bin/ci/test-apps.yml | COMMENT_BODY='/psalm-delta octane' php delta-select-apps.php
  *   yq -o=json bin/ci/test-apps.yml | php delta-select-apps.php 'octane,vito'   # no /psalm-delta prefix
+ *   ... CHANGED_FILES=files.txt ...   # optional: the files the PR changes, one per line
  *
  * Grammar (first line only, tokens split on whitespace/commas, case-insensitive except flags):
- *   /psalm-delta            the `default` group
+ *   /psalm-delta            the `default` group plus the tokens `paths:` in the registry
+ *                           declares for the CHANGED_FILES (also with flags only)
  *   /psalm-delta <tok>...   `default` plus each token: a group tag or an app name
  *                           (a group wins over an app of the same name)
  *   /psalm-delta all        every app
@@ -96,6 +98,16 @@ foreach ($registry['apps'] as $app) {
     $apps[$name] = $app;
 }
 
+/** @var array<string, list<string>> $paths fnmatch() glob over changed files => tokens */
+$paths = [];
+foreach ((array) ($registry['paths'] ?? []) as $glob => $declared) {
+    $paths[$glob] = preg_split('/\s+/', (string) $declared, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    $undeclared = array_diff($paths[$glob], array_keys($groups), array_keys($apps), array_keys($flags));
+    if ($paths[$glob] === [] || $undeclared !== []) {
+        $fail("path {$glob} must list declared groups, apps or flags: " . var_export($declared, true));
+    }
+}
+
 /** @param list<string> $runFlags */
 $emit = static function (string $status, array $names = [], string $label = '', string $reply = '', array $runFlags = []) use ($apps, $members): never {
     // `large` apps start first: matrix jobs queue behind the org's concurrent-job limit, and a slow app that
@@ -135,7 +147,7 @@ if ($tokens === ['help']) {
     $lines = [
         '**`/psalm-delta` usage**',
         '',
-        '`/psalm-delta [token ...]` benchmarks the `default` group plus each token: a group tag or an app name, separated by spaces or commas. `/psalm-delta all` runs every app; `/psalm-delta help` shows this message.',
+        '`/psalm-delta [token ...]` benchmarks the `default` group plus each token: a group tag or an app name, separated by spaces or commas. Without a group or app it picks groups and flags from the files the PR changes; `/psalm-delta default` turns that off. `/psalm-delta all` runs every app; `/psalm-delta help` shows this message.',
         '',
         'A token starting with `--` is a flag passed to `psalm-laravel analyze` on both sides of every selected app, e.g. `/psalm-delta blade --blade`: a flag from the table below, or any `--plugin-option=KEY=VALUE` (keys: [docs/config.md](https://github.com/psalm/psalm-plugin-laravel/blob/4.x/docs/config.md#per-run-overrides)). A flag the base plugin does not know crashes the base side.',
         '',
@@ -215,6 +227,24 @@ if ($unknown !== []) {
 // Every flag here is a declared registry value or matched $pluginOption.
 if (in_array('all', $tokens, true)) {
     $emit('run', array_keys($apps), 'all', runFlags: $runFlags);
+}
+
+// The file names are untrusted, so they are only matched: every token added here is a registry value.
+$changedFiles = (string) getenv('CHANGED_FILES');
+if ($tokens === [] && $changedFiles !== '') {
+    $files = file($changedFiles, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+    if ($files === false) {
+        $fail("cannot read CHANGED_FILES: {$changedFiles}");
+    }
+    $added = [];
+    foreach ($paths as $glob => $declared) {
+        if (array_filter($files, static fn(string $file): bool => fnmatch($glob, $file)) !== []) {
+            array_push($added, ...$declared);
+        }
+    }
+    $tokens = array_values(array_filter($added, static fn(string $token): bool => !$isFlag($token)));
+    // The comment's own flags come last: the later override wins.
+    $runFlags = array_values(array_unique([...array_diff(array_filter($added, $isFlag), $runFlags), ...$runFlags]));
 }
 
 $picked = ['default' => true];

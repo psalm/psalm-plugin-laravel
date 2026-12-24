@@ -90,10 +90,10 @@ function rel_arithmetic_no_mixed_operand(Supplier $s): float
 // --- In-memory collection aggregate (issue case 2) ---
 //
 // Covers Illuminate\Support\Collection and Illuminate\Database\Eloquent\Collection.
-// Custom collection subclasses (newCollection() / #[CollectedBy]) are not narrowed on
-// the in-memory read — they resolve to `mixed`, so the original MixedOperand persists
-// for `$model->customCollectionRelation->sum('col')`. The relation-level path above
-// ($model->rel()->sum('col')) still narrows those models.
+// Custom collection subclasses (newCollection() / #[CollectedBy]) are not narrowed by
+// column on the in-memory read: `$model->customCollectionRelation->sum('col')` keeps the
+// stubs' `int|float`. The relation-level path above ($model->rel()->sum('col')) still
+// narrows those models.
 
 /** Eloquent\Collection<int, Part> sum → float. */
 function mem_eloquent_collection_sum(EloquentCollection $parts): void

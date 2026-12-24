@@ -1,3 +1,5 @@
+--ARGS--
+--no-progress --no-diff --config=./tests/Type/app/psalm.xml
 --FILE--
 <?php declare(strict_types=1);
 

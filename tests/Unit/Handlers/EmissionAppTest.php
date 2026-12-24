@@ -140,6 +140,38 @@ final class EmissionAppTest extends TestCase
     ];
 
     /**
+     * UnknownModelColumn: flagged column => "Model::method" the message must start with.
+     *
+     * @var array<string, string>
+     */
+    private const EXPECTED_COLUMN_LIST_FINDINGS = [
+        'typocol_findsole' => 'Post::findSole',
+        'typocol_findor' => 'Post::findOr',
+        'typocol_first' => 'Post::first',
+        'typocol_find' => 'KnownThing::find',
+        'typocol_findorfail' => 'KnownThing::findOrFail',
+        'typocol_findornew' => 'KnownThing::findOrNew',
+        'typocol_findmany' => 'KnownThing::findMany',
+        'typocol_firstorfail' => 'KnownThing::firstOrFail',
+        'typocol_firstor' => 'KnownThing::firstOr',
+        'typocol_sole' => 'KnownThing::sole',
+        'typocol_staticget' => 'KnownThing::get',
+        'typocol_all' => 'KnownThing::all',
+        'typocol_get' => 'KnownThing::get',
+        'typocol_paginate' => 'KnownThing::paginate',
+        'typocol_simplepaginate' => 'KnownThing::simplePaginate',
+        'typocol_cursorpaginate' => 'KnownThing::cursorPaginate',
+        'typocol_chain' => 'KnownThing::get',
+        'typocol_named' => 'KnownThing::find',
+        'typocol_mixed' => 'KnownThing::get',
+        'typocol_scoped' => 'TenantPost::get',
+        'typocol_unscoped' => 'TenantPost::get',
+        'typocol_softdeletes' => 'TenantPost::first',
+        'typocol_self' => 'TenantPost::first',
+        'typocol_static' => 'TenantPost::first',
+    ];
+
+    /**
      * DynamicWhereSchemaColumns: issue types a failed dynamic `where{Column}` resolution surfaces as.
      */
     private const DYNAMIC_WHERE_ISSUES = [
@@ -261,6 +293,21 @@ final class EmissionAppTest extends TestCase
         }
 
         $this->assertCount(\count(self::EXPECTED_KEY_METHOD_FINDINGS), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
+    }
+
+    #[Test]
+    public function unknown_model_attribute_is_reported_for_column_lists_of_reads_chained_from_the_model(): void
+    {
+        $findings = $this->scenarioFindings('UnknownModelColumn', 'UnknownModelAttribute');
+        $joined = \implode("\n", $this->messages($findings));
+
+        foreach (self::EXPECTED_COLUMN_LIST_FINDINGS as $column => $prefix) {
+            $this->assertStringContainsString("{$prefix}() selects an unknown attribute '{$column}'.", $joined);
+        }
+
+        // Aliases, qualified names, expressions, joins, variables, relations and overrides carry a `silentcol_` literal.
+        $this->assertStringNotContainsString('silentcol_', $joined, 'A declined shape must not be flagged.');
+        $this->assertCount(\count(self::EXPECTED_COLUMN_LIST_FINDINGS), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
     }
 
     #[Test]

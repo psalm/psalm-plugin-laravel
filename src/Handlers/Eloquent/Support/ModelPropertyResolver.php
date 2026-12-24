@@ -22,6 +22,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\ColumnTypeMapper;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\NodeTypeProvider;
+use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Type;
 use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TArray;
@@ -94,6 +95,25 @@ final class ModelPropertyResolver
         }
 
         return $modelClass;
+    }
+
+    /**
+     * The one model an Eloquent Builder call queries. The event carries the called class with the receiver's own type
+     * params, so the model is read from the template that class binds to `Builder`'s `TModel`, not from the first one.
+     *
+     * @return class-string<Model>|null
+     */
+    public static function resolveQueriedModel(MethodReturnTypeProviderEvent $event): ?string
+    {
+        $class = $event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName();
+        $typeParams = $event->getTemplateTypeParameters();
+        $receiver = $typeParams === null ? new TNamedObject($class) : new TGenericObject($class, $typeParams);
+        $codebase = $event->getSource()->getCodebase();
+
+        return self::extractExactlyOneModelFromUnion(
+            ClassLineage::projectedTemplate($codebase, $receiver, Builder::class, 'TModel'),
+            $codebase,
+        );
     }
 
     /**
@@ -196,33 +216,9 @@ final class ModelPropertyResolver
             $lhsType = $nodeTypeProvider->getType($lhsExpr);
             $modelClass = self::extractModelFromLhsType($lhsType, $modelTemplateIndex, $codebase);
 
-            // Custom Builder subclasses declared as `/** @extends Builder<Task> */
-            // final class TaskBuilder extends Builder {}` are not themselves generic,
-            // so the LHS type above is a plain TNamedObject (no type_params for the
-            // fallback just above to read) and the event's template parameters are
-            // empty. Resolve TModel from the classlike storage's
-            // template_extended_params[Builder::class]['TModel'], which Psalm
-            // populates from the @extends docblock — the same mechanism
-            // ModelFactoryMethodTypeProvider/FactoryCountTypeProvider use for
-            // Factory<TModel>. Naturally scoped to Builder subclasses regardless of
-            // caller: Psalm's Populator only ever creates a
-            // template_extended_params[Builder::class] entry when Builder is a
-            // generic ancestor somewhere in the class's hierarchy, so a Collection
-            // subclass's storage (reached when this runs from CollectionPluckHandler,
-            // $modelTemplateIndex 1) simply has no such key and this fallback yields
-            // null there — no explicit index check is needed or performed.
-            if ($modelClass === null) {
-                $modelClass = self::extractModelFromLhsBuilderExtends($lhsType, $codebase);
-            }
-
-            // Mirror-image gap on the Collection side (issue #1295): a non-generic
-            // custom Collection subclass (`final class TaskCollection extends
-            // Collection<int, Task> {}`, no own @template) is likewise neither
-            // generic itself nor a TGenericObject LHS. Naturally scoped to Collection
-            // subclasses the same way the Builder fallback above is scoped to Builder
-            // subclasses: a Builder LHS's storage never has a
-            // template_extended_params[...Collection::class] entry, so this yields
-            // null for Builder callers regardless of $modelTemplateIndex.
+            // A non-generic custom Collection subclass (`final class TaskCollection extends
+            // Collection<int, Task> {}`, no own @template) is neither generic itself nor a
+            // TGenericObject LHS: read the model from its `@extends` binding (issue #1295).
             if ($modelClass === null) {
                 $modelClass = self::extractModelFromLhsCollectionExtends($lhsType, $codebase);
             }

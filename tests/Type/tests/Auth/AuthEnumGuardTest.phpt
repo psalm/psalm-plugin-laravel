@@ -2,6 +2,8 @@
 <?php
 require getcwd() . '/vendor/autoload.php';
 \Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('13.5.0');
+--ARGS--
+--no-progress --no-diff --config=./tests/Type/app/psalm.xml
 --FILE--
 <?php declare(strict_types=1);
 

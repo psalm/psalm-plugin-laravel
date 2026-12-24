@@ -110,4 +110,28 @@ trait EnumeratesValues
      * @return array<TUnwrapKey, TUnwrapValue>
      */
     public static function unwrap($value) {}
+
+    /**
+     * Get the sum of the given values.
+     *
+     * At runtime, the accumulator starts at int 0 and adds with the + operator, so the result is
+     * always int|float (a non-numeric string throws TypeError, a numeric string is added as a number)
+     * and an empty collection yields int 0 whatever the item type. Only an int source narrows:
+     * an int item, or a callback returning int, bool or null (the last two add as 0 or 1).
+     *
+     * Declared on the trait so `Collection` and `LazyCollection` subclasses inherit it: a
+     * class-level declaration is not their declaring method, and they read `mixed`.
+     *
+     * The callback is called with the item only on every 12.x release; 13.x also passes the key
+     * (`stubs/13/`).
+     *
+     * @template TCallbackReturn of int|float|numeric-string|bool|null
+     *
+     * @param  (callable(TValue): TCallbackReturn)|string|null  $callback
+     * @return ($callback is null
+     *  ? (TValue is int ? int : int|float)
+     *  : ($callback is string ? int|float : (TCallbackReturn is int|bool|null ? int : int|float))
+     * )
+     */
+    public function sum($callback = null) {}
 }

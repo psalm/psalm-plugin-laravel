@@ -254,6 +254,11 @@ final class ViewContractHandler implements AfterCodebasePopulatedInterface, Afte
             return;
         }
 
+        // A leftover IDE hint owes the call site nothing: "pass it" would be the wrong fix.
+        if (!ReadSetResolver::mayRead($chain->viewName, $var->name)) {
+            return;
+        }
+
         $templatePath = ViewReferenceRegistry::templatePathFor($chain->viewName);
         $declaredAt = $templatePath === null
             ? ''

@@ -58,16 +58,16 @@ Use the text stdout output to assess the scope. For individual findings, query t
 
 ```bash
 # All taint issue types found
-jq -r '[.issues[].type] | unique[]' /tmp/psalm_taint.json | grep Tainted
+jq -r '[.[].type] | unique[]' /tmp/psalm_taint.json | grep Tainted
 
 # Full trace for a specific issue type
-jq '.issues[] | select(.type == "TaintedSql")' /tmp/psalm_taint.json
+jq '.[] | select(.type == "TaintedSql")' /tmp/psalm_taint.json
 
 # Issues in a specific directory
-jq '.issues[] | select(.file_path | contains("app/Http"))' /tmp/psalm_taint.json
+jq '.[] | select(.file_path | contains("app/Http"))' /tmp/psalm_taint.json
 
 # Affected files (unique)
-jq -r '.issues[] | select(.type | startswith("Tainted")) | .file_name' /tmp/psalm_taint.json | sort -u
+jq -r '.[] | select(.type | startswith("Tainted")) | .file_name' /tmp/psalm_taint.json | sort -u
 ```
 
 ### Triage each finding

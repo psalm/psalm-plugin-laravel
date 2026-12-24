@@ -53,7 +53,7 @@ If a property is not declared via PHPDoc, this setting instructs the plugin how 
 
 ### `columnFallback` values
 
-- `migrations` — Parses SQL schema dumps (`php artisan schema:dump`) and PHP migration files to infer column names and types (e.g. `$user->email` resolves to `string`).
+- `migrations` — Parses SQL schema dumps (`php artisan schema:dump`) and PHP migration files to infer column names and types (e.g. `$user->email` resolves to `string`). Literal `CREATE TABLE` and `ALTER TABLE` SQL passed to `DB::statement()` or `DB::unprepared()` in a migration is applied too; interpolated or concatenated SQL is skipped.
 - `none` — Disables migration-based column inference. Use this if you declare column types via `@property` annotations, or if your migrations can't be statically parsed (dynamic schema changes).
 
 ## `resolveDynamicWhereClauses`
@@ -74,9 +74,13 @@ Disable if dynamic where resolution conflicts with your codebase.
 
 ## `resolveConfigReturnTypes`
 
-**default**: `true`
+**default**: on for an application, off for a package (a project without `bootstrap/app.php`)
 
-When enabled, the plugin narrows `config('some.key')`, `Config::get('some.key')`, and `Repository::get('some.key')` (both the concrete `\Illuminate\Config\Repository` and the contract) from `mixed` to the runtime type reflected from the booted Laravel app.
+- A package is analyzed on an Orchestra Testbench skeleton. The app that uses the package sets the real values, so types read from the skeleton report valid code: `config('package.optional') === false`, `config('app.name') ?? 'x'`, `(int) config('package.ttl')`.
+- With the setting off, `config()` and `Repository::get()` keep Laravel's declared `mixed`.
+- An explicit value always wins. In a package, `<resolveConfigReturnTypes value="true" />` types `config()` from the skeleton plus the config your service provider merges.
+
+When enabled, the plugin narrows `config('some.key')`, `Config::get('some.key')`, and `Repository::get('some.key')` (both the concrete `\Illuminate\Config\Repository` and the contract) from `mixed` to the runtime type reflected from the booted Laravel app. `Config::array('some.key')` and `config()->array('some.key')` return the reflected array type, and `collection()` wraps it in `Collection<key, value>`; a non-array value, an absent key or an empty array keeps the declared return type.
 
 Scalar values are intentionally generalised (`config('app.debug')` stays `bool`, not the boot-time literal `false`) so env-driven overrides keep working at the call site without triggering spurious `TypeDoesNotContainType` warnings.
 Arrays preserve shape up to depth 5 with a 64-key per-level cap and a 512-property cross-level budget; beyond any cap, the value degrades to `array<array-key, mixed>`.
@@ -91,7 +95,7 @@ Closure values stored in config reflect to `\Closure`. Closure defaults resolve 
 
 ### When to disable
 
-When you always use `Config::integer()`, `Config::string()` and other typed calls consistently.
+In an application, when you always use `Config::integer()`, `Config::string()` and the other scalar typed calls consistently. `array()` and `collection()` are narrowed by this flag too, so disabling it also returns them to `array<array-key, mixed>` and `Collection<array-key, mixed>`.
 
 ### Example
 
@@ -329,7 +333,7 @@ vendor/bin/psalm-laravel analyze --experimental --plugin-option=modelProperties.
 ```
 
 * Keys mirror the XML names; nested settings use a dot (`modelProperties.columnFallback`). `psalm-laravel analyze --help` lists every key with its values.
-* Values: `true` or `false` for every flag, including the tri-state ones (`findOctaneIncompatibleBinding`, `findPromptInjection` and the four `experimental`-derived rules), so an override can force them but cannot restore auto-detection. `modelProperties.columnFallback` takes `migrations` or `none`; `findMissingTranslations.keys` takes `all` or `short`.
+* Values: `true` or `false` for every flag, including the tri-state ones (`resolveConfigReturnTypes`, `findOctaneIncompatibleBinding`, `findPromptInjection` and the four `experimental`-derived rules), so an override can force them but cannot restore auto-detection. `modelProperties.columnFallback` takes `migrations` or `none`; `findMissingTranslations.keys` takes `all` or `short`.
 * Path settings (`configDirectory`, `blade cacheDir`) are XML-only.
 * `--plugin-option=KEY=VALUE` is repeatable (`=` form only); a repeated key is last-wins. `--blade` / `--no-blade` are shorthands for `blade=true|false` and `--experimental` for `experimental=true`, ordered with `--plugin-option`. Precedence per key: command line > `psalm.xml` > default.
 * There is no environment-variable form for a bare `vendor/bin/psalm`; edit `psalm.xml` there.

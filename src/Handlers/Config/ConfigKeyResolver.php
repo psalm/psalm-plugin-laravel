@@ -107,32 +107,35 @@ final class ConfigKeyResolver
     }
 
     /**
-     * `Repository::collection($key)` wraps `$this->array($key)` in a Collection
-     * (`Illuminate\Config\Repository::collection()` → `new Collection($this->array($key))`).
-     * We reuse the same reflected value as {@see resolveCallReturnType()} and
-     * collapse its array shape to `Collection<keyType, valueType>`.
-     *
-     * Returns null (caller defers to the stub's `Collection<array-key, mixed>`)
-     * when there is no sound narrowed type:
-     *   - key absent → no default arg is threaded here (see
-     *     {@see resolveCollectionFromCallArgs()}); the runtime default's shape is
-     *     not reflected, so we defer (deliberate scope cut, the case is rare).
-     *   - value is not an array → `array()` throws InvalidArgumentException at
-     *     runtime, so no Collection is ever produced.
-     *   - value is an empty array → `Collection<never, never>` is strictly less
-     *     useful than the generic stub for a mutable container.
+     * Mirrors `Repository::collection()`, which is `new Collection($this->array($key))`.
      */
     public function resolveCollectionReturnType(string $key): ?Union
+    {
+        $array = $this->resolveArrayReturnType($key)?->getSingleAtomic();
+
+        $typeParams = match (true) {
+            $array instanceof TKeyedArray => [$array->getGenericKeyType(), $array->getGenericValueType()],
+            $array instanceof TArray => $array->type_params,
+            default => null,
+        };
+
+        return $typeParams === null
+            ? null
+            : new Union([new TGenericObject(\Illuminate\Support\Collection::class, $typeParams)]);
+    }
+
+    /**
+     * The reflected type when it is a non-empty array, else null (defer to the stub): `array()` throws
+     * on any other value, an empty snapshot would type every read as `never`, and the default of an
+     * absent key is not reflected.
+     */
+    public function resolveArrayReturnType(string $key): ?Union
     {
         $this->warm($key);
 
         $reflected = $this->cache[$key];
 
-        if ($reflected === null) {
-            return null;
-        }
-
-        return $this->wrapReflectedArrayInCollection($reflected);
+        return $reflected !== null && $reflected->isArray() && !$reflected->isEmptyArray() ? $reflected : null;
     }
 
     /**
@@ -154,13 +157,13 @@ final class ConfigKeyResolver
     }
 
     /**
-     * `collection()` counterpart of {@see resolveFromCallArgs()}. The default
-     * argument is intentionally ignored: it only matters for the absent-key
-     * branch, which {@see resolveCollectionReturnType()} already defers.
+     * `array()` / `collection()` counterpart of {@see resolveFromCallArgs()}. The
+     * default argument is intentionally ignored: it only matters for the absent-key
+     * branch, which {@see resolveArrayReturnType()} already defers.
      *
      * @param list<\PhpParser\Node\Arg> $call_args
      */
-    public static function resolveCollectionFromCallArgs(array $call_args, \Psalm\NodeTypeProvider $nodeTypeProvider): ?Union
+    public static function resolveArrayFromCallArgs(array $call_args, \Psalm\NodeTypeProvider $nodeTypeProvider, bool $asCollection): ?Union
     {
         $key = self::extractLiteralKey($call_args, $nodeTypeProvider);
 
@@ -168,7 +171,9 @@ final class ConfigKeyResolver
             return null;
         }
 
-        return self::instance()->resolveCollectionReturnType($key);
+        return $asCollection
+            ? self::instance()->resolveCollectionReturnType($key)
+            : self::instance()->resolveArrayReturnType($key);
     }
 
     /**
@@ -324,49 +329,6 @@ final class ConfigKeyResolver
 
         // Every Union needs at least one atomic; empty input is defensive only.
         return $atomics === [] ? Type::getMixed() : new Union($atomics);
-    }
-
-    /**
-     * Collapse a reflected array type to `Collection<keyType, valueType>`. Same
-     * result as Larastan's `getIterableKeyType()`/`getIterableValueType()` wrap
-     * (PHPStan APIs); here we dispatch over `TKeyedArray`/`TArray` explicitly.
-     *
-     * The value type is already generalized by {@see ConfigValueReflector}
-     * (env-driven values collapse to a single observation); the structural key
-     * type is preserved, since config keys are static across env unlike values.
-     *
-     * Returns null (caller defers to the stub) for non-array reflections and for
-     * any array whose key or value reflects to `never` — in practice the empty
-     * array, whose `never` params make a poor mutable Collection.
-     *
-     * @psalm-pure
-     */
-    private function wrapReflectedArrayInCollection(Union $reflected): ?Union
-    {
-        // ConfigValueReflector emits a single atomic for array values; anything
-        // else (a union) is unexpected, so play safe and defer.
-        if (!$reflected->isSingle()) {
-            return null;
-        }
-
-        $atomic = $reflected->getSingleAtomic();
-
-        if ($atomic instanceof TKeyedArray) {
-            $keyType = $atomic->getGenericKeyType();
-            $valueType = $atomic->getGenericValueType();
-        } elseif ($atomic instanceof TArray) {
-            [$keyType, $valueType] = $atomic->type_params;
-        } else {
-            return null;
-        }
-
-        if ($keyType->isNever() || $valueType->isNever()) {
-            return null;
-        }
-
-        return new Union([
-            new TGenericObject(\Illuminate\Support\Collection::class, [$keyType, $valueType]),
-        ]);
     }
 
     private function warm(string $key): void

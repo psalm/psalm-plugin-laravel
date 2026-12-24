@@ -491,6 +491,11 @@ final class Plugin implements PluginEntryPointInterface
         // Serves `with{Key}()` (RedirectResponse::__call) on `RedirectResponse` and every descendant, the same shape.
         require_once __DIR__ . '/Handlers/Http/RedirectWithMethodProvider.php';
         $registration->registerHooksFromClass(Handlers\Http\RedirectWithMethodProvider::class);
+        // Types `UserResource::collection()` (and `static::` / `self::` / `parent::`) as
+        // `AnonymousResourceCollection<UserResource>`; a stub re-declaration of `JsonResource` would disable Psalm's
+        // inheritance checks on every resource subclass.
+        require_once __DIR__ . '/Handlers/Http/JsonResourceCollectionHandler.php';
+        $registration->registerHooksFromClass(Handlers\Http\JsonResourceCollectionHandler::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
         // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
@@ -552,6 +557,8 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderScopeHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/BuilderPluckHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderPluckHandler::class);
+        require_once __DIR__ . '/Handlers/Eloquent/BuilderValueHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\BuilderValueHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/BuilderAggregateHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderAggregateHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/ModelAggregateLoadHandler.php';
@@ -635,8 +642,9 @@ final class Plugin implements PluginEntryPointInterface
         // Opt-out via `<resolveConfigReturnTypes value="false" />` for apps that
         // construct ad-hoc Repository instances (false positives possible — the
         // handler can't tell a fresh `new Repository([])` apart from the booted
-        // singleton at analysis time).
-        if ($pluginConfig->resolveConfigReturnTypes) {
+        // singleton at analysis time). Off by default on the Testbench fallback: the
+        // app that uses a package overrides the package's config, so its values prove nothing (#2152).
+        if ($pluginConfig->resolveConfigReturnTypes ?? ApplicationProvider::getBootMode() !== 'testbench_fallback') {
             require_once __DIR__ . '/Handlers/Config/ConfigValueReflector.php';
             require_once __DIR__ . '/Handlers/Config/ThrowingConfigRepository.php';
             require_once __DIR__ . '/Handlers/Config/ConfigKeyResolver.php';

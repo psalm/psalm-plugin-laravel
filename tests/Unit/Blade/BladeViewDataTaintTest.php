@@ -125,7 +125,7 @@ final class BladeViewDataTaintTest extends TestCase
         yield 'data beats mergeData for a shared key' => ['resources/views/data-over-merge.blade.php', 1];
         yield 'open spread after the key' => ['resources/views/spread-open.blade.php', 1];
         yield 'literal spread carrying the tainted value last' => ['resources/views/spread-literal-taint.blade.php', 1];
-        // Accepted over-report: a later `with()` of the same key is not seen by the inner link (docs/contributing/blade.md).
+        // Accepted over-report: a later `with()` of the same key is not seen by the inner link (docs/contributing/blade.md, "Taint bridge").
         yield 'overwritten by a later with() link (over-report)' => ['resources/views/overwritten-chain.blade.php', 1];
         yield 'name Blade also shares' => ['resources/views/owned.blade.php', 1];
         yield 'double-underscore name' => ['resources/views/dunder.blade.php', 1];

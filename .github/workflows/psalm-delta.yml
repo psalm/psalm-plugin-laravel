@@ -46,7 +46,7 @@ on:
         required: true
         type: number
       args:
-        description: Tokens as after `/psalm-delta` (groups, app names, --flags); empty = default group
+        description: Tokens as after `/psalm-delta` (groups, app names, --flags); empty = default group + groups for the changed files
         required: false
         type: string
         default: ''
@@ -105,7 +105,7 @@ jobs:
       is_fork: ${{ steps.refs.outputs.is_fork }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -121,7 +121,11 @@ jobs:
       - name: Resolve app selection
         env:
           COMMENT_BODY: ${{ github.event_name == 'workflow_dispatch' && format('/psalm-delta {0}', inputs.args) || github.event.comment.body }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number || inputs.pr }}
+          CHANGED_FILES: changed-files.txt
         run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --jq '.[].filename' > "$CHANGED_FILES"
           yq -o=json bin/ci/test-apps.yml | php bin/ci/delta-select-apps.php > selection.json
           jq -r '.reply' selection.json > reply.md
 
@@ -218,7 +222,7 @@ jobs:
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -382,7 +386,7 @@ jobs:
       pull-requests: write   # post / update the sticky delta comment
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

@@ -33,7 +33,7 @@ jobs:
       IMAGE: registry.bencher.dev/psalm-plugin-laravel:${{ github.event.workflow_run.head_sha }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -71,7 +71,7 @@ jobs:
           if [[ "$EVENT" == pull_request ]]; then
             read -r number base base_sha < <(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=$HEAD_OWNER:$BRANCH" \
               --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | \"\(.number) \(.base.ref) \(.base.sha)\"") \
-              || { echo "::error::No open PR has head $HEAD_SHA"; exit 1; }
+              || { echo "::notice::Skipped: the PR was merged, closed or updated since $HEAD_SHA was built"; exit 0; }
             args=(--branch "pr-$number" --ci-number "$number" --start-point "$base" --start-point-hash "$base_sha"
               --start-point-clone-thresholds --start-point-reset)
           else

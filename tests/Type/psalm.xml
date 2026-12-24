@@ -19,6 +19,8 @@
         <pluginClass class="Psalm\LaravelPlugin\Plugin">
             <failOnInternalError value="true" />
             <resolveDynamicWhereClauses value="true" />
+            <!-- Off by default on the Testbench fallback this suite boots; the Config* fixtures assert the types. -->
+            <resolveConfigReturnTypes value="true" />
             <!-- On by default; fixtures name views that do not exist. Covered under psalm-with-optin-custom-issues.xml. -->
             <findMissingViews value="false" />
         </pluginClass>
@@ -36,6 +38,12 @@
         <file name="./stubbed-macroable-root.phpstub" />
     </stubs>
     <issueHandlers>
+        <!-- Deprecated after Laravel 13.48; BuilderAggregateTest covers it on every supported version. -->
+        <DeprecatedMethod>
+            <errorLevel type="info">
+                <referencedMethod name="Illuminate\Database\Query\Builder::average" />
+            </errorLevel>
+        </DeprecatedMethod>
         <!-- NoEnvOutsideConfig is a linting rule, not a type issue. psalm-tester runs
              Psalm on temp files in sys_get_temp_dir(), which don't match the /tests/
              pattern that NoEnvOutsideConfigHandler uses to auto-exclude test code, so

@@ -44,6 +44,10 @@ reviews:
       instructions: |
         - Taint and opt-in-rule tests need an `--ARGS--` section, otherwise they pass vacuously.
         - Tests for stubs/<version>/ overrides need a `--SKIPIF--` with LaravelVersion::skipBelow().
+    - path: "resources/boost/**"
+      instructions: |
+        - This text becomes instructions for the coding agents of plugin users. Require a type test or a source reference for each new claim about what Psalm or the plugin reports.
+        - Flag advice that silences a finding more broadly than one issue on one statement.
   pre_merge_checks:
     docstrings:
       mode: "off"
@@ -53,6 +57,24 @@ reviews:
       mode: "off"
     issue_assessment:
       mode: "off"
+    # Rules that need judgment. What a script can decide belongs in CI. Results are advisory.
+    custom_checks:
+      - name: "Fixes instead of silencing"
+        mode: "warning"
+        instructions: |
+          Look only at lines added under src/, stubs/ and psalm.xml.
+          Fail if the PR adds a `@psalm-suppress`, a baseline, a lower errorLevel or an issueHandlers exclusion,
+          unless a comment next to it names the reason and why the cause cannot be fixed there.
+          Fail if it adds a `@psalm-taint-escape` to a method that does not neutralize that taint kind in the Laravel source.
+          Pass otherwise. Name the file and line of each failure.
+      - name: "Regression test covers the fix"
+        mode: "warning"
+        instructions: |
+          Applies when the PR title starts with `fix`. Pass if it does not.
+          Fail if no test under tests/ is added or changed.
+          Fail if the changed test would also pass without the change to src/ or stubs/: for example, it asserts no issue
+          where none was reported before, or a taint phpt has no `--ARGS--` section with `--taint-analysis`.
+          Name the test and the assertion that proves the fix.
   finishing_touches:
     docstrings:
       enabled: false

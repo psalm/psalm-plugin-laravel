@@ -118,6 +118,11 @@ final class RequestHandler implements MethodReturnTypeProviderInterface, AfterCo
             return null; // normally should not happen (e.g. empty or invalid auth.php)
         }
 
+        // Only the contract is known: keep the declared `mixed`, which lets a package call its own trait's methods.
+        if ($authenticatable_fqcn === \Illuminate\Contracts\Auth\Authenticatable::class) {
+            return null;
+        }
+
         // The app's own return type on an override wins over the guard's provider model.
         if ($is_override && !self::overrideResolvesToMixed($event)) {
             return null;

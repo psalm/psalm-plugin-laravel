@@ -85,7 +85,7 @@ final class IssueUrlGenerator
         return [
             "- modelPropertiesColumnFallback: {$pluginConfig->modelPropertiesColumnFallback->value}",
             '- resolveDynamicWhereClauses: ' . self::formatBool($pluginConfig->resolveDynamicWhereClauses),
-            '- resolveConfigReturnTypes: ' . self::formatBool($pluginConfig->resolveConfigReturnTypes),
+            '- resolveConfigReturnTypes: ' . self::formatNullableBool($pluginConfig->resolveConfigReturnTypes),
             '- reportImplicitQueryBuilderCalls: ' . self::formatBool($pluginConfig->reportImplicitQueryBuilderCalls),
             '- findMissingTranslations: ' . self::formatBool($pluginConfig->findMissingTranslations),
             "- findMissingTranslationsKeys: {$pluginConfig->findMissingTranslationsKeys->value}",

@@ -26,6 +26,16 @@ body:
       required: true
 
   - type: textarea
+    id: real-code
+    attributes:
+      label: Where does this occur in real code?
+      description: |
+        Link to a public repository that has this code, or describe the place in your own application and how often it occurs there.
+        We pick features by how many applications they help.
+    validations:
+      required: true
+
+  - type: textarea
     id: alternatives
     attributes:
       label: Alternatives you considered

@@ -6,8 +6,7 @@ use App\Models\WorkOrder;
 
 /**
  * Callers of a registered relation method see its `withPivot()` / `withTimestamps()` columns in TPivotModel (#1944),
- * unless the method declares its own pivot shape. Traces, not check-type: Psalm compares object
- * shapes inside an intersection by name only, so check-type cannot pin the keys.
+ * unless the method declares its own pivot shape.
  */
 function relation_method_carries_with_pivot_columns(WorkOrder $order, Mechanic $mechanic): void
 {
