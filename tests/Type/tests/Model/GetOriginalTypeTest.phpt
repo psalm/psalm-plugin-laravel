@@ -1,7 +1,7 @@
 --SKIPIF--
 <?php
 require getcwd() . '/vendor/autoload.php';
-\Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('12.0.0');
+\Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('12.15.0');
 --FILE--
 <?php declare(strict_types=1);
 
