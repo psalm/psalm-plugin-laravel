@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798147884229,
+  "lastUpdate": 1798148942877,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22635,6 +22635,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 39.51,
             "range": "± 0.34",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "90b22b7db097e7e10ad05efcf8d4405ea7a3ee17",
+          "message": "fix(validation): type fields validated by `File` rule objects as `UploadedFile` (#2601)\n\n`File::types()`, `File::image()`, `Rule::file()`, `Rule::imageFile()` and `new File`/`ImageFile` now count as the `file` rule. `File::default()` is left alone.",
+          "timestamp": "2026-12-24T22:45:16+01:00",
+          "tree_id": "ccddcdca5e65b61bc850830dbc1b4ffdc635cb8c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/90b22b7db097e7e10ad05efcf8d4405ea7a3ee17"
+        },
+        "date": 1798148941642,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.41,
+            "range": "± 0.01",
             "unit": "s"
           },
           {
