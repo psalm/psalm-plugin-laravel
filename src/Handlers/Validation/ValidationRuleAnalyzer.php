@@ -110,8 +110,6 @@ final class ValidationRuleAnalyzer
         'numeric' => \Illuminate\Validation\Rules\Numeric::class,
         'date' => \Illuminate\Validation\Rules\Date::class,
         'enum' => \Illuminate\Validation\Rules\Enum::class,
-        'file' => \Illuminate\Validation\Rules\File::class,
-        'imagefile' => \Illuminate\Validation\Rules\ImageFile::class,
     ];
 
     /**
@@ -1320,6 +1318,12 @@ final class ValidationRuleAnalyzer
                         continue;
                     }
 
+                    if (self::isFileRuleObject($ruleItem->value)) {
+                        $segments[] = 'file';
+
+                        continue;
+                    }
+
                     // Custom Rule object — capture the class FQN so resolveRuleSegments
                     // can OR the class's own @psalm-taint-escape bits into removedTaints.
                     $ruleClassFqn = self::resolveRuleObjectClassName($ruleItem->value);
@@ -1609,6 +1613,44 @@ final class ValidationRuleAnalyzer
         }
 
         return null;
+    }
+
+    /**
+     * A first-party `File` rule object, which always validates `file` first. `File::default()` and `defaults()` are
+     * excluded: they return whatever rule the registered callback yields.
+     */
+    private static function isFileRuleObject(Node\Expr $expr): bool
+    {
+        while ($expr instanceof Node\Expr\MethodCall || $expr instanceof Node\Expr\NullsafeMethodCall) {
+            $expr = $expr->var;
+        }
+
+        if (
+            !$expr instanceof Node\Expr\New_ && !$expr instanceof Node\Expr\StaticCall
+            || !$expr->class instanceof Node\Name
+        ) {
+            return false;
+        }
+
+        /** @var string|null $resolved */
+        $resolved = $expr->class->getAttribute('resolvedName');
+        $class = \strtolower($resolved ?? '');
+
+        if ($expr instanceof Node\Expr\New_) {
+            return $class === 'illuminate\\validation\\rules\\file' || $class === 'illuminate\\validation\\rules\\imagefile';
+        }
+
+        if (!$expr->name instanceof Node\Identifier) {
+            return false;
+        }
+
+        $method = \strtolower($expr->name->name);
+
+        return match ($class) {
+            'illuminate\\validation\\rules\\file' => $method === 'types' || $method === 'image',
+            self::RULE_FACADE_LOWER_FQN => $method === 'file' || $method === 'imagefile',
+            default => false,
+        };
     }
 
     /**
