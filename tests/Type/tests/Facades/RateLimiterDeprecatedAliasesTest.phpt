@@ -16,8 +16,14 @@ function throttle(string $key): int
     return RateLimiter::hit($key, 60);
 }
 
+function retries(string $key): int
+{
+    return RateLimiter::retriesLeft($key, 5);
+}
+
 RateLimiter::definitelyNotAMethod();
 ?>
 --EXPECTF--
 DeprecatedMethod on line %d: The method Illuminate\Support\Facades\RateLimiter::hit has been marked as deprecated
+DeprecatedMethod on line %d: The method Illuminate\Support\Facades\RateLimiter::retriesLeft has been marked as deprecated
 UndefinedMagicMethod on line %d: Magic method Illuminate\Support\Facades\RateLimiter::definitelynotamethod does not exist

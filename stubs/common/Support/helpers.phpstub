@@ -167,12 +167,12 @@ function object_get($object, $key, $default = null) {}
  *
  * @template TValue
  * @template TResult
- * @template TCallback of null|callable(TValue): TResult
- * @psalm-param TValue $value
- * @psalm-return (
- *  TValue is null
- *      ? \Illuminate\Support\Optional
- *      : (TCallback is null ? TValue : TResult)
+ * @param TValue|null $value
+ * @param (callable(TValue): TResult)|callable|null $callback
+ * @return (
+ *  $callback is null
+ *      ? ($value is null ? \Illuminate\Support\Optional : TValue)
+ *      : ($value is null ? null : TResult)
  * )
  */
 function optional($value = null, callable $callback = null) {}
