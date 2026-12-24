@@ -4,29 +4,6 @@
  * Stubs for {@see https://github.com/laravel/framework/blob/master/src/Illuminate/Support/helpers.php}
  */
 
-// @todo-by https://github.com/vimeo/psalm/issues/4816 drop the NullObject hack
-/**
-* @see https://github.com/vimeo/psalm/issues/4816 for why this hack exists
-*/
-class NullObject {
-    /**
-     * @return null
-     */
- 	public function __call(string $_name, array $args) {
-        return null;
-    }
-
-    /**
-     * @return null
-     */
-    public function __get(string $s) {
-        return null;
-    }
-
-    public function __set(string $_name, string $_value) : void {
-    }
-}
-
 // append_config: nothing to stub
 
 /**
@@ -194,7 +171,7 @@ function object_get($object, $key, $default = null) {}
  * @psalm-param TValue $value
  * @psalm-return (
  *  TValue is null
- *      ? NullObject
+ *      ? \Illuminate\Support\Optional
  *      : (TCallback is null ? TValue : TResult)
  * )
  */

@@ -120,7 +120,6 @@ trait AppMakeInTrait
     {
         $resolved = App::make(self::class);
         /** @psalm-check-type-exact $resolved = object|mixed */
-        $resolved;
     }
 }
 
@@ -135,7 +134,6 @@ function make_plain_string_is_not_narrowed(): void
 {
     $service = App::make('config');
     /** @psalm-check-type-exact $service = object|mixed */
-    $service;
 }
 
 // The params provider declares `abstract` as required, so a zero-argument call is reported

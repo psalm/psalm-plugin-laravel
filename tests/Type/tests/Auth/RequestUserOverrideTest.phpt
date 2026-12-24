@@ -39,7 +39,8 @@ final class AdminRequest extends FormRequest
 
 trait AdminUserAlias
 {
-    public function currentUser(?string $guard = null): ?Admin
+    /** @param string|null $guard */
+    public function currentUser($guard = null): ?Admin
     {
         return Admin::query()->first();
     }
@@ -53,14 +54,23 @@ final class AliasedAdminRequest extends FormRequest
     }
 }
 
-/**
- * The child's untyped alias replaces the parent's typed one. Psalm no longer documents it with the parent's
- * `?Admin` (it did up to 7.16), so the handler falls back to the guard's provider model.
- */
+trait DocAdminUserAlias
+{
+    /**
+     * @param string|null $guard
+     * @return Admin|null
+     */
+    public function documentedUser($guard = null)
+    {
+        return Admin::query()->first();
+    }
+}
+
+/** The parent's alias is typed in its docblock only, which documents the child's untyped alias. */
 class ParentAliasRequest extends FormRequest
 {
-    use AdminUserAlias {
-        currentUser as user;
+    use DocAdminUserAlias {
+        documentedUser as user;
     }
 }
 
@@ -201,7 +211,7 @@ function overrideWithDeclaredReturnType(
     /** @psalm-check-type-exact $_aliasedWeb = Admin|null */
 
     $_childAliasWeb = $childAlias->user('web');
-    /** @psalm-check-type-exact $_childAliasWeb = \Illuminate\Foundation\Auth\User|null */
+    /** @psalm-check-type-exact $_childAliasWeb = Admin|null */
 
     $_docParentWeb = $docParent->user('web');
     /** @psalm-check-type-exact $_docParentWeb = Admin|null */

@@ -75,7 +75,6 @@ namespace TaintedNamedArgumentFixedParamReports {
 
     final class Child extends Base {}
 
-    // No subclass: Psalm up to 7.49.0 repeats the report for each class that inherits the method (vimeo/psalm#18152).
     abstract class LateStatic
     {
         /** @psalm-taint-sink html $label */
@@ -86,6 +85,8 @@ namespace TaintedNamedArgumentFixedParamReports {
             static::relay(path: 'safe', label: tainted());
         }
     }
+
+    final class LateStaticChild extends LateStatic {}
 
     final class Writer
     {

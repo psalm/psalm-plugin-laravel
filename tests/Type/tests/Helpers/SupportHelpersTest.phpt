@@ -16,6 +16,30 @@ function test_optional_with_nullable_arg(?\Throwable $throwable): ?string
 }
 */
 
+final class OptionalSubject
+{
+    public string $name = '';
+}
+
+function test_optional_with_null(): void
+{
+    $_optional = optional(null);
+    /** @psalm-check-type-exact $_optional = Optional */
+}
+
+function test_optional_property_on_nullable_object(?OptionalSubject $subject): void
+{
+    $_name = optional($subject)->name;
+    /** @psalm-check-type-exact $_name = string|null */
+}
+
+/** @param \ArrayObject<string, string>|null $items */
+function test_optional_array_access_on_nullable_array_access(?\ArrayObject $items): void
+{
+    $_item = optional($items)['key'];
+    /** @psalm-check-type-exact $_item = string|null */
+}
+
 /** @return false */
 function false_is_not_blank(): bool
 {

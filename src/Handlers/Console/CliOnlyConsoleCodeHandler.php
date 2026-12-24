@@ -101,6 +101,8 @@ final class CliOnlyConsoleCodeHandler implements AfterCodebasePopulatedInterface
 
     /**
      * @param array<Stmt> $stmts
+     * @psalm-impure
+     * @todo-by >v7.50.0 replace `@psalm-impure` with `@psalm-capabilities read-props` (https://github.com/vimeo/psalm/pull/18331)
      */
     private static function returnsAnonymousMigration(
         array $stmts,

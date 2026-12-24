@@ -125,8 +125,8 @@ final class StubFileFinderTest extends TestCase
         ];
 
         yield 'global namespace' => [
-            "<?php\n\nclass NullObject {}\n",
-            ['NullObject'],
+            "<?php\n\nclass GlobalHelper {}\n",
+            ['GlobalHelper'],
         ];
 
         yield 'class constants, anonymous classes and comments are not declarations' => [

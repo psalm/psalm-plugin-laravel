@@ -78,7 +78,6 @@ final class TemplatedFactory
     {
         $r = app($class);
         /** @psalm-check-type-exact $r = mixed */
-        $r;
     }
 }
 
