@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798147342562,
+  "lastUpdate": 1798147884229,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22605,6 +22605,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "035e3683f9918fcde9d9d0acc34fd6c51b873bcd",
+          "message": "fix(validation): narrow `file()` to `UploadedFile` when the rules require a file (#2599)\n\n- In a FormRequest, `file('key')` returns `UploadedFile` when presence is guaranteed and the rule type is only `UploadedFile` (or null); text and array rules keep the stub type (#1784).",
+          "timestamp": "2026-12-24T22:27:18+01:00",
+          "tree_id": "c302f15fa49b39e31bd6bc9ae7c3ee7d446a171b",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/035e3683f9918fcde9d9d0acc34fd6c51b873bcd"
+        },
+        "date": 1798147881817,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.51,
+            "range": "± 0.34",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
