@@ -587,9 +587,13 @@ final class SqlSchemaParser
         if (\preg_match('/^(?:enum|set)\s*\((.+)\)/is', $typeStr, $enumMatch)) {
             foreach (self::splitColumnDefinitions($enumMatch[1], $dialect) as $option) {
                 $literal = self::stringLiteral($option, $dialect);
-                if ($literal !== null) {
-                    $options[] = $literal;
+                if ($literal === null) {
+                    // A partial list would make the unread members look impossible.
+                    $options = [];
+                    break;
                 }
+
+                $options[] = $literal;
             }
         }
 
@@ -739,7 +743,7 @@ final class SqlSchemaParser
             return SchemaColumnDefault::resolved(false);
         }
 
-        // Quoted string: 'value' (SQL uses single quotes for string literals)
+        // Quoted string: 'value', in MySQL also "value"
         $literal = self::stringLiteral($value, $dialect);
         if ($literal !== null) {
             return SchemaColumnDefault::resolved($literal);
@@ -756,18 +760,25 @@ final class SqlSchemaParser
         return SchemaColumnDefault::unresolvable();
     }
 
-    /** @psalm-pure */
+    /**
+     * Double quotes delimit an identifier in PostgreSQL and under MySQL's ANSI_QUOTES, a string otherwise.
+     *
+     * @psalm-pure
+     */
     private static function stringLiteral(string $value, int $dialect): ?string
     {
-        $quote = $dialect === self::POSTGRES && \preg_match("/^E'/i", $value) ? 1 : 0;
-        if (($value[$quote] ?? '') !== "'" || self::quotedEnd($value, $quote, $dialect) !== \strlen($value)) {
+        $start = $dialect === self::POSTGRES && \preg_match("/^E'/i", $value) ? 1 : 0;
+        $quote = $value[$start] ?? '';
+        $isString = $quote === "'"
+            || ($quote === '"' && $dialect !== self::POSTGRES && ($dialect & self::MYSQL_ANSI_QUOTES) === 0);
+        if (!$isString || self::quotedEnd($value, $start, $dialect) !== \strlen($value)) {
             return null;
         }
 
-        $body = \substr($value, $quote + 1, -1);
+        $body = \substr($value, $start + 1, -1);
 
-        return self::backslashEscapes($value, $quote, $dialect)
-            ? \strtr($body, ["''" => "'", "\\'" => "'", "\\\\" => "\\"])
-            : \str_replace("''", "'", $body);
+        return self::backslashEscapes($value, $start, $dialect)
+            ? \strtr($body, [$quote . $quote => $quote, "\\'" => "'", '\\"' => '"', "\\\\" => "\\"])
+            : \str_replace($quote . $quote, $quote, $body);
     }
 }
