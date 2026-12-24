@@ -159,7 +159,7 @@ final class BladeComponentTaintTest extends TestCase
         yield '@component(Foo::class, ...)' => ['resources/views/components/compo.blade.php'];
         yield 'render() passing non-literal data' => ['resources/views/components/extra.blade.php'];
         yield 'view shared by two classes, one tainted' => ['resources/views/components/shared-x.blade.php'];
-        // Accepted over-report (docs/contributing/blade.md): a property declared by a shared base class is
+        // Accepted over-report (docs/contributing/blade.md, "Taint bridge"): a property declared by a shared base class is
         // one node for every subclass, so Card's tainted tag reaches SibB's view.
         yield 'shared base class, sibling with a literal (over-report)' => ['resources/views/components/sib-b.blade.php'];
     }

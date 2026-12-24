@@ -22,7 +22,9 @@ use Psalm\Issue\InvalidDocblock;
 use Psalm\Issue\InvalidMethodCall;
 use Psalm\Issue\InvalidNullableReturnType;
 use Psalm\Issue\InvalidScope;
+use Psalm\Issue\LooseEqualityComparison;
 use Psalm\Issue\MissingPureAnnotation;
+use Psalm\Issue\MissingStrictParameter;
 use Psalm\Issue\MixedAssignment;
 use Psalm\Issue\NonStaticSelfCall;
 use Psalm\Issue\NoValue;
@@ -41,6 +43,7 @@ use Psalm\Issue\UndefinedThisPropertyAssignment;
 use Psalm\Issue\UndefinedThisPropertyFetch;
 use Psalm\Issue\UndefinedVariable;
 use Psalm\Issue\UnevaluatedCode;
+use Psalm\Issue\UnusedFunctionCall;
 use Psalm\Issue\UnusedVariable;
 use Psalm\LaravelPlugin\Blade\MarkerComment;
 use Psalm\LaravelPlugin\Blade\ShadowEntry;
@@ -299,25 +302,17 @@ final class ShadowIssueRelocatorTest extends TestCase
     }
 
     /**
-     * #1545 review: `UndefinedThisPropertyAssignment` LOOKS like the identical `__set` sibling
-     * (same kind of synthesized, positionless `VirtualMethodCall` node via
-     * `InstancePropertyAssignmentAnalyzer::analyzeSetCall()`), but is deliberately NOT dropped.
-     * Its twin, `UndefinedMagicPropertyAssignment`, requires a resolved `$var_id` and is never
-     * emitted for a non-variable receiver (`Magic::make()->missing = 1`); for that receiver shape
-     * this unmapped issue is the ONLY diagnostic, and the relocator sees one issue at a time with
-     * no way to know whether a twin fired for the same access — so it stays reported on line 1,
-     * same as any other unmapped non-`MixedIssue`.
+     * #1545: the `__set` sibling of the fetch above comes from the positionless `VirtualMethodCall`
+     * of `InstancePropertyAssignmentAnalyzer::analyzeSetCall()`. Its `UndefinedMagicPropertyAssignment`
+     * twin reports at the real node for every receiver shape (vimeo/psalm#16510), so it is declined
+     * like any positionless issue rather than parked on line 1.
      */
     #[Test]
-    public function an_unmapped_undefined_this_property_assignment_is_still_reported_on_line_one(): void
+    public function a_positionless_undefined_this_property_assignment_is_declined(): void
     {
-        $issue = new UndefinedThisPropertyAssignment('Instance property Foo::$bar is not defined', $this->shadowLocation(2), 'Foo::$bar');
+        $issue = new UndefinedThisPropertyAssignment('Instance property Foo::$bar is not defined', $this->positionlessLocation(), 'Foo::$bar');
 
-        $relocated = $this->relocate($issue, $this->entry([2 => 0]));
-
-        $this->assertInstanceOf(UndefinedThisPropertyAssignment::class, $relocated);
-        $this->assertSame(1, $relocated->code_location->getLineNumber());
-        $this->assertSame('Instance property Foo::$bar is not defined (unmapped)', $relocated->message);
+        $this->assertNull($this->relocate($issue, $this->entry([2 => 0])));
     }
 
     /**
@@ -625,6 +620,52 @@ final class ShadowIssueRelocatorTest extends TestCase
         );
 
         $this->assertFalse($this->relocate($issue, $this->entry([9 => 3]), isComponentView: true));
+    }
+
+    private const PROPS_SOURCE = "@props(['size' => 'lg'])\n<div>\n  {{ \$size }}\n</div>\n";
+
+    private const PROPS_LOOP_LINE = '    if (in_array($__key, $__propNames)) {';
+
+    private const PROPS_CALL = 'in_array($__key, $__propNames)';
+
+    private const STRICT_MESSAGE = 'in_array() is called without $strict, so it compares with ==';
+
+    /** #2447: a comparison a vendor directive wrote, absent from the template. */
+    #[Test]
+    public function a_loose_comparison_a_directive_wrote_is_dropped(): void
+    {
+        $issue = new LooseEqualityComparison('== uses loose comparison; use === for strict comparison', self::selectionLocation("\$q == 'x'", 9, "<?php if (\$q == 'x'): ?>"));
+
+        $this->assertFalse($this->relocate($issue, $this->entry([9 => 3]), templateSource: "<div>\n  <p>x</p>\n  @looseq(\$q)\n</div>\n"));
+    }
+
+    /** Negatives the end-to-end test cannot reach: fail-open cases and the class allowlist. */
+    #[Test]
+    #[DataProvider('authorSpelledExpressions')]
+    public function an_issue_on_an_author_spelled_or_unreadable_expression_keeps_reporting(CodeIssue $issue, string $templateSource): void
+    {
+        $relocated = $this->relocate($issue, $this->entry([9 => 3]), templateSource: $templateSource);
+
+        $this->assertInstanceOf($issue::class, $relocated);
+        $this->assertSame(3, $relocated->code_location->getLineNumber());
+    }
+
+    /** @return iterable<string, array{CodeIssue, string}> */
+    public static function authorSpelledExpressions(): iterable
+    {
+        $loop = self::selectionLocation(self::PROPS_CALL, \strlen(self::PROPS_CALL), self::PROPS_LOOP_LINE);
+
+        yield 'LooseEqualityComparison the author wrote' => [
+            new LooseEqualityComparison('!= uses loose comparison; use !== for strict comparison', self::selectionLocation("\$q != 'z'", 9, "<?php if(\$q != 'z'): ?> no <?php endif; ?>")),
+            "<div>\n  <p>x</p>\n  @if(\$q != 'z') no @endif\n</div>\n",
+        ];
+        yield 'issue class outside the allowlist' => [new UnusedFunctionCall('The call to in_array is not used', $loop, 'in_array'), self::PROPS_SOURCE];
+        // `substr()` reads a negative start from the END of the snippet, text no template holds.
+        yield 'selection starting before its snippet' => [
+            new MissingStrictParameter(self::STRICT_MESSAGE, self::selectionLocation('    if', 12, self::PROPS_LOOP_LINE)),
+            self::PROPS_SOURCE,
+        ];
+        yield 'unreadable selection' => [new MissingStrictParameter(self::STRICT_MESSAGE, self::staticShadowLocation(9)), self::PROPS_SOURCE];
     }
 
     /** Declares `$footer` and `$füß` as required named slots; line 3 is the mapped one. */

@@ -1,0 +1,27 @@
+<?php
+
+/**
+ * Laravel 12.55+ retry() accepts a `CarbonInterval` in the backoff list or as the sleep duration,
+ * directly or returned by a closure. It resolves the delay with `value($sleep, $attempts, $e)`
+ * and uses `totalMicroseconds` for intervals and milliseconds for integers.
+ *
+ * Repeats the whole `stubs/common` declaration (a re-declared free function replaces the earlier
+ * one, annotations included), widening the backoff entries and sleep duration.
+ */
+
+/**
+ * Retry an operation a given number of times.
+ *
+ * @template TValue
+ * @param int|list<int|\Carbon\CarbonInterval|\Closure(int, \Throwable): (int|\Carbon\CarbonInterval)> $times
+ * @param callable(int): TValue $callback
+ * @param int|\Carbon\CarbonInterval|\Closure(int, \Throwable): (int|\Carbon\CarbonInterval) $sleepMilliseconds
+ * @param null|callable(\Throwable): bool $when
+ * @psalm-return TValue
+ *
+ * @throws \Throwable
+ *
+ * @psalm-taint-specialize
+ * @psalm-flow ($callback()) -> return
+ */
+function retry($times, callable $callback, $sleepMilliseconds = 0, $when = null) {}

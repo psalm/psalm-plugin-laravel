@@ -11,12 +11,9 @@ on:
       - 'psalm*'
       - 'composer.json'
       - '.github/workflows/psalm.yml'
+  # No paths filter: "Psalm" is a required check, and a workflow skipped by a filter leaves its
+  # required check pending forever.
   pull_request:
-    paths:
-      - '**.php'
-      - 'psalm*'
-      - 'composer.json'
-      - '.github/workflows/psalm.yml'
 
 permissions:
   contents: read
@@ -45,7 +42,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Harden the runner (Block all outbound calls except allowlist)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           # No Actions cache hosts here on purpose: in block mode harden-runner resolves the cache
           # blob host itself and appends it. Listing it by hand would mean a broad
@@ -123,12 +120,14 @@ jobs:
       # for the slow-file check: Psalm's progress output, warnings included, goes there.
       - name: Run Psalm
         shell: bash
+        env:
+          SHEPHERD_FLAG: ${{ github.event_name == 'push' && '--shepherd' || '' }}
         run: >-
           ./vendor/bin/psalm
           --threads="$PSALM_THREADS"
           --scan-threads="$PSALM_SCAN_THREADS"
           --output-format=github
-          ${{ github.event_name == 'push' && '--shepherd' || '' }}
+          ${SHEPHERD_FLAG:+"$SHEPHERD_FLAG"}
           2> >(tee "$RUNNER_TEMP/psalm.err" >&2)
           | tee "$RUNNER_TEMP/psalm.out"
 

@@ -42,6 +42,8 @@ Without any `@var`:
 
 With a `@var` declaration: type checks on the view data itself, as in PHP (with `@var \App\Models\User $user`, `{{ $user->missing() }}` reports `UndefinedMagicMethod`).
 
+A loose search Blade or a directive writes is not reported (`MissingStrictParameter` on the `in_array()` without `$strict` that `@props` compiles to); one you write is.
+
 A variable you have not declared is `mixed`, so a typo'd variable name is not caught. Psalm's `Mixed*` issues are never reported in templates, declared values included (`@var array $data`, then `{{ $data['x']->foo() }}`). Other findings behave as in PHP, so a few derived from undeclared variables can appear: at `errorLevel` 1 to 3, for example `RiskyTruthyFalsyComparison` on `$x ?? false`; at level 4, rarely, an `UndefinedMagicMethod` after a `mixed` argument was coerced. Declare the variable (see below), or scope an `<issueHandlers>` entry to `resources/views`.
 
 ## Declaring view variables
@@ -111,17 +113,18 @@ Reruns and manual correction:
 
 ## View data checks
 
-Experimental. Three issues compare `view()` call sites with the declarations above:
+Experimental. Four issues compare `view()` call sites with the declarations above:
 
 * [`MissingViewData`](issues/MissingViewData.md): a call site does not pass a required variable.
-* [`InvalidViewData`](issues/InvalidViewData.md): a passed value does not satisfy the declared type.
+* [`InvalidViewData`](issues/InvalidViewData.md): a passed value cannot satisfy the declared type.
+* [`PossiblyInvalidViewData`](issues/PossiblyInvalidViewData.md): a passed value only partly satisfies the declared type (possibly null, a parent type of it, a union with a member that does not fit).
 * [`UnusedViewData`](issues/UnusedViewData.md): a call site passes a key the template never reads or declares. An app that overrides `@include` with its own directive and hands the scope over the way Blade does (`array_diff_key(get_defined_vars(), ...)`) makes the check decline for that include chain. A directive that passes the scope some other way can still report false positives; suppress this issue there.
 
 [`BladeCompileError`](issues/BladeCompileError.md) is not experimental: a template that fails to compile is skipped and reported as an error.
 
 ### Reporting level
 
-The three issues run whenever Blade analysis is on. Without an explicit issue handler each is `info`: hidden unless `--show-info=true`, never failing a run, not baselined. Promote all three to `error` with [`<experimental value="true" />`](config.md#experimental):
+The four issues run whenever Blade analysis is on. Without an explicit issue handler each is `info`: hidden unless `--show-info=true`, never failing a run, not baselined. Promote all four to `error` with [`<experimental value="true" />`](config.md#experimental):
 
 ```xml
 <pluginClass class="Psalm\LaravelPlugin\Plugin">
@@ -139,7 +142,7 @@ Or set them one by one, or suppress one application wide:
 </issueHandlers>
 ```
 
-An explicit `<PluginIssue>` entry owns that issue's complete reporting policy, regardless of `<experimental>`. To suppress one call site, put `/** @psalm-suppress MissingViewData */` (or the other name) on the statement.
+An explicit `<PluginIssue>` entry owns that issue's complete reporting policy, regardless of `<experimental>`. Psalm reports `PossiblyInvalidViewData` at the level of its parent `InvalidViewData` whenever it would be an error, so promote both to make it fail a run. To suppress one call site, put `/** @psalm-suppress MissingViewData */` (or the other name) on the statement.
 
 ### Supported call sites
 
@@ -147,7 +150,7 @@ A call site is checked only when its view name is a string literal naming an ana
 
 * `view()`, `Factory::make()`, `response()->view()`, `Mailable::view()` / `markdown()`, `MailMessage`'s equivalents, and any number of `with()` / `withErrors()` calls on top of them. `with()` is read the way Laravel dispatches it, on `is_array($key)` rather than on the argument count, except on a `MailMessage` chain, where `with()` appends a notification line and binds no template data.
 * Only literal string keys are used. A spread in the data array, a dynamic `with()` key, a `$mergeData` argument, or a data argument that is not a single sealed keyed array leaves the supplied key set open: `MissingViewData` declines, `InvalidViewData` still checks the keys it can see.
-* In a template, `@includeIsolated('profile', [...])` and `@includeIsolated('profile')` (no data) are checked like `view()`. An ordinary `@include` never reports a missing variable, because the included template also inherits the including one's scope. `InvalidViewData` checks the keys a literal data array passes to `@include`, `@includeIf`, `@includeWhen`, `@includeUnless`, `@includeFirst` and `@extendsFirst` (against the first candidate that exists), `@includeIsolated` and `@extends`. A key read or declared by any template reached through `@include` or `@extends` counts as used for `UnusedViewData`. See [Included templates](contributing/blade.md#included-templates).
+* In a template, `@includeIsolated('profile', [...])` and `@includeIsolated('profile')` (no data) are checked like `view()`. An ordinary `@include` never reports a missing variable, because the included template also inherits the including one's scope. `InvalidViewData` checks the keys a literal data array passes to `@include`, `@includeIf`, `@includeWhen`, `@includeUnless`, `@includeFirst` and `@extendsFirst` (against the first candidate that exists), `@includeIsolated` and `@extends`. A key read or declared by any template reached through `@include` or `@extends` counts as used for `UnusedViewData`. See also the [limits of include directives](contributing/blade.md#known-limits).
 
 ### Framework-supplied data
 
@@ -211,7 +214,7 @@ The trace runs from the request input through the controller to the template lin
 * **What is skipped:** a dynamic view name, a `->with()` on a view held in a variable (`$v->with('q', $input)`), a `->with($key, $value)` whose key is not a literal, `View::share()`, composers, `Route::view()`, Livewire, mail, and the template directives `@each` (`renderEach()`) and the legacy `@component` / `@slot` form (`startComponent()`), an anonymous component given a bag (`:attributes="new ComponentAttributeBag([...])"`, whose entries become view variables at run time) and `@aware` (values pulled from an ancestor component's data). A template fed only that way reports nothing, and so does a variable it introduces without naming it as a `$name` in its own source (`compact('q')`, `extract()`), or a call whose view name Laravel's finder resolves but the plugin does not normalise (`/search`, `admin//panel`).
 * **What over-reports:** a key a later `->with()` overwrites with a safe value (`view('x', ['q' => $input])->with('q', 'safe')`) still reports, because taint over-approximates and never hides a real flow. Silence it at the call. The same holds in a template: with `{{ $q }}` tainted in the includer, `@include('p', ['q' => 'safe'])` still reports `{!! $q !!}` in `p`, because the includer's scope is written as well as the explicit data, though Laravel's explicit data wins at run time. A non-literal `$mergeData` is written whole, so `view('p', ['q' => 'safe'], $merge)` with a tainted `$merge['q']` reports in `p` for the same reason.
 
-[Behaviour reference](contributing/blade.md#taint-through-view-data).
+[Implementation](contributing/blade.md#taint-bridge).
 
 ### Taint through class component properties
 
@@ -222,7 +225,7 @@ A value given to a class component reaches the unescaped echoes of the component
 * **What over-reports:** the flow belongs to the class, not to a tag, so one tainted `<x-alert>` reports every `{!! $message !!}` in its view. A property of a shared base class is one node for every subclass, and so is a constructor declared in a trait (Psalm keys its parameters by the trait), so a tainted tag of one component using it reports the raw echoes in the views of the others too. A public method sharing a property's name, a non-literal `$except` and a `data()` override are not detected.
 * **What is skipped:** `Alert::resolve([...])` and `app()->make(Alert::class, [...])` in PHP code, public methods as view data, `<x-dynamic-component>`, Livewire and mail.
 
-[Behaviour reference](contributing/blade.md#taint-through-class-component-properties).
+[Implementation](contributing/blade.md#taint-bridge).
 
 ## Suppressing and baselining
 
@@ -252,9 +255,9 @@ A value given to a class component reaches the unescaped echoes of the component
 * **Component tags can fail to compile** when the standalone compile pass cannot resolve them. The template is skipped with a `BladeCompileError`.
 * **Multi-line constructs report on their opening line**: a multi-line `{{ }}`, directive argument list, `<x-...>` tag or heredoc.
 * **Dynamic view names** (`view($name)`) are not connected to a template.
-* **Concurrent runs sharing one `cacheDir`** are not isolated from each other. A run that prunes a deleted template's shadow can remove a file another run is about to scan, and when the plugin cannot fingerprint the compiler (it reports that once per run) every run recompiles to the same shadow path, so overlapping runs can scan each other's bytes. Give each concurrent run its own `cacheDir`, or run them one after another.
+* **Concurrent runs sharing one `cacheDir`** are not isolated from each other. A run that prunes a deleted template's shadow can remove a file another run is about to scan, and when the plugin cannot fingerprint the compiler (it reports that once per run) a template whose compiled output changed is rebuilt onto the same shadow path, so overlapping runs can scan each other's bytes. Give each concurrent run its own `cacheDir`, or run them one after another.
 * **Templates inside `<projectFiles>`** are scanned a second time as raw PHP. Keep `resources/views` out of `<projectFiles>` (see [Enabling it](#enabling-it)); the plugin cannot take them out of Psalm's own file list, so a raw `<?php class X {} ?>` in a template reports `DuplicateClass` otherwise.
 * **Helper and constant visibility is captured once per boot.** A second application boot in the same process (a long-lived language server) sees no helper function or constant an earlier boot already declared. A file that only `define()`s constants, with no function in it, is never made visible to templates.
 * **Livewire component views are typed with a few gaps.** A typo'd `$this->property` stays silent, because Livewire's `__get()` answers computed properties, but the same read through a copy (`$c = $this; $c->total`) reports `UndefinedMagicPropertyFetch`. A non-nullable object property with no default may be uninitialized, which Livewire renders as `null`: it is nullable but lenient, so `@if ($post)` and `$post?->title` stay silent and `$post->title` is not reported as a possible null. A member read through it is nullable too, even when `mount()` always assigns the property: `'key-' . $post->id` (a nested component's `:key`) can report `InvalidOperand`, and `$post->title ?? ''` reports `RedundantCondition` / `TypeDoesNotContainType`. An explicitly nullable property keeps strict nullable checks. A scalar or array property keeps its declared type, so a guard on an uninitialized one (`$count ?? 0`) can report. A view composer that passes a key with a property's name replaces that value at render time, but the view keeps the property's declared type. Class component views behave the same. A view also rendered by a PHP `view()` call elsewhere is still typed from the component (class components share this). A `render()` returning `view(...)->layout(...)` or `$this->view(...)`, or with more than one `return`, leaves the view `mixed`.
 
-Behaviour reference (cache invalidation, compiler-generated code, ambient variables, class components and Livewire views, the full limits list): [contributing/blade.md](contributing/blade.md).
+Cache invalidation, compiler-generated code, types of Blade's own variables and more limits: [contributing/blade.md](contributing/blade.md).

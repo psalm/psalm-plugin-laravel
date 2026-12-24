@@ -14,6 +14,7 @@ use PhpParser\Node\Scalar\Float_;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TNamedObject;
@@ -28,14 +29,14 @@ use Psalm\Type\Union;
  * Three front doors feed {@see resolve}:
  *   - keyed accessor — `validated|input|get|string|str|array|collect('key')` on a
  *     FormRequest, `ValidatedInput<FormRequest>`, or a Request that ran inline
- *     `validate([...])` in the same function;
+ *     `validate([...])` or `validateWithBag()` in the same function;
  *   - magic property — `$req->email`, gated by
  *     {@see FormRequestPropertyHandler::resolveRuleForProperty};
  *   - inline-validate variable — a local bound to one of the above, cached by
  *     {@see InlineValidateRulesCollector} (#834 / #840).
  *
- * Whole-bag sources (`validated()` / `validate([...])` / `safe()` with no key)
- * resolve to source-only, no escape.
+ * Whole-bag sources (`validated()` / `validate([...])` / `validateWithBag()` /
+ * `safe()` with no key) resolve to source-only, no escape.
  *
  * @internal
  */
@@ -53,10 +54,10 @@ final class ValidatedFieldReadResolver
 
     /**
      * Every method name relevant to a validated read — the source names
-     * (validated/validate/safe/input) unioned with {@see KEYED_ACCESSOR_METHODS}.
+     * (validated/validate/validateWithBag/safe/input) unioned with {@see KEYED_ACCESSOR_METHODS}.
      * Lets {@see fromMethodCall} bail on name before resolving the caller type.
      */
-    private const ACCESSOR_METHODS = ['validated', 'validate', 'safe', 'input', 'get', 'string', 'str', 'array', 'collect'];
+    private const ACCESSOR_METHODS = ['validated', 'validate', 'validatewithbag', 'safe', 'input', 'get', 'string', 'str', 'array', 'collect'];
 
     /**
      * Recognise the taint event's expression as a validated read. Null for the
@@ -123,7 +124,8 @@ final class ValidatedFieldReadResolver
         ?string $formRequest,
         ?string $validatedInput,
     ): bool {
-        if ($method === 'validate') {
+        // `@method` pseudo-methods with no stub source
+        if ($method === 'validate' || $method === 'validatewithbag') {
             return self::resolveCallerClass($event, \Illuminate\Http\Request::class) !== null;
         }
 
@@ -154,7 +156,7 @@ final class ValidatedFieldReadResolver
             return [];
         }
 
-        $key = self::literalKey($event, $expr);
+        $key = self::literalKey($event, $expr, $method);
 
         if ($key === null) {
             return [];
@@ -212,11 +214,17 @@ final class ValidatedFieldReadResolver
      * Single literal-string key of a keyed accessor call, or null. See
      * {@see readsOneKey} for the default argument.
      */
-    private static function literalKey(AddRemoveTaintsEvent $event, MethodCall $expr): ?string
+    private static function literalKey(AddRemoveTaintsEvent $event, MethodCall $expr, string $method): ?string
     {
-        $args = $expr->getArgs();
+        $args = \array_values($expr->getArgs());
 
-        if (!self::readsOneKey($args)) {
+        if (!self::readsOneKey($args, $method)) {
+            return null;
+        }
+
+        $keyArg = ArgUtil::byNameOrPosition($args, 0, 'key');
+
+        if (!$keyArg instanceof Arg) {
             return null;
         }
 
@@ -226,7 +234,7 @@ final class ValidatedFieldReadResolver
             return null;
         }
 
-        $type = $analyzer->node_data->getType($args[0]->value);
+        $type = $analyzer->node_data->getType($keyArg->value);
 
         if (!$type instanceof Union || !$type->isSingleStringLiteral()) {
             return null;
@@ -240,21 +248,37 @@ final class ValidatedFieldReadResolver
      * default written as a literal (`input('sort', 'id')`). Any other default
      * can carry its own taint, which the rule's escape must not strip.
      *
+     * Arguments bind by parameter name: `input(default: 'x')` has no key, and
+     * `input(default: 'x', key: 'k')` reads `k`. `string()`/`str()` also take
+     * Laravel 13.40's `$strict`, which only swaps a non-scalar value for the
+     * default, so it never affects the escape (`string('age', strict: true)`).
+     * A spread or an unknown name may supply any parameter, so it declines.
+     *
      * @internal shared only with {@see InlineValidateRulesCollector}.
      *
-     * @param array<array-key, Arg> $args
+     * @param list<Arg> $args
+     * @param string $method lowercase accessor name
      */
-    public static function readsOneKey(array $args): bool
+    public static function readsOneKey(array $args, string $method): bool
     {
-        if ($args === [] || isset($args[2])) {
+        $params = $method === 'string' || $method === 'str' ? ['key', 'default', 'strict'] : ['key', 'default'];
+
+        if (isset($args[\count($params)]) || !ArgUtil::byNameOrPosition($args, 0, 'key') instanceof Arg) {
             return false;
         }
 
-        if (!isset($args[1])) {
-            return true;
+        foreach ($args as $arg) {
+            if ($arg->unpack || ($arg->name !== null && !\in_array($arg->name->toLowerString(), $params, true))) {
+                return false;
+            }
         }
 
-        $default = $args[1]->value;
+        $default = ArgUtil::byNameOrPosition($args, 1, 'default')?->value;
+
+        // No spread and only known names: a missing `$default` was omitted
+        if (!$default instanceof \PhpParser\Node\Expr) {
+            return true;
+        }
 
         return $default instanceof String_
             || $default instanceof Int_

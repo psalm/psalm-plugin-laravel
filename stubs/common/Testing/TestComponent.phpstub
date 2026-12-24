@@ -1,0 +1,32 @@
+<?php
+
+namespace Illuminate\Testing;
+
+use Stringable;
+
+/**
+ * `__get()` and `__call()` (after macros) forward to the wrapped component, so its own members are valid here.
+ * The class stays unsealed: a name `Illuminate\View\Component` lacks belongs to the concrete component and is mixed.
+ *
+ * Not a template on 3.x, unlike 4.x: Psalm 6 has no template defaults, so `class X extends TestComponent {}` would
+ * report MissingTemplateParam.
+ *
+ * @mixin \Illuminate\View\Component
+ */
+class TestComponent implements Stringable
+{
+    /**
+     * The original component.
+     *
+     * @var \Illuminate\View\Component
+     */
+    public $component;
+
+    /**
+     * Create a new test component instance.
+     *
+     * @param  \Illuminate\View\Component  $component
+     * @param  \Illuminate\View\View  $view
+     */
+    public function __construct($component, $view) {}
+}

@@ -10,7 +10,8 @@
 # codebase used by the local /psalm-delta skill is intentionally absent — this
 # file is committed (public).
 #
-# Selection: `/psalm-delta` (and `bin/ci/delta.sh`) runs the `default` group;
+# Selection: `/psalm-delta` (and `bin/ci/delta.sh`) runs the `default` group plus
+# what `paths:` below adds for the files the PR changes;
 # `/psalm-delta octane vito` adds a group and an app, `all` runs everything,
 # `help` lists the groups. bin/ci/delta-select-apps.php resolves it from
 # `yq -o=json bin/ci/test-apps.yml`, so tags and names must be [a-z0-9_-] and
@@ -57,6 +58,8 @@ groups:
   # m3u-editor still locks v0.11.2 and covers the integration being OFF.
   ai: Apps carrying laravel/ai, whether or not the locked version is inside LaravelAiIntegration::CONSTRAINT
   blade: Apps and packages with more than 100 Blade templates
+  # The default apps have almost no withCount([...]), value('column') or ->pivot calls.
+  eloquent: Apps with the most relation aggregates, relation queries and column reads
   lib: Packages and monorepos rather than full apps
   large: Slow to install or analyse; may need a raised timeout
 
@@ -74,6 +77,23 @@ flags:
   "--find-unused-psalm-suppress": Report unused @psalm-suppress, overriding psalm.xml
   "--find-unused-variables": Report unused variables and params, overriding psalm.xml
   "--experimental": Enable experimental opt-in rules, overriding psalm.xml
+
+# What a `/psalm-delta` without group or app names adds to `default`, because the default apps
+# rarely use every feature: fnmatch() glob over the files the PR changes (`*` also matches `/`)
+# => groups, app names and flags. Every matching line applies. `/psalm-delta default` adds nothing.
+# No Blade entries: 3.x ignores `--blade`.
+paths:
+  "src/Handlers/Eloquent/*": eloquent
+  "src/Handlers/Collections/*": eloquent
+  "src/Handlers/Magic/*": eloquent
+  "stubs/*/Database/*": eloquent
+  "stubs/*/Collections/*": eloquent
+  "src/Handlers/Rules/*": eloquent --experimental
+  "src/Handlers/Rules/Octane*": octane
+  "src/Handlers/Ai/*": ai
+  "stubs/integrations/*": ai
+  "src/Handlers/References/*": --find-dead-code
+  "src/Handlers/Diagnostics/SuppressHandler.php": --find-dead-code
 
 apps:
   - name: monica
@@ -163,7 +183,7 @@ apps:
     repo: https://github.com/HDInnovations/UNIT3D.git
     ref: "8b88f4c8182eb3d3912ffef425c3224dcfd596f4"
     php: "8.4"
-    groups: [octane, blade, pest, livewire, large]
+    groups: [octane, blade, pest, livewire, large, eloquent]
     # config/secure-headers.php parse_url()s env('VITE_ECHO_ADDRESS') at boot, so
     # composer's artisan scripts fatal without the example .env.
     before_install: cp .env.example .env
@@ -194,12 +214,6 @@ apps:
     php: "8.4"
     groups: [phpunit]
 
-  - name: tastyigniter
-    repo: https://github.com/tastyigniter/TastyIgniter.git
-    ref: "bb57c86d28987fec628c0940a07e258cca40c550"
-    php: "8.4"
-    groups: [phpunit]
-
   - name: unopim
     repo: https://github.com/unopim/unopim.git
     ref: "ab75e4b8b7c9c5c1f0c628c1cc43cd5fec112053"
@@ -214,7 +228,7 @@ apps:
     repo: https://github.com/m3ue/m3u-editor.git
     ref: "3fa58e13a899c8260ad070728310b1abecf6740a"
     php: "8.4"
-    groups: [ai, filament, blade, pest, laravel-13, sanctum, livewire, large]
+    groups: [ai, filament, blade, pest, laravel-13, sanctum, livewire, large, eloquent]
     # The laravel/vet composer plugin refuses every unreviewed package; the
     # dev-main filament-spatie-laravel-backup tip breaks panel boot in the
     # artisan scripts; and config/broadcasting.php builds a Pusher client that
@@ -230,7 +244,7 @@ apps:
     repo: https://github.com/escapeboy/agent-fleet-o.git
     ref: "2493ec6b5e99a8fa113acc09c7c269b930f1f525"
     php: "8.4"
-    groups: [ai, livewire, phpunit, laravel-13, sanctum, large]
+    groups: [ai, livewire, phpunit, laravel-13, sanctum, large, eloquent]
     # Agent-fleet manager: ~70 files import Laravel\Ai, so it exercises agents,
     # tools and streaming rather than a single prompt call. Its `^1.0` resolves
     # inside the plugin's gate, unlike m3u-editor's 0.11 lock.
@@ -261,7 +275,7 @@ apps:
     repo: https://github.com/aureuserp/aureuserp.git
     ref: "070cacc4ec39939ac3ddbf3f62cbad8bbd0000a9"
     php: "8.4"
-    groups: [filament, blade, pest, laravel-13, sanctum, livewire, large]
+    groups: [filament, blade, pest, laravel-13, sanctum, livewire, large, eloquent]
     # Filament 5 ERP: app/ holds 7 files, the ~2.9k-file code base is 28
     # modules under plugins/webkul/*/src.
     project_dir: plugins/webkul/*/src
@@ -280,5 +294,5 @@ apps:
     repo: https://github.com/yungifez/skuul.git
     ref: "795aabe3c8a01ce330a2699ee55d90d4af79d748"
     php: "8.4"
-    groups: [blade, pest, laravel-13, sanctum, livewire]
+    groups: [blade, pest, laravel-13, sanctum, livewire, eloquent]
     # School management app: 434 Blade templates, mostly Livewire views.

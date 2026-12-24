@@ -70,6 +70,25 @@ namespace App\Models {
             return $this->belongsTo(self::class, 'parent_id');
         }
     }
+
+    final class RelationMagicHelper
+    {
+        public function unrelated(): int
+        {
+            return 1;
+        }
+    }
+
+    final class RelationMagicMixed extends Model
+    {
+        use HasFactory;
+
+        /** @return HasMany<RelationMagicLink, $this> */
+        public function links(): HasMany
+        {
+            return $this->hasMany(RelationMagicLink::class);
+        }
+    }
 }
 
 namespace Database\Factories {
@@ -87,6 +106,18 @@ namespace Database\Factories {
     }
 
     final class RelationMagicQuestionFactory extends Factory
+    {
+        /** @return array<string, mixed> */
+        #[\Override]
+        public function definition(): array
+        {
+            return [];
+        }
+    }
+
+    // An unrelated `@mixin` does not take the forwarder names.
+    /** @mixin \App\Models\RelationMagicHelper */
+    final class RelationMagicMixedFactory extends Factory
     {
         /** @return array<string, mixed> */
         #[\Override]
@@ -127,6 +158,9 @@ namespace App\Sandbox\FactoryRelationMagic {
         ->forTeam(['name' => 'x'])
         ->create();
     /** @psalm-check-type-exact $_args = RelationMagicUser */;
+
+    $_mixin = \App\Models\RelationMagicMixed::factory()->hasLinks(2)->create();
+    /** @psalm-check-type-exact $_mixin = \App\Models\RelationMagicMixed */;
 
     /** @param Factory<RelationMagicUser> $factory */
     function bare(Factory $factory): void

@@ -1,0 +1,30 @@
+<?php
+
+namespace Illuminate\Support;
+
+/**
+ * Laravel 12.4.0 added `sole()`; a stub in `common` would declare a missing method on Laravel 11. Only this method is
+ * declared: the rest of `Arr` merges from `common` and reflection.
+ */
+class Arr
+{
+    use Traits\Macroable;
+
+    /**
+     * Laravel declares the callback as returning `array` (it feeds `where()`, whose callback returns bool), so every
+     * bool closure is rejected.
+     *
+     * @todo-by https://github.com/laravel/framework/pull/63054 keep this stub until the support floors ship the fixed docblock; then keep only what Laravel lacks
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  (callable(TValue, TKey): bool)|null  $callback
+     * @return TValue
+     *
+     * @throws \Illuminate\Support\ItemNotFoundException
+     * @throws \Illuminate\Support\MultipleItemsFoundException
+     */
+    public static function sole($array, ?callable $callback = null) {}
+}

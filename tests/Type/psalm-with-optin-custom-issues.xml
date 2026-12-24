@@ -1,8 +1,10 @@
 <?xml version="1.0"?>
 <!-- Every non-default plugin setting in one config, so all fixtures that need one share a single
      Psalm run. Settings only add opt-in findings or flip the dynamic-where default, which
-     fixtures outside this config must not see. -->
+     fixtures outside this config must not see. The autoloader only registers the relation resolvers
+     that UndefinedModelRelationResolverTest.phpt needs. -->
 <psalm
+    autoloader="./relation-resolver-fixtures.php"
     disableSuppressAll="true"
     ensureArrayStringOffsetsExist="true"
     errorLevel="1"
@@ -21,10 +23,11 @@
     <plugins>
         <pluginClass class="Psalm\LaravelPlugin\Plugin">
             <reportImplicitQueryBuilderCalls value="true" />
-            <findMissingTranslations value="true" />
+            <findMissingTranslations value="true" keys="short" />
             <findMissingViews value="true" />
             <findUnconfiguredFilesystemDisks value="true" />
             <findSerializedQueuedModels value="true" />
+            <findArrKeyNotFound value="true" />
             <findOctaneIncompatibleBinding value="true" />
             <failOnInternalError value="true" />
             <experimental value="true" />

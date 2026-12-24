@@ -11,9 +11,11 @@ use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Config\ColumnFallback;
 use Psalm\LaravelPlugin\Config\PluginConfig;
 use Psalm\LaravelPlugin\Config\PluginOverrides;
+use Psalm\LaravelPlugin\Config\TranslationKeys;
 
 #[CoversClass(PluginConfig::class)]
 #[CoversClass(ColumnFallback::class)]
+#[CoversClass(TranslationKeys::class)]
 final class PluginConfigTest extends TestCase
 {
     private ?string $originalEnv = null;
@@ -41,9 +43,11 @@ final class PluginConfigTest extends TestCase
         $this->assertSame(ColumnFallback::Migrations, $config->modelPropertiesColumnFallback);
         $this->assertFalse($config->failOnInternalError);
         $this->assertFalse($config->findMissingTranslations);
+        $this->assertSame(TranslationKeys::All, $config->findMissingTranslationsKeys);
         $this->assertTrue($config->findMissingViews);
         $this->assertTrue($config->findUnconfiguredFilesystemDisks);
         $this->assertFalse($config->findUnregisteredRouteNames);
+        $this->assertFalse($config->findArrKeyNotFound);
         $this->assertFalse($config->reportImplicitQueryBuilderCalls);
         $this->assertTrue($config->findSerializedQueuedModels);
         $this->assertFalse($config->experimental);
@@ -52,7 +56,7 @@ final class PluginConfigTest extends TestCase
         $this->assertNull($config->findOctaneIncompatibleBinding);
         $this->assertNull($config->findPromptInjection);
         $this->assertTrue($config->resolveDynamicWhereClauses);
-        $this->assertTrue($config->resolveConfigReturnTypes);
+        $this->assertNull($config->resolveConfigReturnTypes);
         $this->assertSame([], $config->configDirectories);
     }
 
@@ -99,6 +103,21 @@ final class PluginConfigTest extends TestCase
         $this->expectExceptionMessage("Invalid columnFallback value 'invalid'");
 
         PluginConfig::fromXml(new \SimpleXMLElement('<pluginClass><modelProperties columnFallback="invalid" /></pluginClass>'));
+    }
+
+    #[Test]
+    public function find_missing_translations_keys_is_parsed_and_validated(): void
+    {
+        $xml = new \SimpleXMLElement('<pluginClass><findMissingTranslations value="true" /></pluginClass>');
+        $this->assertSame(TranslationKeys::All, PluginConfig::fromXml($xml)->findMissingTranslationsKeys);
+
+        $xml = new \SimpleXMLElement('<pluginClass><findMissingTranslations value="true" keys="short" /></pluginClass>');
+        $this->assertSame(TranslationKeys::Short, PluginConfig::fromXml($xml)->findMissingTranslationsKeys);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("Invalid findMissingTranslations keys value 'foo'. Valid values: 'all', 'short'.");
+
+        PluginConfig::fromXml(new \SimpleXMLElement('<pluginClass><findMissingTranslations value="true" keys="foo" /></pluginClass>'));
     }
 
     /** @return iterable<string, array{string}> */
@@ -148,6 +167,7 @@ final class PluginConfigTest extends TestCase
     public static function experimentalDerivedRules(): iterable
     {
         yield 'findUnregisteredRouteNames' => ['findUnregisteredRouteNames'];
+        yield 'findArrKeyNotFound' => ['findArrKeyNotFound'];
     }
 
     /** @return iterable<string, array{string}> */
@@ -244,6 +264,7 @@ final class PluginConfigTest extends TestCase
             'findUnconfiguredFilesystemDisks=true',
             'findUnregisteredRouteNames=true',
             'findSerializedQueuedModels=true',
+            'findArrKeyNotFound=true',
             'findOctaneIncompatibleBinding=true',
             'findPromptInjection=false',
             'blade=true',
@@ -260,6 +281,7 @@ final class PluginConfigTest extends TestCase
         $this->assertTrue($config->findUnconfiguredFilesystemDisks);
         $this->assertTrue($config->findUnregisteredRouteNames);
         $this->assertTrue($config->findSerializedQueuedModels);
+        $this->assertTrue($config->findArrKeyNotFound);
         $this->assertTrue($config->findOctaneIncompatibleBinding);
         $this->assertFalse($config->findPromptInjection);
         $this->assertTrue($config->bladeEnabled);
@@ -271,12 +293,13 @@ final class PluginConfigTest extends TestCase
     public function an_override_flips_explicit_xml_in_either_direction(): void
     {
         $xml = new \SimpleXMLElement(
-            '<pluginClass><modelProperties columnFallback="none" /><findOctaneIncompatibleBinding value="false" /><findPromptInjection value="true" /></pluginClass>',
+            '<pluginClass><modelProperties columnFallback="none" /><findMissingTranslations value="true" keys="short" /><findOctaneIncompatibleBinding value="false" /><findPromptInjection value="true" /></pluginClass>',
         );
 
-        $config = PluginConfig::fromXml($xml, PluginOverrides::parse('modelProperties.columnFallback=migrations findOctaneIncompatibleBinding=true findPromptInjection=false'));
+        $config = PluginConfig::fromXml($xml, PluginOverrides::parse('modelProperties.columnFallback=migrations findMissingTranslations.keys=all findOctaneIncompatibleBinding=true findPromptInjection=false'));
 
         $this->assertSame(ColumnFallback::Migrations, $config->modelPropertiesColumnFallback);
+        $this->assertSame(TranslationKeys::All, $config->findMissingTranslationsKeys);
         $this->assertTrue($config->findOctaneIncompatibleBinding);
         $this->assertFalse($config->findPromptInjection);
     }
@@ -288,18 +311,19 @@ final class PluginConfigTest extends TestCase
             $config->findUnconfiguredFilesystemDisks,
             $config->findSerializedQueuedModels,
             $config->findUnregisteredRouteNames,
+            $config->findArrKeyNotFound,
         ];
         $experimentalXml = new \SimpleXMLElement('<pluginClass><experimental value="true" /></pluginClass>');
 
         // An experimental override reaches rules nothing sets explicitly...
-        $this->assertSame([true, true, true], $derived(PluginConfig::fromXml(null, PluginOverrides::parse('experimental=true'))));
+        $this->assertSame([true, true, true, true], $derived(PluginConfig::fromXml(null, PluginOverrides::parse('experimental=true'))));
         // ...and switches them back off over an experimental XML; rules on by default stay on...
-        $this->assertSame([true, true, false], $derived(PluginConfig::fromXml($experimentalXml, PluginOverrides::parse('experimental=false'))));
+        $this->assertSame([true, true, false, false], $derived(PluginConfig::fromXml($experimentalXml, PluginOverrides::parse('experimental=false'))));
 
         // ...but an explicit per-rule value, in the XML or an override, still wins in both directions.
         $explicitXml = new \SimpleXMLElement('<pluginClass><findSerializedQueuedModels value="false" /></pluginClass>');
-        $this->assertSame([true, false, true], $derived(PluginConfig::fromXml($explicitXml, PluginOverrides::parse('experimental=true'))));
-        $this->assertSame([false, false, true], $derived(PluginConfig::fromXml($experimentalXml, PluginOverrides::parse('findUnconfiguredFilesystemDisks=false findSerializedQueuedModels=false'))));
+        $this->assertSame([true, false, true, true], $derived(PluginConfig::fromXml($explicitXml, PluginOverrides::parse('experimental=true'))));
+        $this->assertSame([false, false, true, true], $derived(PluginConfig::fromXml($experimentalXml, PluginOverrides::parse('findUnconfiguredFilesystemDisks=false findSerializedQueuedModels=false'))));
     }
 
     #[Test]
@@ -333,6 +357,7 @@ final class PluginConfigTest extends TestCase
         yield 'bad blade value' => ['<blade value="yes" />'];
         yield 'unknown attribute on a later blade element' => ['<blade /><blade typo="1" />'];
         yield 'bad enum' => ['<modelProperties columnFallback="db" />'];
+        yield 'bad translation keys' => ['<findMissingTranslations value="true" keys="foo" />'];
         yield 'prompt injection without value' => ['<findPromptInjection />'];
     }
 
@@ -344,7 +369,7 @@ final class PluginConfigTest extends TestCase
 
         PluginConfig::fromXml(
             new \SimpleXMLElement("<pluginClass>{$inner}</pluginClass>"),
-            PluginOverrides::parse('resolveDynamicWhereClauses=true blade=true modelProperties.columnFallback=none findPromptInjection=true'),
+            PluginOverrides::parse('resolveDynamicWhereClauses=true blade=true modelProperties.columnFallback=none findPromptInjection=true findMissingTranslations.keys=short'),
         );
     }
 }

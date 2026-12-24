@@ -12,8 +12,10 @@ final class IssueUrlGenerator
 {
     public static function generate(\Throwable $throwable, PluginConfig $pluginConfig): string
     {
+        // `context` is the id of the "Additional context" textarea in .github/ISSUE_TEMPLATE/bug_report.yml:
+        // issue forms ignore a `body` query parameter and prefill fields by id.
         return \sprintf(
-            'https://github.com/psalm/psalm-plugin-laravel/issues/new?template=bug_report.md&title=%s&body=%s',
+            'https://github.com/psalm/psalm-plugin-laravel/issues/new?template=bug_report.yml&title=%s&context=%s',
             \urlencode('Plugin initialization error: ' . self::sanitizeTitle($throwable->getMessage())),
             \urlencode(self::buildBody($throwable, $pluginConfig)),
         );
@@ -83,13 +85,15 @@ final class IssueUrlGenerator
         return [
             "- modelPropertiesColumnFallback: {$pluginConfig->modelPropertiesColumnFallback->value}",
             '- resolveDynamicWhereClauses: ' . self::formatBool($pluginConfig->resolveDynamicWhereClauses),
-            '- resolveConfigReturnTypes: ' . self::formatBool($pluginConfig->resolveConfigReturnTypes),
+            '- resolveConfigReturnTypes: ' . self::formatNullableBool($pluginConfig->resolveConfigReturnTypes),
             '- reportImplicitQueryBuilderCalls: ' . self::formatBool($pluginConfig->reportImplicitQueryBuilderCalls),
             '- findMissingTranslations: ' . self::formatBool($pluginConfig->findMissingTranslations),
+            "- findMissingTranslationsKeys: {$pluginConfig->findMissingTranslationsKeys->value}",
             '- findMissingViews: ' . self::formatBool($pluginConfig->findMissingViews),
             '- findUnconfiguredFilesystemDisks: ' . self::formatBool($pluginConfig->findUnconfiguredFilesystemDisks),
             '- findUnregisteredRouteNames: ' . self::formatBool($pluginConfig->findUnregisteredRouteNames),
             '- findSerializedQueuedModels: ' . self::formatBool($pluginConfig->findSerializedQueuedModels),
+            '- findArrKeyNotFound: ' . self::formatBool($pluginConfig->findArrKeyNotFound),
             '- findOctaneIncompatibleBinding: ' . self::formatOctaneFlag($pluginConfig->findOctaneIncompatibleBinding),
             '- findPromptInjection: ' . self::formatNullableBool($pluginConfig->findPromptInjection),
             '- laravelAiIntegrationGate: ' . LaravelAiIntegration::diagnostic(),

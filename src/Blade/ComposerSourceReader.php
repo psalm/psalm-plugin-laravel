@@ -14,7 +14,8 @@ use Illuminate\View\Factory;
  * the closure `Factory::buildClassEventCallback()` builds is recognised; any other listener makes
  * the view's sources unknown, except a wildcard one the composer API did not wrap, which is an
  * observer and skipped. The class is read as written: container rebinding and factory or
- * dispatcher subclasses are not modelled.
+ * dispatcher subclasses are not modelled. Composers registered after boot (middleware, a
+ * controller) are not seen.
  *
  * @internal
  */

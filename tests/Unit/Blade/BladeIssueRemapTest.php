@@ -146,7 +146,8 @@ final class BladeIssueRemapTest extends TestCase
     public function suppressions_cover_issues_inside_their_own_docblock(): void
     {
         $issues = $this->analyze('psalm.xml');
-        $this->assertSame([], $this->linesFor($issues, 'InvalidReturnType', 'docblock-suppression.blade.php'), \json_encode($issues, \JSON_THROW_ON_ERROR));
+        // Line 9 is the unsuppressed function.
+        $this->assertSame([9], $this->linesFor($issues, 'InvalidReturnType', 'docblock-suppression.blade.php'), \json_encode($issues, \JSON_THROW_ON_ERROR));
         $matching = \array_values(\array_filter($issues, static fn(array $issue): bool
             => $issue['type'] === 'InvalidReturnStatement' && \str_ends_with($issue['file_path'], 'docblock-suppression.blade.php')));
         $this->assertCount(1, $matching, \json_encode($matching, \JSON_THROW_ON_ERROR));
@@ -415,6 +416,59 @@ final class BladeIssueRemapTest extends TestCase
             $this->linesFor($issues, 'TooManyArguments', 'resources/views/authored-arity.blade.php'),
             \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
         );
+    }
+
+    /**
+     * #2447: every `@props` compiles to `in_array($__key, $__propNames)` without `$strict`
+     * (`CompilesComponents::compileProps()`), so each of the fixture's `@props` templates reported
+     * `MissingStrictParameter` on its `@props` line. Only author-written loose searches report now,
+     * including a `@props` default, and the compiler's exact call text written by the author
+     * (`loose-search-lookalike` line 2), which keeps the compiled copy on line 1 too.
+     *
+     * `loose-search`: lines 16 and 21 span several lines, and Blade rewrites the call text of 25
+     * (`@@`), 26 (a comment), 29 (a tag's `@class` quotes) and 36 (`@json` re-spacing); each keeps
+     * reporting.
+     * Line 37 is a directive that writes the callee itself, so its call is dropped even though its
+     * arguments are the author's.
+     */
+    #[Test]
+    public function a_loose_search_reports_only_where_the_author_wrote_it(): void
+    {
+        $issues = $this->analyze('psalm.xml');
+        $lines = [];
+
+        foreach ($issues as $issue) {
+            if ($issue['type'] === 'MissingStrictParameter') {
+                $lines[(string) \strstr($issue['file_path'], 'resources/views/')][] = $issue['line_from'];
+            }
+        }
+
+        \ksort($lines);
+
+        $this->assertSame(
+            [
+                'resources/views/components/loose-search-default.blade.php' => [1],
+                'resources/views/components/loose-search-lookalike.blade.php' => [1, 2],
+                'resources/views/loose-search.blade.php' => [8, 9, 10, 11, 12, 16, 21, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36],
+            ],
+            $lines,
+            \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    /**
+     * An author's `==` and `!=` in a template report on their template lines. Psalm checks
+     * `reportIssueInFile()` on the shadow path only after plugins see the issue (vimeo/psalm#17536,
+     * Psalm 7.45). The project-file control proves the fixture config reports the class.
+     */
+    #[Test]
+    public function a_loose_equality_in_a_template_is_reported(): void
+    {
+        $issues = $this->analyze('psalm.xml');
+        $json = \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR);
+
+        $this->assertSame([12], $this->linesFor($issues, 'LooseEqualityComparison', 'app/LooseEquality.php'), $json);
+        $this->assertSame([2, 3], $this->linesFor($issues, 'LooseEqualityComparison', 'resources/views/loose-equality.blade.php'), $json);
     }
 
     /**
@@ -857,8 +911,9 @@ final class BladeIssueRemapTest extends TestCase
     /**
      * #1724: `@session`/`@context` save an outer `$value` behind a compiled `isset($value)`, which
      * Psalm judged against the author's own `$value`: a foreach value (line 2), `null` (line 5,
-     * the `@context` twin) and a literal (line 8). The author's own `@if (isset($value))` on line
-     * 7 keeps reporting.
+     * the `@context` twin) and a literal (line 8). The save of an always-set `$value` also makes the
+     * compiled restore's `!empty()` always true (lines 2 and 8). The author's own
+     * `@if (isset($value))` on line 7 keeps reporting.
      */
     #[Test]
     public function the_compiled_session_value_save_is_not_judged_against_an_author_value(): void
@@ -890,19 +945,18 @@ final class BladeIssueRemapTest extends TestCase
     }
 
     /**
-     * vimeo/psalm#13126: the possibly-undefined stack on a compiled push is dropped, but an author who
-     * writes the push statement verbatim (line 2) keeps it, and so does every compiled push in that
-     * template (line 3).
+     * The always-true `!empty()` of a compiled restore is dropped only while the restore statement is
+     * absent from the template: an author who writes it (line 3) keeps the finding on every compiled
+     * restore in that template (line 2).
      */
     #[Test]
-    public function an_author_written_stack_push_keeps_reporting_a_possibly_undefined_stack(): void
+    public function an_author_written_stack_restore_keeps_reporting(): void
     {
         $issues = $this->analyze('psalm.xml');
-        $template = 'session-stack-push-authored.blade.php';
 
         $this->assertSame(
-            [2, 3],
-            $this->linesFor($issues, 'PossiblyUndefinedGlobalVariable', $template),
+            [2],
+            $this->linesFor($issues, 'RedundantCondition', 'session-restore-authored.blade.php'),
             \json_encode($issues, \JSON_PRETTY_PRINT | \JSON_THROW_ON_ERROR),
         );
     }

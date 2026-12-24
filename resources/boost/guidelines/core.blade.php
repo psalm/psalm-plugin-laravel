@@ -27,6 +27,6 @@ For the full security workflow (incremental vs full audit, triage, JSON report p
 For any reported issue code, the full description ships in `vendor/`. Try Psalm core first, then the plugin:
 
 - Psalm core (majority of codes): `vendor/vimeo/psalm/docs/running_psalm/issues/{IssueType}.md`
-- Laravel plugin: `vendor/psalm/psalm-plugin-laravel/docs/issues/{IssueType}.md`
+- Laravel plugin: `vendor/psalm/plugin-laravel/docs/issues/{IssueType}.md`
 
-To enumerate plugin-emitted codes, list `vendor/psalm/psalm-plugin-laravel/docs/issues/`.
+To enumerate plugin-emitted codes, list `vendor/psalm/plugin-laravel/docs/issues/`.

@@ -203,26 +203,23 @@ final class BladeBootstrapper
         $this->registrar->queueClassLikesForScanning([...PreludeBuilder::ambientClassNames(), ...$composerClasses]);
 
         // #1505: a vendor directive can compile a class name into a string literal, invisible to
-        // Psalm's scanner and the ambient queue above. Read off DISK, not the fresh compile
-        // result, so a warm-manifest run (which skips ShadowCompiler) is covered too. The same
-        // tokens feed the class-component scan (#1804).
-        $collector = new ClassLiteralCollector();
+        // Psalm's scanner and the ambient queue above. Taken from the manifest, which read them off
+        // the shadow's tokens when it wrote the shadow, so a warm-manifest run (which skips
+        // ShadowCompiler) is covered too. The same tokens feed the class-component scan (#1804).
         $literalCandidates = [];
 
         foreach ($shadows as $shadowPath) {
-            $shadowSource = @\file_get_contents($shadowPath);
+            $tokenFacts = $manifest->tokenFactsFor($shadowPath);
 
-            if ($shadowSource === false) {
+            if ($tokenFacts === null) {
                 continue;
             }
 
-            $tokens = \token_get_all($shadowSource);
+            [$classLiterals, $tagClasses, $slotNames, $viewNames] = $tokenFacts;
 
-            foreach ($collector->collectFromTokens($tokens) as $candidate) {
+            foreach ($classLiterals as $candidate) {
                 $literalCandidates[$candidate] = true;
             }
-
-            [$tagClasses, $slotNames, $viewNames] = ComponentTagCollector::collect($tokens);
 
             foreach ($tagClasses as $tagClass) {
                 $this->tagRenderedClasses[$tagClass] = true;
@@ -342,9 +339,7 @@ final class BladeBootstrapper
             ShadowRegistry::registerMarkerPrefix($template, MarkerComment::prefixFor($source));
 
             if ($trustedEnvironment && $manifest->isFresh($template, $source, $requiredSlots)) {
-                $shadowPath = $manifest->shadowPathFor($template, $source);
-                $shadows[$template] = $shadowPath;
-                $this->registerContract($template, $roots, $manifest->contractFor($shadowPath), $manifest->dataIncludesFor($shadowPath));
+                $shadows[$template] = $this->reuseShadow($manifest, $template, $source, $roots);
 
                 continue;
             }
@@ -368,23 +363,39 @@ final class BladeBootstrapper
                 continue;
             }
 
-            $shadow = $compiler->compile($template, $source, $propTypes);
+            $compiled = $compiler->compileBlade($template, $source);
 
-            if ($shadow instanceof CompileFailureReason) {
-                $this->skipUncompiled($shadow, $source, $roots, $failures);
+            if ($compiled instanceof CompileFailureReason) {
+                $this->skipUncompiled($compiled, $source, $roots, $failures);
 
                 continue;
             }
 
+            $compiledHash = ShadowManifest::compiledHash($compiled);
+
+            // Compiler inputs the fingerprint cannot cover (Livewire's precompilers) leave Blade's own
+            // output as the freshness proof: everything below derives from it and the source alone.
+            // An output that differs on every compile (`@once` mints a UUID) misses and is rebuilt.
+            if (!$trustedEnvironment && $manifest->isFresh($template, $source, $requiredSlots, $compiledHash)) {
+                $shadows[$template] = $this->reuseShadow($manifest, $template, $source, $roots);
+
+                continue;
+            }
+
+            // Parsed once for the prelude, the contract and the includes: parsing is most of what a
+            // template costs. The shadow adds only docblocks and comments, no statement they read.
+            $parsed = ParsedTemplate::parse($compiled);
+            $shadow = $compiler->shadow($source, $parsed, $propTypes);
+
             try {
                 // Built AFTER compile so the read set comes off compiled output.
                 $contract = $this->collectDataIncludes
-                    ? $parser->parseDataContract($source, $shadow->contents)
-                    : $parser->parseDeclarations($source, $shadow->contents);
+                    ? $parser->parseDataContract($source, $parsed)
+                    : $parser->parseDeclarations($source, $parsed);
 
                 // Null (not empty) when the pass is off, so isFresh() can tell "never collected"
                 // from "collected nothing".
-                $dataIncludes = $this->collectDataIncludes ? $collector?->collectDataIncludes($shadow->contents) : null;
+                $dataIncludes = $this->collectDataIncludes ? $collector?->collectDataIncludes($parsed) : null;
             } catch (\Throwable $throwable) {
                 $this->skipUncompiled(CompileFailureReason::fromThrowable($template, $throwable), $source, $roots, $failures);
 
@@ -392,7 +403,7 @@ final class BladeBootstrapper
             }
 
             try {
-                $shadowPath = $manifest->store($template, $source, $shadow, $contract, $dataIncludes);
+                $shadowPath = $manifest->store($template, $source, $compiledHash, $shadow, $contract, $dataIncludes);
                 $shadows[$template] = $shadowPath;
                 $this->registerContract($template, $roots, $contract, $dataIncludes);
 
@@ -403,6 +414,19 @@ final class BladeBootstrapper
         }
 
         return $shadows;
+    }
+
+    /**
+     * Registers a shadow the manifest holds as fresh, with the contract and includes it recorded.
+     *
+     * @param list<array{0: string, 1: string|null}> $roots
+     */
+    private function reuseShadow(ShadowManifest $manifest, string $template, string $source, array $roots): string
+    {
+        $shadowPath = $manifest->shadowPathFor($template, $source);
+        $this->registerContract($template, $roots, $manifest->contractFor($shadowPath), $manifest->dataIncludesFor($shadowPath));
+
+        return $shadowPath;
     }
 
     /**
@@ -907,8 +931,9 @@ final class BladeBootstrapper
     }
 
     /**
-     * Debug only: the cost is about a second of recompiling per run and results are unaffected, and on
-     * most apps every input is a vendor package's (Livewire) that the user cannot change anyway.
+     * Debug only: the cost is Blade recompiling every template each run (a shadow is reused only when
+     * Blade's output is unchanged) and results are unaffected, and on most apps every input is a
+     * vendor package's (Livewire) that the user cannot change anyway.
      *
      * @param list<array{input: string, file: ?string}> $inputs
      */
@@ -916,11 +941,12 @@ final class BladeBootstrapper
     {
         $vendorDir = $this->vendorDirectory();
         $count = \count($inputs);
-        $message = 'Laravel plugin: Blade shadow cache skipped for this run ('
+        $message = 'Laravel plugin: Blade shadow cache checks compiled output for this run ('
             . ($count === 0
                 ? 'the compiler environment cannot be fingerprinted'
                 : ($count === 1 ? '1 compiler input cannot' : "{$count} compiler inputs cannot") . ' be fingerprinted')
-            . '): every template is recompiled. Slower only; analysis results are unaffected.';
+            . '): Blade recompiles every template, and a shadow is reused only when its compiled output is unchanged. '
+            . 'Slower only; analysis results are unaffected.';
 
         foreach ($inputs as ['input' => $input, 'file' => $file]) {
             $message .= "\n  - {$input}" . ($file === null ? '' : ' in ' . self::displayPath($file, $vendorDir === null ? null : \dirname($vendorDir)));

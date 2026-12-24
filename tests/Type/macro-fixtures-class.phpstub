@@ -11,13 +11,16 @@ declare(strict_types=1);
  * Kept separate from the autoloader file so Psalm doesn't try to parse the
  * top-level `MacroFixtureBag::macro(...)` calls as analysis input.
  *
- * Two classes:
+ * Three classes:
  * - `MacroFixtureBag`: directly uses `Macroable`. Anchor for macro tests.
  * - `MacroFixtureChild`: extends `MacroFixtureBag` without redeclaring `Macroable`.
  *   Anchor for subclass-dispatch tests — macros registered on `MacroFixtureBag`
  *   must be visible on `MacroFixtureChild` too (Psalm's `MissingMethodCallHandler`
  *   does not walk `parent_classes` natively, so `MacroHandler` propagates the
  *   pseudo-methods explicitly).
+ * - `RelationMacroCallables`: non-Closure macro callables (an array callable and an
+ *   invokable object) for the relation macro tests. Laravel binds `$this` only for a
+ *   Closure, so neither can return the object it is called on.
  */
 
 namespace Tests\Psalm\LaravelPlugin\Type\Fixtures;
@@ -31,4 +34,17 @@ class MacroFixtureBag
 
 final class MacroFixtureChild extends MacroFixtureBag
 {
+}
+
+final class RelationMacroCallables
+{
+    public static function builder(): \Illuminate\Database\Eloquent\Builder
+    {
+        throw new \LogicException('Registered as a macro for its signature only.');
+    }
+
+    public function __invoke(): \Illuminate\Database\Eloquent\Relations\Relation
+    {
+        throw new \LogicException('Registered as a macro for its signature only.');
+    }
 }

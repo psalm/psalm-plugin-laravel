@@ -55,6 +55,49 @@ final class DeltaSelectAppsTest extends TestCase
         ];
     }
 
+    #[Test]
+    #[DataProvider('changedFiles')]
+    public function a_bare_run_adds_what_the_registry_declares_for_the_changed_files(
+        string $selector,
+        string $files,
+        string $apps,
+        string $label,
+        string $flags,
+    ): void {
+        $registry = self::REGISTRY + ['paths' => ['src/Blade/*' => 'blade --blade', 'stubs/*/View/*' => 'gamma']];
+        $list = (string) \tempnam(\sys_get_temp_dir(), 'delta-files-');
+        \file_put_contents($list, $files);
+
+        try {
+            $selection = $this->select($registry, $selector, ['CHANGED_FILES' => $list]);
+        } finally {
+            \unlink($list);
+        }
+
+        $this->assertSame('run', $selection['status']);
+        $this->assertSame([$apps, $label, $flags], [$selection['apps_csv'], $selection['label'], $selection['flags']]);
+    }
+
+    /** @return iterable<string, array{string, string, string, string, string}> */
+    public static function changedFiles(): iterable
+    {
+        yield 'nested file adds group and flag' => ['', "README.md\nsrc/Blade/Parser/A.php\n", 'alpha,beta', 'default + blade', '--blade'];
+        yield 'every matching line applies' => ['', "src/Blade/A.php\nstubs/13.8.0/View/V.phpstub\n", 'alpha,beta,gamma', 'default + blade + gamma', '--blade'];
+        yield 'no match keeps default' => ['', "src/Plugin.php\n", 'alpha', 'default', ''];
+        yield 'explicit default opts out' => ['default', "src/Blade/A.php\n", 'alpha', 'default', ''];
+        yield 'explicit app opts out' => ['gamma', "src/Blade/A.php\n", 'alpha,gamma', 'default + gamma', ''];
+        yield 'the flag of the comment comes last' => ['--no-blade', "src/Blade/A.php\n", 'alpha,beta', 'default + blade', '--blade --no-blade'];
+        yield 'a flag is not repeated' => ['--blade', "src/Blade/A.php\n", 'alpha,beta', 'default + blade', '--blade'];
+    }
+
+    #[Test]
+    public function a_path_with_an_undeclared_token_fails_the_registry(): void
+    {
+        [$exitCode] = $this->execute(self::REGISTRY + ['paths' => ['src/*' => 'blade typo']], '');
+
+        $this->assertSame(2, $exitCode);
+    }
+
     /** @param array<string, mixed> $registry */
     #[Test]
     #[DataProvider('rejections')]
@@ -129,11 +172,12 @@ final class DeltaSelectAppsTest extends TestCase
 
     /**
      * @param array<string, mixed> $registry
+     * @param array<string, string> $env
      * @return array<string, mixed>
      */
-    private function select(array $registry, string $selector): array
+    private function select(array $registry, string $selector, array $env = []): array
     {
-        [$exitCode, $stdout, $stderr] = $this->execute($registry, $selector);
+        [$exitCode, $stdout, $stderr] = $this->execute($registry, $selector, $env);
         $this->assertSame(0, $exitCode, $stderr);
 
         $selection = \json_decode($stdout, true, 512, \JSON_THROW_ON_ERROR);
@@ -145,14 +189,17 @@ final class DeltaSelectAppsTest extends TestCase
 
     /**
      * @param array<string, mixed> $registry
+     * @param array<string, string> $env
      * @return array{int, string, string}
      */
-    private function execute(array $registry, string $selector): array
+    private function execute(array $registry, string $selector, array $env = []): array
     {
         $process = \proc_open(
             [\PHP_BINARY, \dirname(__DIR__, 3) . '/bin/ci/delta-select-apps.php', $selector],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
+            null,
+            $env + \getenv(),
         );
         $this->assertIsResource($process);
 

@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Blade;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Config\PluginConfig;
+use Psalm\LaravelPlugin\Config\PluginOverrides;
 
 #[CoversClass(PluginConfig::class)]
 final class BladeConfigTest extends TestCase
@@ -85,5 +87,59 @@ final class BladeConfigTest extends TestCase
         );
 
         $this->assertSame('build/blade-shadows', $config->bladeCacheDir);
+    }
+
+    #[Test]
+    public function blade_reads_plain_text_view_selectors_from_xml(): void
+    {
+        $config = PluginConfig::fromXml(new \SimpleXMLElement(
+            '<pluginClass><blade><plainTextView name="emails.welcome-text" /><plainTextView name="prompts.*" /></blade></pluginClass>',
+        ));
+
+        $this->assertSame(['emails.welcome-text', 'prompts.*'], $config->bladePlainTextViews);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function invalidPlainTextViews(): iterable
+    {
+        yield 'unknown child while disabled' => [
+            '<blade value="false"><plainTextViews /></blade>',
+            "<blade>: unknown element 'plainTextViews'. Supported elements: plainTextView.",
+        ];
+
+        yield 'unknown attribute' => [
+            '<blade><plainTextView name="prompts.*" view="prompts.*" /></blade>',
+            "<plainTextView>: unknown attribute 'view'. Supported attributes: name.",
+        ];
+
+        yield 'empty name' => [
+            '<blade><plainTextView name="" /></blade>',
+            "<plainTextView> requires a non-empty 'name' attribute, e.g. <plainTextView name=\"prompts.*\" />.",
+        ];
+
+        yield 'multiple namespace separators' => [
+            '<blade><plainTextView name="pkg::*::unexpected" /></blade>',
+            "<plainTextView>: invalid name 'pkg::*::unexpected'. A view name has at most one '::' namespace separator.",
+        ];
+
+        yield 'nested element' => [
+            '<blade><plainTextView name="prompts.*"><exclude name="prompts.html" /></plainTextView></blade>',
+            '<plainTextView> does not accept child elements or text.',
+        ];
+
+        yield 'selector in a later blade element' => [
+            '<blade /><blade><plainTextView name="prompts.*" /></blade>',
+            '<plainTextView> must be declared in the first <blade> element.',
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('invalidPlainTextViews')]
+    public function invalid_plain_text_views_fail_even_with_blade_forced_off(string $blade, string $message): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/^' . \preg_quote($message, '/') . '$/D');
+
+        PluginConfig::fromXml(new \SimpleXMLElement("<pluginClass>{$blade}</pluginClass>"), PluginOverrides::parse('blade=false'));
     }
 }

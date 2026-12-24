@@ -79,6 +79,27 @@ class Collection extends BaseCollection implements QueueableCollection
     public function chunkWhile(callable $callback) {}
 
     /**
+     * See chunk() for the Support\Collection outer. Same for splitIn() and sliding().
+     *
+     * @param  int  $numberOfGroups
+     * @return \Illuminate\Support\Collection<int, static<TKey, TModel>>
+     */
+    public function split($numberOfGroups) {}
+
+    /**
+     * @param  int  $numberOfGroups
+     * @return \Illuminate\Support\Collection<int, static<TKey, TModel>>
+     */
+    public function splitIn($numberOfGroups) {}
+
+    /**
+     * @param  positive-int  $size
+     * @param  positive-int  $step
+     * @return \Illuminate\Support\Collection<int, static<TKey, TModel>>
+     */
+    public function sliding($size = 2, $step = 1) {}
+
+    /**
      * Find a model in the collection by key.
      *
      * @template TFindKey
@@ -89,6 +110,52 @@ class Collection extends BaseCollection implements QueueableCollection
      * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel|TFindDefault : (TFindKey is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? static<TKey, TModel> : TModel|TFindDefault))
      */
     public function find($key, $default = null) {}
+
+    /**
+     * Any model, where Laravel declares `TModel`: Laravel 13.36+ types `belongsToMany()->get()` items with
+     * their pivot, so `TModel` rejects a plain `Tag`.
+     * A model argument goes through `Model::is()`, which compares key, table and connection, not the PHP
+     * class, so a model of another table is never contained.
+     * An auth user is often typed as the `Authenticatable` contract; the Eloquent user provider returns a model.
+     *
+     * @param  (callable(TModel, TKey): bool)|\Illuminate\Database\Eloquent\Model|\Illuminate\Contracts\Auth\Authenticatable|array-key  $key
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return bool
+     *
+     * @psalm-variadic
+     */
+    public function contains($key, $operator = null, $value = null) {}
+
+    /**
+     * @param  (callable(TModel, TKey): bool)|\Illuminate\Database\Eloquent\Model|\Illuminate\Contracts\Auth\Authenticatable|array-key  $key
+     * @param  mixed  $operator
+     * @param  mixed  $value
+     * @return bool
+     *
+     * @psalm-variadic
+     */
+    public function doesntContain($key, $operator = null, $value = null) {}
+
+    /**
+     * Any model, like `contains()`, but `diff()` and `intersect()` match by primary key only, so two different
+     * models with the same id match. Accepted gap: no stub form takes a plain `Tag` for
+     * `Tag&object{pivot: Pivot}` items and rejects another model
+     * (`EloquentCollectionDiffOtherModelKnownLimitation.phpt`).
+     *
+     * `merge()` keeps Laravel's `TModel`: it matches by primary key too and stores the argument, so another
+     * model replaces items. Use `concat()` to combine collections (it keeps duplicates).
+     *
+     * @param  iterable<array-key, \Illuminate\Database\Eloquent\Model>  $items
+     * @return static
+     */
+    public function diff($items) {}
+
+    /**
+     * @param  iterable<array-key, \Illuminate\Database\Eloquent\Model>  $items
+     * @return static
+     */
+    public function intersect($items) {}
 
     /**
      * Run a map over each of the items.
@@ -114,6 +181,41 @@ class Collection extends BaseCollection implements QueueableCollection
      * @psalm-return (TMapWithKeysValue is \Illuminate\Database\Eloquent\Model ? static<TMapWithKeysKey, TMapWithKeysValue> : \Illuminate\Support\Collection<TMapWithKeysKey, TMapWithKeysValue>)
      */
     public function mapWithKeys(callable $callback) {}
+
+    /**
+     * The `EnumeratesValues` trait declares `static<K, V>`, which fails the `TModel of Model` bound for
+     * non-model values (#1699). Same for `flatMap()` and `mapInto()`. A user subclass keeps the trait
+     * declaration (vimeo/psalm#12158).
+     *
+     * A mixed value takes both branches. 4.x tells it apart with an invariant `ArrayObject` condition, which
+     * Psalm 6 cannot evaluate (the whole call becomes `never`).
+     *
+     * @template TMapToGroupsKey of array-key
+     * @template TMapToGroupsValue
+     *
+     * @param  callable(TModel, TKey): array<TMapToGroupsKey, TMapToGroupsValue>  $callback
+     * @return \Illuminate\Support\Collection<TMapToGroupsKey, (TMapToGroupsValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Database\Eloquent\Collection<int, TMapToGroupsValue> : \Illuminate\Support\Collection<int, TMapToGroupsValue>)>
+     */
+    public function mapToGroups(callable $callback) {}
+
+    /**
+     * `collapse()` goes through `toBase()`, so the result is a base collection for models too.
+     *
+     * @template TFlatMapKey of array-key
+     * @template TFlatMapValue
+     *
+     * @param  callable(TModel, TKey): (\Illuminate\Support\Collection<TFlatMapKey, TFlatMapValue>|array<TFlatMapKey, TFlatMapValue>)  $callback
+     * @return \Illuminate\Support\Collection<(TFlatMapKey is int ? int : TFlatMapKey), TFlatMapValue>
+     */
+    public function flatMap(callable $callback) {}
+
+    /**
+     * @template TMapIntoValue
+     *
+     * @param  class-string<TMapIntoValue>  $class
+     * @return \Illuminate\Support\Collection<TKey, TMapIntoValue>
+     */
+    public function mapInto($class) {}
 
     /**
      * Load a set of relationships onto the collection.
@@ -142,7 +244,12 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of aggregations over relationship's column onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * The constraint closures receive a Builder, not a Relation: loadAggregate() runs
+     * Builder::withAggregate(), which applies them via Builder::callScope() on the related
+     * model's query. Laravel's own docblock here and on loadCount() ... loadExists() says
+     * Relation; keep Builder, like Model::loadCount().
+     *
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Builder): mixed)|string>|string  $relations
      * @param  string  $column
      * @param  string|null  $function
      * @return $this
@@ -154,7 +261,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship counts onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Builder): mixed)|string>|string  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relations
@@ -164,7 +271,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship's max column values onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Builder): mixed)|string>|string  $relations
      * @param  string  $column
      * @return $this
      *
@@ -175,7 +282,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship's min column values onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Builder): mixed)|string>|string  $relations
      * @param  string  $column
      * @return $this
      *
@@ -186,7 +293,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship's column summations onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Builder): mixed)|string>|string  $relations
      * @param  string  $column
      * @return $this
      *
@@ -197,7 +304,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationship's average column values onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Builder): mixed)|string>|string  $relations
      * @param  string  $column
      * @return $this
      *
@@ -208,7 +315,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of related existences onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Builder): mixed)|string>|string  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relations

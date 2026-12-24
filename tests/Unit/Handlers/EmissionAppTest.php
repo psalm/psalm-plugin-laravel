@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers;
 
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -82,6 +84,91 @@ final class EmissionAppTest extends TestCase
         'typo_stock_control' => ['Tag::create', 'Tag'],
         'typo_this_relation' => ['HasMany::create', 'Post'],
         'typo_this_builder' => ['PostBuilder::create', 'Post'],
+        // Model factories: every key reaches `new $model($attributes)` under Model::unguarded().
+        'typo_factory_create' => ['ArticleFactory::create', 'Article'],
+        'typo_factory_make' => ['ArticleFactory::make', 'Article'],
+        'typo_factory_create_quietly' => ['ArticleFactory::createQuietly', 'Article'],
+        'typo_factory_create_one' => ['ArticleFactory::createOne', 'Article'],
+        'typo_factory_create_one_quietly' => ['ArticleFactory::createOneQuietly', 'Article'],
+        'typo_factory_make_one' => ['ArticleFactory::makeOne', 'Article'],
+        'typo_factory_lazy' => ['ArticleFactory::lazy', 'Article'],
+        'typo_factory_create_many' => ['ArticleFactory::createMany', 'Article'],
+        'typo_factory_create_many_quietly' => ['ArticleFactory::createManyQuietly', 'Article'],
+        'typo_factory_state' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_state_fn' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_prepend_state' => ['ArticleFactory::prependState', 'Article'],
+        'typo_factory_set' => ['ArticleFactory::set', 'Article'],
+        'typo_factory_sequence' => ['ArticleFactory::sequence', 'Article'],
+        'typo_factory_sequence_fn' => ['ArticleFactory::sequence', 'Article'],
+        'typo_factory_each_sequence' => ['ArticleFactory::forEachSequence', 'Article'],
+        'typo_factory_cross_join' => ['ArticleFactory::crossJoinSequence', 'Article'],
+        'typo_factory_new' => ['ArticleFactory::new', 'Article'],
+        'typo_factory_static_new' => ['ArticleFactory::new', 'Article'],
+        'typo_factory_this_state' => ['ArticleFactory::state', 'Article'],
+        'typo_factory_model_state' => ['Article::factory', 'Article'],
+        'typo_factory_model_count_state' => ['Article::factory', 'Article'],
+        'typo_factory_model_named_state' => ['Article::factory', 'Article'],
+        'typo_factory_union_counts' => ['ArticleFactory::create', 'Article'],
+        'typo_factory_base' => ['Factory::make', 'Article'],
+        'typo_factory_use_model_wins' => ['UseModelWinsFactory::create', 'Article'],
+        'typo_factory_docblock_model' => ['DocblockModelFactory::create', 'Article'],
+        'typo_ctor_model_create' => ['ConstructedPost::create', 'ConstructedPost'],
+    ];
+
+    /**
+     * UnknownModelAttributeKey: flagged key => "Model::method" the message must start with.
+     *
+     * @var array<string, string>
+     */
+    private const EXPECTED_KEY_METHOD_FINDINGS = [
+        'typo_original' => 'Item::getOriginal',
+        'typo_original_default' => 'Item::getOriginal',
+        'typo_dirty' => 'Item::isDirty',
+        'typo_dirty_list' => 'Item::isDirty',
+        'typo_dirty_variadic' => 'Item::isDirty',
+        'typo_clean' => 'Item::isClean',
+        'typo_changed' => 'Item::wasChanged',
+        'typo_changed_named' => 'Item::wasChanged',
+        'typo_nope_count' => 'Item::getOriginal',
+        // A relation is never a dirty or original attribute.
+        'posts' => 'Item::isDirty',
+        'things' => 'DocumentedRelationModel::isDirty',
+        // An override only silences the methods that run through it.
+        'typo_trait_override_dirty' => 'VirtualReadModel::isDirty',
+        'typo_other_hook' => 'CustomDirtyModel::wasChanged',
+        'typo_original_on_dirty_model' => 'CustomDirtyModel::getOriginal',
+    ];
+
+    /**
+     * UnknownModelColumn: flagged column => "Model::method" the message must start with.
+     *
+     * @var array<string, string>
+     */
+    private const EXPECTED_COLUMN_LIST_FINDINGS = [
+        'typocol_findsole' => 'Post::findSole',
+        'typocol_findor' => 'Post::findOr',
+        'typocol_first' => 'Post::first',
+        'typocol_find' => 'KnownThing::find',
+        'typocol_findorfail' => 'KnownThing::findOrFail',
+        'typocol_findornew' => 'KnownThing::findOrNew',
+        'typocol_findmany' => 'KnownThing::findMany',
+        'typocol_firstorfail' => 'KnownThing::firstOrFail',
+        'typocol_firstor' => 'KnownThing::firstOr',
+        'typocol_sole' => 'KnownThing::sole',
+        'typocol_staticget' => 'KnownThing::get',
+        'typocol_all' => 'KnownThing::all',
+        'typocol_get' => 'KnownThing::get',
+        'typocol_paginate' => 'KnownThing::paginate',
+        'typocol_simplepaginate' => 'KnownThing::simplePaginate',
+        'typocol_cursorpaginate' => 'KnownThing::cursorPaginate',
+        'typocol_chain' => 'KnownThing::get',
+        'typocol_named' => 'KnownThing::find',
+        'typocol_mixed' => 'KnownThing::get',
+        'typocol_scoped' => 'TenantPost::get',
+        'typocol_unscoped' => 'TenantPost::get',
+        'typocol_softdeletes' => 'TenantPost::first',
+        'typocol_self' => 'TenantPost::first',
+        'typocol_static' => 'TenantPost::first',
     ];
 
     /**
@@ -149,7 +236,24 @@ final class EmissionAppTest extends TestCase
 
         // #1679: creation calls on builder and relation receivers. Each `typo_*` key names the
         // receiver::method() and the model the message must carry.
-        foreach (self::EXPECTED_CREATION_PATH_FINDINGS as $key => [$prefix, $model]) {
+        $expected = self::EXPECTED_CREATION_PATH_FINDINGS;
+
+        // Factory::insert(), Factory::makeMany() and BelongsToMany::forceCreate*() are absent from older
+        // supported Laravel releases, where the call runs through __call() and is declined.
+        if (\method_exists(Factory::class, 'insert')) {
+            $expected['typo_factory_insert'] = ['ArticleFactory::insert', 'Article'];
+        }
+
+        if (\method_exists(BelongsToMany::class, 'forceCreate')) {
+            $expected['typo_btm_force'] = ['BelongsToMany::forceCreate', 'Tag'];
+            $expected['typo_btm_force_quiet'] = ['BelongsToMany::forceCreateQuietly', 'Tag'];
+        }
+
+        if (\method_exists(Factory::class, 'makeMany')) {
+            $expected['typo_factory_make_many_fn'] = ['ArticleFactory::makeMany', 'Article'];
+        }
+
+        foreach ($expected as $key => [$prefix, $model]) {
             $this->assertMatchesRegularExpression(
                 '/^' . \preg_quote($prefix, '/') . '\(\) is assigned an unknown attribute \'' . \preg_quote($key, '/') . '\'\..* of ' . $model . ' — check for a typo\.$/m',
                 $joined,
@@ -162,9 +266,57 @@ final class EmissionAppTest extends TestCase
         $this->assertStringNotContainsString("'custom_fields'", $joined, 'A model with a trait-widened guard must not be flagged.');
         $this->assertStringNotContainsString("'silent_", $joined, 'A declined receiver/method must not be flagged.');
 
-        $this->assertCount(3 + \count(self::EXPECTED_CREATION_PATH_FINDINGS), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
+        $this->assertCount(3 + \count($expected), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
         // Experimental mode enforces the rule, so every finding is an error rather than the default info.
         $this->assertSame(\array_fill(0, \count($findings), 'error'), \array_column($findings, 'severity'));
+    }
+
+    #[Test]
+    public function unknown_model_attribute_is_reported_for_attribute_key_methods_and_stays_silent_on_valid_keys(): void
+    {
+        $findings = $this->scenarioFindings('UnknownModelAttributeKey', 'UnknownModelAttribute');
+        $joined = \implode("\n", $this->messages($findings));
+
+        foreach (self::EXPECTED_KEY_METHOD_FINDINGS as $key => $prefix) {
+            $this->assertMatchesRegularExpression(
+                '/^' . \preg_quote($prefix, '/') . '\(\) references an unknown attribute \'' . \preg_quote($key, '/') . '\'\. .* — check for a typo\.$/m',
+                $joined,
+                "'{$key}' must be flagged as {$prefix}().",
+            );
+        }
+
+        // Valid keys (column, cast, accessors, @property, aggregate, JSON path), declined keys (dotted, falsy,
+        // spread or keyed lists, getAttribute() / setAttribute()) and declined receivers (a pivot-carrying
+        // intersection, an override) carry no `typo_` prefix.
+        foreach (['pivot', 'silent_', 'virtual', 'total', 'display_name', 'score', 'name->nested', 'options.', '0'] as $silent) {
+            $this->assertStringNotContainsString("'{$silent}", $joined, "'{$silent}' must not be flagged.");
+        }
+
+        $this->assertCount(\count(self::EXPECTED_KEY_METHOD_FINDINGS), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
+    }
+
+    #[Test]
+    public function unknown_model_attribute_is_reported_for_column_lists_of_reads_chained_from_the_model(): void
+    {
+        $findings = $this->scenarioFindings('UnknownModelColumn', 'UnknownModelAttribute');
+        $joined = \implode("\n", $this->messages($findings));
+
+        foreach (self::EXPECTED_COLUMN_LIST_FINDINGS as $column => $prefix) {
+            $this->assertStringContainsString("{$prefix}() selects an unknown attribute '{$column}'.", $joined);
+        }
+
+        // Aliases, qualified names, expressions, joins, variables, relations and overrides carry a `silentcol_` literal.
+        $this->assertStringNotContainsString('silentcol_', $joined, 'A declined shape must not be flagged.');
+        $this->assertCount(\count(self::EXPECTED_COLUMN_LIST_FINDINGS), $findings, "Unexpected UnknownModelAttribute finding count, got:\n{$joined}");
+    }
+
+    #[Test]
+    public function get_original_is_typed_from_the_attribute_and_stays_mixed_when_not_provable(): void
+    {
+        // PossiblyNullArgument: an encrypted (mixed) read must not become `mixed|null`.
+        $failures = $this->scenarioFindings('UnknownModelAttributeKey', 'CheckType', 'PossiblyNullArgument', 'MixedArgument');
+
+        $this->assertSame([], $this->messages($failures), 'A @psalm-check-type-exact failed, or a read type became mixed|null.');
     }
 
     #[Test]
@@ -172,7 +324,7 @@ final class EmissionAppTest extends TestCase
     {
         $messages = $this->messages($this->scenarioFindings('UndefinedModelRelationDefaults', 'UndefinedModelRelation'));
 
-        $this->assertCount(5, $messages, \implode("\n", $messages));
+        $this->assertCount(6, $messages, \implode("\n", $messages));
 
         foreach ([
             ['misspelledRelation', 'BadDefaultsModel', 'with'],
@@ -180,6 +332,8 @@ final class EmissionAppTest extends TestCase
             ['childRelation', 'SiblingWithoutInheritedRelation', 'with'],
             ['numericMissing', 'NumericKeyedDefaultsModel', 'with'],
             ['comments  AS  total', 'MalformedAliasModel', 'withCount'],
+            // A resolver registered on a subclass does not define the relation for the parent's own `$with`.
+            ['childOnlyResolver', 'ResolverParentModel', 'with'],
         ] as [$relation, $model, $property]) {
             $class = 'RelationDefaultsFixture\\Models\\' . $model;
             $this->assertContains("Relation '{$relation}' from {$class}::\${$property} is not defined on {$class}.", $messages);

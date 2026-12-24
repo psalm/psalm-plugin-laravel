@@ -7,11 +7,9 @@ on:
       - '**.php'
       - 'composer.json'
       - '.github/workflows/structarmed.yml'
+  # No paths filter: "StructArmed" is a required check, and a workflow skipped by a filter leaves
+  # its required check pending forever.
   pull_request:
-    paths:
-      - '**.php'
-      - 'composer.json'
-      - '.github/workflows/structarmed.yml'
 
 permissions:
   contents: read
@@ -35,7 +33,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Harden the runner (Block all outbound calls except allowlist)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: block
           allowed-endpoints: >

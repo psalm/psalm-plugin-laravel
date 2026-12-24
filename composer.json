@@ -46,7 +46,7 @@
     },
     "require-dev": {
         "alies-dev/psalm-tester": "^0.4",
-        "boundwize/structarmed": "^0.22",
+        "boundwize/structarmed": "^0.24",
         "brianium/paratest": "^7.7",
         "friendsofphp/php-cs-fixer": "^3.94",
         "laravel/framework": "^11.35 || ^12.14 || ^13.3",
@@ -79,6 +79,10 @@
         "policy": {
             "advisories": {
                 "ignore": {
+                    "laravel/ai": {
+                        "reason": "CI installs the supported 1.0.0 floor only to analyse it; never deployed from here",
+                        "on-audit": false
+                    },
                     "laravel/framework": {
                         "reason": "CI installs every supported Laravel, floors included, only to analyse it; never deployed from here",
                         "on-audit": false
@@ -110,7 +114,6 @@
         "rector": "./vendor/bin/rector",
         "rector:dry": "./vendor/bin/rector --dry-run",
         "sa": "@psalm",
-        "sa:bl": "@psalm:baseline:regenerate",
         "test": [
             "@cs:check",
             "@psalm",

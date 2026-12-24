@@ -27,8 +27,6 @@ final class ApplicationProvider
      * Values: 'bootstrap' | 'testbench_fallback'. The two `bootstrap/app.php`
      * lookups (cwd-relative and vendor-parent-relative) collapse into one mode
      * since {@see $bootPath} already discloses *which* file was loaded.
-     * Kept as a plain string (not an enum) since it's only read by
-     * `bin/psalm-laravel diagnose` and never compared against typed cases.
      *
      * @psalm-var 'bootstrap'|'testbench_fallback'|null
      */

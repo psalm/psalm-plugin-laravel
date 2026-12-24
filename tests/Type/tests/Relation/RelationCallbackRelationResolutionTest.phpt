@@ -13,6 +13,7 @@ use App\Builders\WorkOrderBuilder;
 use App\Models\AbstractDocument;
 use App\Models\Contract;
 use App\Models\Customer;
+use App\Models\CustomRelationOwner;
 use App\Models\Mechanic;
 use App\Models\Part;
 use App\Models\Shop;
@@ -203,8 +204,19 @@ function test_eager_load_without_a_parsed_relation_type_declines(): void
         $q->whereElectric();
     });
 }
+
+/** SwappedHasMany declares the owner first, so slot zero is not the related model. */
+function test_custom_relation_with_reordered_templates_declines(): void
+{
+    CustomRelationOwner::query()->whereHas('swapped', function ($q): void {
+        /** @psalm-check-type-exact $q = mixed */
+        $q->where('id', 1);
+    });
+}
 ?>
 --EXPECTF--
+MissingClosureParamType on line %d: Parameter $q has no provided type
+MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
 MissingClosureParamType on line %d: Parameter $q has no provided type

@@ -28,13 +28,16 @@ final readonly class PluginConfig
         public ColumnFallback $modelPropertiesColumnFallback,
         public array $configDirectories,
         public bool $resolveDynamicWhereClauses,
-        public bool $resolveConfigReturnTypes,
+        /** Tri-state: null = on, except on the Testbench fallback, where the config is not the one apps run with. */
+        public ?bool $resolveConfigReturnTypes,
         public bool $reportImplicitQueryBuilderCalls,
         public bool $findMissingTranslations,
+        public TranslationKeys $findMissingTranslationsKeys,
         public bool $findMissingViews,
         public bool $findUnconfiguredFilesystemDisks,
         public bool $findUnregisteredRouteNames,
         public bool $findSerializedQueuedModels,
+        public bool $findArrKeyNotFound,
         /**
          * Tri-state opt-in/out for the OctaneIncompatibleBinding rule.
          *
@@ -73,6 +76,21 @@ final readonly class PluginConfig
     public static function fromXml(?\SimpleXMLElement $config, ?PluginOverrides $overrides = null): self
     {
         $overrides ??= PluginOverrides::parse('');
+
+        $translationKeysValue = self::xmlStringAttr($config?->findMissingTranslations, 'keys', 'all');
+        $translationKeys = TranslationKeys::tryFrom($translationKeysValue);
+
+        if ($translationKeys === null) {
+            $valid = \implode(', ', \array_map(
+                static fn(TranslationKeys $case): string => "'{$case->value}'",
+                TranslationKeys::cases(),
+            ));
+
+            throw new \InvalidArgumentException(
+                "Invalid findMissingTranslations keys value '{$translationKeysValue}'. Valid values: {$valid}.",
+            );
+        }
+
         $columnFallbackValue = self::xmlStringAttr($config?->modelProperties, 'columnFallback', 'migrations');
         $columnFallback = ColumnFallback::tryFrom($columnFallbackValue);
 
@@ -96,12 +114,13 @@ final readonly class PluginConfig
         $experimental = $overrides->bool('experimental') ?? $xmlExperimental;
         $findUnconfiguredFilesystemDisks = self::xmlOptionalBoolAttr($config?->findUnconfiguredFilesystemDisks, 'findUnconfiguredFilesystemDisks');
         $findSerializedQueuedModels = self::xmlOptionalBoolAttr($config?->findSerializedQueuedModels, 'findSerializedQueuedModels');
+        $findArrKeyNotFound = self::xmlOptionalBoolAttr($config?->findArrKeyNotFound, 'findArrKeyNotFound');
         $findUnregisteredRouteNames = self::xmlOptionalBoolAttr($config?->findUnregisteredRouteNames, 'findUnregisteredRouteNames');
         $reportImplicitQueryBuilderCalls = self::xmlBoolAttr($config?->reportImplicitQueryBuilderCalls, 'reportImplicitQueryBuilderCalls');
         $findOctaneIncompatibleBinding = self::xmlOptionalBoolAttr($config?->findOctaneIncompatibleBinding, 'findOctaneIncompatibleBinding');
         $findPromptInjection = self::xmlPromptInjectionAttr($config);
         $resolveDynamicWhereClauses = self::xmlBoolAttr($config?->resolveDynamicWhereClauses, 'resolveDynamicWhereClauses', true);
-        $resolveConfigReturnTypes = self::xmlBoolAttr($config?->resolveConfigReturnTypes, 'resolveConfigReturnTypes', true);
+        $resolveConfigReturnTypes = self::xmlOptionalBoolAttr($config?->resolveConfigReturnTypes, 'resolveConfigReturnTypes');
         $configDirectories = self::xmlNameList($config, 'configDirectory');
         $xmlBladeEnabled = self::xmlBladeEnabled($config);
         $deprecations = [];
@@ -114,10 +133,12 @@ final readonly class PluginConfig
             resolveConfigReturnTypes: $overrides->bool('resolveConfigReturnTypes') ?? $resolveConfigReturnTypes,
             reportImplicitQueryBuilderCalls: $overrides->bool('reportImplicitQueryBuilderCalls') ?? $reportImplicitQueryBuilderCalls,
             findMissingTranslations: $overrides->bool('findMissingTranslations') ?? $findMissingTranslations,
+            findMissingTranslationsKeys: TranslationKeys::tryFrom($overrides->string('findMissingTranslations.keys') ?? '') ?? $translationKeys,
             findMissingViews: $overrides->bool('findMissingViews') ?? $findMissingViews,
             findUnconfiguredFilesystemDisks: $overrides->bool('findUnconfiguredFilesystemDisks') ?? $findUnconfiguredFilesystemDisks ?? true,
             findUnregisteredRouteNames: $overrides->bool('findUnregisteredRouteNames') ?? $findUnregisteredRouteNames ?? $experimental,
             findSerializedQueuedModels: $overrides->bool('findSerializedQueuedModels') ?? $findSerializedQueuedModels ?? true,
+            findArrKeyNotFound: $overrides->bool('findArrKeyNotFound') ?? $findArrKeyNotFound ?? $experimental,
             findOctaneIncompatibleBinding: $overrides->bool('findOctaneIncompatibleBinding') ?? $findOctaneIncompatibleBinding,
             findPromptInjection: $overrides->bool('findPromptInjection') ?? $findPromptInjection,
             cachePath: $cachePath,

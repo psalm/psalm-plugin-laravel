@@ -73,6 +73,40 @@ Gotchas:
 - Worktrees: run `composer install` inside the worktree; never symlink `vendor/` from the primary checkout. Write and Edit tools must target worktree-absolute paths, never the primary root.
 - Commits follow Conventional Commits. The subject describes the change, not the issue it closes; issue ref is required in the PR body and optional in the commit message body.
 
+### Pull request descriptions
+
+The title is the release-note line in Conventional Commits form, checked by `pr_title.yml`: ``feat(eloquent): type relations registered with `resolveRelationUsing()` ``. The description is the user-visible change: imperative, lowercase first letter, symbols in backticks, no issue number, no final period. The type picks the release-notes section and the version bump (types: `CONTRIBUTING.md`, "Pull requests").
+
+The body is as short as possible: what changes for plugin users, shown with code.
+
+````markdown
+After `Arr::pull()`, a sealed array shape loses its remaining keys.
+
+**Before**
+```php
+/** @var array{name: string, age: int} $data */
+Arr::pull($data, 'name');
+$data; // array<array-key, mixed>
+```
+
+**After**
+```php
+$data; // array{age: int}
+```
+
+Fixes #2345
+````
+
+- One sentence naming the change as a user sees it (false positive, missed issue, wrong inferred type, crash, new check), not the implementation.
+- **Before**: code from a type test of the PR that fails on the base branch (hard rule 5), trimmed to the lines that matter. Trailing comments carry what the base branch reports on that line: the issue name (`// UndefinedMagicPropertyFetch`), or the inferred type. Copy them from the base branch's actual output, never invent them.
+- **After**: only the lines whose result changes, with the new result (`// no issue`, `// TaintedSql`, the new type).
+- Several fixes in one PR: a `###` heading per fix, each with its own sentence and Before/After pair.
+- No code example fits (CI, docs, performance, boot): one plain sentence. Numbers only when they are the change.
+- Reviewer notes, one line each, only for what the diff does not show: a behavior change users must act on, a known limitation and its `*KnownLimitation.phpt`, the upstream issue a workaround waits for.
+- Leave out background, implementation walkthroughs, lists of handled edge cases, test lists, checklists, and measurements that are not the point.
+- End with `Fixes #123` for each issue the branch fully fixes, otherwise `Refs #123`.
+- After a rebase or a scope change, recheck the title and the Before block against the current base.
+
 ## Hard rules
 
 Each rule exists because violating it shipped a bug. The pointer holds the full story.
@@ -81,10 +115,19 @@ Each rule exists because violating it shipped a bug. The pointer holds the full 
 2. A stub that re-declares a class must copy the full Laravel class header, above all the `implements` clause (for an interface stub, its `extends` list): Psalm resets `class_implements` / `parent_interfaces` on re-declaration and silently strips the contracts. See "Stub merging" in the contributing README.
 3. In template positions of relation stubs (the declaring-model argument of `HasRelationships` factory returns, the chainable branch of conditional returns), write `static`, and keep `TDeclaringModel` covariant (`@template-covariant`); do not make it invariant to match other tools. Psalm substitutes both `$this` and `static` there, but on a non-final receiver it keeps the late-static marker (`Order&static`), and an invariant slot then rejects a call-site `@return BelongsTo<..., self>`. Plain fluent `@return $this` on non-generic methods is fine. Full rationale: docblock of `stubs/common/Database/Eloquent/Relations/Relation.phpstub` and psalm/psalm-plugin-laravel#913.
 4. Keep all annotations for one method in the SAME file. Across stub files, types are last-loaded-wins; a re-declared method keeps the `@psalm-taint-sink` and `@psalm-assert-untainted` of the earlier declaration only on a parameter of the SAME NAME (vimeo/psalm#12479), and method-level taints (`@psalm-taint-source`, `@psalm-taint-escape`, `@psalm-taint-unescape`) accumulate. Restate the sink or assertion when a re-declaration renames the parameter, and always for a re-declared free function, whose last-loaded declaration replaces them. See "Stub merging" in the contributing README.
-5. A regression test must fail before the fix. For trivial stub syncs a write-then-delete throwaway test suffices; commit a type test for the fragile cases (conditional returns, template tricks, version-gated behavior). New narrowing handlers need positive AND negative coverage (handler declines, fallback stays intact).
-6. Plugin self-analysis has no baseline and must never gain one. The only baseline is the Application-fixture snapshot `tests/Application/laravel-test-psalm-baseline.xml` (refresh via `tests/Application/laravel-test.sh -u`). Never `@psalm-suppress` before trying hard to fix the issue at its source.
+5. A regression test must fail before the fix (`bin/ci/base-check.php` checks it on PRs, advisory). For trivial stub syncs a write-then-delete throwaway test suffices; commit a type test for the fragile cases (conditional returns, template tricks, version-gated behavior). New narrowing handlers need positive AND negative coverage (handler declines, fallback stays intact).
+6. Plugin self-analysis has no baseline and must never gain one. The only baseline is the Application-fixture snapshot `tests/Application/laravel-test-psalm-baseline.xml` (refresh via `tests/Application/laravel-test.sh -u`). Never `@psalm-suppress` before trying hard to fix the issue at its source, and write the reason behind the issue name (`bin/ci/silence-check.php` lists new suppressions on PRs, advisory).
 7. Grep the diff for `CLAUDE` before committing. Comments and docs state facts directly and never cite agent instruction files.
 8. Fix upstream first. When a bug or gap lives in vimeo/psalm, laravel/framework or another dependency, fix or report it there (a psalm.dev reproduction for Psalm) before writing plugin code, and say which layer owns it. A plugin-level workaround is the exception, for when upstream cannot fix it in time or declines. Every workaround links its upstream issue or PR with `@todo-by <URL> <what to remove or change once it lands>` next to the workaround code (handler docblock, stub method or the line itself). On `4.x` the `todo-by` CI workflow fails once that issue or PR closes, so the workaround is revisited instead of left behind. `3.x` does not run it: most linked fixes ship in Psalm 7 only, so a closed issue does not retire a Psalm 6 workaround.
+
+## Before writing code
+
+Most oversized PRs here guarded shapes no application contains. Settle these two before the first line of `src/` or `stubs/`, and write them into the issue:
+
+1. **Real use.** Name the code in a real application that the change fixes or helps, and count the call sites in the apps of `bin/ci/test-apps.yml`. No occurrence there and no user report: propose to close the issue instead.
+2. **Expected size**, in added lines of `src/` plus `stubs/`. Usual sizes: false positive fix 100, narrowing or inference 150, new rule 300.
+
+At 1.5 times the expected size, stop: look for a smaller design (a stub, an existing resolver, declining the rare shape) or ask the maintainer with the reason. Do not guard a shape without an occurrence, let the handler decline it.
 
 ## Writing code
 
@@ -108,6 +151,7 @@ Pattern catalog with evidence: `docs/contributing/code-patterns.md`. Non-negotia
 - `src/Cli/`: the `psalm-laravel` binary (init, add GitHub, diagnose, analyze). `<ignoreFiles>` skips analysis, not scanning: a dir listed in `<projectFiles>` under an ignored parent gets scanned but never analyzed and silently reports zero issues.
 - `src/Issues/`: custom issue classes, each paired with `docs/issues/<Name>.md` via `DOCUMENTATION_URL`.
 - `tests/Type/` phpt type tests, `tests/Unit/` PHPUnit, `tests/Application/` integration against a real app.
+- `.agents/skills/`: public agent skills. Each one needs a symlink in `.claude/skills/` and its own two lines in `.gitignore`, which ignores every skill it does not name.
 
 ## Tests: where a regression goes
 
@@ -122,7 +166,7 @@ Prefer Type over Unit when both fit (suite overview: `tests/README.md`). A test 
 
 Regression phpts use minimal abstracted fixtures (house style), but reduce toward them FROM the reported shape while the test stays red: simplifying before the first honest failure can delete the trigger (a trait, a docblock, a magic `__get` is often load-bearing).
 
-- Taint and opt-in-rule phpts need one of the two `--ARGS--` strings from `tests/Type/README.md` (taint, or `tests/Type/psalm-with-optin-custom-issues.xml`), or they pass vacuously under plain defaults. Never invent a variant: each distinct `--ARGS--` string is its own Psalm boot.
+- Taint, opt-in-rule and application-boot phpts need one of the three `--ARGS--` strings from `tests/Type/README.md` (taint, `tests/Type/psalm-with-optin-custom-issues.xml`, or `tests/Type/app/psalm.xml` for what the plugin reads from the user's own app), or they pass vacuously under plain defaults. Never invent a variant: each distinct `--ARGS--` string is its own Psalm boot.
 - Unit tests gate version-dependent behavior on capability probes (`class_exists` + `markTestSkipped`), never version numbers; phpts use `--SKIPIF--`.
 - A deliberately accepted soundness gap gets a `*KnownLimitation.phpt` test pointing at the source caveat docblock.
 
@@ -140,5 +184,5 @@ Regression phpts use minimal abstracted fixtures (house style), but reduce towar
     - When Rector strips a `@var` needed for type coverage, use `@psalm-var` (Rector ignores `@psalm-` prefixed annotations).
     - Unit test method names are exempt from camelCase.
 - Comments state the non-obvious WHY that a reader cannot get from the code, keep them concise (written for senior engineers).
-- PR bodies and docs use short engineering bullets over prose.
+- Docs use short engineering bullets over prose. PR bodies follow "Pull request descriptions" above.
 - "I do not understand why X is needed" from a reviewer or user is a request to investigate whether X is still needed, not to defend it.

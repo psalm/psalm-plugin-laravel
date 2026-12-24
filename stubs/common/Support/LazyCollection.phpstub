@@ -117,6 +117,24 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
     public function get($key, $default = null) {}
 
     /**
+     * Runs `collect()->groupBy()`, so only the outer level is lazy: the groups are Support collections.
+     *
+     * @template TGroupKey of array-key|\UnitEnum|\Stringable
+     *
+     * @param  (callable(TValue, TKey): TGroupKey)|array|string  $groupBy
+     * @param  bool  $preserveKeys
+     * @return ($groupBy is array
+     *  ? static<array-key, \Illuminate\Support\Collection<array-key, mixed>>
+     *  : static<
+     *      ($groupBy is string
+     *          ? array-key
+     *          : (TGroupKey is \UnitEnum ? array-key : (TGroupKey is \Stringable ? string : TGroupKey))),
+     *      \Illuminate\Support\Collection<($preserveKeys is true ? TKey : int), TValue>
+     *  >)
+     */
+    public function groupBy($groupBy, $preserveKeys = false) {}
+
+    /**
      * Get one or a specified number of items randomly from the collection.
      *
      * No argument → a single random element (TValue). With $number → a
@@ -263,4 +281,49 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
      * @return (TUnlessNotEmptyReturnType is void ? $this : (TUnlessNotEmptyReturnType is null ? $this : $this|TUnlessNotEmptyReturnType))
      */
     public function unlessNotEmpty(callable $callback, ?callable $default = null) {}
+
+    /**
+     * The result holds the retrieved values, see `Collection::duplicates()`.
+     *
+     * @template TDuplicateValue
+     *
+     * @param  (callable(TValue): TDuplicateValue)|string|null  $callback
+     * @param  bool  $strict
+     * @return ($callback is null ? static : ($callback is string ? static<TKey, mixed> : static<TKey, TDuplicateValue>))
+     */
+    public function duplicates($callback = null, $strict = false) {}
+
+    /**
+     * @see self::duplicates()
+     *
+     * @template TDuplicateValue
+     *
+     * @param  (callable(TValue): TDuplicateValue)|string|null  $callback
+     * @return ($callback is null ? static : ($callback is string ? static<TKey, mixed> : static<TKey, TDuplicateValue>))
+     */
+    public function duplicatesStrict($callback = null) {}
+
+    /**
+     * The input is compared against only, never stored, so it is not bound to TKey/TValue.
+     * Collection::diff()/intersect() compare string representations, so a value outside TValue must be
+     * string-convertible.
+     *
+     * 4.x opens the invariant Arrayable key with method templates. Psalm 6 rejects those for a bare Collection
+     * (`TKey:IteratorAggregate as mixed is not in ... as array-key`) and for a union of collections, so the
+     * receiver's own key and each plain key type are spelled out.
+     * `closed-resource` (also string-convertible) only tells the TKey member apart: Psalm 6 indexes a string subtype as
+     * `string`, so without it a `non-empty-string` TKey merges into the `Arrayable<string, ...>` member.
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TKey, TValue|scalar|\Stringable|resource|closed-resource|null>|\Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
+     * @return static
+     */
+    public function diff($items) {}
+
+    /**
+     * @see self::diff()
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TKey, TValue|scalar|\Stringable|resource|closed-resource|null>|\Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
+     * @return static
+     */
+    public function intersect($items) {}
 }

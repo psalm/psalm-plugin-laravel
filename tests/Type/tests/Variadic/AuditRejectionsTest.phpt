@@ -1,3 +1,5 @@
+--ARGS--
+--no-progress --no-diff --config=./tests/Type/psalm.xml --threads=1
 --FILE--
 <?php declare(strict_types=1);
 
@@ -7,6 +9,9 @@ use Illuminate\Support\LazyCollection;
 use Illuminate\Support\Stringable;
 
 /**
+ * Runs on its own: once a project class extends LazyCollection, Psalm 6 reads the `func_get_args()` in
+ * LazyCollection's own bodies and accepts the extra arguments.
+ *
  * Regression guard for methods that look variadic (their Laravel source uses
  * func_get_args()) but whose extras are silently discarded by a fixed-arity
  * downstream call. These must NOT be annotated with @psalm-variadic — the

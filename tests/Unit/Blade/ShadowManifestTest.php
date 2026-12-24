@@ -45,12 +45,12 @@ final class ShadowManifestTest extends TestCase
     public function prune_retires_superseded_metadata_without_unlinking_a_readers_generation(): void
     {
         $manifest = new ShadowManifest($this->shadowDir);
-        $old = $manifest->store('/a.blade.php', 'old', new ShadowResult('<?php echo 1;', [1 => 1]), $this->emptyContract());
+        $old = $manifest->store('/a.blade.php', 'old', 'compiled', new ShadowResult('<?php echo 1;', [1 => 1]), $this->emptyContract());
         $manifest->flush();
         $reader = new ShadowManifest($this->shadowDir);
         $reader->load();
 
-        $new = $manifest->store('/a.blade.php', 'new', new ShadowResult('<?php echo 2;', [1 => 2]), $this->emptyContract());
+        $new = $manifest->store('/a.blade.php', 'new', 'compiled', new ShadowResult('<?php echo 2;', [1 => 2]), $this->emptyContract());
         $manifest->prune(['/a.blade.php']);
         $manifest->flush();
 
@@ -69,8 +69,8 @@ final class ShadowManifestTest extends TestCase
         $b = new ShadowManifest($this->shadowDir);
         $a->load();
         $b->load();
-        $old = $a->store('/race.blade.php', 'old', new ShadowResult('<?php strlen([]);', [1 => 1]), $this->emptyContract());
-        $new = $b->store('/race.blade.php', 'new', new ShadowResult("<?php strlen('ok');", [1 => 2]), $this->emptyContract());
+        $old = $a->store('/race.blade.php', 'old', 'compiled', new ShadowResult('<?php strlen([]);', [1 => 1]), $this->emptyContract());
+        $new = $b->store('/race.blade.php', 'new', 'compiled', new ShadowResult("<?php strlen('ok');", [1 => 2]), $this->emptyContract());
         $b->flush();
         $a->flush();
 
@@ -101,7 +101,7 @@ final class ShadowManifestTest extends TestCase
         $manifest = new ShadowManifest($this->shadowDir);
         $manifest->load();
 
-        $manifest->store('/app/views/foo.blade.php', 'source v1', new ShadowResult('<?php ?>', [1 => 1]), $this->emptyContract());
+        $manifest->store('/app/views/foo.blade.php', 'source v1', 'compiled', new ShadowResult('<?php ?>', [1 => 1]), $this->emptyContract());
         $manifest->flush();
 
         $reloaded = new ShadowManifest($this->shadowDir);
@@ -124,7 +124,7 @@ final class ShadowManifestTest extends TestCase
         $manifest = new ShadowManifest($this->shadowDir, 'env-a');
         $manifest->load();
 
-        $manifest->store('/app/views/foo.blade.php', 'source', new ShadowResult('<?php ?>', [1 => 1]), $this->emptyContract());
+        $manifest->store('/app/views/foo.blade.php', 'source', 'compiled', new ShadowResult('<?php ?>', [1 => 1]), $this->emptyContract());
         $manifest->flush();
 
         $reloaded = new ShadowManifest($this->shadowDir, 'env-b');
@@ -139,7 +139,7 @@ final class ShadowManifestTest extends TestCase
         $manifest = new ShadowManifest($this->shadowDir);
         $manifest->load();
 
-        $shadowPath = $manifest->store('/app/views/foo.blade.php', 'source v1', new ShadowResult('<?php ?>', [1 => 1]), $this->emptyContract());
+        $shadowPath = $manifest->store('/app/views/foo.blade.php', 'source v1', 'compiled', new ShadowResult('<?php ?>', [1 => 1]), $this->emptyContract());
         $manifest->flush();
 
         \unlink($shadowPath);
@@ -159,6 +159,7 @@ final class ShadowManifestTest extends TestCase
         $shadowPath = $manifest->store(
             '/app/views/foo.blade.php',
             'source',
+            'compiled',
             new ShadowResult('<?php ?>', [1 => 0, 2 => 4], [4 => ['UndefinedPropertyFetch']]),
             $this->emptyContract(),
         );
@@ -201,6 +202,7 @@ final class ShadowManifestTest extends TestCase
         $shadowPath = $manifest->store(
             '/app/views/foo.blade.php',
             'source',
+            'compiled',
             new ShadowResult('<?php ?>', []),
             new ViewDataContract(
                 [
@@ -237,6 +239,7 @@ final class ShadowManifestTest extends TestCase
         $shadowPath = $manifest->store(
             '/app/views/foo.blade.php',
             'source',
+            'compiled',
             new ShadowResult('<?php ?>', []),
             new ViewDataContract([], false, ['name', 'title'], false),
             [['partial'], false],
@@ -266,7 +269,7 @@ final class ShadowManifestTest extends TestCase
         $manifest = new ShadowManifest($this->shadowDir);
         $manifest->load();
 
-        $manifest->store('/a.blade.php', 'a', new ShadowResult('<?php ?>', []), $this->emptyContract());
+        $manifest->store('/a.blade.php', 'a', 'compiled', new ShadowResult('<?php ?>', []), $this->emptyContract());
         $manifest->flush();
 
         $reloaded = new ShadowManifest($this->shadowDir);
@@ -274,6 +277,60 @@ final class ShadowManifestTest extends TestCase
 
         $this->assertTrue($reloaded->isFresh('/a.blade.php', 'a'));
         $this->assertFalse($reloaded->isFresh('/a.blade.php', 'a', ShadowManifest::SLOT_DATA_INCLUDES));
+    }
+
+    #[Test]
+    public function a_given_compiled_hash_must_match_the_one_the_entry_was_built_from(): void
+    {
+        $manifest = new ShadowManifest($this->shadowDir);
+        $manifest->load();
+
+        $manifest->store('/a.blade.php', 'a', ShadowManifest::compiledHash('<?php echo 1;'), new ShadowResult('<?php ?>', []), $this->emptyContract());
+        $manifest->flush();
+
+        $reloaded = new ShadowManifest($this->shadowDir);
+        $reloaded->load();
+
+        $this->assertTrue($reloaded->isFresh('/a.blade.php', 'a', 0, ShadowManifest::compiledHash('<?php echo 1;')));
+        $this->assertFalse($reloaded->isFresh('/a.blade.php', 'a', 0, ShadowManifest::compiledHash('<?php echo 2;')));
+        $this->assertTrue($reloaded->isFresh('/a.blade.php', 'a'), 'without a hash, the fingerprint alone decides');
+    }
+
+    /** Every output of one source shares the shadow path: a run that wrote another one and died before flush() leaves this. */
+    #[Test]
+    public function an_entry_is_not_fresh_over_the_shadow_another_output_wrote(): void
+    {
+        $first = ShadowManifest::compiledHash('<?php echo 1;');
+        $manifest = new ShadowManifest($this->shadowDir);
+        $manifest->load();
+        $manifest->store('/a.blade.php', 'a', $first, new ShadowResult('<?php echo 1;', [1 => 1]), $this->emptyContract());
+        $manifest->flush();
+
+        $crashed = new ShadowManifest($this->shadowDir);
+        $crashed->load();
+        $crashed->store('/a.blade.php', 'a', ShadowManifest::compiledHash('<?php echo 2;'), new ShadowResult("<?php\necho 2;", [1 => 1, 2 => 1]), $this->emptyContract());
+
+        $reloaded = new ShadowManifest($this->shadowDir);
+        $reloaded->load();
+
+        $this->assertFalse($reloaded->isFresh('/a.blade.php', 'a', 0, $first));
+    }
+
+    /** PHP's tokenizer reads `<?` as code only with `short_open_tag` on, so the same bytes give another read set. */
+    #[Test]
+    public function the_short_open_tag_setting_is_part_of_the_fingerprint(): void
+    {
+        $script = 'require ' . \var_export(\dirname(__DIR__, 3) . '/vendor/autoload.php', true) . '; echo (new \\'
+            . ShadowManifest::class . '("/shadows"))->shadowPathFor("/a.blade.php", "<? echo \$name; ?>");';
+        $paths = [];
+
+        foreach (['0', '1'] as $setting) {
+            $paths[] = \shell_exec(\escapeshellarg(\PHP_BINARY) . ' -d short_open_tag=' . $setting . ' -r ' . \escapeshellarg($script));
+        }
+
+        $this->assertStringStartsWith('/shadows/', (string) $paths[0]);
+        $this->assertStringStartsWith('/shadows/', (string) $paths[1]);
+        $this->assertNotSame($paths[0], $paths[1]);
     }
 
     #[Test]
@@ -305,7 +362,7 @@ final class ShadowManifestTest extends TestCase
         $thrown = null;
 
         try {
-            $manifest->store($templatePath, 'source', new ShadowResult('<?php ?>', [1 => 1]), $this->emptyContract());
+            $manifest->store($templatePath, 'source', 'compiled', new ShadowResult('<?php ?>', [1 => 1]), $this->emptyContract());
         } catch (\RuntimeException $runtimeException) {
             $thrown = $runtimeException;
         } finally {
@@ -327,8 +384,8 @@ final class ShadowManifestTest extends TestCase
         $manifest = new ShadowManifest($this->shadowDir);
         $manifest->load();
 
-        $shadowA = $manifest->store('/a.blade.php', 'a', new ShadowResult('<?php ?>', []), $this->emptyContract());
-        $shadowB = $manifest->store('/b.blade.php', 'b', new ShadowResult('<?php ?>', []), $this->emptyContract());
+        $shadowA = $manifest->store('/a.blade.php', 'a', 'compiled', new ShadowResult('<?php ?>', []), $this->emptyContract());
+        $shadowB = $manifest->store('/b.blade.php', 'b', 'compiled', new ShadowResult('<?php ?>', []), $this->emptyContract());
         $manifest->flush();
 
         $manifest->prune(['/a.blade.php']);

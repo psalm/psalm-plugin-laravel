@@ -72,9 +72,9 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
      *   each; the aggregated model is the collection's value parameter, picked up by
      *   {@see self::resolveModelClass()} scanning all template params.
      *
-     * Custom collection subclasses (newCollection() / #[CollectedBy]) are not narrowed on the
-     * in-memory read — they resolve to `mixed`; LazyCollection is likewise out of scope. The
-     * relation-level path still narrows those models via `rel()->sum('col')`.
+     * Custom collection subclasses (newCollection() / #[CollectedBy]) and LazyCollection are not
+     * narrowed by column on the in-memory read: they keep the stubs' types (`int|float` for
+     * `sum('col')`). The relation-level path still narrows those models via `rel()->sum('col')`.
      *
      * Unlike the pluck handlers (a Builder/Collection split sharing a Util resolver), all
      * shapes live in one handler because the column resolver this uses,

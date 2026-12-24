@@ -325,13 +325,19 @@ final class MacroRegistry
         //
         // 3. Falls through to **native reflection** when neither path yields data.
         $closureType = null;
+        // A closure created from a function or method (`strlen(...)`, `$obj->m(...)`) is not anonymous and counts
+        // as unbound: a function closure cannot be rebound, a method closure only within its own class.
+        $bound = $callable instanceof \Closure
+            && !$reflection->isStatic()
+            && $reflection instanceof \ReflectionFunction
+            && $reflection->isAnonymous();
         if ($callable instanceof \Closure) {
             $closureType = CachedClosureTypeFactory::fromClosureObject($callable);
 
             if (!$closureType instanceof \Psalm\Type\Atomic\TClosure && $codebase instanceof \Psalm\Codebase) {
                 $closureStorage = self::recoverClosureStorage($reflection, $codebase);
                 if ($closureStorage instanceof FunctionLikeStorage) {
-                    return self::buildDefinitionFromStorage($declaringClass, $name, $closureStorage);
+                    return self::buildDefinitionFromStorage($declaringClass, $name, $closureStorage, $bound);
                 }
             }
         }
@@ -353,6 +359,7 @@ final class MacroRegistry
                 // `return_type` and the native `signature_return_type` stay
                 // independent slots.
                 signatureReturnType: self::reflectionTypeToUnion($reflection->getReturnType()),
+                bound: $bound,
             );
         }
 
@@ -411,6 +418,7 @@ final class MacroRegistry
             params: $params,
             returnType: $nativeReturnType ?? Type::getMixed(),
             signatureReturnType: $nativeReturnType,
+            bound: $bound,
         );
     }
 
@@ -511,6 +519,7 @@ final class MacroRegistry
         string $declaringClass,
         string $name,
         FunctionLikeStorage $storage,
+        bool $bound,
     ): MacroDefinition {
         $params = \array_map(static fn(FunctionLikeParameter $p): FunctionLikeParameter => clone $p, $storage->params);
 
@@ -521,6 +530,7 @@ final class MacroRegistry
             params: $params,
             returnType: $storage->return_type ?? Type::getMixed(),
             signatureReturnType: $storage->signature_return_type,
+            bound: $bound,
         );
     }
 

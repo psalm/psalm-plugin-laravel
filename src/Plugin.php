@@ -43,6 +43,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Issues/BladeCompileError.php';
         require_once __DIR__ . '/Issues/MissingViewData.php';
         require_once __DIR__ . '/Issues/InvalidViewData.php';
+        require_once __DIR__ . '/Issues/PossiblyInvalidViewData.php';
         require_once __DIR__ . '/Issues/UnusedViewData.php';
         ExperimentalIssuePolicy::apply($pluginConfig->experimental);
 
@@ -93,7 +94,7 @@ final class Plugin implements PluginEntryPointInterface
 
             // Always called — provides type narrowing (string vs array) regardless
             // of whether findMissingTranslations is enabled
-            $this->initTranslationKeyHandler($output, $pluginConfig->findMissingTranslations);
+            $this->initTranslationKeyHandler($output, $pluginConfig->findMissingTranslations, $pluginConfig->findMissingTranslationsKeys);
 
             // Resolve the 'view' binding once and share it: the diagnostic init
             // (finder fallback) and the always-on view() narrowing both need it.
@@ -249,12 +250,14 @@ final class Plugin implements PluginEntryPointInterface
         Handlers\Jobs\DispatchableHandler::reset();
         Handlers\Magic\MacroRegistry::reset();
         Handlers\Producers\ProducerReturnTypeHandler::reset();
+        Handlers\Rules\UnknownModelAttributeHandler::reset();
         Handlers\Rules\UnregisteredRouteNameHandler::reset();
         Handlers\Rules\NoEnvOutsideConfigHandler::reset();
         Handlers\Support\ConditionableCallbackParamsHandler::reset();
         Handlers\Translations\TranslationKeyHandler::reset();
         Handlers\Filesystem\StorageHandler::reset();
         Handlers\Validation\FormRequestPropertyHandler::reset();
+        Handlers\Validation\ValidatedTypeHandler::reset();
         Handlers\Validation\ValidationRuleAnalyzer::reset();
         Handlers\Views\MissingViewHandler::reset();
         Handlers\Views\ViewContractHandler::reset();
@@ -427,6 +430,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Handlers/Eloquent/FactoryModelBindingHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelPropertyAccessorHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelAttributeSubsetHandler.php';
+        require_once __DIR__ . '/Handlers/Eloquent/ModelOriginalAttributeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelToArrayShapeHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderSubclassQueryMixinHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/BuilderNativeStaticReturnTypeHandler.php';
@@ -484,6 +488,9 @@ final class Plugin implements PluginEntryPointInterface
         // Serves `has{Relation}()` / `for{Relation}()` (Factory::__call) on `Factory` and, per class, on every
         // user factory subclass (providers dispatch on the receiver's exact class). See #2215.
         $registration->registerHooksFromClass(Handlers\Eloquent\FactoryRelationMethodProvider::class);
+        // Serves `with{Key}()` (RedirectResponse::__call) on `RedirectResponse` and every descendant, the same shape.
+        require_once __DIR__ . '/Handlers/Http/RedirectWithMethodProvider.php';
+        $registration->registerHooksFromClass(Handlers\Http\RedirectWithMethodProvider::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
         // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
@@ -545,6 +552,8 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderScopeHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/BuilderPluckHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderPluckHandler::class);
+        require_once __DIR__ . '/Handlers/Eloquent/BuilderValueHandler.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\BuilderValueHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/BuilderAggregateHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderAggregateHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/ModelAggregateLoadHandler.php';
@@ -581,6 +590,8 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Support\ArrPluckHandler::class);
         require_once __DIR__ . '/Handlers/Support/ArrGetHandler.php';
         $registration->registerHooksFromClass(Handlers\Support\ArrGetHandler::class);
+        require_once __DIR__ . '/Handlers/Support/ArrSubsetHandler.php';
+        $registration->registerHooksFromClass(Handlers\Support\ArrSubsetHandler::class);
 
         require_once __DIR__ . '/Handlers/Console/CommandArgumentHandler.php';
         $registration->registerHooksFromClass(Handlers\Console\CommandArgumentHandler::class);
@@ -626,8 +637,9 @@ final class Plugin implements PluginEntryPointInterface
         // Opt-out via `<resolveConfigReturnTypes value="false" />` for apps that
         // construct ad-hoc Repository instances (false positives possible — the
         // handler can't tell a fresh `new Repository([])` apart from the booted
-        // singleton at analysis time).
-        if ($pluginConfig->resolveConfigReturnTypes) {
+        // singleton at analysis time). Off by default on the Testbench fallback: the
+        // app that uses a package overrides the package's config, so its values prove nothing (#2152).
+        if ($pluginConfig->resolveConfigReturnTypes ?? ApplicationProvider::getBootMode() !== 'testbench_fallback') {
             require_once __DIR__ . '/Handlers/Config/ConfigValueReflector.php';
             require_once __DIR__ . '/Handlers/Config/ThrowingConfigRepository.php';
             require_once __DIR__ . '/Handlers/Config/ConfigKeyResolver.php';
@@ -760,6 +772,12 @@ final class Plugin implements PluginEntryPointInterface
         if ($pluginConfig->findSerializedQueuedModels) {
             require_once __DIR__ . '/Handlers/Rules/SerializedQueuedModelHandler.php';
             $registration->registerHooksFromClass(Handlers\Rules\SerializedQueuedModelHandler::class);
+        }
+
+        // Flag Arr::get() / Arr::pull() with a literal key that a sealed array shape cannot hold.
+        if ($pluginConfig->findArrKeyNotFound) {
+            require_once __DIR__ . '/Handlers/Rules/ArrKeyNotFoundHandler.php';
+            $registration->registerHooksFromClass(Handlers\Rules\ArrKeyNotFoundHandler::class);
         }
 
         // Flag route() / to_route() / URL::route() / Redirect::route() calls naming an unregistered route.
@@ -946,7 +964,7 @@ final class Plugin implements PluginEntryPointInterface
      * keys. The $reportMissing flag controls only whether MissingTranslation issues
      * are emitted for keys that don't exist.
      */
-    private function initTranslationKeyHandler(\Psalm\Progress\Progress $output, bool $reportMissing): void
+    private function initTranslationKeyHandler(\Psalm\Progress\Progress $output, bool $reportMissing, Config\TranslationKeys $translationKeys): void
     {
         $app = ApplicationProvider::getApp();
 
@@ -980,7 +998,11 @@ final class Plugin implements PluginEntryPointInterface
             return;
         }
 
-        Handlers\Translations\TranslationKeyHandler::init($translator, $reportMissing);
+        Handlers\Translations\TranslationKeyHandler::init(
+            $translator,
+            $reportMissing,
+            $reportMissing && $translationKeys !== Config\TranslationKeys::All ? $translationKeys->shouldReport(...) : null,
+        );
     }
 
     /**

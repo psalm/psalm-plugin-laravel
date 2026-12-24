@@ -4,29 +4,6 @@
  * Stubs for {@see https://github.com/laravel/framework/blob/master/src/Illuminate/Support/helpers.php}
  */
 
-// @todo-by https://github.com/vimeo/psalm/issues/4816 drop the NullObject hack
-/**
-* @see https://github.com/vimeo/psalm/issues/4816 for why this hack exists
-*/
-class NullObject {
-    /**
-     * @return null
-     */
- 	public function __call(string $_name, array $args) {
-        return null;
-    }
-
-    /**
-     * @return null
-     */
-    public function __get(string $s) {
-        return null;
-    }
-
-    public function __set(string $_name, string $_value) : void {
-    }
-}
-
 // append_config: nothing to stub
 
 // @todo-by https://github.com/vimeo/psalm/issues/12445 restore the original arm order (array<never, never> no longer takes both branches)
@@ -197,12 +174,12 @@ function object_get($object, $key, $default = null) {}
  *
  * @template TValue
  * @template TResult
- * @template TCallback of null|callable(TValue): TResult
- * @psalm-param TValue $value
- * @psalm-return (
- *  TValue is null
- *      ? NullObject
- *      : (TCallback is null ? TValue : TResult)
+ * @param TValue|null $value
+ * @param (callable(TValue): TResult)|callable|null $callback
+ * @return (
+ *  $callback is null
+ *      ? ($value is null ? \Illuminate\Support\Optional : TValue)
+ *      : ($value is null ? null : TResult)
  * )
  */
 function optional($value = null, callable $callback = null) {}
@@ -213,7 +190,7 @@ function optional($value = null, callable $callback = null) {}
  * Retry an operation a given number of times.
  *
  * @template TValue
- * @param int|list<int> $times
+ * @param int|list<int|\Closure(int, \Throwable): int> $times
  * @param callable(int): TValue $callback
  * @param int|\Closure(int, \Throwable): int $sleepMilliseconds
  * @param null|callable(\Throwable): bool $when

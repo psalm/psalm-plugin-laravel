@@ -156,7 +156,7 @@ final class ConfigKeyResolverTest extends TestCase
     }
 
     #[Test]
-    public function resolveCallReturnType_returns_null_when_value_is_null_ignoring_default(): void
+    public function resolveCallReturnType_returns_mixed_when_value_is_null_ignoring_default(): void
     {
         $repo = $this->fakeRepository(['app.providers' => null]);
         $resolver = new ConfigKeyResolver($repo);
@@ -167,8 +167,10 @@ final class ConfigKeyResolverTest extends TestCase
         );
 
         // Laravel's Arr::get returns the stored null when the key exists
-        // (array_key_exists === true) — the default is NOT applied.
-        $this->assertTrue($type->isNull());
+        // (array_key_exists === true) — the default is NOT applied. The null leaf
+        // itself is typed mixed (an unset env() value), so neither 'fallback' nor
+        // null leaks into the result.
+        $this->assertSame('mixed', $type->getId());
     }
 
     #[Test]
@@ -240,6 +242,32 @@ final class ConfigKeyResolverTest extends TestCase
 
         // Collection<never, never> is useless for a mutable container — defer to stub.
         $this->assertNull($resolver->resolveCollectionReturnType('app.providers'));
+    }
+
+    #[Test]
+    public function resolveArrayReturnType_returns_the_reflected_array(): void
+    {
+        $repo = $this->fakeRepository(['app.aliases' => [1, 2, 3]]);
+        $resolver = new ConfigKeyResolver($repo);
+
+        $type = $resolver->resolveArrayReturnType('app.aliases');
+
+        $this->assertNotNull($type);
+        $this->assertSame('list{int, int, int}', $type->getId());
+    }
+
+    #[Test]
+    public function resolveArrayReturnType_returns_null_for_absent_key_scalar_and_empty_array(): void
+    {
+        $repo = $this->fakeRepository(['app.name' => 'Laravel', 'app.providers' => []]);
+        $resolver = new ConfigKeyResolver($repo);
+
+        // Absent key: the default's shape is not reflected.
+        $this->assertNull($resolver->resolveArrayReturnType('app.missing'));
+        // Scalar value: array() throws at runtime.
+        $this->assertNull($resolver->resolveArrayReturnType('app.name'));
+        // Empty array: `array<never, never>` is worse than the stub's type.
+        $this->assertNull($resolver->resolveArrayReturnType('app.providers'));
     }
 
     /**

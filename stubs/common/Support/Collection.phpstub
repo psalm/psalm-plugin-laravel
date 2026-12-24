@@ -403,16 +403,22 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * Group an associative array by a field or using a callback.
      *
+     * An array selector nests one level per element (`$result->map->groupBy($rest)`) unless it is one callable, and
+     * Eloquent's outer levels go through `toBase()`: no conditional can count the levels, but each one is a Support
+     * collection keyed by array keys. CollectionGroupByKeyByHandler answers the exact nesting of a literal list.
+     *
      * @template TGroupKey of array-key|\UnitEnum|\Stringable
      *
      * @param  (callable(TValue, TKey): TGroupKey)|array|string  $groupBy
      * @param  bool  $preserveKeys
-     * @return static<
-     *  ($groupBy is (array|string)
-     *      ? array-key
-     *      : (TGroupKey is \UnitEnum ? array-key : (TGroupKey is \Stringable ? string : TGroupKey))),
-     *  static<($preserveKeys is true ? TKey : int), ($groupBy is array ? mixed : TValue)>
-     * >
+     * @return ($groupBy is array
+     *  ? \Illuminate\Support\Collection<array-key, \Illuminate\Support\Collection<array-key, mixed>>
+     *  : static<
+     *      ($groupBy is string
+     *          ? array-key
+     *          : (TGroupKey is \UnitEnum ? array-key : (TGroupKey is \Stringable ? string : TGroupKey))),
+     *      static<($preserveKeys is true ? TKey : int), TValue>
+     *  >)
      */
     public function groupBy($groupBy, $preserveKeys = false) {}
 
@@ -502,29 +508,6 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * @return (TUnlessNotEmptyReturnType is void ? $this : (TUnlessNotEmptyReturnType is null ? $this : $this|TUnlessNotEmptyReturnType))
      */
     public function unlessNotEmpty(callable $callback, ?callable $default = null) {}
-
-    /**
-     * Get the sum of the given values.
-     *
-     * At runtime, the accumulator starts at int 0 and adds with the + operator, so the result is
-     * always int|float (a non-numeric string throws TypeError, a numeric string is added as a number)
-     * and an empty collection yields int 0 whatever the item type. Only an int source narrows:
-     * - Collection<_, int>::sum() → int
-     * - Collection<_, float>::sum() → int|float (empty collection)
-     * - Otherwise → int|float
-     *
-     * The callback is called with the item only on every 12.x release; 13.x also passes the key
-     * (`stubs/13/`).
-     *
-     * @template TCallbackReturn of int|float|numeric-string
-     *
-     * @param  (callable(TValue): TCallbackReturn)|string|null  $callback
-     * @return ($callback is null
-     *  ? (TValue is int ? int : int|float)
-     *  : ($callback is string ? int|float : (TCallbackReturn is int ? int : int|float))
-     * )
-     */
-    public function sum($callback = null) {}
 
     /**
      * Pad collection to the specified length with a value.
@@ -647,4 +630,50 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * @psalm-variadic
      */
     public function select($keys) {}
+
+    /**
+     * With a callback or a field name, the result holds the retrieved values, not the items, under the
+     * items' keys. Laravel's docblock declares `static` for every form.
+     *
+     * @template TDuplicateValue
+     *
+     * @param  (callable(TValue): TDuplicateValue)|string|null  $callback
+     * @param  bool  $strict
+     * @return ($callback is null ? static : ($callback is string ? static<TKey, mixed> : static<TKey, TDuplicateValue>))
+     */
+    public function duplicates($callback = null, $strict = false) {}
+
+    /**
+     * @see self::duplicates()
+     *
+     * @template TDuplicateValue
+     *
+     * @param  (callable(TValue): TDuplicateValue)|string|null  $callback
+     * @return ($callback is null ? static : ($callback is string ? static<TKey, mixed> : static<TKey, TDuplicateValue>))
+     */
+    public function duplicatesStrict($callback = null) {}
+
+    /**
+     * The input is compared against only, never stored, so it is not bound to TKey/TValue.
+     * array_diff()/array_intersect() compare string representations, so a value outside TValue must be
+     * string-convertible.
+     *
+     * 4.x opens the invariant Arrayable key with method templates. Psalm 6 rejects those for a bare Collection
+     * (`TKey:IteratorAggregate as mixed is not in ... as array-key`) and for a union of collections, so the
+     * receiver's own key and each plain key type are spelled out.
+     * `closed-resource` (also string-convertible) only tells the TKey member apart: Psalm 6 indexes a string subtype as
+     * `string`, so without it a `non-empty-string` TKey merges into the `Arrayable<string, ...>` member.
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TKey, TValue|scalar|\Stringable|resource|closed-resource|null>|\Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
+     * @return static
+     */
+    public function diff($items) {}
+
+    /**
+     * @see self::diff()
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<TKey, TValue|scalar|\Stringable|resource|closed-resource|null>|\Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
+     * @return static
+     */
+    public function intersect($items) {}
 }

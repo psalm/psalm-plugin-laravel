@@ -1,12 +1,28 @@
-## Issue to Solve
-<!-- Brief description of the problem this PR solves -->
+<!--
+Title: `<type>(<scope>): <description>`, for example `fix(collections): keep the remaining keys after Arr::pull()`.
+Types and rules: CONTRIBUTING.md, "Pull requests".
 
-## Related
-<!-- Reference related issues with "Fixes #123" or "Closes #123". -->
+Keep the description short: what changes for plugin users, shown with code.
 
-## Solution Description
-<!-- How did you verify the change works? e.g., new type test, unit test, manual testing. Why over what. -->
+1. One sentence naming the change as a user sees it (false positive, missed issue, wrong inferred type, crash).
+2. Before: code from a type test of this PR that fails without the change, with what the base branch reports.
+3. After: only the lines whose result changes.
 
-## Checklist
-- [ ] Tests cover the change (type test in `tests/Type/` and/or unit test in `tests/Unit/`)
-- [ ] Documentation is updated (if needed, otherwise remove this item)
+After `Arr::pull()`, a sealed array shape loses its remaining keys.
+
+**Before**
+```php
+/** @var array{name: string, age: int} $data */
+Arr::pull($data, 'name');
+$data; // array<array-key, mixed>
+```
+
+**After**
+```php
+$data; // array{age: int}
+```
+
+No code example fits (CI, docs, performance)? One plain sentence instead.
+Leave out background, implementation details, test lists and checklists: the diff shows them.
+End with "Fixes #123" for each issue this PR fully fixes, otherwise "Refs #123".
+-->

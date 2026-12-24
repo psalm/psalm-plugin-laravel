@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Schema\Builder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PhpParser;
 use PhpParser\NodeFinder;
@@ -158,6 +159,12 @@ final class SchemaAggregator
 
             $this->trackSchemaVariable($stmt->expr, $schema_vars);
 
+            $sql = self::rawSql($stmt->expr);
+            if ($sql !== null) {
+                (new SqlSchemaParser())->addToAggregator($sql, $this);
+                continue;
+            }
+
             $schema_call = $this->extractSchemaCall($stmt->expr, $schema_vars);
             if ($schema_call === null || !$schema_call->name instanceof PhpParser\Node\Identifier) {
                 continue;
@@ -185,6 +192,22 @@ final class SchemaAggregator
                     $this->renameTable($schema_call);
             }
         }
+    }
+
+    /** Literal SQL of a `DB::statement()` / `DB::unprepared()` call. */
+    private static function rawSql(PhpParser\Node\Expr $expr): ?string
+    {
+        $sql = $expr instanceof PhpParser\Node\Expr\StaticCall ? $expr->args[0] ?? null : null;
+
+        return $expr instanceof PhpParser\Node\Expr\StaticCall
+            && $expr->class instanceof PhpParser\Node\Name
+            && \in_array($expr->class->getAttribute('resolvedName'), [DB::class, 'DB'], true)
+            && $expr->name instanceof PhpParser\Node\Identifier
+            && \in_array($expr->name->toLowerString(), ['statement', 'unprepared'], true)
+            && $sql instanceof PhpParser\Node\Arg
+            && $sql->value instanceof PhpParser\Node\Scalar\String_
+            ? $sql->value->value
+            : null;
     }
 
     /**
@@ -692,6 +715,10 @@ final class SchemaAggregator
                     $table->setColumn(new SchemaColumn($column_name, 'int', $nullable, default: $default, unsigned: $is_unsigned));
                     break;
 
+                case 'year':
+                    $table->setColumn(new SchemaColumn($column_name, SchemaColumn::TYPE_YEAR, $nullable, default: $default));
+                    break;
+
                 case 'foreignidfor':
                     // foreignIdFor() accepts a class-string as first arg (e.g. foreignIdFor('App\Models\User')).
                     // If the string contains a namespace separator, it's a class name, not a column name —
@@ -713,7 +740,9 @@ final class SchemaAggregator
                 case 'uuid':
                 case 'ulid':
                 case 'timestamp':
+                case 'timestamptz':
                 case 'time':
+                case 'timetz':
                 case 'tinytext':
                 case 'text':
                 case 'string':
@@ -902,9 +931,6 @@ final class SchemaAggregator
                     $table->setColumn(new SchemaColumn($column_name, SchemaColumn::TYPE_SET, $nullable, $second_arg_array ?? [], default: $default));
                     break;
 
-                case 'year':
-                case 'timetz':
-                case 'timestamptz':
                 case 'softdeletesdatetime':
                 case 'softdeletestz':
                 case 'softdeletes':

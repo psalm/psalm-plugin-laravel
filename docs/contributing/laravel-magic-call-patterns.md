@@ -151,6 +151,60 @@ the same template. Making that inference safe would mean duplicating Psalm's own
 analysis inside a relation-specific handler, which is disproportionate for the rarest case and has
 previously caused catastrophic memory use.
 
+**Macros called through a relation.** Psalm asks the relation's return type provider before it types a macro's
+pseudo-method, so `MethodForwardingHandler` (Path 2) reads the macro from `MacroRegistry`. A macro a step applies to
+ends the lookup, answered or declined (`null`: Psalm types the pseudo-method). The rule:
+
+> A bound macro that declares to return just the object it runs on returns the relation it is called through;
+> a `Query\Builder` macro always does.
+
+| Macro host | Declared return | Through a relation | Why |
+|---|---|---|---|
+| `Eloquent\Builder` | `static`, `Builder` or a subclass | the receiver relation | `forwardDecoratedCallTo()` swaps the builder for the relation |
+| `Relation` | `static`, a relation class the receiver is an instance of | the receiver relation | the macro runs on the relation |
+| `Relation` | `Builder`, anything else | the declared type | `macroCall()` returns the result as is |
+| `Query\Builder` | anything | the receiver relation | `Eloquent\Builder::__call()` discards the result and returns itself |
+| `Query\Builder` | `never` | the declared type | the exception propagates; `forwardCallTo()` rewrites only undefined-method errors |
+| `Eloquent\Builder`, `Relation` | an unbound callable (static closure, array or invokable callable, a closure from `$obj->m(...)`) | the declared type | Laravel binds `$this` only to a Closure; the plugin counts only a non-static anonymous closure as bound |
+| `Eloquent\Builder`, `Relation` | a union, a scalar, no type | the declared type | not answered: a provider answer skips Psalm's type expansion |
+
+Psalm 6 looks mixins up one hop deep, so a `Query\Builder` macro this step declines (`never`, an unknown related
+model) is `mixed` through a relation instead of its declared type.
+
+The answer is the receiver atomic itself: intersections (`HasMany<A, B>&Marker`), `*` markers and pivot shapes
+are kept. A template receiver declines.
+
+Lookup order in Path 2, against Laravel's:
+
+- A macro step applies only to the exact registered name: Laravel's lookup (`isset(static::$macros[$name])`) is
+  case-sensitive, PHP's method and scope lookup is not (`->BYSTATUS()` runs the scope, not the `byStatus` macro).
+- Relation macro: first, as in `Relation::__call()`.
+- Eloquent Builder macro: after a real custom-builder method, the real Builder and Query\Builder methods
+  (`ReturnTypeResolver`) and the model-trait builder methods (local macros at runtime), before scopes.
+- `Query\Builder` macro: after scopes and after every real Eloquent\Builder method, fluent or not (PHP calls
+  `Eloquent\Builder::getModel()` without reaching `__call()`), before dynamic `where{Column}`.
+- The Builder and `Query\Builder` macro steps need exactly one known related model. Through `HasMany<*, X>`, a
+  relation without type arguments or typed `Model` (the `Model` bound), or a union of models
+  (`HasMany<A|B, X>`, a `MorphTo` over several models) a model's custom builder or scopes may hold the name, so
+  the steps are skipped and Psalm types the pseudo-method.
+
+Accepted approximations:
+
+- A macro declared `Builder` that returns ANOTHER builder (`$this->getModel()->newQuery()`) is typed as the
+  relation too: a declared type cannot express object identity (`RelationMacroNewBuilderKnownLimitation.phpt`),
+  the same approximation as for custom builder methods above.
+- A Builder macro named like a fluent Builder or Query\Builder method keeps that method's answer (the relation),
+  whatever the macro declares. At runtime `Eloquent\Builder::__call()` runs the global macro first.
+- A Builder macro named like a stub-declared passthru method (`count`, `exists`) is argument-checked against the
+  stub's signature: Psalm checks a real mixin method's arguments before it asks the provider.
+- An untyped Relation macro named like a fluent Builder method is `mixed`: `Relation::__call()` runs the macro
+  first, and Psalm's view of an untyped macro is `mixed`, where the real method alone gave the relation.
+- A macro made from a method closure (`$builder->m(...)`) keeps its declared type, even where Laravel can rebind it:
+  a closure from a method rebinds only within its own class, which the registry does not prove, so the plugin
+  treats every first-class callable as unbound.
+- Two macros whose names differ only in case: `MacroRegistry` keeps one definition per case-insensitive name, so
+  a call spelled like the other one falls through to normal resolution (it can reach a scope of that name).
+
 
 ### 2. Eloquent Builder → Query Builder
 
@@ -464,6 +518,9 @@ time are visible (conditional macros and unbooted providers are not); Eloquent B
 the Testbench fallback (no `bootstrap/app.php`); vendor closures outside `<projectFiles>` fall back
 to `mixed` signatures.
 
+Through a relation, a Relation, Eloquent Builder or `Query\Builder` macro is typed by
+`MethodForwardingHandler` first (section 1, "Macros called through a relation").
+
 
 ### 7. Container `make()` / `app()` resolution
 
@@ -478,7 +535,7 @@ app()->make(Bar::class) // → resolves to Bar
 app($flag ? 'cache' : 'db') // → CacheManager|DatabaseManager (every literal must resolve, else mixed)
 ```
 
-**Plugin handler:** `ContainerHandler` (implements `FunctionReturnTypeProviderInterface` + `MethodReturnTypeProviderInterface`). It resolves bindings from the live container of the real Laravel app booted at plugin init, and narrows to an object's class only when Psalm has its storage; otherwise it falls back like an unbound abstract. `ContainerResolver::queueBoundClassesForScanning()` runs once at the end of plugin init: it instantiates every binding and queues the resolved classes for Psalm scanning (`store_failure: false`), so resolved types are known before analysis, then discards those resolutions because a later binding's closure can rebind an abstract it already resolved. See [the eager-queue decision](decisions.md#why-container-bound-classes-are-queued-eagerly-at-plugin-init) for why this is a plugin-init step and not a scan hook.
+**Plugin handler:** `ContainerHandler` (implements `FunctionReturnTypeProviderInterface` + `MethodReturnTypeProviderInterface`). It resolves bindings from the live container of the real Laravel app booted at plugin init, and narrows to an object's class only when Psalm has its storage; otherwise it falls back like an unbound abstract. `ContainerResolver::queueBoundClassesForScanning()` runs once at the end of plugin init: it instantiates every binding except dev tooling (laravel/boost, #2240) and queues the resolved classes for Psalm scanning (`store_failure: false`), so resolved types are known before analysis, then discards those resolutions because a later binding's closure can rebind an abstract it already resolved. See [the eager-queue decision](decisions.md#why-container-bound-classes-are-queued-eagerly-at-plugin-init) for why this is a plugin-init step and not a scan hook.
 
 
 ## Summary: The Forwarding Chain
@@ -816,5 +873,7 @@ but the handler ensures template params propagate correctly.
 | Custom collections         | `CustomCollectionHandler`                                    | Narrows `Builder::get()`, `findMany()`, `Model::all()` return types  |
 | Model attributes           | Virtual properties from `@property` / migrations             | Requires schema analysis or annotations                              |
 | Macros                     | `MacroHandler` (runtime reflection → pseudo-methods)         | Boot-time registrations only; Builder `$localMacros` not covered     |
+| Macros through a relation  | `MethodForwardingHandler` (bound macro declaring its host → receiver) | A macro declared `Builder` that returns another builder is typed as the relation; untyped macros keep `mixed` |
 | Factory `has*` / `for*`    | `FactoryRelationMethodProvider` (return-type + params pair)  | Needs one bound model and a proven relation; any relation kind passes |
+| `RedirectResponse` `with*` | `RedirectWithMethodProvider` (return-type + params pair) | Named arguments accepted; a first-class callable `withFoo(...)` is reported as an `UndefinedMagicMethod`; other names stay `mixed` |
 | Container resolution       | `ContainerHandler`                                           | Only known bindings are narrowed                                     |

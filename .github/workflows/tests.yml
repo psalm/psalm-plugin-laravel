@@ -14,14 +14,9 @@ on:
       - 'composer.json'
       - '.github/workflows/tests.yml'
       - 'bin/ci/check-phpt-conventions.sh'
+  # No paths filter: "Tests passed" is a required check, and a workflow skipped by a filter
+  # leaves its required check pending forever.
   pull_request:
-    paths:
-      - '**.php'
-      - '**.phpstub'
-      - '**.phpt'
-      - 'composer.json'
-      - '.github/workflows/tests.yml'
-      - 'bin/ci/check-phpt-conventions.sh'
   schedule:
     # Weekly on Friday at 06:00 UTC
     - cron: "0 6 * * 5"
@@ -46,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -84,7 +79,7 @@ jobs:
             in_process: true
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -157,7 +152,7 @@ jobs:
     name: Type test P${{ matrix.php }} | L${{ matrix.laravel }} | ${{ matrix.dependencies == 'highest' && '↑' || '↓' }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -220,7 +215,7 @@ jobs:
           - laravel_ai_version: '>=1.0.0 <2.0.0'
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -279,11 +274,13 @@ jobs:
         # stubs, not the vendor source. Scroll up to the psalm-tester
         # diff for the exact failing issue/class/line.
         if: failure()
+        env:
+          LARAVEL_AI_VERSION: ${{ matrix.laravel_ai_version }}
         run: |
           echo "::error::laravel/ai type tests failed against laravel/ai constraint" \
-            "'${{ matrix.laravel_ai_version }}'. See the psalm-tester diff above for the exact failure." \
+            "'$LARAVEL_AI_VERSION'. See the psalm-tester diff above for the exact failure." \
             "Reproduce locally with:" \
-            "composer require --dev 'laravel/ai:${{ matrix.laravel_ai_version }}' && composer test:type -- --filter '$LARAVEL_AI_PHPT_FILTER'"
+            "composer require --dev 'laravel/ai:$LARAVEL_AI_VERSION' && composer test:type -- --filter '$LARAVEL_AI_PHPT_FILTER'"
 
       - name: Verify the PromptInjection phpt suite actually ran
         # Every PromptInjection phpt carries a --taint-analysis ARGS section and a
@@ -306,7 +303,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -337,3 +334,25 @@ jobs:
 
       - name: Verify the PromptInjection phpt suite actually ran
         run: php bin/ci/assert-tests-ran.php /tmp/type-tests-laravel-ai-1.x-dev-junit.xml PromptInjection
+
+  # The one check branch protection requires from this workflow, so matrix cells can change
+  # without touching the repository settings.
+  tests_passed:
+    name: Tests passed
+    # Without always(), a failed dependency skips this job, and a skipped required check counts as passed.
+    if: always()
+    needs: [phpt_conventions, unit_tests, type_tests, type_tests_laravel_ai]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Harden the runner (Block all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+
+      - name: Require every test job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null

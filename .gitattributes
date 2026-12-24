@@ -2,6 +2,8 @@
 # https://www.kernel.org/pub/software/scm/git/docs/gitattributes.html
 
 # Ignore all test and documentation with "export-ignore".
+/.agents            export-ignore
+/.claude            export-ignore
 /.editorconfig      export-ignore
 /.github            export-ignore
 /.gitattributes     export-ignore
@@ -20,3 +22,4 @@
 /rector.php         export-ignore
 /structarmed.php    export-ignore
 /UPGRADING.md       export-ignore
+/AGENTS.md          export-ignore

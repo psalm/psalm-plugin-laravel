@@ -9,7 +9,7 @@
 # bin/ci/test-apps.yml, or the registry file in $REGISTRY (requires `yq`).
 #
 # Usage:
-#   bash bin/ci/delta.sh <head-ref>                 # base = merge-base(4.x, head)
+#   bash bin/ci/delta.sh <head-ref>                 # base = merge-base(4.x, head), apps by changed files
 #   bash bin/ci/delta.sh <base-ref> vs <head-ref>   # explicit base + head
 #   bash bin/ci/delta.sh --apps "octane,vito" <head-ref>   # default group + octane + vito
 #   bash bin/ci/delta.sh --apps "blade --blade" <head-ref> # + blade apps, Blade analysis on
@@ -17,7 +17,8 @@
 # --apps takes the `/psalm-delta` comment grammar without the prefix (resolved by
 # bin/ci/delta-select-apps.php): group tags and app names add to the `default` group,
 # `all` selects every app, `help` lists groups, and `--flag` tokens declared under
-# `flags:` in the registry go to `psalm-laravel analyze` on both sides. Omitted = `default`.
+# `flags:` in the registry go to `psalm-laravel analyze` on both sides. Omitted = `default` plus
+# what `paths:` in the registry adds for the changed files.
 #
 # Output: markdown delta report on stdout; raw JSON cached under
 #   .cache/psalm-delta-ci/<BASE_SHA>--<HEAD_SHA>[+<flag>...]/ (gitignored, reused on rerun).
@@ -49,7 +50,15 @@ done
 # ${arr[@]+...}: bash 3.2 (macOS default) treats an empty array as unbound under set -u.
 set -- ${POSITIONAL[@]+"${POSITIONAL[@]}"}
 
-SELECTION=$(yq -o=json "$REGISTRY" | php "${PLUGIN_DIR}/bin/ci/delta-select-apps.php" "$SELECTOR") || exit 2
+# A bad ref leaves the list empty and is reported below.
+CHANGED_FILES=$(mktemp)
+case $# in
+    1) git diff --name-only "4.x...$1" > "$CHANGED_FILES" 2>/dev/null || true ;;
+    3) git diff --name-only "$1...$3" > "$CHANGED_FILES" 2>/dev/null || true ;;
+esac
+SELECTION=$(yq -o=json "$REGISTRY" \
+    | CHANGED_FILES="$CHANGED_FILES" php "${PLUGIN_DIR}/bin/ci/delta-select-apps.php" "$SELECTOR") || exit 2
+rm -f "$CHANGED_FILES"
 case "$(yq -p=json '.status' <<< "$SELECTION")" in
     run) ;;
     help) yq -p=json '.reply' <<< "$SELECTION"; exit 0 ;;

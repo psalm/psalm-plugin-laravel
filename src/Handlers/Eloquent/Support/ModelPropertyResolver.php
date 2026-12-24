@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
+use PhpParser\Node\Expr\MethodCall;
 use Psalm\Codebase;
 use Psalm\Internal\Type\Comparator\UnionTypeComparator;
 // UnionTypeComparator is in Psalm\Internal\* but is the established convention for
@@ -19,8 +20,10 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ColumnInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelPropertyHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\ColumnTypeMapper;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\NodeTypeProvider;
+use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Type;
 use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TArray;
@@ -28,6 +31,7 @@ use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TIterable;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -93,6 +97,37 @@ final class ModelPropertyResolver
         }
 
         return $modelClass;
+    }
+
+    /**
+     * The one model an Eloquent Builder call queries. The event carries the called class with the receiver's own type
+     * params, so the model is read from the template that class binds to `Builder`'s `TModel`, not from the first one.
+     *
+     * @return class-string<Model>|null
+     */
+    public static function resolveQueriedModel(MethodReturnTypeProviderEvent $event): ?string
+    {
+        $class = $event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName();
+        $typeParams = $event->getTemplateTypeParameters();
+        $receiver = $typeParams === null ? new TNamedObject($class) : new TGenericObject($class, $typeParams);
+        $codebase = $event->getSource()->getCodebase();
+        $model = ClassLineage::projectedTemplate($codebase, $receiver, Builder::class, 'TModel');
+
+        // Psalm 6 does not bind the mixin's type params: for `$user->posts()->value()` TModel arrives as the relation's
+        // own `TRelatedModel`, so its value is read from the type of the relation.
+        $forwarded = $model instanceof Union && $model->isSingle() ? $model->getSingleAtomic() : null;
+        $stmt = $event->getStmt();
+        if ($forwarded instanceof TTemplateParam && $stmt instanceof MethodCall) {
+            $relation = $event->getSource()->getNodeTypeProvider()->getType($stmt->var);
+            $relation = $relation instanceof Union && $relation->isSingle() ? $relation->getSingleAtomic() : null;
+            /** @var class-string $definingClass */
+            $definingClass = $forwarded->defining_class;
+            $model = $relation instanceof TNamedObject
+                ? ClassLineage::projectedTemplate($codebase, $relation, $definingClass, $forwarded->param_name)
+                : null;
+        }
+
+        return self::extractExactlyOneModelFromUnion($model, $codebase);
     }
 
     /**
@@ -195,33 +230,9 @@ final class ModelPropertyResolver
             $lhsType = $nodeTypeProvider->getType($lhsExpr);
             $modelClass = self::extractModelFromLhsType($lhsType, $modelTemplateIndex, $codebase);
 
-            // Custom Builder subclasses declared as `/** @extends Builder<Task> */
-            // final class TaskBuilder extends Builder {}` are not themselves generic,
-            // so the LHS type above is a plain TNamedObject (no type_params for the
-            // fallback just above to read) and the event's template parameters are
-            // empty. Resolve TModel from the classlike storage's
-            // template_extended_params[Builder::class]['TModel'], which Psalm
-            // populates from the @extends docblock — the same mechanism
-            // ModelFactoryMethodTypeProvider/FactoryCountTypeProvider use for
-            // Factory<TModel>. Naturally scoped to Builder subclasses regardless of
-            // caller: Psalm's Populator only ever creates a
-            // template_extended_params[Builder::class] entry when Builder is a
-            // generic ancestor somewhere in the class's hierarchy, so a Collection
-            // subclass's storage (reached when this runs from CollectionPluckHandler,
-            // $modelTemplateIndex 1) simply has no such key and this fallback yields
-            // null there — no explicit index check is needed or performed.
-            if ($modelClass === null) {
-                $modelClass = self::extractModelFromLhsBuilderExtends($lhsType, $codebase);
-            }
-
-            // Mirror-image gap on the Collection side (issue #1295): a non-generic
-            // custom Collection subclass (`final class TaskCollection extends
-            // Collection<int, Task> {}`, no own @template) is likewise neither
-            // generic itself nor a TGenericObject LHS. Naturally scoped to Collection
-            // subclasses the same way the Builder fallback above is scoped to Builder
-            // subclasses: a Builder LHS's storage never has a
-            // template_extended_params[...Collection::class] entry, so this yields
-            // null for Builder callers regardless of $modelTemplateIndex.
+            // A non-generic custom Collection subclass (`final class TaskCollection extends
+            // Collection<int, Task> {}`, no own @template) is neither generic itself nor a
+            // TGenericObject LHS: read the model from its `@extends` binding (issue #1295).
             if ($modelClass === null) {
                 $modelClass = self::extractModelFromLhsCollectionExtends($lhsType, $codebase);
             }
@@ -231,9 +242,17 @@ final class ModelPropertyResolver
             return null;
         }
 
+        // Builder::pluck($column, $key) vs Collection::pluck($value, $key): a named call can reorder them.
+        $valueArg = ArgUtil::byNameOrPosition($args, 0, $queryPath ? 'column' : 'value');
+
+        // A spread may supply `$key`, whose absence selects the sequential-key shape.
+        if (!$valueArg instanceof \PhpParser\Node\Arg || ArgUtil::hasUnpack($args)) {
+            return null;
+        }
+
         $resolved = self::resolvePluckColumnTypes(
-            valueArg: $args[0],
-            keyArg: $args[1] ?? null,
+            valueArg: $valueArg,
+            keyArg: ArgUtil::byNameOrPosition($args, 1, 'key'),
             modelClass: $modelClass,
             nodeTypeProvider: $nodeTypeProvider,
             codebase: $codebase,
@@ -256,8 +275,8 @@ final class ModelPropertyResolver
      * {@see \Psalm\LaravelPlugin\Handlers\Support\ArrPluckHandler}, which differ only in
      * how $modelClass is resolved (template parameter vs. argument element type).
      *
-     * $valueArg/$keyArg are positional — named-argument reordering (pluck(key: 'k', ...))
-     * would misindex here; deliberate scope cut, same as the rest of this class.
+     * $valueArg/$keyArg are the arguments the caller already bound to the value and key parameters
+     * ({@see self::resolvePluckReturnType()} and ArrPluckHandler do so, honouring named arguments).
      *
      * $queryPath: Eloquent `Builder::pluck()` runs the query and hydrates ONLY the value column through the
      * model, so its key column is the raw driver value: a date key (the implicit date cast of a `getDates()`

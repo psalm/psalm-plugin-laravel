@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\HigherOrderCollectionProxy;
+use Illuminate\Support\LazyCollection;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
 use PhpParser\Node\Identifier;
@@ -391,9 +392,11 @@ final class HigherOrderCollectionProxyHandler implements
             ]);
         }
 
-        // groupBy — outer key is array-key, inner is re-indexed (preserveKeys defaults to false)
+        // groupBy — outer key is array-key, inner is re-indexed (preserveKeys defaults to false).
+        // LazyCollection groups through collect(), so its inner groups are base Collections.
         if ($proxyMethod === 'groupby') {
-            $innerCollection = new TGenericObject($collectionClass, [Type::getInt(), $tValue]);
+            $innerClass = ClassLineage::isA($codebase, $collectionClass, LazyCollection::class) ? Collection::class : $collectionClass;
+            $innerCollection = new TGenericObject($innerClass, [Type::getInt(), $tValue]);
 
             return new Union([
                 new TGenericObject($collectionClass, [

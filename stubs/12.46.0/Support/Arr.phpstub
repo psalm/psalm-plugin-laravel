@@ -1,0 +1,36 @@
+<?php
+
+namespace Illuminate\Support;
+
+/**
+ * `exceptValues()` and `onlyValues()` first appear in Laravel 12.46.0 (and 13.0.0), so they cannot live in
+ * `common`: a stub there would declare methods that do not exist on older releases. Laravel types both as a bare
+ * `array`; they return a subset of the input, so the key and value types survive. Only these methods are declared:
+ * the rest of `Arr` merges from `common` and reflection.
+ */
+class Arr
+{
+    use Traits\Macroable;
+
+    /**
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  mixed  $values
+     * @param  bool  $strict
+     * @return array<TKey, TValue>
+     */
+    public static function exceptValues($array, $values, $strict = false) {}
+
+    /**
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  mixed  $values
+     * @param  bool  $strict
+     * @return array<TKey, TValue>
+     */
+    public static function onlyValues($array, $values, $strict = false) {}
+}

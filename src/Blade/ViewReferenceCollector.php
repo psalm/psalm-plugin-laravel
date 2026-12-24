@@ -14,11 +14,8 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt;
 use PhpParser\Node\VariadicPlaceholder;
 use PhpParser\NodeFinder;
-use PhpParser\Parser;
-use PhpParser\ParserFactory;
 
 /**
  * Finds the compiled template references that inherit the including template's whole scope.
@@ -27,22 +24,6 @@ use PhpParser\ParserFactory;
  */
 final class ViewReferenceCollector
 {
-    private ?Parser $parser = null;
-
-
-    /** @return list<Stmt>|null null when the source does not parse */
-    private function parse(string $php): ?array
-    {
-        $this->parser ??= (new ParserFactory())->createForNewestSupportedVersion();
-
-        try {
-            return \array_values($this->parser->parse($php) ?? []);
-        } catch (\Throwable) {
-            return null;
-        }
-    }
-
-
     /**
      * Finds the subset of compiled template references that inherit the including template's whole
      * scope, so a variable one of them reads is a variable the caller's data key feeds.
@@ -54,9 +35,9 @@ final class ViewReferenceCollector
      *
      * @return array{0: list<string>, 1: bool} view names, and whether one could not be resolved
      */
-    public function collectDataIncludes(string $php): array
+    public function collectDataIncludes(ParsedTemplate $compiled): array
     {
-        $stmts = $this->parse($php);
+        $stmts = $compiled->strict();
 
         if ($stmts === null) {
             return [[], true];

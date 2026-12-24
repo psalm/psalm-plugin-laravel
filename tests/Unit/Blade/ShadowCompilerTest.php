@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Blade\CompileFailureReason;
+use Psalm\LaravelPlugin\Blade\ParsedTemplate;
 use Psalm\LaravelPlugin\Blade\ShadowCompiler;
 use Psalm\LaravelPlugin\Blade\ShadowResult;
 
@@ -24,6 +25,16 @@ final class ShadowCompilerTest extends TestCase
     protected function setUp(): void
     {
         $this->compiler = new ShadowCompiler(new BladeCompiler(new Filesystem(), \sys_get_temp_dir()));
+    }
+
+    /** The two compile steps around the one parse, as {@see \Psalm\LaravelPlugin\Blade\BladeBootstrapper} runs them. */
+    private static function compile(ShadowCompiler $compiler, string $templatePath, string $source): ShadowResult|CompileFailureReason
+    {
+        $compiled = $compiler->compileBlade($templatePath, $source);
+
+        return $compiled instanceof CompileFailureReason
+            ? $compiled
+            : $compiler->shadow($source, ParsedTemplate::parse($compiled));
     }
 
     /** @return array<int, int> shadow line numbers (values) that map to $bladeLine */
@@ -52,7 +63,7 @@ final class ShadowCompilerTest extends TestCase
         $previous = \error_reporting(\E_ALL);
 
         try {
-            return $compiler->compile('view.blade.php', $source);
+            return self::compile($compiler, 'view.blade.php', $source);
         } finally {
             \error_reporting($previous);
         }
@@ -75,7 +86,7 @@ final class ShadowCompilerTest extends TestCase
         $parser = (new ParserFactory())->createForNewestSupportedVersion();
         $plain = (new BladeCompiler(new Filesystem(), \sys_get_temp_dir()))->compileString($source);
         $this->assertNotNull($parser->parse($plain));
-        $result = $this->compiler->compile('view.blade.php', $source);
+        $result = self::compile($this->compiler, 'view.blade.php', $source);
         $this->assertInstanceOf(ShadowResult::class, $result);
         $this->assertNotNull($parser->parse($result->contents));
         $this->assertStringContainsString('strlen([])', $result->contents);
@@ -97,7 +108,7 @@ final class ShadowCompilerTest extends TestCase
             return $value;
         });
 
-        $result = (new ShadowCompiler($bladeCompiler))->compile('/views/page.blade.php', "@where\n");
+        $result = self::compile(new ShadowCompiler($bladeCompiler), '/views/page.blade.php', "@where\n");
 
         $this->assertInstanceOf(ShadowResult::class, $result);
         $this->assertSame(['/views/page.blade.php', '/views/page.blade.php'], $seen);
@@ -107,7 +118,7 @@ final class ShadowCompilerTest extends TestCase
     public function author_marker_text_cannot_change_the_line_map(): void
     {
         $source = "{!! '/* blade:999 */' . request()->input('q') !!}\n<?php /* blade:1 */ strlen([]); ?>\n/* blade:999 */\n";
-        $result = $this->compiler->compile('view.blade.php', $source);
+        $result = self::compile($this->compiler, 'view.blade.php', $source);
 
         $this->assertInstanceOf(ShadowResult::class, $result);
         $this->assertNotContains(999, $result->lineMap);
@@ -122,7 +133,7 @@ final class ShadowCompilerTest extends TestCase
     public function forged_marker_comments_do_not_redirect_suppressions(): void
     {
         $source = "{{-- @psalm-suppress InvalidArgument --}}\n<?php /* blade:deadbeef */ strlen([]); ?>\n<?php strlen([1]); ?>\n";
-        $result = $this->compiler->compile('view.blade.php', $source);
+        $result = self::compile($this->compiler, 'view.blade.php', $source);
 
         $this->assertInstanceOf(ShadowResult::class, $result);
         $this->assertSame([2 => ['InvalidArgument']], $result->suppressions);
@@ -135,7 +146,7 @@ final class ShadowCompilerTest extends TestCase
     {
         // Acceptance (a): Blade's echo compiler doubles the trailing newline;
         // both resulting shadow lines must still map back to source line 1.
-        $result = $this->compiler->compile('view.blade.php', "Hello {{ \$name }}\n");
+        $result = self::compile($this->compiler, 'view.blade.php', "Hello {{ \$name }}\n");
 
         $this->assertCount(3, $this->shadowLinesMappedTo($result, 1));
     }
@@ -143,7 +154,7 @@ final class ShadowCompilerTest extends TestCase
     #[Test]
     public function compiles_foreach(): void
     {
-        $result = $this->compiler->compile('view.blade.php', "@foreach(\$items as \$item)\n{{ \$item }}\n@endforeach\n");
+        $result = self::compile($this->compiler, 'view.blade.php', "@foreach(\$items as \$item)\n{{ \$item }}\n@endforeach\n");
 
         $this->assertInstanceOf(ShadowResult::class, $result);
         $this->assertStringContainsString('foreach($__currentLoopData as $item)', $result->contents);
@@ -155,7 +166,8 @@ final class ShadowCompilerTest extends TestCase
     {
         // Acceptance (b): addFooters() appends the `@extends` footer at the very
         // end of the compiled output; it must still map to the @extends line.
-        $result = $this->compiler->compile(
+        $result = self::compile(
+            $this->compiler,
             'view.blade.php',
             "@extends('layout')\n@section('content')\nhi\n@endsection\n",
         );
@@ -169,7 +181,8 @@ final class ShadowCompilerTest extends TestCase
     #[Test]
     public function suppression_above_extends_binds_to_the_extends_footer_not_the_next_compiled_statement(): void
     {
-        $result = $this->compiler->compile(
+        $result = self::compile(
+            $this->compiler,
             'view.blade.php',
             "{{-- @psalm-suppress UndefinedVariable --}}\n@extends('layout')\n@section('content')\n{{ \$foo }}\n@endsection\n",
         );
@@ -183,7 +196,7 @@ final class ShadowCompilerTest extends TestCase
     #[Test]
     public function extends_footer_marker_does_not_claim_the_last_line_of_a_source_without_trailing_newline(): void
     {
-        $result = $this->compiler->compile('view.blade.php', "@extends('layout')\n{{ MissingClass::run() }}");
+        $result = self::compile($this->compiler, 'view.blade.php', "@extends('layout')\n{{ MissingClass::run() }}");
 
         $this->assertInstanceOf(ShadowResult::class, $result);
         $this->assertSame(2, $this->bladeLineOf($result, 'MissingClass::run()'));
@@ -195,7 +208,8 @@ final class ShadowCompilerTest extends TestCase
     #[Test]
     public function each_statement_of_a_php_block_maps_to_its_own_line(): void
     {
-        $result = $this->compiler->compile(
+        $result = self::compile(
+            $this->compiler,
             'view.blade.php',
             "@php\n\$x = 1;\n\$y = 2;\n@endphp\ndone\n",
         );
@@ -233,7 +247,7 @@ final class ShadowCompilerTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProvider('unmarkableInteriors')]
     public function a_php_block_stays_parseable_and_verbatim(string $source, string $preserved): void
     {
-        $result = $this->compiler->compile('view.blade.php', $source);
+        $result = self::compile($this->compiler, 'view.blade.php', $source);
 
         $this->assertInstanceOf(ShadowResult::class, $result);
         $this->assertStringContainsString($preserved, $result->contents);
@@ -250,7 +264,8 @@ final class ShadowCompilerTest extends TestCase
     #[Test]
     public function suppress_comment_lands_inside_the_next_statements_php_block(): void
     {
-        $result = $this->compiler->compile(
+        $result = self::compile(
+            $this->compiler,
             'view.blade.php',
             "{{-- @psalm-suppress UndefinedVariable --}}\n{{ \$foo }}\n",
         );
@@ -269,7 +284,7 @@ final class ShadowCompilerTest extends TestCase
     {
         // A bare BladeCompiler has no container to resolve the view factory
         // component tags need — this IS the compile-error case, not a bug.
-        $result = $this->compiler->compile('view.blade.php', "<x-alert/>\n");
+        $result = self::compile($this->compiler, 'view.blade.php', "<x-alert/>\n");
 
         $this->assertInstanceOf(CompileFailureReason::class, $result);
         $this->assertSame('view.blade.php', $result->templatePath);
@@ -284,7 +299,7 @@ final class ShadowCompilerTest extends TestCase
             throw new \LogicException("the explode directive\n    needs a request\n");
         });
 
-        $result = (new ShadowCompiler($blade))->compile('view.blade.php', "@explode\n");
+        $result = self::compile(new ShadowCompiler($blade), 'view.blade.php', "@explode\n");
 
         $this->assertInstanceOf(CompileFailureReason::class, $result);
         $this->assertSame('the explode directive needs a request', $result->message);
@@ -308,7 +323,7 @@ final class ShadowCompilerTest extends TestCase
             $previous = \ini_set('zend.exception_ignore_args', $ignoreArgs);
 
             try {
-                $result = $this->compiler->compile('view.blade.php', "Use @js here\n");
+                $result = self::compile($this->compiler, 'view.blade.php', "Use @js here\n");
             } finally {
                 \ini_set('zend.exception_ignore_args', (string) $previous);
             }
@@ -382,7 +397,7 @@ final class ShadowCompilerTest extends TestCase
         \set_error_handler($sentinel);
 
         try {
-            $result = $this->compiler->compile('view.blade.php', "<x-alert/>\n");
+            $result = self::compile($this->compiler, 'view.blade.php', "<x-alert/>\n");
             $current = \set_error_handler(static fn(): bool => false);
             \restore_error_handler();
         } finally {
@@ -402,7 +417,7 @@ final class ShadowCompilerTest extends TestCase
         // between lands inside open PHP code and breaks the shadow's syntax outright, exactly
         // like the raw-php-block case above.
         $source = "@switch(\$type)\n\n{{-- comment --}}\n@case('a')\nfoo\n@break\n@endswitch\n";
-        $result = $this->compiler->compile('view.blade.php', $source);
+        $result = self::compile($this->compiler, 'view.blade.php', $source);
 
         $this->assertInstanceOf(ShadowResult::class, $result);
 

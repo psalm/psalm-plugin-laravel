@@ -30,8 +30,8 @@ return (new Config())
                 __DIR__ . '/tools',
             ])
             // Laravel writes packages.php/services.php into fixture bootstrap/cache dirs when
-            // subprocess tests boot the app; those generated files must never be style-checked.
-            ->notPath('#Fixtures/.+/bootstrap/cache/#')
+            // tests boot the app; those generated files must never be style-checked.
+            ->notPath('#(Fixtures/.+|Type/app)/bootstrap/cache/#')
             ->in(__DIR__ . '/bin/ci')
             ->append([
                 __FILE__,

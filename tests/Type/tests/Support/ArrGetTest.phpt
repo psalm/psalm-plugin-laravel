@@ -103,6 +103,14 @@ function test_get_optional_literal_dot_key_falls_through(array $shape): void
     /** @psalm-check-type-exact $_result = mixed */
 }
 
+/** A required key never reaches the default, so a default that may be a Closure does not matter. */
+/** @param array{a: int} $shape */
+function test_get_required_key_ignores_object_default(array $shape, object $fallback): void
+{
+    $_result = Arr::get($shape, 'a', $fallback);
+    /** @psalm-check-type-exact $_result = int */
+}
+
 // --- negative: handler declines, Psalm's default `mixed` survives ---
 
 /** @param array{a: int} $shape */
