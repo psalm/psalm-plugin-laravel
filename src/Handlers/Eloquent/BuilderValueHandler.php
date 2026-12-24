@@ -6,6 +6,11 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use PhpParser\Node\Expr;
+use PhpParser\Node\Expr\MethodCall;
+use PhpParser\Node\Expr\NullsafeMethodCall;
+use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Identifier;
 use Psalm\Codebase;
 use Psalm\Internal\Type\TypeExpander;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
@@ -18,7 +23,8 @@ use Psalm\Type\Union;
 
 /**
  * Types `Builder::value()` (`T|null`), `valueOrFail()` and `soleValue()` (`T`) as the `$model->column` read Laravel does
- * on the fetched model. A qualified, aliased or JSON column is no attribute name, so it stays `mixed`.
+ * on the fetched model. A qualified, aliased or JSON column is no attribute name, so it stays `mixed`, as does any
+ * column after a `select()` in the same call chain (one outside the chain is not seen).
  *
  * @internal
  */
@@ -50,13 +56,37 @@ final class BuilderValueHandler implements MethodReturnTypeProviderInterface
         }
 
         $model = ModelPropertyResolver::resolveQueriedModel($event);
-        if ($model === null) {
+        if ($model === null || self::selectsColumns($event->getStmt())) {
             return null;
         }
 
         $type = self::attributeType($source->getCodebase(), $model, $columnType->getSingleStringLiteral()->value);
 
         return $method === 'value' && $type instanceof Union ? Type::combineUnionTypes($type, Type::getNull()) : $type;
+    }
+
+    /**
+     * `Query\Builder::get()` ignores the requested column once the query selects its own: the attribute is then missing,
+     * or an alias of another type. `addSelect()` and the `select*()` variants select too.
+     *
+     * @psalm-mutation-free
+     */
+    private static function selectsColumns(Expr $call): bool
+    {
+        while ($call instanceof MethodCall || $call instanceof NullsafeMethodCall || $call instanceof StaticCall) {
+            $name = $call->name instanceof Identifier ? \strtolower($call->name->name) : '';
+            if (\str_starts_with($name, 'select') || $name === 'addselect') {
+                return true;
+            }
+
+            if ($call instanceof StaticCall) {
+                return false;
+            }
+
+            $call = $call->var;
+        }
+
+        return false;
     }
 
     /**
