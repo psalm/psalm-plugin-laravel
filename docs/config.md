@@ -371,6 +371,8 @@ When `columnFallback="migrations"` is active, the plugin caches the parsed migra
 
 The cache key is a fingerprint of sorted migration and SQL dump file paths, hashes of their contents, and the installed plugin version and commit reference. Any file change or plugin upgrade (including a new commit of a dev branch such as `4.x-dev`) automatically invalidates the cache. Content hashes (rather than modification times) keep the cache usable on CI, where a fresh checkout stamps every file with the checkout time.
 
+A change in `database/migrations` or `database/schema` also resets Psalm's own cache, so the next run is a cold one. A running `psalm-mcp` server loads the project again after such a change. It does not notice a change in a directory registered with `loadMigrationsFrom()`: restart it then.
+
 **Cache invalidation**: run `--clear-cache` to remove all plugin caches (including migration schema). The plugin also cleans up stale cache files automatically on each cache miss.
 
 **Diagnostics**: if the plugin detects a corrupt or unreadable cache file, it logs a warning and falls back to a full parse. Run with `--debug` to see cache hit/miss messages.
