@@ -19,7 +19,7 @@ class PendingProcess
      *
      * @param  array|string|null  $command
      * @param  callable|null  $output
-     * @return \Illuminate\Process\ProcessResult
+     * @return \Illuminate\Contracts\Process\ProcessResult
      *
      * @psalm-taint-sink shell $command
      */
@@ -30,7 +30,7 @@ class PendingProcess
      *
      * @param  array|string|null  $command
      * @param  callable|null  $output
-     * @return \Illuminate\Process\InvokedProcess
+     * @return \Illuminate\Process\InvokedProcess|\Illuminate\Process\FakeInvokedProcess
      *
      * @psalm-taint-sink shell $command
      */

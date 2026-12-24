@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest a new check, stub, type inference or CLI improvement.
+type: Feature
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want the plugin to do?
+      description: Describe the problem you have today and the behavior you would like.
+    validations:
+      required: true
+
+  - type: textarea
+    id: example
+    attributes:
+      label: Code example of the desired behavior
+      description: |
+        Show code and what Psalm should report or infer for it, for example a type in a trailing comment or an issue name.
+      render: php
+      placeholder: |
+        <?php
+
+        $user = User::query()->firstOrFail();
+        $user->name; // string
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+      description: Workarounds you use now, such as a docblock, a suppression or a custom stub.
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Links to Laravel documentation or source, or anything else that helps.

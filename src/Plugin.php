@@ -43,6 +43,7 @@ final class Plugin implements PluginEntryPointInterface
         require_once __DIR__ . '/Issues/BladeCompileError.php';
         require_once __DIR__ . '/Issues/MissingViewData.php';
         require_once __DIR__ . '/Issues/InvalidViewData.php';
+        require_once __DIR__ . '/Issues/PossiblyInvalidViewData.php';
         require_once __DIR__ . '/Issues/UnusedViewData.php';
         ExperimentalIssuePolicy::apply($pluginConfig->experimental);
 
@@ -93,7 +94,7 @@ final class Plugin implements PluginEntryPointInterface
 
             // Always called — provides type narrowing (string vs array) regardless
             // of whether findMissingTranslations is enabled
-            $this->initTranslationKeyHandler($output, $pluginConfig->findMissingTranslations);
+            $this->initTranslationKeyHandler($output, $pluginConfig->findMissingTranslations, $pluginConfig->findMissingTranslationsKeys);
 
             // Resolve the 'view' binding once and share it: the diagnostic init
             // (finder fallback) and the always-on view() narrowing both need it.
@@ -255,6 +256,7 @@ final class Plugin implements PluginEntryPointInterface
         Handlers\Translations\TranslationKeyHandler::reset();
         Handlers\Filesystem\StorageHandler::reset();
         Handlers\Validation\FormRequestPropertyHandler::reset();
+        Handlers\Validation\ValidatedTypeHandler::reset();
         Handlers\Validation\ValidationRuleAnalyzer::reset();
         Handlers\Views\MissingViewHandler::reset();
         Handlers\Views\ViewContractHandler::reset();
@@ -416,6 +418,7 @@ final class Plugin implements PluginEntryPointInterface
         // after Psalm populates its codebase (AfterCodebasePopulated event).
         require_once __DIR__ . '/Handlers/Eloquent/CastContractUserDefinedHandler.php';
         require_once __DIR__ . '/Handlers/Magic/RedeclaredClassSealHandler.php';
+        require_once __DIR__ . '/Handlers/Magic/FluentDescendantUnsealHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelRegistrationHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/CustomCollectionHandler.php';
         require_once __DIR__ . '/Handlers/Eloquent/ModelRelationshipPropertyHandler.php';
@@ -442,6 +445,7 @@ final class Plugin implements PluginEntryPointInterface
 
         $registration->registerHooksFromClass(Handlers\Eloquent\CastContractUserDefinedHandler::class);
         $registration->registerHooksFromClass(Handlers\Magic\RedeclaredClassSealHandler::class);
+        $registration->registerHooksFromClass(Handlers\Magic\FluentDescendantUnsealHandler::class);
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRegistrationHandler::class);
         // Laravel's container and Eloquent relationship dispatch are invisible to Psalm's syntax
         // walker. Register this after ModelRegistrationHandler so relation metadata is complete
@@ -484,6 +488,9 @@ final class Plugin implements PluginEntryPointInterface
         // Serves `has{Relation}()` / `for{Relation}()` (Factory::__call) on `Factory` and, per class, on every
         // user factory subclass (providers dispatch on the receiver's exact class). See #2215.
         $registration->registerHooksFromClass(Handlers\Eloquent\FactoryRelationMethodProvider::class);
+        // Serves `with{Key}()` (RedirectResponse::__call) on `RedirectResponse` and every descendant, the same shape.
+        require_once __DIR__ . '/Handlers/Http/RedirectWithMethodProvider.php';
+        $registration->registerHooksFromClass(Handlers\Http\RedirectWithMethodProvider::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
         // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
@@ -762,6 +769,12 @@ final class Plugin implements PluginEntryPointInterface
             $registration->registerHooksFromClass(Handlers\Rules\SerializedQueuedModelHandler::class);
         }
 
+        // Flag Arr::get() / Arr::pull() with a literal key that a sealed array shape cannot hold.
+        if ($pluginConfig->findArrKeyNotFound) {
+            require_once __DIR__ . '/Handlers/Rules/ArrKeyNotFoundHandler.php';
+            $registration->registerHooksFromClass(Handlers\Rules\ArrKeyNotFoundHandler::class);
+        }
+
         // Flag route() / to_route() / URL::route() / Redirect::route() calls naming an unregistered route.
         if ($pluginConfig->findUnregisteredRouteNames) {
             require_once __DIR__ . '/Handlers/Rules/UnregisteredRouteNameHandler.php';
@@ -946,7 +959,7 @@ final class Plugin implements PluginEntryPointInterface
      * keys. The $reportMissing flag controls only whether MissingTranslation issues
      * are emitted for keys that don't exist.
      */
-    private function initTranslationKeyHandler(\Psalm\Progress\Progress $output, bool $reportMissing): void
+    private function initTranslationKeyHandler(\Psalm\Progress\Progress $output, bool $reportMissing, Config\TranslationKeys $translationKeys): void
     {
         $app = ApplicationProvider::getApp();
 
@@ -980,7 +993,11 @@ final class Plugin implements PluginEntryPointInterface
             return;
         }
 
-        Handlers\Translations\TranslationKeyHandler::init($translator, $reportMissing);
+        Handlers\Translations\TranslationKeyHandler::init(
+            $translator,
+            $reportMissing,
+            $reportMissing && $translationKeys !== Config\TranslationKeys::All ? $translationKeys->shouldReport(...) : null,
+        );
     }
 
     /**

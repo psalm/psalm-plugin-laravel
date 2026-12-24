@@ -36,13 +36,16 @@ flowchart TD
 
     I["Psalm scans all project files"] -.->|afterCodebasePopulated| J["ModelRegistrationHandler"]
     I -.->|afterCodebasePopulated| K["Eloquent Builder subclass fix-ups:\nBuilderSubclassQueryMixinHandler (restores dropped Query Builder @mixin)\nBuilderNativeStaticReturnTypeHandler (native ': static' return becomes docblock 'static')\nBuilderFluentReturnHandler (sets probably_fluent on self/static-returning builder methods, #1448)"]
+    I -.->|afterCodebasePopulated| VTH["ValidatedTypeHandler (registers its inline validate() / validateWithBag() return-type closure on every Request subclass; per call it answers only when Laravel's macro runs, #2474)"]
     I -.->|afterCodebasePopulated| RCP["RelationCallbackParamsHandler (registers a params provider per Eloquent Builder, Model and Eloquent Collection subclass, #1676, #1945)"]
     I -.->|afterCodebasePopulated| FMB["FactoryModelBindingHandler (injects @extends Factory&lt;TModel&gt; on bare factory subclasses, #780, then synthesizes a TCount template on every user factory subclass that keeps Laravel count semantics, so the count rides the concrete class, and marks it in the shared FactoryCount service, #2188)"]
     I -.->|afterCodebasePopulated| FUM["FactoryUserMethodCountProvider (registered after FactoryModelBindingHandler, so it sees the marks: attaches the user-method count answers to every marked class, #2188)"]
     I -.->|afterCodebasePopulated| FRM["FactoryRelationMethodProvider (registers its has{Relation}() / for{Relation}() return-type + params closures on Factory and every descendant, #2215)"]
+    I -.->|afterCodebasePopulated| RWM["RedirectWithMethodProvider (registers its with{Key}() return-type + params closures on RedirectResponse and every descendant)"]
     I -.->|afterCodebasePopulated| FSP["FacadeStubPrecedenceHandler (drops conflicting facade @method pseudos when the plugin ships a real stubbed static method, or when the stub's @mixin target has that public method)"]
     I -.->|afterCodebasePopulated| FTF["FacadeTaintForwardingHandler (copies taint sinks from a facade's forwarding target onto its @method pseudo-methods)"]
-    I -.->|afterCodebasePopulated| RCS["RedeclaredClassSealHandler (restores the sealAllMethods default on stub-re-declared classes with a throwing __call)"]
+    I -.->|afterCodebasePopulated| RCS["RedeclaredClassSealHandler (restores the sealAllMethods / sealAllProperties defaults on stub-re-declared classes whose __call / __get rejects unknown names)"]
+    I -.->|afterCodebasePopulated| FDU["FluentDescendantUnsealHandler (lifts the sealAllMethods default from untagged Fluent descendants, vendor packages included, that still run Fluent::__call)"]
     I -.->|afterCodebasePopulated| BCF["Blade CompileFailureReporter (only if a template failed to compile: reports BladeCompileError once Psalm knows the files passed on the command line, which it does not at plugin boot)"]
     J --- models["
         Discover Model subclasses
@@ -218,6 +221,8 @@ Most taint handlers live under the Laravel feature directory whose API they cove
 - Declines: anything not provably one model's builder keeps the stub signature (union receivers, userland overrides of the method or of a method it delegates to, a related or owner model whose `newEloquentBuilder()` override yields no registered custom builder (docblock-only, interface or union return type), non-literal names or types, MorphTo on a dot path, a possible `static::class` leak, ...); the handler docblock lists them.
 
 `BelongsToManyWithPivotHandler` adds the literal `withPivot()` and `withTimestamps()` columns to TPivotModel (`Pivot&object{role: string}`), typed from the pivot table's migration (`mixed` when unknown) through `Support\PivotColumnResolver`, which `RelationMethodParser` shares so callers of a relation method see the same shape. The parent's timestamp columns are dates only when the chain provably keeps the plain pivot and the app's `Date::use()` class is known. Behind `using(X::class)` it builds `X&object{...}` from X's own types first (#1998). It declines for a union receiver, a `$table` argument that may name a model class, and a factory called on another model (#1944). `ModelRelationReturnTypeHandler` keeps a relation method's own declared pivot shape for its callers.
+
+`ArrGetHandler` types `Arr::get()` and `Arr::pull()` on a sealed array shape with a string-literal key, and after `Arr::pull()` drops the pulled key from a by-reference plain variable. The opt-in `ArrKeyNotFound` rule lives in `Rules\ArrKeyNotFoundHandler`, registered only under `findArrKeyNotFound`; both resolve the key through `Support\ArrKeyLookup`, so the rule and the inferred type cannot disagree.
 
 `FreshTimestampHandler` types `Model::freshTimestamp()` (`Date::now()` at runtime) as the app's configured date class (`Internal\ConfiguredDateClass`, shared with model casts, pivot timestamps and the `Date` facade), `mixed` when that class is no Carbon. It is registered for `Model` and the `HasTimestamps` trait (Psalm asks for the class declaring the method, which is the trait for a model), so a model that overrides the method keeps its own declared type.
 ### Experimental issue lifecycle

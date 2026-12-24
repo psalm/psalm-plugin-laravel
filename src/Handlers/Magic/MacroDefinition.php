@@ -52,6 +52,13 @@ final class MacroDefinition
      *                          actual native PHP signatures, not for the docblock-derived
      *                          `mixed` fallback. Conflating them would mis-report the
      *                          synthesised method as having a native `mixed` signature.
+     * @param bool $bound Whether Laravel binds `$this` to the object the macro is called on: a non-static
+     *                    anonymous closure (`Macroable::__call()` and `Eloquent\Builder::__call()` call
+     *                    `bindTo($this, static::class)` on a Closure and nothing else). A closure created
+     *                    from a function or method (`$obj->m(...)`) counts as unbound, conservatively: a
+     *                    function closure cannot be rebound, a method closure only within its own class.
+     *                    A heuristic for "can return the object it is called on": an unbound callable could
+     *                    still return a receiver it was handed, which the relation macro rule does not credit.
      *
      * @psalm-external-mutation-free
      * @psalm-mutation-free
@@ -63,5 +70,6 @@ final class MacroDefinition
         public readonly array $params,
         public readonly Union $returnType,
         public readonly ?Union $signatureReturnType,
+        public readonly bool $bound = false,
     ) {}
 }

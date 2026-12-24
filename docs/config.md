@@ -27,6 +27,7 @@ Full config example:
         <findMissingTranslations value="true" />
         <findMissingViews value="false" />
         <findUnregisteredRouteNames value="true" />
+        <findArrKeyNotFound value="true" />
         <findOctaneIncompatibleBinding value="true" />
         <findPromptInjection value="true" />
         <experimental value="true" />
@@ -84,7 +85,7 @@ Three call-site rules mirror `Arr::get` runtime behavior:
 
 - key absent → generalised default
 - key present, value not null → reflected value (default ignored)
-- key present, value is null → stored null (default ignored, even when supplied)
+- key present, value is null → `mixed` (default ignored, even when supplied). A null leaf is typically an `env()` value unset on the analysing machine, so it is not typed `null`
 
 Closure values stored in config reflect to `\Closure`. Closure defaults resolve to their declared return type (typed closures); untyped closures contribute `mixed` without dropping other union members.
 
@@ -151,10 +152,30 @@ Namespaced package keys (e.g., `vendor::file.key`) are also skipped.
 
 See [MissingTranslation](issues/MissingTranslation.md) for details.
 
+### `keys`
+
+**default**: `all`
+
+| Value | Reports |
+|---|---|
+| `all` | Every literal key that is not found, including JSON-style sentence keys such as `__('Online courses - more coming up!')`. |
+| `short` | Only Laravel "short keys" (`group.key`, e.g. `validation.attributes.email`, `admin/users.title`). |
+
+A short key has at least two non-empty dot-separated segments and no whitespace. `short` therefore skips sentences with whitespace (`Online courses - more coming up!`), keys with an empty segment (`Done.`, `e.g.`), and keys without a dot (`Dashboard`). Keys such as `example.com` or `1.5` look like short keys and are still checked.
+
+Use `short` when the application writes the source-language text directly in `__('...')` calls: such a key is looked up in `lang/{locale}.json`, and a miss is expected, because Laravel falls back to the key itself.
+It only affects which missing keys are reported; type narrowing of `__()` / `trans()` results is the same in both modes.
+
+Known limits:
+
+- A call that passes a whole group, e.g. `__('auth')`, has no dot and is skipped in `short` mode.
+- `short` is correct only when the analyzed `app.locale` is the language of the source text used in code. Laravel loads the JSON catalogue only for the current locale, so a `fallback_locale` does not supply missing JSON sentences. If `app.locale` is `be` while sentence keys are written in English, a sentence missing from `lang/be.json` is a real missing translation, and `short` hides it. Use `all` in that case.
+
 ### Example
 
 ```xml
-<findMissingTranslations value="true" />
+<!-- keys="all" is the default; "short" skips sentence-style keys -->
+<findMissingTranslations value="true" keys="short" />
 ```
 
 ## `findMissingViews`
@@ -204,6 +225,20 @@ See [UnregisteredRouteName](issues/UnregisteredRouteName.md) for details and kno
 
 ```xml
 <findUnregisteredRouteNames value="true" />
+```
+
+## `findArrKeyNotFound`
+
+**default**: `false`, or `true` when [`<experimental value="true" />`](#experimental) is set. An explicit value here always wins; a bare `<findArrKeyNotFound />` with no `value` attribute counts as not set, so it still follows `<experimental>`.
+
+When enabled, the plugin flags an `Arr::get()` or `Arr::pull()` call whose literal key cannot exist in the sealed array shape it is given: the whole key is absent, and so is the dot walk (`a.b` where `a` has no `b`). The call then always returns its default, with or without one passed. Only a single sealed shape and a string-literal key are checked; plain arrays, unsealed shapes, optional keys, and dynamic keys are skipped.
+
+See [ArrKeyNotFound](issues/ArrKeyNotFound.md) for details.
+
+### Example
+
+```xml
+<findArrKeyNotFound value="true" />
 ```
 
 ## `findSerializedQueuedModels`
@@ -294,11 +329,11 @@ vendor/bin/psalm-laravel analyze --experimental --plugin-option=modelProperties.
 ```
 
 * Keys mirror the XML names; nested settings use a dot (`modelProperties.columnFallback`). `psalm-laravel analyze --help` lists every key with its values.
-* Values: `true` or `false` for every flag, including the tri-state ones (`findOctaneIncompatibleBinding`, `findPromptInjection` and the three `experimental`-derived rules), so an override can force them but cannot restore auto-detection. `modelProperties.columnFallback` takes `migrations` or `none`.
+* Values: `true` or `false` for every flag, including the tri-state ones (`findOctaneIncompatibleBinding`, `findPromptInjection` and the four `experimental`-derived rules), so an override can force them but cannot restore auto-detection. `modelProperties.columnFallback` takes `migrations` or `none`; `findMissingTranslations.keys` takes `all` or `short`.
 * Path settings (`configDirectory`, `blade cacheDir`) are XML-only.
 * `--plugin-option=KEY=VALUE` is repeatable (`=` form only); a repeated key is last-wins. `--blade` / `--no-blade` are shorthands for `blade=true|false` and `--experimental` for `experimental=true`, ordered with `--plugin-option`. Precedence per key: command line > `psalm.xml` > default.
 * There is no environment-variable form for a bare `vendor/bin/psalm`; edit `psalm.xml` there.
-* `experimental` is applied after the overrides: `experimental=true` turns on the rules it derives (`findUnconfiguredFilesystemDisks`, `findSerializedQueuedModels`, `findUnregisteredRouteNames`) unless an override or the XML sets one of them explicitly.
+* `experimental` is applied after the overrides: `experimental=true` turns on the rules it derives (`findUnconfiguredFilesystemDisks`, `findSerializedQueuedModels`, `findUnregisteredRouteNames`, `findArrKeyNotFound`) unless an override or the XML sets one of them explicitly.
 * An unknown key, a token without `=`, or a value outside the key's values aborts the run with a non-zero exit and a message naming the problem. `analyze` checks them before it starts Psalm. An override never skips the XML checks: a malformed element in `psalm.xml` still fails the run.
 
 ### Result cache
@@ -344,7 +379,7 @@ PSALM_LARAVEL_PLUGIN_CACHE_PATH=/path/to/cache ./vendor/bin/psalm
 Early access to plugin features that are still on their way to becoming the default in a later minor or major release. Enabling it pulls in two directions at once, tightening some checks while turning others on:
 
 - Any experimental plugin issue with no explicit [`issueHandlers`](https://psalm.dev/docs/running_psalm/dealing_with_code_issues/) entry is enforced as `error` instead of its default `info`.
-- [`findUnregisteredRouteNames`](#findunregisteredroutenames), off by default, turns on unless the project sets it explicitly.
+- [`findUnregisteredRouteNames`](#findunregisteredroutenames) and [`findArrKeyNotFound`](#findarrkeynotfound), off by default, turn on unless the project sets them explicitly.
 
 For one run without editing `psalm.xml`: `psalm-laravel analyze --experimental` (see [Per-run overrides](#per-run-overrides)).
 

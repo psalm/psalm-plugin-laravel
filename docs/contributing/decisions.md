@@ -144,7 +144,7 @@ Registration order is preserved (relationship > factory > accessor > column).
 
 ### Why container-bound classes are queued eagerly at plugin init
 
-**Decision:** `Plugin::__invoke()` calls `ContainerResolver::queueBoundClassesForScanning()` once, after `registerStubs()`: it `make()`s every binding and queues each resolved object class (`store_failure: false`) so `app('alias')` narrows to a class Psalm has storage for (#1797).
+**Decision:** `Plugin::__invoke()` calls `ContainerResolver::queueBoundClassesForScanning()` once, after `registerStubs()`: it `make()`s every binding except dev tooling (`DEV_TOOLING_ABSTRACT_PREFIXES`, laravel/boost, whose constructors do real work analysis never needs, #2240) and queues each resolved object class (`store_failure: false`) so `app('alias')` narrows to a class Psalm has storage for (#1797).
 
 - **Why init:** plugins initialize before Psalm's scan and before stub registration, so the classes are scanned as ordinary vendor files, not as stubs (vimeo/psalm#12313). The former `AfterClassLikeVisit` hook on the Application/Container interfaces re-ran every `make()` on each visit (2-5 times per run).
 - **Rejected, lazy only** (drop the queue, keep the resolver's storage guard): `app('encrypter')`, `app('cache')` and other string aliases become `mixed` whenever nothing else scans the concrete. The probe found 152 of 201 bound concretes that nothing else scans; `ContainerNarrowedMethodResolutionTest` fails.
@@ -256,6 +256,27 @@ Chains are walked from the terminal call inward: past a retrieval method (`first
 
 **Column-aware min/max/sum/avg:** Laravel casts only the `exists` alias, so the attribute holds the raw PDO value. The type comes from the RELATED model's migration schema ONLY (not casts, not `@property`: `withMax('orders', 'created_at')` is a string, never Carbon). The schema maps `decimal` to float while PDO returns DECIMAL as a string (and MySQL `SUM`/`AVG` over exact values is DECIMAL), so float columns also admit `numeric-string`; `SUM(int)` is int on SQLite/PostgreSQL-bigint but a DECIMAL string on MySQL, `AVG(int)` a float (SQLite) or numeric string (MySQL, PostgreSQL). Cells and the unresolvable-column fallback: `ModelAggregatePropertyHandler` class docblock.
 
+#### A macro called through a relation is answered as the receiver, from its declared return
+
+**Decision:** "A bound macro that declares to return just the object it runs on returns the relation it is called through; a `Query\Builder` macro always does." `MethodForwardingHandler` (Path 2) answers such a macro with the receiver relation itself. "Declares its host": a single declared atomic that is `static`/`$this`, an Eloquent `Builder` or subclass for a Builder macro, or a relation class the receiver is an instance of for a Relation macro. "Bound": a non-static anonymous closure (`MacroDefinition::$bound`), the only callable Laravel binds to the object it runs on (a closure from `$obj->m(...)` counts as unbound, conservatively: a method closure rebinds only within its own class). A `Query\Builder` macro declared `never` is declined: its exception propagates (also through `MorphTo`, which catches only a `BadMethodCallException`). Everything else is declined, so Psalm types the macro's pseudo-method as before. A macro a step applies to ends the lookup either way, so a scope or dynamic where never claims a name Laravel gives to a macro.
+
+**Why the receiver itself, never the declared type:** a provider answer skips Psalm's type expansion, and a macro's return type is the closure's raw signature. Answering only whole single-atomic host returns means no declared type is ever re-emitted; a `?Builder` keeps Psalm's own `Builder|null`.
+
+**Lookup positions:** Relation macro first (`Relation::__call()`). Builder macro after the real Builder and Query\Builder methods (`ReturnTypeResolver`) and the model-trait builder methods, before scopes. `Query\Builder` macro after scopes and after every real Eloquent\Builder method, fluent or not: Psalm 7 asks the relation's provider first even for a real mixin method, and PHP calls `Eloquent\Builder::getModel()` without reaching `__call()`. Runtime checks local macros (the trait step) before global ones, and keeping the real-method step first leaves today's answer for a Builder macro named like a fluent Query\Builder method. A step applies only to the exact registered name (Laravel's macro lookup is case-sensitive, PHP's method and scope lookup is not). The Builder and `Query\Builder` steps need exactly one known related model: through `HasMany<*, X>`, the `Model` bound or a union of models, a model's custom builder or scopes may hold the name.
+
+**Accepted approximations:**
+- A macro declared `Builder` that returns another builder (`$this->getModel()->newQuery()`, `clone $this`) is the relation at analysis time and a builder at runtime (`RelationMacroNewBuilderKnownLimitation.phpt`). Custom builder methods (`decorateBuilderReturn()`) and scopes make the same call.
+- A Builder macro named like a fluent Builder or Query\Builder method keeps that method's answer (the relation), whatever the macro declares; at runtime the global macro runs first.
+- A Builder macro named like a stub-declared passthru method (`count`, `exists`) is argument-checked against the stub: Psalm checks a real mixin method's arguments before it asks the provider.
+- An untyped Relation macro named like a fluent Builder method is `mixed`: the runtime order (Relation macro first) wins over today's relation answer, unlike the rejected early Builder-macro position below, because here the order is unambiguous and the macro is what runs.
+
+**Dead ends:**
+- Rewriting the macro's stored return to `static` in `MacroHandler` and letting Psalm bind it: cannot fix precedence (Psalm asks the relation's provider before the pseudo-method), and for a Builder macro the binding goes through `@mixin`, which Psalm may bind to the mixin instead (vimeo/psalm#16718 changes that area). With that binding simulated, `static` gave `Builder<Vehicle>`. It cannot express a `Query\Builder` macro either, which is the relation only when reached through one, and it changes every Builder receiver.
+- Decorating the declared union branch by branch (as for custom builder methods): the remaining branches would bypass Psalm's expansion of `static` and templates.
+- Proving `return $this` from the closure body: needs a per-link "keeps the receiver" predicate over the body's call chain (the rule set `RelationMethodParser::chainCallKeepsRelation()` took several review rounds to get right) for one rare shape. Untyped fluent macros stay `mixed`.
+- The Builder macro lookup before the real Builder and Query\Builder methods: fixes a Builder macro shadowing a Query\Builder method, but turns an untyped one (`whereLike`-style, common before Laravel 11) from today's relation into `mixed`, and puts global macros before the model-trait (local) ones.
+- A `null` in the params hand-off, not a second registry lookup in `getMethodParams()`: without it a macro named `where…` gets the dynamic-where variadic signature and loses its argument checks.
+
 #### MorphTo relation generics use Psalm's declared type
 
 **Decision:** The AST relation parser does not reconstruct a `MorphTo` related-model generic from raw PHPDoc. Since its target model is selected at runtime and the parser has no static factory class-string to resolve, `relationType()` declines it; Psalm's declared return type supplies a documented generic such as `MorphTo<Model&HasTitle, self>`.
@@ -338,7 +359,7 @@ Why the shape repeats X's own answer. A native property or a plugin-provider-bac
 1. X's own answer in Psalm's read order: native property, `@property` / `@property-read`, accessor, then the cast or column of X's DEFAULT table. Exact precedence and the incomplete-registry `mixed` gate: `PivotColumnResolver::columnTypes()` and `ownType()`.
 2. A cast on a column X's default table lacks: the cast's type, nullable when the relation table's column is nullable or unknown (casts pass `null` through).
 3. The parent's created/updated column: the date type once the raw-hydration gate is proven, else `mixed`.
-4. The relation table's raw schema type, only on a visible chain whose table is known. It is the raw driver value, not the cast-style mapping: bool is `bool|int` (SQLite and MySQL tinyint(1) return the stored int, not restricted to 0/1), decimal and float are `int|float|numeric-string`, vector is `string` (`ColumnTypeMapper::mapRawType()`). Accepted limits: SQL Server (pdo_sqlsrv without numeric fetching) and `PDO::ATTR_STRINGIFY_FETCHES` return strings, and PostgreSQL `NaN` / `Infinity` come back as non-numeric strings for `numeric` / `decimal` columns (for `real` / `double precision` only before PHP 8.4, where pdo_pgsql returns floats); these stay outside the type, as they already do for int columns and the aggregate rule (see "Column-aware min/max/sum/avg").
+4. The relation table's raw schema type, only on a visible chain whose table is known. It is the raw driver value, not the cast-style mapping: bool is `bool|int` (SQLite and MySQL tinyint(1) return the stored int, not restricted to 0/1), decimal and float are `int|float|numeric-string`, year is `int|numeric-string` (MySQL YEAR is ZEROFILL, so pdo_mysql returns a 4-digit string; the other grammars store integer), vector is `string` (`ColumnTypeMapper::mapRawType()`). Accepted limits: SQL Server (pdo_sqlsrv without numeric fetching) and `PDO::ATTR_STRINGIFY_FETCHES` return strings, and PostgreSQL `NaN` / `Infinity` come back as non-numeric strings for `numeric` / `decimal` columns (for `real` / `double precision` only before PHP 8.4, where pdo_pgsql returns floats); these stay outside the type, as they already do for int columns and the aggregate rule (see "Column-aware min/max/sum/avg").
 5. `mixed`.
 
 Laravel's read order, probed on SQLite with Laravel 13.38 (same code on 12.20): accessor, then cast, then `getDates()` (`asDateTime`, non-null only), then the raw value. Any `using()`, `Pivot::class` included, hydrates through `AsPivot::fromRawAttributes()`: no `forceFill()` date normalization, and the timestamps switch on only when the PARENT's created column is selected (`hasTimestampAttributes()` with the parent already attached), so a default-named `created_at` / `updated_at` is no special case there (it reads its raw string when the parent renamed its timestamps). The gate (rule 3) is proven only on a visible chain with known parent timestamps, the parent's created column selected, and X keeping the stock `getDates`, `usesTimestamps`, `hasTimestampAttributes`, `getCreatedAtColumn`, `getUpdatedAtColumn`, `asDateTime`, `fromRawAttributes`, `fromAttributes`; a class overriding any of them gets `mixed` for rules 3 and 4. Probed but not emitted: with the parent's created column NOT selected the dates read as raw strings, yet the answer stays `mixed` (rule 3 is "proven or `mixed`").
@@ -460,6 +481,18 @@ Laravel casts group/key values to array keys at runtime, but the stub's `TGroupK
 
 **Accepted limitation:** a user subclass keeps Laravel's `EnumeratesValues` declaration, because a stub override of a trait method does not reach subclasses (vimeo/psalm#12158), so its untyped closures are still rejected; `chunkWhile()` is a `Collection` method and is typed there too. Pinned by `CollectionCallbackParamsSubclassKnownLimitation.phpt`. Once Psalm inherits the override, a subclass callback param becomes the base class, and a closure typed with the subclass (`fn (UserCollection $c)`) would be reported. <!-- @todo-by https://github.com/vimeo/psalm/issues/12158 drop the limitation and the subclass KnownLimitation phpt once stub trait-method overrides reach subclasses -->
 
+### `diff()`/`intersect()` inputs are widened; `union()`/`replace()` widen the result (#1892)
+
+**Decision:** on `Collection`, `LazyCollection` and `Enumerable`, `diff`/`intersect` take `Arrayable<K, V>|iterable<K, V>` with method templates `K of array-key` and `V of TValue|scalar|null|\Stringable|resource`. `union`/`replace` return `(Collection<TKey|K, TValue|V> is Collection<TKey, TValue> ? static : Collection<TKey|K, TValue|V>)`, with the declaring class in each stub: `static` while the input's key and value fit `TKey`/`TValue`, otherwise the widened declaring class. Laravel binds the input to `TKey`/`TValue`, which rejects `$dogs->diff($cats)` although the input is only compared against.
+
+**Why method templates:** `Arrayable` is invariant, so a fixed `Arrayable<array-key, mixed>` rejects an `Arrayable<int, string>`. The value bound keeps what `array_diff()`/`array_intersect()` can compare: they compare string representations and fail on a value without one (an array or a plain object).
+
+**Why not `static<TKey|K, TValue|V>`:** the arguments are positional, so on `Bag<T> extends Collection<int, T>` they would land on `T` and turn `Bag<string>::union(['abc'])` into `Bag<int>`.
+
+**Why the condition is on the whole collection:** Psalm decides a conditional per member of the type it is on. `(V is TValue ? …)` with `int|string` for a `string` receiver gives `static|Collection<string, int|string>`, which an invariant `Collection<string, int|string>` declared return rejects. One generic type is a single member.
+
+**Accepted limitations:** a receiver built from literals (`collect(['abc'])`) holds open type variables, which Psalm takes any input to fit, so `collect(['abc'])->replace([1])` stays `Collection<0, 'abc'>`. Laravel's own `iterable<TKey, TValue>` param infers the same, so this is no worse than without the override (`CollectionUnionReplaceOpenReceiverKnownLimitation.phpt`). A non-fitting input loses the subclass: `Eloquent\Collection<int, Customer>::union($vehicles)` is a Support `Collection<int, Customer|Vehicle>`, although Laravel returns an Eloquent one. `Eloquent\Collection`'s own `diff()`/`intersect()` keep Laravel's `iterable<array-key, TModel>` (they compare model keys). A user subclass of a collection keeps the inherited Support declaration (vimeo/psalm#12158).
+
 ## Factories
 
 ### The count lives on the concrete factory class, as a synthesized `TCount` template (#2188)
@@ -555,7 +588,7 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - A call served by `__call` never passes the user-method body rule, so a wrapper like `withLinks(): static { return $this->hasLinks(2); }` gets the default count.
 - `static::hasLinks()` / `self::hasLinks()` inside an instance method stays reported, as does a factory with its own `__call`.
 - A descendant that declares the same `has*` / `for*` name or its own `__call` is not seen through a parent-typed receiver.
-- An interface or mixin `@method` of that name is not seen.
+- A mixin method of that name is not seen. An interface `@method` of that name wins, as Psalm resolves it (`Internal\MagicCallSlot::isFree()`).
 
 **Pinned by:** `FactoryRelationMagicMethodTest`, `FactoryRelationMagicMethodDeclineTest`.
 
@@ -738,6 +771,66 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 - Disclosed gap: producer internals like `Factory::viewInstance()` are protected, so a producer subclass inheriting the mapped method but overriding the construction still narrows to the stock concrete. Accepted (matches the Cache manager precedent). A substitute implementation yields a false negative (a stock-only method resolves though the substitute lacks it), plus a false positive (a substitute-only method flagged undefined) when the stock concrete is not Macroable. The View concrete's `__call` masks the false positive; a non-Macroable producer such as PasswordBroker would exhibit it. Standard apps return the stock concrete, and a call site that hits the gap can suppress locally.
 - Excluded: driver-variant surfaces (Auth guards, Hash, Queue, Broadcast, Redis, Filesystem) where the concrete depends on runtime config.
 
+### `Fluent` dynamic setters come from a stub; `RedirectResponse::with{Key}()` from a provider pair
+
+**Decision (`Fluent`):** `stubs/common/Support/Fluent.phpstub` re-declares `Fluent` with `__call` only, so Psalm analyses `$fluent->anything(5)` as a call of `__call()` and its `@return $this`. No plugin code runs on the call.
+
+**Mechanism (`Fluent`):**
+- A stub re-declaration is not user-defined, so `sealAllMethods` does not seal it (`ClassLikeStorage::hasSealedMethods()`). Psalm then expands `$this` itself: generics (`Fluent<string, int>`), `&static`, intersections, templates and first-class callables keep their shape, and an inferred `Fluent<'a', 1>` widens to `Fluent<'a'|'b', 'x'|1>` after `->b('x')`, as after `set('b', 'x')`.
+- The same rule unseals magic properties: `$fluent->name` and `$request->fluent()->name` are read through Laravel's `__get()` as `TValue|null` instead of reporting `UndefinedMagicPropertyFetch`. Runtime `__get()` / `__set()` accept any key.
+- The stub carries no seal tag. `Populator::inheritMethodsFromParent()` copies a non-null parent seal onto every child, over the child's own, so an explicit unseal on the base would unseal `ColumnDefinition`, `IndexDefinition` and every `@method`-tagged user subclass.
+- `$parameters` is `array{0?: ?TValue, ...<array-key, mixed>}`: the first argument is the value, none stores `true`, further arguments are ignored. Laravel documents `array{0: ?TValue}` on 12.x (and 13.x before 13.17, below the supported floor), which rejects `->flag()`; 13.17+ has `array{0?: ?TValue}`, which still rejects an extra argument.
+- Macros and `@method` tags win: Psalm resolves pseudo-methods before `__call`. A class with an explicit or inherited seal, or a `__call` of its own, is reported as before.
+
+**Untagged descendants (`Fluent`):** a user class, or a vendor package's, is user-defined, so `sealAllMethods` seals it although Laravel accepts every name. `FluentDescendantUnsealHandler` sets `sealed_methods = false` after population on every `Fluent` descendant with no seal of its own (`sealed_methods === null`: no `@method` tag, no `@psalm-seal-methods`, no sealed parent) whose `__call` is still `Fluent`'s, never on `Fluent` itself. Only the method seal is lifted: such a class keeps the config's property seal, so `$plain->name` still reports `UndefinedMagicPropertyFetch` (unlike on `Fluent`). A subclass author who wants the strict behavior writes `@psalm-seal-methods` or `@method` tags. Language server: the hook does not run again after a file reload, so a rescanned untagged subclass is reported until restart, and a rescanned tagged child of an unsealed untagged parent inherits `false` until restart. Pinned by `FluentDescendantDynamicCallTest`, `FluentDescendantDynamicCallKnownLimitation`.
+
+**Known gaps (`Fluent`):**
+- Psalm keeps one seal flag for `__call` and `__callStatic`, so a static `Fluent::undeclared()` is `mixed` and no longer reported, nor is `Plain::undeclaredStatic()` on an untagged descendant unsealed by `FluentDescendantUnsealHandler`.
+- A wrong value names `Fluent::__call` in the `InvalidArgument` message, with an `offset 0 expects ...` line under it.
+- A macro registered after boot is typed as the receiver instead of its own return.
+- A zero-argument setter stores `true` and a named argument (`->flag(value: 'x')`) lands in the `mixed` tail of the shape, so both bypass the `TValue` check: `Fluent<string, int>` stays as typed.
+- A user override of a `Fluent` method gets no `MethodSignatureMismatch` / `MoreSpecificImplementedParamType`: Psalm skips those checks against a stubbed parent (`MethodComparator`), as for every stubbed Laravel class.
+- `new $prototype` with a `Fluent`-typed `$prototype` no longer reports `UnsafeInstantiation`: Psalm skips that check for a class that is not user-defined (`NewAnalyzer`), so a subclass with a required constructor argument can still fail at runtime.
+
+**Rejected for `Fluent` (probed on Psalm 7.45):**
+1. A return-type + params provider pair answering the receiver (the `RedirectResponse` shape). It freezes an inferred `Fluent<'a', 1>` after `->b('x')`, so the next `->get('b')` reports a false `InvalidArgument: ... expects 'a', but 'b' provided`; its `mixed` param loses the `TValue` check; a first-class callable gets no provider and stays reported; and it runs on every method call of `Fluent` and its descendants.
+2. `@psalm-no-seal-methods` on the stub, or a post-populate `sealed_methods = false` on `Fluent`. The Populator copies the value onto every child (a tagged child then accepts `->undeclared()`), and in the language server every rescanned child inherits it again.
+3. Unsealing without the stub, leaving Laravel's `__call` docblock in charge: on 12.x (and 13.x before 13.17) `$f->flag()` reports `InvalidArgument ... expects array{0: int|null}, but array<never, never> provided`, and on 13.17+ `$f->x(1, 2)` reports the extra key.
+
+**Pinned by:** `FluentDynamicCallTest`, `FluentDynamicCallSealedTest`, `FluentDynamicCallKnownLimitation`.
+
+**Decision (`RedirectResponse`):** `RedirectWithMethodProvider` answers `$redirect->withSuccess(true)`, which Laravel's `RedirectResponse::__call()` serves as `with('success', true)`, with the receiver itself, so `&static`, intersections and templates ride along.
+
+**Mechanism (`RedirectResponse`):** the return-type + params pair of `FactoryRelationMethodProvider` (#2215), registered in `AfterCodebasePopulated` on `RedirectResponse` and every descendant, with the slot check and the receiver match shared through `Internal\MagicCallSlot` (intersections and mixins are handled in the provider alone, so the factory decisions stay as they were). Laravel's `__call` says `@return mixed`, and Laravel's prefix test is on the spelled name, which no docblock can express.
+
+**Gate (otherwise resolved as before):** an instance call whose spelled name is longer than `with` and starts with lowercase `with`; the class has no real method of that name (on an abstract class also none it inherits unimplemented from an interface); no `@method` of that name is found where Psalm looks for one (the class's `pseudo_methods`, which hold own, trait and ancestor tags and boot macros, then each implemented interface), since Psalm resolves pseudo-methods only after the providers; `__call` is Laravel's own; no `@mixin` is declared by the class, an ancestor, or a trait either of them uses, since Psalm resolves mixin members before asking the provider (blanket, `RedirectResponse` has none). An intersection receiver is answered whole, `Marker&RedirectResponse` included, only when every other part is an object shape without that method, or a class-like that does not own the name (no real method, unimplemented interface method of an abstract class, `@method` or interface `@method` of it) and reaches no `@mixin`; otherwise that member is left to Psalm. A `@method` tag elsewhere on the class does not stop the provider: Psalm asks it before the seal check, as for factories.
+
+**Arguments:** one required `mixed $value`: Laravel reads `$parameters[0]` unconditionally and ignores the rest, so `withFoo()` reports `TooFewArguments` and `withFoo(1, 2)` `TooManyArguments`, both naming the called method. Any unpacked argument makes it `mixed ...$parameters`.
+
+**Other names (`RedirectResponse`):** the stub re-declaration had left the class unsealed, so `$r->foo()` and `$r->WithFoo(1)`, which throw `BadMethodCallException`, were silently `mixed`. `RedeclaredClassSealHandler` lists `RedirectResponse`, which copies `sealAllMethods` onto it, so they report `UndefinedMagicMethod` again, as on any user subclass. Boot macros stay callable (pseudo-methods come before the seal check), and `with*` names stay typed (the provider comes before it too). The costs, all reported as an `UndefinedMagicMethod` though Laravel serves them:
+- a first-class callable `$r->withFoo(...)`, which gets no provider;
+- a macro registered after boot under a name not starting with `with` (invisible to `MacroHandler`);
+- `parent::withFoo(1)` inside a subclass instance method, a static call the provider does not serve;
+- in the language server, after a file reload the Populator copies `RedirectResponse`'s now non-null seal over a subclass's own `@psalm-no-seal-methods` until restart.
+
+**Known gaps (`RedirectResponse`):**
+- A named argument (`withFoo(value: 1)`) or an empty unpack (`withSuccess(...[])`) is accepted; `$parameters[0]` is then undefined at runtime.
+- Psalm asks no return-type provider for a first-class callable, so `$r->withFoo(...)` returns `mixed`.
+- A macro registered after boot under a `with*` name is typed as the receiver, and its own signature is lost (`TooFewArguments` for a parameterless one).
+- A descendant that declares the same `with*` name or its own `__call` is not seen through a parent-typed receiver.
+- A class with a `@mixin` in reach (own, an ancestor's, or a used trait's) declines every `with*` name, so one the mixin does not declare is reported. The same holds for an intersection whose other part reaches a `@mixin`: with `RedirectResponse&Marker`, where `Marker` has `@mixin Helper` declaring only `unrelated()`, `withSuccess(true)` is reported.
+- A `protected` / `private` `with*` method declared on a subclass stays reported when called from outside, although PHP then runs `__call`.
+- A subclass that overrides `with()` (for example to return `never`) is still typed as the receiver.
+- A template receiver with a union bound (`T of SubA|SubB`) declines.
+- In the language server, a `RedirectResponse` subclass first scanned after startup gets no provider until restart.
+
+**Rejected for `RedirectResponse`:**
+1. A stubbed `RedirectResponse::__call()` with `@return $this`: Psalm passes `__call` the lowercased name, so `WithFoo(1)`, `foo()` and `withNothing()` would all become `RedirectResponse`, and no conditional return can test the spelling.
+2. A `MethodExistenceProvider`: it gets the lowercased name and no call node, so it cannot apply the case-sensitive test, and it makes `methodExists()` true for every caller (#2215).
+3. Pseudo-methods injected at population (`MacroHandler` style): the names are open-ended, and `pseudo_methods` keys are lowercase, so `WithFoo` would resolve to a harvested `withfoo`.
+
+**Pinned by:** `RedirectResponseDynamicWithTest`, `RedirectResponseDynamicWithDeclineTest`, `RedirectResponseDynamicWithKnownLimitation`.
+
 ## Taint and Issue Emission
 
 ### Taint annotations: high confidence only
@@ -904,6 +997,19 @@ Dedicated security scanners (Snyk, Semgrep) with configurable severity threshold
 - **Modelling every way the class or its keys can change** (container bindings, extenders, before-resolving hooks, `#[Bind]`, factory and dispatcher subclasses, constructor bodies, trait `insteadof`, method visibility, `call_user_func()`, `include`): this costs about three times the code, for setups ordinary apps do not have. Their residual is a rare false positive with a documented fix.
 
 **Accepted limitation:** the class is read as written. A container rebinding, extender or before-resolving hook, a factory or dispatcher subclass, a constructor that shares data, a protected method served by `__call()`, a `share()` hidden in a helper or an injected dependency, and view data added by a wildcard listener registered straight on the dispatcher (taken for an observer, such as a debugging package's view watcher, and skipped) are not seen; if the real keys differ, the call site reports, and the fix is `= null` on the declaration or a suppression. Composers registered after boot (middleware, a controller) are not read: a view whose only composer is registered at runtime is checked as if it had none, while a view with a boot composer plus a runtime one is checked against the boot keys only.
+
+### View data mismatches are classified like Psalm's argument analysis (#2210)
+
+**Decision:** `ViewContractHandler` compares with `UnionTypeComparator::isContainedBy()` and a `TypeComparisonResult`, branching as `ArgumentAnalyzer::verifyType()` does (`null` and `false` set aside, then coercion, then `canBeContainedBy()`), after a plain full-containment pass so nothing the old check accepted is reported (`T&Member` with `T of Member|null` reads as nullable in the null analysis). A value no part of which can fit stays `InvalidViewData`; a possibly-null or possibly-false value, a coercion (parent type, `mixed` parameters) and a union with a member that does not fit are `PossiblyInvalidViewData` (level 3, like `PossiblyInvalidArgument` and `ArgumentTypeCoercion`). A value of only `null` and `false` is hard when none of its atoms fits the declaration (`canBeContainedBy()` with nothing ignored), as `NullArgument` is: setting both aside would leave nothing to compare. So `false|null` is hard for `Member` and for `true|Member` (a literal `true` does not accept `false`), and partial for `?Member` or `bool`. A union member that only coerces counts as fitting (`coerced_parts_match`, as in `TypeMismatchReporter::canFit()`), so `Cart|int` for `InMemoryCart` is partial. A passed `TTemplateParam` whose bound is `mixed` declines like `mixed`.
+
+**Why:** One binary `isTypeContainedByType()` reported kanka's 25 findings alike, 16 of them possibly-null. Matching Psalm's split keeps `InvalidViewData` for the cases Psalm itself calls `InvalidArgument`.
+
+**Probed, not changed:** the view comparison agrees with core on the same inferred type for every shape the issue called a false positive of its own:
+- `collect([[...], [...]])` and `new Collection([...])` for `Collection<int, array<string, mixed>>` pass in core only as an argument: `collect()` leaves its invariant templates open since Psalm 7.40 (#1766), and the argument binds them to the parameter's expected type. A view data array has none, so the key closes on `int<0, N>`, which the invariant `TKey` rejects, as core rejects that type. The view check stays hard here.
+- A raw `Eloquent\Collection` fills its templates with their bounds (`<array-key, Model>`), so against `Collection<int, Tag>` core reports `InvalidArgument`, not a mixed coercion. A raw `Support\Collection` (`<array-key, mixed>`) is the `MixedArgumentTypeCoercion` case and is partial.
+
+**Rejected alternatives:**
+- **Scalar mismatches as a third class** (`InvalidScalarArgument`): `123` for a `string` declaration is a real contract disagreement in a template, and the issue did not ask for it.
 
 ### `@aware`'s list-form arm is gated at issue emission, not widened in a stub
 

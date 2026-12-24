@@ -339,6 +339,8 @@ final readonly class SqlSchemaParser
             'bigserial',
             'smallserial',
             => SchemaColumn::TYPE_INT,
+            // Only MySQL dumps print `year`; other grammars store year() as integer
+            'year' => SchemaColumn::TYPE_YEAR,
             // Float types
             'decimal', 'numeric', 'float', 'double', 'real' => SchemaColumn::TYPE_FLOAT,
             // Boolean (PostgreSQL uses boolean/bool directly; MySQL tinyint(1) handled above)
@@ -358,7 +360,6 @@ final readonly class SqlSchemaParser
             'time',
             'timetz',
             'timestamptz',
-            'year',
             'json',
             'jsonb',
             'uuid',

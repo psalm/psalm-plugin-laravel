@@ -113,17 +113,18 @@ Reruns and manual correction:
 
 ## View data checks
 
-Experimental. Three issues compare `view()` call sites with the declarations above:
+Experimental. Four issues compare `view()` call sites with the declarations above:
 
 * [`MissingViewData`](issues/MissingViewData.md): a call site does not pass a required variable.
-* [`InvalidViewData`](issues/InvalidViewData.md): a passed value does not satisfy the declared type.
+* [`InvalidViewData`](issues/InvalidViewData.md): a passed value cannot satisfy the declared type.
+* [`PossiblyInvalidViewData`](issues/PossiblyInvalidViewData.md): a passed value only partly satisfies the declared type (possibly null, a parent type of it, a union with a member that does not fit).
 * [`UnusedViewData`](issues/UnusedViewData.md): a call site passes a key the template never reads or declares. An app that overrides `@include` with its own directive and hands the scope over the way Blade does (`array_diff_key(get_defined_vars(), ...)`) makes the check decline for that include chain. A directive that passes the scope some other way can still report false positives; suppress this issue there.
 
 [`BladeCompileError`](issues/BladeCompileError.md) is not experimental: a template that fails to compile is skipped and reported as an error.
 
 ### Reporting level
 
-The three issues run whenever Blade analysis is on. Without an explicit issue handler each is `info`: hidden unless `--show-info=true`, never failing a run, not baselined. Promote all three to `error` with [`<experimental value="true" />`](config.md#experimental):
+The four issues run whenever Blade analysis is on. Without an explicit issue handler each is `info`: hidden unless `--show-info=true`, never failing a run, not baselined. Promote all four to `error` with [`<experimental value="true" />`](config.md#experimental):
 
 ```xml
 <pluginClass class="Psalm\LaravelPlugin\Plugin">
@@ -141,7 +142,7 @@ Or set them one by one, or suppress one application wide:
 </issueHandlers>
 ```
 
-An explicit `<PluginIssue>` entry owns that issue's complete reporting policy, regardless of `<experimental>`. To suppress one call site, put `/** @psalm-suppress MissingViewData */` (or the other name) on the statement.
+An explicit `<PluginIssue>` entry owns that issue's complete reporting policy, regardless of `<experimental>`. Psalm reports `PossiblyInvalidViewData` at the level of its parent `InvalidViewData` whenever it would be an error, so promote both to make it fail a run. To suppress one call site, put `/** @psalm-suppress MissingViewData */` (or the other name) on the statement.
 
 ### Supported call sites
 
@@ -254,7 +255,6 @@ A value given to a class component reaches the unescaped echoes of the component
 * **Component tags can fail to compile** when the standalone compile pass cannot resolve them. The template is skipped with a `BladeCompileError`.
 * **Multi-line constructs report on their opening line**: a multi-line `{{ }}`, directive argument list, `<x-...>` tag or heredoc.
 * **Dynamic view names** (`view($name)`) are not connected to a template.
-* **A loose `==`/`!=` in a template is not reported** (`LooseEqualityComparison`): Psalm checks that issue's reportability on the compiled file before any plugin sees it ([vimeo/psalm#17525](https://github.com/vimeo/psalm/issues/17525)).
 * **Concurrent runs sharing one `cacheDir`** are not isolated from each other. A run that prunes a deleted template's shadow can remove a file another run is about to scan, and when the plugin cannot fingerprint the compiler (it reports that once per run) a template whose compiled output changed is rebuilt onto the same shadow path, so overlapping runs can scan each other's bytes. Give each concurrent run its own `cacheDir`, or run them one after another.
 * **Templates inside `<projectFiles>`** are scanned a second time as raw PHP. Keep `resources/views` out of `<projectFiles>` (see [Enabling it](#enabling-it)); the plugin cannot take them out of Psalm's own file list, so a raw `<?php class X {} ?>` in a template reports `DuplicateClass` otherwise.
 * **Helper and constant visibility is captured once per boot.** A second application boot in the same process (a long-lived language server) sees no helper function or constant an earlier boot already declared. A file that only `define()`s constants, with no function in it, is never made visible to templates.

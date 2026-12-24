@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Application;
 use PhpParser\Node\Arg;
 use Psalm\Codebase;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\NodeTypeProvider;
 use Psalm\Storage\ClassLikeStorage;
@@ -18,6 +19,17 @@ use Psalm\Type\Union;
 
 final class ContainerResolver
 {
+    /**
+     * Abstracts the bound-classes pass leaves alone: dev tooling whose constructors do real work that
+     * analysis never needs (laravel/boost's GuidelineAssist reads and tokenises every file under app/,
+     * about 0.5 s per run, #2240). Matched by namespace, not by require-dev: a package under analysis
+     * has laravel/framework itself in require-dev. A later app()/make() of such an abstract still
+     * resolves from the live container.
+     */
+    private const DEV_TOOLING_ABSTRACT_PREFIXES = [
+        'Laravel\\Boost\\',
+    ];
+
     /**
      * Abstract => [concrete class fqn or string, whether the container resolved an object].
      * The flag keeps an object's class from being read back as a literal string.
@@ -32,9 +44,10 @@ final class ContainerResolver
     }
 
     /**
-     * Instantiates every container binding once and queues each resolved class for scanning, so Psalm
-     * has storage for every class `app()` can return (a class nothing else references crashed analysis
-     * with "Could not get class storage", vimeo/psalm#3196). Runs once at plugin init, outside stub
+     * Instantiates every container binding once (dev tooling aside, see DEV_TOOLING_ABSTRACT_PREFIXES)
+     * and queues each resolved class for scanning, so Psalm has storage for every class `app()` can
+     * return (a class nothing else references crashed analysis with "Could not get class storage",
+     * vimeo/psalm#3196). Runs once at plugin init, outside stub
      * registration. The previous scan hook on the Application/Container interfaces re-ran every make() on
      * each visit (2-5 times per run) and queued classes while stubs were registering, so Psalm scanned
      * them as stubs.
@@ -63,6 +76,11 @@ final class ContainerResolver
                     }
 
                     $visited[$abstract] = true;
+
+                    if (self::isDevToolingAbstract($abstract)) {
+                        continue;
+                    }
+
                     $foundNew = true;
                     $resolved = self::resolveFromApplicationContainer($abstract);
 
@@ -76,6 +94,18 @@ final class ContainerResolver
         } finally {
             self::reset();
         }
+    }
+
+    /** @psalm-pure */
+    private static function isDevToolingAbstract(string $abstract): bool
+    {
+        foreach (self::DEV_TOOLING_ABSTRACT_PREFIXES as $prefix) {
+            if (\str_starts_with($abstract, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -129,18 +159,55 @@ final class ContainerResolver
     }
 
     /**
+     * The name of the service parameter of the container method `$method` (lowercase): the first parameter of every
+     * resolving method, named per method (`make($abstract)`, `makeWith($abstract)`, `resolve($abstract)`, `get($id)`;
+     * `offsetGet()` has {@see self::offsetGetParameterName()}). The `app($abstract)` and `resolve($name)` helpers are
+     * not methods: their callers name the parameter themselves. A named call is bound by this name only, so another
+     * method's name (`get(abstract: X::class)`, an invalid call) declines.
+     *
+     * @return lowercase-string|null null for a method that resolves no service
+     * @psalm-pure
+     */
+    public static function serviceParameterName(string $method): ?string
+    {
+        return match ($method) {
+            'make', 'makewith', 'resolve' => 'abstract',
+            'get' => 'id',
+            default => null,
+        };
+    }
+
+    /**
+     * The service parameter of `offsetGet()`, read from the booted container: `$key` before Laravel 13, `$offset`
+     * since.
+     *
+     * @return lowercase-string
+     */
+    public static function offsetGetParameterName(): string
+    {
+        return \strtolower(
+            (new \ReflectionParameter([ApplicationProvider::getAppFullyQualifiedClassName(), 'offsetGet'], 0))->getName(),
+        );
+    }
+
+    /**
      * @param list<Arg> $call_args
+     * @param lowercase-string $serviceParameter the name of the service parameter of the callee, see
+     *     {@see self::serviceParameterName()}
      */
     public static function resolvePsalmTypeFromApplicationContainerViaArgs(
         NodeTypeProvider $nodeTypeProvider,
         array $call_args,
+        string $serviceParameter,
         Codebase $codebase,
     ): ?Union {
-        if ($call_args === []) {
+        $serviceArg = ArgUtil::byNameOrPosition($call_args, 0, $serviceParameter);
+
+        if (!$serviceArg instanceof Arg) {
             return null;
         }
 
-        $firstArgType = $nodeTypeProvider->getType($call_args[0]->value);
+        $firstArgType = $nodeTypeProvider->getType($serviceArg->value);
         if (!$firstArgType instanceof \Psalm\Type\Union) {
             return null;
         }

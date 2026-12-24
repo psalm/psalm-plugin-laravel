@@ -6,6 +6,9 @@ namespace Psalm\LaravelPlugin\Handlers\Validation;
 
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\LaravelPlugin\Internal\Arg;
+use Psalm\LaravelPlugin\Internal\PossibleClosure;
+use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
+use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
@@ -22,6 +25,7 @@ use Psalm\Type\Union;
  * - FormRequest::validated()         → array shape or single field type from rules()
  * - FormRequest::safe([...])         → partial array shape for specified keys
  * - Request::validate([...])         → array shape from inline rules argument
+ * - Request::validateWithBag($bag, [...]) → same, rules from the second argument
  * - ValidatedInput::input('field')   → single field type (via generic TRequest parameter)
  * - ValidatedInput::integer('field') → int component, same integer-cast gate stack
  * - $this->input()/$this->integer()/$this->boolean() (or $request->...) →
@@ -31,6 +35,9 @@ use Psalm\Type\Union;
  * ValidatedInput<static>, the template parameter carries the concrete FormRequest class,
  * enabling type narrowing on ValidatedInput accessor methods.
  *
+ * `Request::validate()` and `validateWithBag()` are `@method` pseudo-methods without a stub
+ * source, so {@see ValidationTaintHandler} sources them.
+ *
  * Known limitation: when this handler provides a return type, Psalm skips the stub's
  * @psalm-taint-source annotation for variable assignments. This means taint is lost
  * when validated data is assigned to a variable before reaching a sink.
@@ -38,8 +45,27 @@ use Psalm\Type\Union;
  *
  * Architecture follows {@see \Psalm\LaravelPlugin\Handlers\Console\CommandArgumentHandler}.
  */
-final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
+final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, AfterCodebasePopulatedInterface
 {
+    /**
+     * Position of the `$rules` argument of each inline-validate pseudo-method.
+     */
+    private const INLINE_VALIDATE_RULES_POSITION = ['validate' => 0, 'validatewithbag' => 1];
+
+    /**
+     * Request subclasses carrying the {@see getSubclassInlineValidateReturnType()} closure, so a repeated
+     * population does not stack closures. Psalm builds a fresh return-type provider per Codebase, hence
+     * {@see reset()}.
+     *
+     * @var array<lowercase-string, true>
+     */
+    private static array $registered = [];
+
+    public static function reset(): void
+    {
+        self::$registered = [];
+    }
+
     /**
      * @return list<string>
      * @psalm-pure
@@ -78,7 +104,8 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         return match ($event->getMethodNameLowercase()) {
             'validated' => self::resolveValidated($event),
             'safe' => self::resolveSafe($event),
-            'validate' => self::resolveInlineValidate($event),
+            'validate' => self::resolveInlineValidate($event, 'validate'),
+            'validatewithbag' => self::resolveInlineValidate($event, 'validatewithbag'),
             'input' => self::resolveSelfInput($event),
             'integer' => self::resolveSelfInteger($event),
             'boolean' => self::resolveSelfBoolean($event),
@@ -216,8 +243,8 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
 
         // Cheap literal-key check first — avoids the rules() AST walk for
         // the common dynamic-key case.
-        $nodeTypeProvider = $event->getSource()->getNodeTypeProvider();
-        $firstArgType = $nodeTypeProvider->getType($callArgs[0]->value);
+        // `input($key = null, $default = null)`: a named call can put the default first.
+        $firstArgType = Arg::typeOf($callArgs, $event->getSource(), 0, 'key');
 
         if (!$firstArgType instanceof Union || !$firstArgType->isSingleStringLiteral()) {
             return null;
@@ -309,7 +336,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
      */
     private static function resolveValidated(MethodReturnTypeProviderEvent $event): ?Union
     {
-        $rules = self::getRulesForCalledClass($event);
+        $rules = self::getRulesForCalledClass($event, $open);
 
         if ($rules === null) {
             return null;
@@ -319,7 +346,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
 
         // validated() with no args → full array shape
         if ($callArgs === []) {
-            return self::buildArrayShape($rules);
+            return self::buildArrayShape($rules, $open);
         }
 
         // validated('field') with literal string key → single field type
@@ -339,7 +366,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null; // Fall through to stub — returns ValidatedInput<static>
         }
 
-        $rules = self::getRulesForCalledClass($event);
+        $rules = self::getRulesForCalledClass($event, $open);
 
         if ($rules === null) {
             return null;
@@ -379,27 +406,110 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             }
         }
 
-        return self::buildArrayShape($filtered);
+        // An open rule map may validate a requested key it doesn't list
+        return self::buildArrayShape($filtered, $open && \count($filtered) < \count($keys));
     }
 
     /**
-     * Request::validate(['field' => 'rules']) → array shape from inline rules.
+     * Psalm asks a pseudo-method's return type only of the provider of the called class, never of the class
+     * declaring the `@method` tag, so the `Request` and `FormRequest` registrations never see
+     * `$custom->validate([...])` or `$this->validate([...])` in a subclass. Register a closure on every Request
+     * subclass instead; {@see runsLaravelInlineValidate()} decides per call whether Laravel's macro runs.
+     *
+     * @todo-by https://github.com/vimeo/psalm/pull/17681 remove the per-subclass registration once Psalm asks the declaring class's provider for pseudo-methods
      */
-    private static function resolveInlineValidate(MethodReturnTypeProviderEvent $event): ?Union
+    #[\Override]
+    public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
+    {
+        $codebase = $event->getCodebase();
+        $request = \strtolower(\Illuminate\Http\Request::class);
+        $formRequest = \strtolower(\Illuminate\Foundation\Http\FormRequest::class);
+
+        foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
+            if (!isset($storage->parent_classes[$request])) {
+                continue;
+            }
+
+            $key = \strtolower($storage->name);
+
+            if (isset(self::$registered[$key]) || $key === $formRequest) {
+                continue;
+            }
+
+            self::$registered[$key] = true;
+            $codebase->methods->return_type_provider->registerClosure(
+                $storage->name,
+                self::getSubclassInlineValidateReturnType(...),
+            );
+        }
+    }
+
+    /**
+     * The closure {@see afterCodebasePopulated()} registers. It fires for every method call on the subclass,
+     * so it answers only the inline-validate methods and leaves the rest to their own providers.
+     */
+    private static function getSubclassInlineValidateReturnType(MethodReturnTypeProviderEvent $event): ?Union
+    {
+        $method = $event->getMethodNameLowercase();
+
+        return $method === 'validate' || $method === 'validatewithbag'
+            ? self::resolveInlineValidate($event, $method)
+            : null;
+    }
+
+    /**
+     * Whether calling `$method` on the called class runs Laravel's macro, so the inline rules describe the result.
+     * Not when `validate()` is a real method (own, inherited or from a trait): `validateWithBag()` returns
+     * `$this->validate($rules)`, so the override decides both. Not when a class below `Request` re-declares the
+     * `@method` tag either: its own docblock type stands.
+     *
+     * @param 'validate'|'validatewithbag' $method
+     */
+    private static function runsLaravelInlineValidate(MethodReturnTypeProviderEvent $event, string $method): bool
+    {
+        try {
+            $storage = $event->getSource()->getCodebase()->classlike_storage_provider->get(
+                $event->getCalledFqClasslikeName() ?? $event->getFqClasslikeName(),
+            );
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+
+        if (isset($storage->declaring_method_ids['validate']) || isset($storage->declaring_method_ids[$method])) {
+            return false;
+        }
+
+        $declaring = $storage->declaring_pseudo_method_ids[$method] ?? null;
+
+        return $declaring !== null
+            && \strtolower($declaring->fq_class_name) === \strtolower(\Illuminate\Http\Request::class);
+    }
+
+    /**
+     * Request::validate(['field' => 'rules']) and validateWithBag($bag, [...]) → array shape from inline rules.
+     *
+     * @param 'validate'|'validatewithbag' $method
+     */
+    private static function resolveInlineValidate(MethodReturnTypeProviderEvent $event, string $method): ?Union
     {
         $callArgs = $event->getCallArgs();
 
-        if ($callArgs === []) {
+        if ($callArgs === [] || !self::runsLaravelInlineValidate($event, $method)) {
             return null;
         }
 
-        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs($callArgs);
+        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs(
+            $callArgs,
+            self::INLINE_VALIDATE_RULES_POSITION[$method],
+            $event->getSource()->getFQCLN(),
+            $open,
+        );
 
         if ($rules === null) {
             return null;
         }
 
-        return self::buildArrayShape($rules);
+        return self::buildArrayShape($rules, $open);
     }
 
     /**
@@ -478,8 +588,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         array $callArgs,
         MethodReturnTypeProviderEvent $event,
     ): ?Union {
-        $nodeTypeProvider = $event->getSource()->getNodeTypeProvider();
-        $firstArgType = $nodeTypeProvider->getType($callArgs[0]->value);
+        $firstArgType = Arg::typeOf($callArgs, $event->getSource(), 0, 'key');
 
         if (!$firstArgType instanceof Union || !$firstArgType->isSingleStringLiteral()) {
             return null;
@@ -517,10 +626,13 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
     /**
      * Resolve rules for the concrete FormRequest subclass being analyzed.
      *
+     * @param-out bool $open see {@see ValidationRuleAnalyzer::getRulesForFormRequest()}
      * @return array<string, ResolvedRule>|null
      */
-    private static function getRulesForCalledClass(MethodReturnTypeProviderEvent $event): ?array
+    private static function getRulesForCalledClass(MethodReturnTypeProviderEvent $event, ?bool &$open = null): ?array
     {
+        $open = false;
+
         /** @var class-string|null $calledClass */
         $calledClass = $event->getCalledFqClasslikeName();
 
@@ -528,7 +640,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        return ValidationRuleAnalyzer::getRulesForFormRequest($calledClass);
+        return ValidationRuleAnalyzer::getRulesForFormRequest($calledClass, $open);
     }
 
     /**
@@ -542,8 +654,13 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         array $callArgs,
         MethodReturnTypeProviderEvent $event,
     ): ?Union {
-        $nodeTypeProvider = $event->getSource()->getNodeTypeProvider();
-        $firstArgType = $nodeTypeProvider->getType($callArgs[0]->value);
+        // A spread may supply `$default`, whose absence leaves the bare rule type.
+        if (Arg::hasUnpack($callArgs)) {
+            return null;
+        }
+
+        // `validated($key = null, $default = null)`: a named call can put the default first.
+        $firstArgType = Arg::typeOf($callArgs, $event->getSource(), 0, 'key');
 
         if ($firstArgType instanceof Union && $firstArgType->isSingleStringLiteral()) {
             $key = $firstArgType->getSingleStringLiteral()->value;
@@ -554,12 +671,17 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
                 // If a default value is provided — validated($key, $default) —
                 // the return type can be either the validated rule type or
                 // the type of the default expression.
-                if (isset($callArgs[1])) {
-                    $defaultType = $nodeTypeProvider->getType($callArgs[1]->value);
+                $defaultArg = Arg::byNameOrPosition($callArgs, 1, 'default');
 
-                    if ($defaultType instanceof Union) {
-                        $fieldType = Type::combineUnionTypes($fieldType, $defaultType);
+                if ($defaultArg instanceof \PhpParser\Node\Arg) {
+                    $defaultType = $event->getSource()->getNodeTypeProvider()->getType($defaultArg->value);
+
+                    // `data_get()` returns `value($default)`, which calls a Closure: its result isn't the closure
+                    if (!$defaultType instanceof Union || PossibleClosure::union($defaultType)) {
+                        return null;
                     }
+
+                    $fieldType = Type::combineUnionTypes($fieldType, $defaultType);
                 }
 
                 return $fieldType;
@@ -570,11 +692,12 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
     }
 
     /**
-     * Build a TKeyedArray shape from resolved rules.
+     * Build a TKeyedArray shape from resolved rules; an open one (`$open`, the rules may not list every validated
+     * field) also allows unlisted keys at every level.
      *
      * @param array<string, ResolvedRule> $rules
      */
-    private static function buildArrayShape(array $rules): ?Union
+    private static function buildArrayShape(array $rules, bool $open = false): ?Union
     {
         if ($rules === []) {
             return null;
@@ -587,7 +710,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             self::insertIntoTree($root, $segments, $resolvedRule);
         }
 
-        return self::buildUnionFromTree($root);
+        return self::buildUnionFromTree($root, $open);
     }
 
     /**
@@ -626,7 +749,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
      *
      * @psalm-mutation-free
      */
-    private static function buildUnionFromTree(ValidationRuleNode $node): ?Union
+    private static function buildUnionFromTree(ValidationRuleNode $node, bool $open): ?Union
     {
         if ($node->children === []) {
             return null;
@@ -656,7 +779,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             }
 
             // Branch node — recurse into nested children.
-            $nested = self::buildUnionFromTree($child);
+            $nested = self::buildUnionFromTree($child, $open);
 
             if ($nested instanceof Union) {
                 if ($child->rule !== null && !$child->rule->guaranteesPresence()) {
@@ -672,6 +795,9 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         }
 
         /** @var non-empty-array<string, Union> $properties */
-        return new Union([new TKeyedArray($properties)]);
+        return new Union([new TKeyedArray(
+            $properties,
+            fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null,
+        )]);
     }
 }

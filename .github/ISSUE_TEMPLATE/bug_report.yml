@@ -1,0 +1,99 @@
+name: Bug report
+description: The plugin reports a false positive, misses an issue or taint flow, infers a wrong type or crashes.
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you open an issue, check the [troubleshooting notes](https://github.com/psalm/psalm-plugin-laravel/blob/4.x/docs/README.md#troubleshooting) and search the open issues.
+        Questions about using the plugin belong in [Discussions](https://github.com/psalm/psalm-plugin-laravel/discussions/new).
+
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: Run `composer show psalm/plugin-laravel vimeo/psalm laravel/framework` to see the versions of all three.
+      placeholder: 4.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: psalm-version
+    attributes:
+      label: Psalm version
+      description: Run `vendor/bin/psalm --version`.
+      placeholder: 7.0.0
+    validations:
+      required: true
+
+  - type: input
+    id: laravel-version
+    attributes:
+      label: Laravel version
+      description: Run `php artisan --version`, or read the `laravel/framework` version from `composer show`.
+      placeholder: 12.0.0
+    validations:
+      required: true
+
+  - type: input
+    id: php-version
+    attributes:
+      label: PHP version
+      description: Run `php -v`. Add the `config.platform.php` value from `composer.json` if you pin one.
+      placeholder: 8.4.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproducer
+    attributes:
+      label: Code to reproduce
+      description: |
+        Give the smallest self-contained code that shows the problem.
+        Include the parts the result depends on: the model, migration, config, route or Blade file.
+      render: php
+      placeholder: |
+        <?php
+
+        // Minimal PHP snippet that triggers the problem
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What the plugin reports
+      description: |
+        Paste the Psalm output for the code above.
+        For a missed issue or taint flow, write that Psalm reports nothing. For a wrong type, show what `/** @psalm-trace $x */` prints.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Say what Psalm should report instead, or that it should stay silent.
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnose
+    attributes:
+      label: Output of `vendor/bin/psalm-laravel diagnose`
+      description: It shows the versions, how the plugin booted Laravel and whether Blade analysis is on. Include it if you can.
+      render: text
+
+  - type: textarea
+    id: psalm-config
+    attributes:
+      label: Psalm config
+      description: Paste your `psalm.xml` (or `psalm.xml.dist`) if the problem could depend on it.
+      render: xml
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else that helps, such as related packages (Livewire, Filament, Octane) or a link to a public repository.

@@ -158,10 +158,7 @@ final class ReturnTypeResolver
                 continue;
             }
 
-            // Check 1: @return $this / @return static
-            // Psalm stores these as TNamedObject(value="static", is_static=false),
-            // NOT as is_static=true. Match the literal "static" value.
-            if ($atomicType->value === 'static' || $atomicType->is_static) {
+            if (self::isSelfReference($atomicType)) {
                 return true;
             }
 
@@ -172,6 +169,17 @@ final class ReturnTypeResolver
         }
 
         return false;
+    }
+
+    /**
+     * `@return $this` / `@return static`. Psalm stores these as TNamedObject(value="static",
+     * is_static=false), NOT as is_static=true, so the literal "static" value is matched too.
+     *
+     * @psalm-pure
+     */
+    public static function isSelfReference(TNamedObject $atomicType): bool
+    {
+        return $atomicType->value === 'static' || $atomicType->is_static;
     }
 
     /**

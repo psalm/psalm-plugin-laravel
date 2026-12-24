@@ -5,30 +5,46 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Support;
 
 use Illuminate\Support\Arr;
-use Psalm\Codebase;
+use PhpParser\Node\Expr\Variable;
+use Psalm\Context;
+use Psalm\Internal\Analyzer\StatementsAnalyzer;
+use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
+use Psalm\LaravelPlugin\Internal\PossibleClosure;
+use Psalm\Plugin\EventHandler\AfterMethodCallAnalysisInterface;
+use Psalm\Plugin\EventHandler\Event\AfterMethodCallAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
+use Psalm\StatementsSource;
 use Psalm\Type;
-use Psalm\Type\Atomic\TCallable;
-use Psalm\Type\Atomic\TClosure;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Union;
 
 /**
- * Narrows `Arr::get($array, $key, $default = null)` when `$array` is a single known,
- * sealed array shape (`TKeyedArray` with `fallback_params === null`) and `$key` is a
- * string literal, mirroring `Arr::get()`'s actual resolution order: the WHOLE key is
- * checked via `exists()` before any dot-split, then dot segments are walked one at a
- * time (`Illuminate\Support\Arr::get()`).
+ * Narrows `Arr::get($array, $key, $default = null)` and `Arr::pull(&$array, $key, $default = null)`
+ * when `$array` is a single known, sealed array shape and `$key` is a string literal, through
+ * {@see ArrKeyLookup}. `Arr::pull()` is `get()` followed by `forget()`, so it shares the lookup.
  *
- * `Arr::get()` is not stubbed (no `Arr.phpstub` under `stubs/` declares it),
+ * `Arr::get()` and `Arr::pull()` are not stubbed (no `Arr.phpstub` under `stubs/` declares them),
  * so without this handler Psalm falls back to reflection's plain `@return mixed`.
  *
+ * Only a call on `Arr` itself is narrowed: Psalm also asks this provider for a subclass that inherits the
+ * method (passing the subclass as the called class), and `pull()` resolves through `static::get()`, which
+ * that subclass may override.
+ *
+ * After `Arr::pull($data, 'k')` the by-reference `$data` loses the key. Psalm itself overwrites the
+ * variable with the declared `array` right after the arguments are analysed, so
+ * {@see self::afterMethodCallAnalysis()} runs later and restores a shape. It handles a plain variable
+ * and a literal, non-integer top-level key only; a dot key (`forget()` unsets a nested leaf) and every
+ * other receiver keep Psalm's `array`.
+ *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1387
+ * @see https://github.com/psalm/psalm-plugin-laravel/issues/2345
  * @internal
  */
-final class ArrGetHandler implements MethodReturnTypeProviderInterface
+final class ArrGetHandler implements MethodReturnTypeProviderInterface, AfterMethodCallAnalysisInterface
 {
+    private const PULL_METHOD_ID = Arr::class . '::pull';
+
     /**
      * @return list<string>
      * @psalm-pure
@@ -42,167 +58,178 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface
     #[\Override]
     public static function getMethodReturnType(MethodReturnTypeProviderEvent $event): ?Union
     {
-        if ($event->getMethodNameLowercase() !== 'get') {
+        $methodName = $event->getMethodNameLowercase();
+        if ($methodName !== 'get' && $methodName !== 'pull') {
+            return null;
+        }
+
+        $calledClass = $event->getCalledFqClasslikeName();
+        if ($calledClass !== null && \strcasecmp($calledClass, Arr::class) !== 0) {
             return null;
         }
 
         $args = $event->getCallArgs();
-        if (\count($args) < 2) {
-            // Missing the required $key argument — not a valid call to narrow.
+        $bound = ArrKeyLookup::bindArgs($args, $methodName === 'pull');
+        if ($bound === null) {
             return null;
         }
 
-        $nodeTypeProvider = $event->getSource()->getNodeTypeProvider();
+        $source = $event->getSource();
+        $nodeTypeProvider = $source->getNodeTypeProvider();
 
-        $atomic = self::asSealedKeyedArray($nodeTypeProvider->getType($args[0]->value));
-        if (!$atomic instanceof TKeyedArray) {
+        $lookup = ArrKeyLookup::resolve(
+            $nodeTypeProvider->getType($bound[0]->value),
+            $nodeTypeProvider->getType($bound[1]->value),
+        );
+        if (!$lookup instanceof ArrKeyLookup) {
             return null;
         }
 
-        $keyType = $nodeTypeProvider->getType($args[1]->value);
-        if (!$keyType instanceof Union || !$keyType->isSingleStringLiteral()) {
-            // Also declines a null or int-literal $key: neither is a string literal,
-            // and Arr::get(..., null) returns the whole array — not worth narrowing.
-            return null;
+        // A key that is always present is returned before Laravel ever looks at the default.
+        if (!$lookup->maybeAbsent) {
+            return $lookup->value;
         }
-
-        $key = $keyType->getSingleStringLiteral()->value;
 
         $defaultType = null;
-        if (isset($args[2])) {
-            $defaultType = $nodeTypeProvider->getType($args[2]->value);
-            if (!$defaultType instanceof Union) {
+        $defaultArg = ArgUtil::boundTo($args, 'default', 2);
+        if ($defaultArg instanceof \PhpParser\Node\Arg) {
+            $defaultType = $nodeTypeProvider->getType($defaultArg->value);
+            // Laravel's value() helper invokes a Closure default, whose result isn't reliably known here.
+            if (!$defaultType instanceof Union || PossibleClosure::union($defaultType)) {
                 return null;
             }
-
-            foreach ($defaultType->getAtomicTypes() as $defaultAtomic) {
-                if ($defaultAtomic instanceof TClosure || $defaultAtomic instanceof TCallable) {
-                    // Laravel's value() helper invokes a Closure default (and a plain
-                    // `callable` type may resolve to one at runtime) — its return type
-                    // isn't reliably known here, so defer to the stub's default.
-                    return null;
-                }
-            }
         }
 
-        $codebase = $event->getSource()->getCodebase();
+        $default = $defaultType ?? Type::getNull();
 
-        // Arr::get() checks the WHOLE key via exists() BEFORE ever splitting on '.',
-        // so a literal key that itself contains a dot must win over the segment walk —
-        // but only when it's guaranteed present. If it's merely optional AND contains a
-        // dot, Arr::exists() can return false for it at runtime, falling through into the
-        // dot-split walk instead of $default; that walk may resolve to a type this
-        // shortcut never sees, so decline rather than guess at the union.
-        if (\array_key_exists($key, $atomic->properties)) {
-            $prop = $atomic->properties[$key];
-            if (!$prop->possibly_undefined || !\str_contains($key, '.')) {
-                return self::resolveValue($prop, $defaultType, $codebase);
-            }
-
-            return null;
+        if ($lookup->isDefinitelyAbsent()) {
+            return $default;
         }
 
-        if (!\str_contains($key, '.')) {
-            return $defaultType ?? Type::getNull();
-        }
-
-        return self::walkDotPath($atomic, \explode('.', $key), $defaultType, $codebase);
+        return Type::combineUnionTypes($lookup->value, $default, $source->getCodebase());
     }
 
     /**
-     * Only a single-atomic, sealed `TKeyedArray` (no `fallback_params`, which would
-     * admit unknown extra keys at runtime) is narrowed. A plain `TArray<K, V>` carries
-     * no literal keys, and a multi-atomic union would force flattening shapes that
-     * disagree on which keys exist.
+     * Runs after Psalm has overwritten the by-reference `$array` argument with the parameter's `array`.
+     * The pre-call shape is still on the argument node, so the post-call shape is rebuilt from it.
+     */
+    #[\Override]
+    public static function afterMethodCallAnalysis(AfterMethodCallAnalysisEvent $event): void
+    {
+        // Fires for every analysed method call: bail on the cheapest check first. The called method, not the
+        // declaring one: a subclass inheriting `pull()` may override the `forget()` it calls through `static::`.
+        if (\strcasecmp($event->getMethodId(), self::PULL_METHOD_ID) !== 0) {
+            return;
+        }
+
+        $expr = $event->getExpr();
+        if ($expr->isFirstClassCallable()) {
+            return;
+        }
+
+        if (ArrKeyLookup::isParentCall($expr)) {
+            return;
+        }
+
+        $args = \array_values($expr->getArgs());
+        $bound = ArrKeyLookup::bindArgs($args, true);
+        if ($bound === null) {
+            return;
+        }
+
+        [$arrayArg, $keyArg] = $bound;
+        $variable = $arrayArg->value;
+        // Only a plain variable: a property or array-item receiver is also written back to its
+        // owner by Psalm, and narrowing a typed property below its declared type is not modelled here.
+        if (!$variable instanceof Variable || !\is_string($variable->name)) {
+            return;
+        }
+
+        $varId = '$' . $variable->name;
+        $context = $event->getContext();
+        $current = $context->vars_in_scope[$varId] ?? null;
+        $source = $event->getStatementsSource();
+        if (!$current instanceof Union || self::isReference($source, $context, $varId)) {
+            return;
+        }
+
+        $nodeTypeProvider = $source->getNodeTypeProvider();
+
+        $before = $nodeTypeProvider->getType($variable);
+        $lookup = ArrKeyLookup::resolve($before, $nodeTypeProvider->getType($keyArg->value));
+        if (!$before instanceof Union || !$lookup instanceof ArrKeyLookup) {
+            return;
+        }
+
+        // On a miss Laravel calls `value($default)` before `forget()`, and a Closure default may write the
+        // variable it captured by reference.
+        if ($lookup->maybeAbsent) {
+            $defaultArg = ArgUtil::boundTo($args, 'default', 2);
+            $defaultType = $defaultArg instanceof \PhpParser\Node\Arg ? $nodeTypeProvider->getType($defaultArg->value) : null;
+            if (
+                $defaultArg instanceof \PhpParser\Node\Arg
+                && (!$defaultType instanceof Union || $defaultType->hasMixed() || PossibleClosure::union($defaultType))
+            ) {
+                return;
+            }
+        }
+
+        $after = self::withoutKey($before, $lookup);
+        if (!$after instanceof Union) {
+            return;
+        }
+
+        // Keep the data-flow parents Psalm attached to the out type.
+        $context->vars_in_scope[$varId] = $after->setParentNodes($current->parent_nodes);
+    }
+
+    /**
+     * What `Arr::forget($array, $key)` leaves behind, or null when it cannot be told. `forget()` checks the
+     * whole key with `exists()` first and unsets it, so a present key (optional or not) is simply gone: an
+     * optional dotted key, which may instead fall through to the dot walk, never gets here (`ArrKeyLookup`
+     * declines it). An absent key without a dot is a no-op, while an absent dotted key may unset a nested
+     * leaf, which is not modelled.
+     *
+     * An integer-like key (PHP stores `'1'` as `1`) declines: `unset()` keeps the next append index past the
+     * removed key, which a rebuilt shape cannot express. The remaining keys are rebuilt as a fresh shape, as
+     * Psalm's own `unset()` does, so no non-empty or callable guarantee of the old array carries over.
      *
      * @psalm-pure
      */
-    private static function asSealedKeyedArray(mixed $type): ?TKeyedArray
+    private static function withoutKey(Union $before, ArrKeyLookup $lookup): ?Union
     {
-        if (!$type instanceof Union) {
+        $key = $lookup->key;
+        if ((string) (int) $key === $key) {
             return null;
         }
 
-        $atomics = $type->getAtomicTypes();
-        if (\count($atomics) !== 1) {
-            // Defensive by design, not merely untested: reachable via a mixed-type union
-            // (e.g. array{a: int}|string), where Psalm's combiner leaves the atomics
-            // separate. Declines rather than guessing which atomic is the real shape.
-            return null;
+        $properties = $lookup->shape->properties;
+        if (!\array_key_exists($key, $properties)) {
+            return \str_contains($key, '.') ? null : $before;
         }
 
-        $atomic = \reset($atomics);
-        if (!$atomic instanceof TKeyedArray || $atomic->fallback_params !== null) {
-            return null;
+        unset($properties[$key]);
+
+        if ($properties === []) {
+            return Type::getEmptyArray();
         }
 
-        return $atomic;
+        return new Union([TKeyedArray::make($properties)]);
     }
 
     /**
-     * Walk dot-separated segments the way `Arr::get()` does: descend into each nested
-     * shape, returning $default the moment a segment is missing. An intermediate
-     * segment that is itself optional (`possibly_undefined`) can be absent at runtime
-     * without failing the `array_key_exists()` check the loop performs on the CURRENT
-     * level, so its absence surfaces as $default there too — union it into the final
-     * result and keep walking, matching Laravel's foreach exactly.
+     * A variable bound by `=&`, `global`, `static`, or a by-reference parameter shares storage with
+     * something Psalm tracks separately, so rewriting only its own entry could desynchronise the two.
+     * A static local is marked on the analyzer only, not on the context.
      *
-     * @param non-empty-list<string> $segments
-     * @psalm-external-mutation-free
+     * @psalm-capabilities read-props
      */
-    private static function walkDotPath(TKeyedArray $atomic, array $segments, ?Union $defaultType, Codebase $codebase): ?Union
+    private static function isReference(StatementsSource $source, Context $context, string $varId): bool
     {
-        $current = $atomic;
-        $sawOptionalSegment = false;
-        $lastIndex = \count($segments) - 1;
-
-        foreach ($segments as $i => $segment) {
-            if (!\array_key_exists($segment, $current->properties)) {
-                return $defaultType ?? Type::getNull();
-            }
-
-            $propType = $current->properties[$segment];
-            if ($propType->possibly_undefined) {
-                $sawOptionalSegment = true;
-            }
-
-            if ($i === $lastIndex) {
-                return self::resolveValue($propType, $defaultType, $codebase, $sawOptionalSegment);
-            }
-
-            $next = self::asSealedKeyedArray($propType);
-            if (!$next instanceof TKeyedArray) {
-                // Not a further-describable shape (plain TArray, unsealed, union, or a
-                // scalar) but segments remain — can't prove whether the remaining path
-                // exists at runtime.
-                return null;
-            }
-
-            $current = $next;
-        }
-
-        // Unreachable: the loop always returns on its last iteration.
-        return null;
-    }
-
-    /**
-     * Resolve a found property's value type: strip `possibly_undefined` (Psalm's
-     * "key may be absent" flag, not a runtime value) and, when the key COULD be
-     * absent — either this property itself or an earlier optional segment on the
-     * walk to it — union in $default (or null when none was given), mirroring
-     * `value($default)`.
-     *
-     * @psalm-external-mutation-free
-     */
-    private static function resolveValue(Union $propType, ?Union $defaultType, Codebase $codebase, bool $forceOptional = false): Union
-    {
-        $possiblyUndefined = $forceOptional || $propType->possibly_undefined;
-        $result = $propType->setPossiblyUndefined(false);
-
-        if ($possiblyUndefined) {
-            return Type::combineUnionTypes($result, $defaultType ?? Type::getNull(), $codebase);
-        }
-
-        return $result;
+        return isset($context->references_in_scope[$varId])
+            || isset($context->references_to_external_scope[$varId])
+            || isset($context->references_possibly_bound_to[$varId])
+            || \in_array($varId, $context->references_in_scope, true)
+            || ($source instanceof StatementsAnalyzer && isset($source->byref_uses[$varId]));
     }
 }

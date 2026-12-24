@@ -34,7 +34,7 @@ Recommendations:
 | Vulnerability   | OWASP    | Examples                                                      |
 |-----------------|----------|---------------------------------------------------------------|
 | SQL Injection   | A03:2021 | `DB::statement()`, `DB::unprepared()`, raw query methods      |
-| Shell Injection | A03:2021 | `Process::run()`, `Process::command()`                        |
+| Shell Injection | A03:2021 | `run()`, `start()` and `command()` on the `Process` facade, on an injected `Process\Factory` and on `PendingProcess` |
 | XSS             | A03:2021 | `Response::make()` with unescaped content                     |
 | XSS (Blade templates) | A03:2021 | 4.x only (Psalm 7): unescaped `{!! $userInput !!}` output, view data and class-component properties. See [Blade coverage](blade.md#security-coverage) |
 | Unsafe reflection (CWE-470) | A03:2021 | Request input used as an Eloquent relation name (`with()`, `load()`, `loadMissing()`, `whereHas()`, `withCount()`, ...) or as a container class (`app()`, `make()`), reported as `TaintedCallable`. See [Relation names](#relation-names-cwe-470) |
@@ -50,6 +50,8 @@ Recommendations:
 `UploadedFile::getClientOriginalExtension()` is deliberately not a `file` source: Symfony's `File::getName()` and `UploadedFile::getClientOriginalExtension()` yield a slash-, backslash-, and dot-free extension, which cannot form a traversal segment.
 
 `UploadedFile::clientExtension()` is deliberately not a taint source. The client chooses the MIME lookup key, but Symfony returns a value from the application's configured MIME registry. This avoids false positives for generated upload filenames; applications that populate that registry from untrusted data must model that boundary separately.
+
+Inline validation returns request input, so the arrays from `$request->validate([...])` and `$request->validateWithBag($bag, [...])` are taint sources on `Request`, `FormRequest` and every subclass of them. A rule that narrows a field to literals or integers (`in:a,b`, `integer`) clears that field's taint through its inferred type. Other rule escapes, such as `email` for headers, apply to later reads of the field on the same request (`$request->input('email')`), not to the returned array. Known gap: the source is lost once the array is assigned to a variable (`$data = $request->validate([...])`).
 
 On this branch (Psalm 6), `echo`/`print` output of artisan commands, migrations and seeders is reported like any other `TaintedHtml`: the 4.x line exempts it through Psalm 7's `@psalm-cli-only`, which Psalm 6 does not have.
 

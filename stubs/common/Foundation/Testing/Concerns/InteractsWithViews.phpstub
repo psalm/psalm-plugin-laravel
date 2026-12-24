@@ -1,0 +1,22 @@
+<?php
+
+namespace Illuminate\Foundation\Testing\Concerns;
+
+trait InteractsWithViews
+{
+    /**
+     * Render the given view component.
+     *
+     * The container instantiates `$componentClass`, so the returned TestComponent wraps that class. A
+     * non-literal string, an interface or an alias may resolve to any component, so `string` stays accepted and
+     * returns `TestComponent<Component>`; the conditional return keeps that fallback for a union branch too
+     * (`$flag ? Alert::class : SomeInterface::class`), where binding the template alone would give `<Alert>`.
+     *
+     * @template TComponent of \Illuminate\View\Component
+     *
+     * @param  class-string<TComponent>|string  $componentClass
+     * @param  \Illuminate\Contracts\Support\Arrayable|array  $data
+     * @return ($componentClass is class-string<\Illuminate\View\Component> ? \Illuminate\Testing\TestComponent<TComponent> : \Illuminate\Testing\TestComponent<\Illuminate\View\Component>)
+     */
+    protected function component(string $componentClass, $data = []) {}
+}
