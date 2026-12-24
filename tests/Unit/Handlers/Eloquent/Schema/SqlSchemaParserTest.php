@@ -579,6 +579,37 @@ final class SqlSchemaParserTest extends TestCase
         $this->assertSame(["it's", "won't", "O'Reilly"], $column->options);
     }
 
+    /** @see https://github.com/psalm/psalm-plugin-laravel/issues/2595 */
+    #[Test]
+    public function it_reads_mysql_double_quoted_strings(): void
+    {
+        $columns = $this->parse(<<<'SQL'
+            CREATE TABLE jobs (
+              status ENUM('queued', "done", "say ""hi""", "it's") NOT NULL DEFAULT "done",
+              flags SET("a", "b") NOT NULL
+            );
+            SQL)->tables['jobs']->columns;
+
+        $this->assertSame(SchemaColumn::TYPE_ENUM, $columns['status']->type);
+        $this->assertSame(['queued', 'done', 'say "hi"', "it's"], $columns['status']->options);
+        $this->assertSame('done', $columns['status']->default?->value);
+        $this->assertSame(['a', 'b'], $columns['flags']->options);
+    }
+
+    #[Test]
+    public function it_drops_all_enum_options_when_one_is_unreadable(): void
+    {
+        $tables = $this->parse(<<<'SQL'
+            CREATE TABLE jobs (escaped ENUM("a\nb", 'c') NOT NULL, charset ENUM('a', _utf8mb4'b') NOT NULL);
+            SET sql_mode = 'ANSI_QUOTES';
+            CREATE TABLE ansi (status ENUM('queued', "done") NOT NULL);
+            SQL)->tables;
+
+        foreach ([$tables['jobs']->columns['escaped'], $tables['jobs']->columns['charset'], $tables['ansi']->columns['status']] as $column) {
+            $this->assertSame([SchemaColumn::TYPE_ENUM, []], [$column->type, $column->options]);
+        }
+    }
+
     #[Test]
     public function it_unescapes_sql_string_defaults(): void
     {
