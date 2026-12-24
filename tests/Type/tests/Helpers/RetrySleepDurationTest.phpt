@@ -94,7 +94,7 @@ function retry_closure_returns_date_interval(): int
 }
 ?>
 --EXPECTF--
-InvalidArgument on line %d: Argument 3 of retry expects Carbon\CarbonInterval|Closure[impure](int, Throwable):(Carbon\CarbonInterval|int)|int, but 'x' provided
-ArgumentTypeCoercion on line %d: Argument 3 of retry expects Carbon\CarbonInterval|Closure[impure](int, Throwable):(Carbon\CarbonInterval|int)|int, but parent type DateInterval provided
-InvalidArgument on line %d: Argument 3 of retry expects Carbon\CarbonInterval|Closure[impure](int, Throwable):(Carbon\CarbonInterval|int)|int, but Closure[pure]():'x' provided
-ArgumentTypeCoercion on line %d: Argument 3 of retry expects Carbon\CarbonInterval|Closure[impure](int, Throwable):(Carbon\CarbonInterval|int)|int, but parent type Closure[pure]():DateInterval provided
+InvalidArgument on line %d: Argument 3 of retry expects Carbon\CarbonInterval|Closure(int, Throwable):(Carbon\CarbonInterval|int)|int, but 'x' provided
+ArgumentTypeCoercion on line %d: Argument 3 of retry expects Carbon\CarbonInterval|Closure(int, Throwable):(Carbon\CarbonInterval|int)|int, but parent type DateInterval provided
+InvalidArgument on line %d: Argument 3 of retry expects Carbon\CarbonInterval|Closure(int, Throwable):(Carbon\CarbonInterval|int)|int, but pure-Closure():'x' provided
+ArgumentTypeCoercion on line %d: Argument 3 of retry expects Carbon\CarbonInterval|Closure(int, Throwable):(Carbon\CarbonInterval|int)|int, but parent type impure-Closure():DateInterval provided

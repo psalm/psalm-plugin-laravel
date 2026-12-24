@@ -8,8 +8,8 @@ require getcwd() . '/vendor/autoload.php';
 use Illuminate\Support\Arr;
 
 /**
- * Laravel 13.22.0 made Arr::every() and Arr::some() accept any iterable, so a generator types the callback params;
- * its key type is unbounded because a generator may yield any key. Earlier releases throw a TypeError for a
+ * Laravel 13.22.0 made Arr::every() and Arr::some() accept any iterable, so a generator is accepted, with any
+ * key type. Psalm 6 leaves the untyped callback params `mixed`. Earlier releases throw a TypeError for a
  * generator, see ArrEverySomeGeneratorRejectedTest.phpt.
  */
 
@@ -18,9 +18,9 @@ function test_every_accepts_generator(Generator $generator): bool
 {
     return Arr::every($generator, static function ($value, $key): bool {
         $_value = $value;
-        /** @psalm-check-type-exact $_value = int */
+        /** @psalm-check-type-exact $_value = mixed */
         $_key = $key;
-        /** @psalm-check-type-exact $_key = string */
+        /** @psalm-check-type-exact $_key = mixed */
 
         return $value > 0 && $key !== '';
     });
@@ -31,9 +31,9 @@ function test_some_accepts_generator(Generator $generator): bool
 {
     return Arr::some($generator, static function ($value, $key): bool {
         $_value = $value;
-        /** @psalm-check-type-exact $_value = int */
+        /** @psalm-check-type-exact $_value = mixed */
         $_key = $key;
-        /** @psalm-check-type-exact $_key = string */
+        /** @psalm-check-type-exact $_key = mixed */
 
         return $value > 0 && $key !== '';
     });
@@ -44,7 +44,7 @@ function test_generator_key_is_not_limited_to_array_keys(Generator $generator): 
 {
     return Arr::every($generator, static function ($value, $key): bool {
         $_key = $key;
-        /** @psalm-check-type-exact $_key = float */
+        /** @psalm-check-type-exact $_key = mixed */
 
         return $value > 0 && $key > 0.0;
     });

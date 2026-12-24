@@ -78,7 +78,7 @@ final class ArrSubsetHandler implements MethodReturnTypeProviderInterface
         }
 
         $source = $event->getSource();
-        if (!$source->getCodebase()->methodExists(new MethodIdentifier(Arr::class, $method), use_method_existence_provider: false)) {
+        if (!$source->getCodebase()->methods->methodExists(new MethodIdentifier(Arr::class, $method))) {
             return null;
         }
 
@@ -94,9 +94,8 @@ final class ArrSubsetHandler implements MethodReturnTypeProviderInterface
 
         $nodeTypeProvider = $source->getNodeTypeProvider();
         $shape = ArrKeyLookup::asSealedKeyedArray($nodeTypeProvider->getType($arrayArg->value));
-        // A union of shapes is one TKeyedArray with combined, mostly optional keys: keeping it would drop what
-        // tells the members apart.
-        if (!$shape instanceof TKeyedArray || $shape->hasDisjointMembers()) {
+        // Psalm 6 has already merged a union of shapes into one with optional keys, so nothing tells its members apart.
+        if (!$shape instanceof TKeyedArray) {
             return null;
         }
 
@@ -215,7 +214,7 @@ final class ArrSubsetHandler implements MethodReturnTypeProviderInterface
      */
     private static function literalKeys(Union $type): ?array
     {
-        if (!$type->isSingleAtomic()) {
+        if (!$type->isSingle()) {
             return null;
         }
 

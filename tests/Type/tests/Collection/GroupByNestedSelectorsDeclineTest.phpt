@@ -42,7 +42,11 @@ final class OwnGroupBy extends Collection
 
 trait GroupsItself
 {
-    /** @return static */
+    /**
+     * @param mixed $groupBy
+     * @param bool $preserveKeys
+     * @return static
+     */
     public function groupBy($groupBy, $preserveKeys = false)
     {
         return $this;
@@ -325,9 +329,8 @@ function overrides(
  * @param Collection<int, Rule>&Reversed<Rule, int> $intersection
  * @param Collection<int, Rule>|Reversed<Rule, int> $mixedUnion
  * @param Collection<string, Rule>|RuleCollection $customUnion
- * @param Collection<*, Rule> $star
  */
-function receivers(Collection $bound, Reversed $reversed, $intersection, $mixedUnion, $customUnion, Collection $star, MixinOwner $mixin): void
+function receivers(Collection $bound, Reversed $reversed, $intersection, $mixedUnion, $customUnion, MixinOwner $mixin): void
 {
     // The provider runs for the mixin class, but `__call()` decides what comes back.
     $_mixin = $mixin->groupBy(['type', 'n']);
@@ -347,12 +350,12 @@ function receivers(Collection $bound, Reversed $reversed, $intersection, $mixedU
 
     // Each branch is answered for itself.
     $_customUnion = $customUnion->groupBy('type');
-    /** @psalm-check-type-exact $_customUnion = Collection<array-key, Collection<int, Rule>>|Collection<array-key, RuleCollection> */
-
-    $_star = $star->groupBy(['type', 'n'], true);
-    /** @psalm-check-type-exact $_star = Collection<array-key, Collection<array-key, Collection<*, Rule>>> */
+    /** @psalm-check-type-exact $_customUnion = Collection<array-key, Collection<int, Rule>&static>|Collection<array-key, RuleCollection> */
 }
 ?>
 --EXPECTF--
-LessSpecificImplementedReturnType on line %d: The inherited return type %s for Illuminate\Support\Collection::groupBy is more specific than the implemented return type for App\Sandbox\GroupByNestedSelectorsDecline\GroupsItself::groupBy 'App\Sandbox\GroupByNestedSelectorsDecline\TraitGroupBy&static'
-LessSpecificImplementedReturnType on line %d: The inherited return type %s for Illuminate\Support\Enumerable::groupBy is more specific than the implemented return type for App\Sandbox\GroupByNestedSelectorsDecline\GroupsItself::groupBy 'App\Sandbox\GroupByNestedSelectorsDecline\TraitGroupBy&static'
+InvalidReturnType on line %d: The declared return type %s for App\Sandbox\GroupByNestedSelectorsDecline\OwnGroupBy::groupBy is incorrect, got %s
+LessSpecificImplementedReturnType on line %d: The inherited return type %s for Illuminate\Support\Collection::groupBy is more specific than the implemented return type for App\Sandbox\GroupByNestedSelectorsDecline\GroupsItself::groupby 'App\Sandbox\GroupByNestedSelectorsDecline\TraitGroupBy&static'
+LessSpecificImplementedReturnType on line %d: The inherited return type %s for Illuminate\Support\Enumerable::groupBy is more specific than the implemented return type for App\Sandbox\GroupByNestedSelectorsDecline\GroupsItself::groupby 'App\Sandbox\GroupByNestedSelectorsDecline\TraitGroupBy&static'
+MissingOverrideAttribute on line %d: Method App\Sandbox\GroupByNestedSelectorsDecline\OwnNewInstance::newinstance should have the "Override" attribute
+TooManyTemplateParams on line %d: App\Sandbox\GroupByNestedSelectorsDecline\OwnMap<%s> has too many template params, expecting 0

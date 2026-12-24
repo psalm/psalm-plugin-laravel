@@ -92,10 +92,17 @@ final class RelationResolver
         self::$resolverNames ??= self::readResolverNames();
 
         foreach (self::$resolverNames as $registered => $names) {
-            if (
-                isset($names[$relationName])
-                && (ClassLineage::isA($codebase, $modelFqcn, $registered) || $orDescendant && ClassLineage::isA($codebase, $registered, $modelFqcn))
-            ) {
+            if (!isset($names[$relationName])) {
+                continue;
+            }
+
+            if ($orDescendant && ClassLineage::isA($codebase, $registered, $modelFqcn)) {
+                return true;
+            }
+
+            // A copy: isA() asserts on the variable it is given, which Psalm 6 carries into the next iteration.
+            $model = $modelFqcn;
+            if (ClassLineage::isA($codebase, $model, $registered)) {
                 return true;
             }
         }

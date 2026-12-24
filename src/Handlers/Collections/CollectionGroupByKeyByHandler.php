@@ -250,7 +250,7 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
      */
     private static function selectorList(Union $arg, Codebase $codebase): ?array
     {
-        $list = $arg->isSingleAtomic() ? $arg->getSingleAtomic() : null;
+        $list = $arg->isSingle() ? $arg->getSingleAtomic() : null;
         if (!$list instanceof TKeyedArray || !$list->is_list || $list->fallback_params !== null) {
             return null;
         }
@@ -417,7 +417,7 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
      * Laravel's collections (`newInstance()` exists from 13.x only, so a class without it passes).
      *
      * @param list<lowercase-string> $dispatched
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function keepsBaseTemplateLayout(?Union $lhs, Codebase $codebase, array $dispatched = []): bool
     {

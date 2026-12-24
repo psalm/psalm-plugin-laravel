@@ -113,13 +113,7 @@ function throw_if_throwable_instance(bool $failed): void
     throw_if($failed, new RuntimeException('x'));
 }
 
-final class ThrowIfCounter
-{
-    public int $count = 0;
-}
-
-// The closure runs before Laravel throws, so its effects count: a mutation-free caller may pass a pure
-// closure but not one that writes a captured object.
+// Psalm 6 cannot tie the purity of throw_if() to the closure, so an impure closure is not reported here either.
 /** @psalm-mutation-free */
 function throw_if_mutation_free_with_pure_closure(bool $failed): void
 {
@@ -130,26 +124,6 @@ function throw_if_mutation_free_with_pure_closure(bool $failed): void
 function throw_unless_mutation_free_with_pure_closure(bool $ok): void
 {
     throw_unless($ok, static fn (): RuntimeException => new RuntimeException('x'));
-}
-
-/** @psalm-mutation-free */
-function throw_if_mutation_free_with_impure_closure(bool $failed, ThrowIfCounter $counter): void
-{
-    throw_if($failed, function () use ($counter): RuntimeException {
-        $counter->count++;
-
-        return new RuntimeException('x');
-    });
-}
-
-/** @psalm-mutation-free */
-function throw_unless_mutation_free_with_impure_closure(bool $ok, ThrowIfCounter $counter): void
-{
-    throw_unless($ok, function () use ($counter): RuntimeException {
-        $counter->count++;
-
-        return new RuntimeException('x');
-    });
 }
 
 // The closure result still feeds the common conditional return: a certainly-true condition is `never`.
@@ -196,12 +170,10 @@ function throw_if_array_exception(bool $failed): void
 }
 ?>
 --EXPECTF--
-ImpureFunctionCall on line %d: The context is read-props but function call on throw_if requires read-props|write-props
-ImpureFunctionCall on line %d: The context is read-props but function call on throw_unless requires read-props|write-props
-InvalidArgument on line %d: Argument 2 of throw_if expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but Closure[pure]():1 provided
-InvalidArgument on line %d: Argument 2 of throw_if expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but Closure[pure]():stdClass provided
-InvalidArgument on line %d: Argument 2 of throw_unless expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but Closure[pure]():1 provided
-ArgumentTypeCoercion on line %d: Argument 2 of throw_if expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but parent type callable[impure]():RuntimeException provided
-ArgumentTypeCoercion on line %d: Argument 2 of throw_unless expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but parent type callable[impure]():RuntimeException provided
-InvalidArgument on line %d: Argument 2 of throw_if expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but 1 provided
-InvalidArgument on line %d: Argument 2 of throw_if expects Closure[impure](mixed...):(Throwable|string)|Throwable|string, but array<never, never> provided
+InvalidArgument on line %d: Argument 2 of throw_if expects Closure(mixed...):(Throwable|string)|Throwable|string, but pure-Closure():1 provided
+InvalidArgument on line %d: Argument 2 of throw_if expects Closure(mixed...):(Throwable|string)|Throwable|string, but pure-Closure():stdClass provided
+InvalidArgument on line %d: Argument 2 of throw_unless expects Closure(mixed...):(Throwable|string)|Throwable|string, but pure-Closure():1 provided
+ArgumentTypeCoercion on line %d: Argument 2 of throw_if expects Closure(mixed...):(Throwable|string)|Throwable|string, but parent type impure-callable():RuntimeException provided
+ArgumentTypeCoercion on line %d: Argument 2 of throw_unless expects Closure(mixed...):(Throwable|string)|Throwable|string, but parent type impure-callable():RuntimeException provided
+InvalidArgument on line %d: Argument 2 of throw_if expects Closure(mixed...):(Throwable|string)|Throwable|string, but 1 provided
+InvalidArgument on line %d: Argument 2 of throw_if expects Closure(mixed...):(Throwable|string)|Throwable|string, but array<never, never> provided

@@ -148,11 +148,15 @@ function test_unsealed_shape_declines(array $data): void
     /** @psalm-check-type-exact $_rest = array<string, bool|int|string> */
 }
 
-/** @param array{a: int}|array{b: string} $data */
-function test_union_of_shapes_declines(array $data): void
+/**
+ * Psalm 6 merges the union into `array{a?: int, b?: string}` before the call.
+ *
+ * @param array{a: int}|array{b: string} $data
+ */
+function test_union_of_shapes_is_one_merged_shape(array $data): void
 {
     $_rest = Arr::only($data, 'a');
-    /** @psalm-check-type-exact $_rest = array<'a'|'b', int|string> */
+    /** @psalm-check-type-exact $_rest = array{a?: int} */
 }
 
 /** @param array{a: int, b: string} $data */
@@ -183,7 +187,7 @@ function test_float_key_declines(array $data): void
 function test_unpacked_arguments_decline(array $data, array $args): void
 {
     $_rest = Arr::except(...$args);
-    /** @psalm-check-type-exact $_rest = array<'a'|'b', int|string> */
+    /** @psalm-check-type-exact $_rest = array<array-key, mixed> */
 }
 
 /** @param array<string, int> $data */

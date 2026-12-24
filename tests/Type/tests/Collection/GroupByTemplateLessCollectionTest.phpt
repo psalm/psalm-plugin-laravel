@@ -16,6 +16,7 @@ final class Rule
 
 final class Label implements \Stringable
 {
+    #[\Override]
     public function __toString(): string
     {
         return '';
@@ -84,7 +85,7 @@ function string_selector(RuleCollection $rules): void
     /** @psalm-check-type-exact $_first = RuleCollection|null */
 
     $_counts = $rules->groupBy('type')->map(static fn (RuleCollection $group): int => $group->count());
-    /** @psalm-check-type-exact $_counts = Collection<array-key, int<0, max>> */
+    /** @psalm-check-type-exact $_counts = Collection<array-key, int<0, max>>&static */
 
     $_chained = $rules->groupBy('type')->filter()->first()?->active();
     /** @psalm-check-type-exact $_chained = RuleCollection|null */
@@ -128,14 +129,14 @@ final class PrivateSelector
 
     /**
      * A `callable` may be an array callable private to the caller (`select()`): `useAsCallable()` checks it from the
-     * collection's scope and groups by its two elements, so the handler declines and the stub answers.
+     * collection's scope and groups by its two elements, so the handler declines and the stub answers (Psalm 6: with its callback branch only).
      *
      * @param callable(Rule, int): int $callable
      */
     private static function groupByCallable(RuleCollection $rules, callable $callable): void
     {
         $_callable = $rules->groupBy($callable);
-        /** @psalm-check-type-exact $_callable = RuleCollection|Collection<array-key, Collection<array-key, mixed>> */
+        /** @psalm-check-type-exact $_callable = RuleCollection */
     }
 
     private static function select(Rule $rule, int $_key): int

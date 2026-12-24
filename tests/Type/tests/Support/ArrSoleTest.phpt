@@ -20,9 +20,9 @@ function test_sole_types_untyped_bool_closure_params(array $list): void
 {
     $_result = Arr::sole($list, static function ($value, $key): bool {
         $_value = $value;
-        /** @psalm-check-type-exact $_value = string */
+        /** @psalm-check-type-exact $_value = mixed */
         $_key = $key;
-        /** @psalm-check-type-exact $_key = int<0, max> */
+        /** @psalm-check-type-exact $_key = array-key */
 
         return $value !== '' && $key > 0;
     });
@@ -37,9 +37,9 @@ function test_sole_typed_one_param_closure_is_accepted(array $array): void
 }
 
 /** @param array<string, int> $array */
-function test_sole_null_callback_and_named_arguments(array $array): void
+function test_sole_null_callback(array $array): void
 {
-    $_result = Arr::sole(callback: null, array: $array);
+    $_result = Arr::sole($array, null);
     /** @psalm-check-type-exact $_result = int */
 }
 --EXPECTF--

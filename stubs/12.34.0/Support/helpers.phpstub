@@ -11,10 +11,17 @@
 /**
  * Throw the given exception if the given condition is true.
  *
- * An object is truthy, so `throw_if` never returns for it and `throw_unless`
- * passes it through, except an empty `SimpleXMLElement`, which PHP casts to
- * `false`: for it `throw_if` may return. A zero `GMP` / `BcMath\Number` is an
- * accepted gap (see {@see blank()}): the call resolves to `never`.
+ * The falsy set is spelled out instead of `empty`: since Psalm 7.0.0-rc6 a
+ * conditional on `empty` matches no input, so every call resolved to `never`
+ * and the code after it was reported as unevaluated.
+ *
+ * Objects are split off first because a `Stringable` object (every Eloquent
+ * model) also matches the `''` / `'0'` literal arms (vimeo/psalm#12428), which makes
+ * `throw_unless($model)` resolve to `never`. An object is truthy, so `throw_if`
+ * never returns for it and `throw_unless` passes it through, except an empty
+ * `SimpleXMLElement`, which PHP casts to `false`: for it `throw_if` may return.
+ * A zero `GMP` / `BcMath\Number` is an accepted gap (see {@see blank()}): the
+ * call resolves to `never`.
  *
  * Certainly-truthy scalars (`true`, `non-empty-array`, `non-falsy-string`,
  * `positive-int`, `negative-int`) make `throw_if` `never`: a plain partial-match
@@ -25,9 +32,15 @@
  * @template TException of \Throwable
  *
  * @param  TCondition  $condition
- * @param  TException|class-string<TException>|string|\Closure[_](mixed...): (TException|class-string<TException>|string)  $exception
+ * @param  TException|class-string<TException>|string|\Closure(mixed...): (TException|class-string<TException>|string)  $exception
  * @param  mixed  ...$parameters
- * @return (TCondition is \SimpleXMLElement ? TCondition : (TCondition is empty ? TCondition : never))
+ * @return (TCondition is object
+ *  ? (TCondition is \SimpleXMLElement ? TCondition : never)
+ *  : (TCondition is (true|non-empty-array|non-falsy-string|positive-int|negative-int)
+ *      ? never
+ *      : (TCondition is false|0|0.0|''|'0'|null|array<never, never> ? TCondition : never)
+ *    )
+ *  )
  * @psalm-assert empty $condition
  * @psalm-mutation-free
  */
@@ -40,9 +53,9 @@ function throw_if($condition, $exception = 'RuntimeException', ...$parameters) {
  * @template TException of \Throwable
  *
  * @param  TCondition  $condition
- * @param  TException|class-string<TException>|string|\Closure[_](mixed...): (TException|class-string<TException>|string)  $exception
+ * @param  TException|class-string<TException>|string|\Closure(mixed...): (TException|class-string<TException>|string)  $exception
  * @param  mixed  ...$parameters
- * @return (TCondition is empty ? never : TCondition)
+ * @return (TCondition is object ? TCondition : (TCondition is false|0|0.0|''|'0'|null|array<never, never> ? never : TCondition))
  * @psalm-assert !empty $condition
  * @psalm-mutation-free
  */

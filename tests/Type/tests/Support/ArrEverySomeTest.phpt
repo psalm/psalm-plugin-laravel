@@ -4,8 +4,8 @@
 use Illuminate\Support\Arr;
 
 /**
- * Arr::every() and Arr::some() pass the value and the key to the callback, so an untyped closure
- * gets the input's value type and key type. Generators are covered in ArrEverySomeGeneratorTest.phpt
+ * Arr::every() and Arr::some() pass the value and the key to the callback, so a typed closure is checked against
+ * the input's types. Psalm 6 leaves an untyped closure's params `mixed`, as for Arr::map(). Generators are covered in ArrEverySomeGeneratorTest.phpt
  * (Laravel 13.22.0+ only).
  */
 
@@ -14,9 +14,9 @@ function test_every_types_untyped_closure_params(array $array): bool
 {
     return Arr::every($array, static function ($value, $key): bool {
         $_value = $value;
-        /** @psalm-check-type-exact $_value = int */
+        /** @psalm-check-type-exact $_value = mixed */
         $_key = $key;
-        /** @psalm-check-type-exact $_key = string */
+        /** @psalm-check-type-exact $_key = mixed */
 
         return $value > 0 && $key !== '';
     });
@@ -27,9 +27,9 @@ function test_some_types_untyped_closure_params(array $list): bool
 {
     return Arr::some($list, static function ($value, $key): bool {
         $_value = $value;
-        /** @psalm-check-type-exact $_value = string */
+        /** @psalm-check-type-exact $_value = mixed */
         $_key = $key;
-        /** @psalm-check-type-exact $_key = int<0, max> */
+        /** @psalm-check-type-exact $_key = mixed */
 
         return $value !== '' && $key > 0;
     });
@@ -40,7 +40,7 @@ function test_every_named_arguments_and_bool_result(array $array): void
 {
     $_result = Arr::every(callback: static function ($value): bool {
         $_value = $value;
-        /** @psalm-check-type-exact $_value = int */
+        /** @psalm-check-type-exact $_value = mixed */
 
         return $value > 0;
     }, array: $array);
@@ -54,4 +54,4 @@ function test_every_callback_param_mismatch_is_reported(array $array): void
 }
 
 --EXPECTF--
-InvalidScalarArgument on line %d: Argument 2 of Illuminate\Support\Arr::every expects callable[impure](int, string):bool, but Closure[pure](string):bool provided
+InvalidScalarArgument on line %d: Type int should be a subtype of string

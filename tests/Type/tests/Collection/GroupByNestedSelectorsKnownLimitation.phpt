@@ -45,4 +45,4 @@ function template_less_eloquent_result_breaks_the_model_bound(CollectionGrouping
 }
 ?>
 --EXPECTF--
-InvalidTemplateParam on line %d: Extended template param TModel of Illuminate\Database\Eloquent\Collection<int, App\Collections\CollectionGroupingCollection> expects type Illuminate\Database\Eloquent\Model, type App\Collections\CollectionGroupingCollection given
+InvalidTemplateParam on line %d: Extended template param TModel of Illuminate\Database\Eloquent\Collection<int, App\Collections\CollectionGroupingCollection>&static expects type Illuminate\Database\Eloquent\Model, type App\Collections\CollectionGroupingCollection given

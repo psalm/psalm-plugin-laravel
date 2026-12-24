@@ -22,17 +22,19 @@ final class SqlSchemaParser
      *
      * @var \WeakMap<SchemaTable, array<array-key, true>>
      */
-    private readonly \WeakMap $primaryKeys;
+    private \WeakMap $primaryKeys;
 
     private const MYSQL = 0;
     private const POSTGRES = 1;
     private const MYSQL_NO_BACKSLASH_ESCAPES = 2;
     private const MYSQL_ANSI_QUOTES = 4;
 
-    /** @psalm-capabilities read-props */
+    /** @psalm-mutation-free */
     public function __construct()
     {
-        $this->primaryKeys = new \WeakMap();
+        /** @var \WeakMap<SchemaTable, array<array-key, true>> $primaryKeys */
+        $primaryKeys = new \WeakMap();
+        $this->primaryKeys = $primaryKeys;
     }
 
     /**
@@ -102,7 +104,7 @@ final class SqlSchemaParser
 
     /**
      * @return \Generator<int, array{string, int}>
-     * @psalm-capabilities read-props|write-this-props|write-refs
+     * @psalm-external-mutation-free
      */
     private static function statements(string $sql): \Generator
     {
@@ -180,7 +182,7 @@ final class SqlSchemaParser
         yield [$statement . \substr($sql, $start), $dialect];
     }
 
-    /** @psalm-pure */
+    /** Not pure on Psalm 6: iterating a generator is not annotated mutation-free there, unlike Psalm 7. */
     private static function isCopyFromStdin(string $statement): bool
     {
         if (!\preg_match('/^\s*COPY\b/i', $statement, $match)) {
@@ -197,7 +199,7 @@ final class SqlSchemaParser
 
     /**
      * @param array<string, int> $savedModes
-     * @psalm-capabilities read-props|write-this-props|write-refs
+     * @psalm-external-mutation-free
      */
     private static function mysqlMode(string $assignments, int $dialect, array &$savedModes): int
     {
@@ -306,13 +308,13 @@ final class SqlSchemaParser
                 yield $i;
             } elseif ($sql[$i] === '(' || $sql[$i] === '[') {
                 $depth++;
-            } elseif ($depth > 0 && ($sql[$i] === ')' || $sql[$i] === ']')) {
-                $depth--;
+            } elseif ($sql[$i] === ')' || $sql[$i] === ']') {
+                $depth = \max(0, $depth - 1);
             }
         }
     }
 
-    /** @psalm-pure */
+    /** Not pure on Psalm 6: iterating a generator is not annotated mutation-free there, unlike Psalm 7. */
     private static function extractParenBody(string $sql, int $start, int $dialect): ?string
     {
         foreach (self::topLevelOffsets($sql, $start, ')', $dialect) as $end) {
@@ -324,7 +326,7 @@ final class SqlSchemaParser
 
     /**
      * @return list<string>
-     * @psalm-pure
+     * Not pure on Psalm 6: iterating a generator is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function splitColumnDefinitions(string $body, int $dialect): array
     {
@@ -413,6 +415,7 @@ final class SqlSchemaParser
 
     private function alterTable(SchemaAggregator $aggregator, string $name, SchemaTable $table, string $actions, int $dialect): void
     {
+        /** @var array<array-key, true> $keys */
         $keys = $this->primaryKeys[$table] ?? [];
         foreach (self::splitColumnDefinitions($actions, $dialect) as $action) {
             if (\preg_match('/^ADD(?=\s|\()\s*(?:(COLUMN)(?=\s|\()\s*)?(?:IF\s+NOT\s+EXISTS\s+)?(.+)$/isD', $action, $match)) {
@@ -479,7 +482,7 @@ final class SqlSchemaParser
                 unset($keys[$name]);
                 $keys[$new] = true;
             }
-        } elseif (($verb === 'CHANGE' || $verb === 'MODIFY') && $tail !== '') {
+        } elseif ($verb !== 'RENAME' && $tail !== '') {
             $parsed = $this->parseColumnLine($verb === 'CHANGE' ? $tail : $identifier . ' ' . $tail, true, $dialect, alter: true);
             if ($parsed !== null) {
                 [$replacement, $inline] = $parsed;
@@ -515,7 +518,7 @@ final class SqlSchemaParser
 
     /**
      * @return array{SchemaColumn, bool}|null
-     * @psalm-mutation-free
+     * Not pure on Psalm 6: `SqlSchemaParser::buildColumn()` is not annotated mutation-free there, unlike Psalm 7.
      */
     private function parseColumnLine(string $line, bool $explicit, int $dialect, bool $alter): ?array
     {
@@ -528,10 +531,16 @@ final class SqlSchemaParser
         if (!$explicit && (
             \in_array($keyword, self::NON_COLUMN_KEYWORDS, true)
             || (\in_array($keyword, self::AMBIGUOUS_KEYWORDS, true) && \preg_match(self::INDEX_DEFINITION_TAIL, $definition))
-            || (\in_array($keyword, ['FULLTEXT', 'SPATIAL', 'VECTOR'], true)
-                && \preg_match('/^(?:KEY|INDEX)\b\s*(.*)$/isD', $definition, $index)
-                && \preg_match(self::INDEX_DEFINITION_TAIL, $index[1]))
         )) {
+            return null;
+        }
+
+        // A separate `if`: Psalm 6 does not see `$index` set inside a nested `||` operand.
+        if (!$explicit
+            && \in_array($keyword, ['FULLTEXT', 'SPATIAL', 'VECTOR'], true)
+            && \preg_match('/^(?:KEY|INDEX)\b\s*(.*)$/isD', $definition, $index)
+            && \preg_match(self::INDEX_DEFINITION_TAIL, $index[1])
+        ) {
             return null;
         }
 
@@ -542,7 +551,7 @@ final class SqlSchemaParser
         return $this->buildColumn($this->normalizeIdentifier($match[1], $dialect), $definition, $dialect);
     }
 
-    /** @psalm-pure */
+    /** Not pure on Psalm 6: iterating a generator is not annotated mutation-free there, unlike Psalm 7. */
     private static function beforePlacement(string $definition, int $dialect): string
     {
         foreach (self::topLevelOffsets($definition, 0, 'FfAa', $dialect) as $offset) {
@@ -556,7 +565,7 @@ final class SqlSchemaParser
 
     /**
      * @return array{SchemaColumn, bool}
-     * @psalm-mutation-free
+     * Not pure on Psalm 6: iterating a generator is not annotated mutation-free there, unlike Psalm 7.
      */
     private function buildColumn(string $name, string $definition, int $dialect): array
     {
@@ -592,7 +601,7 @@ final class SqlSchemaParser
         return [new SchemaColumn($name, $type, !$primary && !isset($flags['N']), $options, $default, isset($flags['U'])), $primary];
     }
 
-    /** @psalm-pure */
+    /** Not pure on Psalm 6: iterating a generator is not annotated mutation-free there, unlike Psalm 7. */
     private static function beforeModifier(string $sql, string $modifiers, int $dialect): string
     {
         foreach (self::topLevelOffsets($sql, 0, " \t\r\n\f\v", $dialect) as $offset) {
@@ -698,7 +707,7 @@ final class SqlSchemaParser
      *
      * Returns null when no DEFAULT clause is present.
      *
-     * @psalm-pure
+     * Not pure on Psalm 6: iterating a generator is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function extractDefault(string $def, int $dialect): ?SchemaColumnDefault
     {

@@ -10,7 +10,7 @@ use Illuminate\Http\Client\Factory;
 function http_factory_fluent_return(Factory $http): void
 {
     $_pending = $http->retry(2);
-    /** @psalm-check-type-exact $_pending = Factory */
+    /** @psalm-check-type-exact $_pending = Factory&static */
 }
 ?>
 --EXPECTF--

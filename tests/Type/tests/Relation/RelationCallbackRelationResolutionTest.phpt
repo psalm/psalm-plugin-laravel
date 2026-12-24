@@ -225,3 +225,5 @@ MissingClosureParamType on line %d: Parameter $q has no provided type
 MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
+MissingClosureParamType on line %d: Parameter $q has no provided type
+MixedMethodCall on line %d: Cannot determine the type of $q when calling method where

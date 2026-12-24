@@ -38,9 +38,10 @@ function remapped_template_subclass_defers(Issue1884Reversed $c): void
  */
 function callback_or_array_union_defers(Collection $c, callable|array $by): void
 {
-    // The list branch takes the stub's array fallback, which also holds for a list nesting several levels.
+    // The list branch takes the stub's array fallback, which also holds for a list nesting several levels;
+    // Psalm 6 answers the whole union with it, a supertype of the callback branch.
     $_grouped = $c->groupBy($by);
-    /** @psalm-check-type-exact $_grouped = Collection<array-key, Collection<array-key, mixed>>|Collection<array-key, Collection<int, Customer>> */
+    /** @psalm-check-type-exact $_grouped = Collection<array-key, Collection<array-key, mixed>> */
 }
 
 /** @param Collection<int, Customer> $c */

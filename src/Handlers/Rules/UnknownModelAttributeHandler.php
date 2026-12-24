@@ -100,7 +100,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * Factory methods => [parameter carrying the attribute data, its shape]. `raw()` builds no model (its
      * array is often a request payload); `has*()` / `for()` carry related-model and pivot data.
      *
-     * @var array<lowercase-string, array{string, self::SHAPE_*}>
+     * @var array<lowercase-string, array{string, int}>
      */
     private const FACTORY_METHODS = [
         'make' => ['attributes', self::SHAPE_MAP],
@@ -256,7 +256,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * userland override of which can serve or rename a name]. `Model` is trusted for `getDirty()` /
      * `getChanges()`, which the plugin's Model stub redeclares.
      *
-     * @var array<lowercase-string, array{string, self::SHAPE_*, list<lowercase-string>}>
+     * @var array<lowercase-string, array{string, int, list<lowercase-string>}>
      */
     private const ATTRIBUTE_KEY_METHODS = [
         'getoriginal' => ['key', self::SHAPE_KEY, ['getoriginalwithoutrewindingmodel', 'transformmodelvalue', 'setrawattributes']],
@@ -398,8 +398,11 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
                 $keys[] = $map;
             } elseif ($map instanceof Array_) {
                 foreach ($map->items as $item) {
-                    if ($item->key instanceof String_) {
-                        $keys[] = $item->key;
+                    // Psalm 6's php-parser types an item as nullable (`[, $x]` destructuring), never null in a value array.
+                    $key = $item?->key;
+
+                    if ($key instanceof String_) {
+                        $keys[] = $key;
                     }
                 }
             }
@@ -440,7 +443,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * @param lowercase-string       $lowerMethod a key of {@see self::ATTRIBUTE_KEY_METHODS}
      * @param list<lowercase-string> $alsoScanned
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function overridesAttributeKeyMethod(string $modelClass, string $lowerMethod, array $alsoScanned, Codebase $codebase): bool
     {
@@ -465,7 +468,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      *
      * @return list<Expr>
      *
-     * @psalm-capabilities read-props
+     * Not pure on Psalm 6: the callee is not annotated mutation-free there, unlike Psalm 7.
      */
     private static function attributeMaps(array $args, string $paramName, int $shape): array
     {
@@ -499,7 +502,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         foreach ($values as $list) {
             foreach ($list instanceof Array_ ? $list->items : [] as $item) {
-                if ($item->unpack || $item->key !== null) {
+                if ($item === null || $item->unpack || $item->key !== null) {
                     return [];
                 }
 
@@ -532,7 +535,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      *
      * @return list<String_>
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function attributeNames(array $args, string $paramName): array
     {
@@ -543,7 +546,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             $names = [];
 
             foreach ($value->items as $item) {
-                if ($item->unpack || $item->key !== null) {
+                if ($item === null || $item->unpack || $item->key !== null) {
                     return [];
                 }
 
