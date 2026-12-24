@@ -81,9 +81,9 @@ use Psalm\Type\Union;
  *    receiver's own type params, `static`/`self`/`parent`/dynamic static classes;
  *  - call shape: unpacked args, a non-literal relation name, a `$types` list that is not made of literal model
  *    class-strings/aliases (`'*'` included);
- *  - relations: an unresolvable segment, a declared union of relations, a MorphTo on a dot path or under a plain
- *    method (and a morph method on a non-MorphTo), a parsed related model that is an ancestor of the receiver (the
- *    parser pins `static::class` to the declaring class), an eager-load slot with no parsed Relation type;
+ *  - relations: an unresolvable segment, a custom relation, a declared union of relations, a MorphTo on a dot path
+ *    or under a plain method (and a morph method on a non-MorphTo), a parsed related model that is an ancestor of the
+ *    receiver (the parser pins `static::class` to the declaring class), an eager-load slot with no parsed Relation type;
  *  - signature: a userland override of the method or of a method it delegates to (`whereHas()` -> `has()`) on the
  *    dispatched class, a trait other than Laravel's, or, for static and Relation receivers, on the model's own builder
  *    (past `hasMorph()` the delegates run on the owner model's builder, so only that one is checked for them);
@@ -1277,8 +1277,8 @@ final class RelationCallbackParamsHandler implements
                 return null;
             }
 
-            // An eager-load slot is only proven through Laravel's own relation classes, on every segment of the path.
-            if ($eager && !self::isLaravelRelation($class)) {
+            // A custom relation can reorder the templates or override getQuery() on any segment of the path.
+            if (!self::isLaravelRelation($class)) {
                 return null;
             }
 

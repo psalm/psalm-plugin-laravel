@@ -197,6 +197,15 @@ Wildcard listeners registered straight on the dispatcher (`Event::listen('compos
 
 A value a controller passes to `view()` carries its taint into the template, so `{!! $q !!}` reports `TaintedHtml` on the template line, with or without a `@var` declaration. The HTML context (attribute, script, markup) is not considered.
 
+### Plain-text templates
+
+Use [`<plainTextView>`](config.md#plaintextview) for views whose output is always text, such as a plain text email part or an LLM prompt.
+
+* `TaintedHtml` and `TaintedTextWithQuotes` do not report at the selected template's own output: `{!! !!}`, PHP `echo` and `<?=`, `print`, and `@json`. This includes closures and arrow functions in the template body. Named functions and classes declared in a template keep their checks.
+* Echoed secrets, explicit HTML sinks such as `response()->make()`, and all other taint checks still report. Output does not make the value safe for later use.
+* Partials, layouts and components do not inherit this setting. Select each text template that needs it separately. Selecting a partial does not exempt its parent.
+* **Never select a template that is ever rendered as HTML.** A wildcard such as `prompts.*` also selects new matching views, so use it only where every matching template is intended to render exclusively as text.
+
 ### Taint through view data
 
 ```php

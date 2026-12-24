@@ -26,13 +26,13 @@ function test_never_hydrating_methods_return_the_plain_model(BelongsToMany $rela
 }
 
 /**
- * `save()` and `saveQuietly()` return the instance passed in, so the result keeps whatever shape the caller had:
- * a pivot the model already carried survives, and none is added to a model that had none.
+ * `save()` and `saveQuietly()` attach without loading this relation's pivot, so the result is the plain model even
+ * when the argument carried a pivot from an earlier load: that pivot is stale, never the row just attached.
  *
  * @param BelongsToMany<MechanicSpecialization, Mechanic, SpecializationPivot, 'pivot'> $relation
  * @param MechanicSpecialization&object{pivot: SpecializationPivot} $fetched
  */
-function test_save_preserves_the_shape_of_its_argument(BelongsToMany $relation, MechanicSpecialization $model, $fetched): void
+function test_save_returns_the_plain_model(BelongsToMany $relation, MechanicSpecialization $model, $fetched): void
 {
     $_plain = $relation->save(new MechanicSpecialization());
     /** @psalm-check-type-exact $_plain = MechanicSpecialization */
@@ -41,12 +41,10 @@ function test_save_preserves_the_shape_of_its_argument(BelongsToMany $relation, 
     /** @psalm-check-type-exact $_plain_quietly = MechanicSpecialization */
 
     $_shaped = $relation->save($fetched);
-    /** @psalm-check-type-exact $_shaped = MechanicSpecialization&object{pivot: SpecializationPivot} */
+    /** @psalm-check-type-exact $_shaped = MechanicSpecialization */
 
     $_shaped_quietly = $relation->saveQuietly($fetched);
-    /** @psalm-check-type-exact $_shaped_quietly = MechanicSpecialization&object{pivot: SpecializationPivot} */
-
-    echo $_shaped->pivot->exists;
+    /** @psalm-check-type-exact $_shaped_quietly = MechanicSpecialization */
 }
 
 /**

@@ -175,6 +175,18 @@ Registration order is preserved (relationship > factory > accessor > column).
 
 ## Eloquent Model
 
+### SQL schema dump assumptions
+
+**Accepted gaps (#2512):**
+
+- The parser treats SQLite primary keys as non-null even where SQLite permits `NULL`.
+- SQLite `--comment` without whitespace after `--` is not recognized. SQLite `[ident]` is unsupported, so a `;`, quote or comment marker inside it is lexed as SQL.
+- Without the `-- PostgreSQL database dump` header, `#` starts a line comment and backslashes escape quotes, so SQLite strings ending in a backslash can be misread.
+- `ALTER TABLE` leaves ambiguous bare `ADD fulltext`/`ADD spatial` and `DROP key`/`DROP index`/`DROP partition` alone. Use `COLUMN` to disambiguate.
+- MySQL `ALTER TABLE` lookups fold ASCII case only.
+- Tables with the same name in different schemas share one entry, even for schema-qualified `ALTER TABLE`.
+- `ALTER TABLE` tracks primary keys sequentially. Column swaps, `MODIFY` before `DROP PRIMARY KEY`, dropping a PostgreSQL composite key member or named primary key constraint, and `PRIMARY KEY USING INDEX` are approximated.
+
 ### Property resolution
 
 #### `@property` PHPDoc takes priority over plugin inference
@@ -412,7 +424,40 @@ Both are Psalm-side defects. The stub does not work around them: a per-shape wor
 
 ### `groupBy()`/`keyBy()` with a `mixed`-returning callback is answered by a handler, not the stub
 
-Laravel casts group/key values to array keys at runtime, but the stub's `TGroupKey`/`TNewKey` conditional keeps `mixed` in the outer key (`array-key|mixed`), so the next `static<TKey, ...>` call reports `InvalidTemplateParam` (#1884). Rewriting those conditionals did not help (two attempts, probed dead end); `CollectionGroupByKeyByHandler` answers `array-key` for callbacks whose return type contains `mixed` and declines for every typed callback.
+Laravel casts group/key values to array keys at runtime, but the stub's `TGroupKey`/`TNewKey` conditional keeps `mixed` in the outer key (`array-key|mixed`), so the next `static<TKey, ...>` call reports `InvalidTemplateParam` (#1884). Rewriting those conditionals did not help (two attempts, probed dead end); `CollectionGroupByKeyByHandler` answers `array-key` for callbacks whose return type contains `mixed` and declines for every other typed callback on a generic receiver (template-less receivers and selector lists: next entry).
+
+### `groupBy()` on template-less collections and selector lists: a stub fallback plus handler-built levels
+
+**Decision:** the stub's `groupBy()` types every array selector as `Support\Collection<array-key, Support\Collection<array-key, mixed>>`, and `CollectionGroupByKeyByHandler` builds the exact result, one level per selector, for a literal selector list and for any selector on a subclass without templates of its own (`@extends Collection<int, Rule>`). Laravel builds the result and every group with `newInstance()` (`new static` before 13.x) and nests a list through `$result->map->groupBy($rest)`. No conditional return can count a list, and Psalm resolves `static<K, static<...>>` on a template-less class to the class itself, so its groups read as items (vimeo/psalm#13988). A template-less collection gets its family base class outside (`Support\Collection` or `Eloquent\Collection`) and itself as the groups: `RuleCollection->groupBy('type')` is `Support\Collection<array-key, RuleCollection>`.
+
+**Why the fallback holds:** every level Laravel builds is the receiver class, a `toBase()` result or an empty Eloquent result, all `Support\Collection` instances keyed by array keys, and any array selector produces at least one grouping level.
+
+**Per-level rules:**
+- Class: a Support-family receiver keeps its own class on every level (generic) or gets `Support\Collection` (template-less). Eloquent's `map()` returns `toBase()` for a collection of non-models, so only the two innermost levels keep the Eloquent class and every outer level is `Support\Collection`.
+- Template-less groups: the innermost groups are the subclass only when their keys fit its fixed `TKey`. Unless `preserveKeys` is `true` the groups are renumbered, so `@extends Collection<string, Rule>` gets `Support\Collection<int, Rule>` groups.
+- Keys: each level keys like `groupBy('column')` through `GroupKeyTypeResolver`: `int` when the column or closure value is proven an int, a bool or an int-backed enum, `array-key` otherwise, so `groupBy(['foreign_id'])` equals `groupBy('foreign_id')`. Only a `Closure` proves a callback: a `callable`-typed value may be a string, which `useAsCallable()` reads as a path. The leaf key follows `preserveKeys` (`int`, `TKey`, or both for a dynamic flag).
+- A level whose class is the dispatched class keeps `&static` when the receiver may be late static; `*` arguments pass through `GenericReceiver::rebuild()`.
+
+**Declines** (a non-array call keeps the stub's result, an array call gets the fallback):
+- Lists Laravel calls as one callback (`useAsCallable()`): `[Foo::class, 'm']`, `[$obj, 'm']`, `[closure, 'call']`, a callable last pair of a longer list (`array_shift()` hands it over whole), and any target that may name a class.
+- A lone `callable`-typed selector on a template-less receiver: it may be an array callable private to the caller, which `useAsCallable()` (checked from the collection's scope) groups by as a two-element list. Inside a literal list such an element keys its level by `array-key`.
+- Arrays that are not literal lists: `list<string>`, keyed or optional-key shapes, `[]`, elements that are neither strings nor callables.
+- Receivers: an override of `groupBy`, `newInstance`, `useAsCallable` or `valueRetriever` (for two or more selectors also `__get`, `map`, `toBase`, and on Eloquent `contains` and `all`, which its `map()` and `toBase()` call), a trait alias under one of those names, a `map` property, a template list other than `<TKey, TValue>` in order, intersections, template-bound receivers, unions with a declined branch, `@mixin` owners, and `$this` narrowed by `@psalm-if-this-is` inside another class.
+
+**Accepted limitations:**
+- A template-less Eloquent result chained into a closure method (`->each()`) reports the `InvalidTemplateParam` that base Eloquent receivers already report (#1229): `Eloquent\Collection<K, CollectionGroupingCollection>` breaks the `TModel of Model` bound.
+- Overrides are read from the receiver's static class, so a runtime subclass instance with its own `map()` is not seen. Constructor and `offsetSet()` overrides are not gated, as for every `static` return in the stubs.
+- A callback returning `string` or `Stringable` keys a handled level by `array-key`, since PHP casts a numeric string key to int. Single-level calls on generic receivers keep the stub's `string`.
+- Template bounds of a subclass (`TKey of string`, `TValue of Row`) are not checked when its levels are rebuilt, as for the stub's `static<...>` and the same class of conflict as #1229 (`GroupByNestedSelectorsKnownLimitation.phpt`).
+- Column types are trusted as for `groupBy('column')`: a missing attribute groups under `''` at runtime.
+- A literal pair is a column pair unless Psalm knows a class by that name (facade aliases included), so a `class_alias()` registered at runtime only is not seen.
+
+**Dead ends (probed on Psalm 7.45 and Laravel 13.48):**
+- The intersection `RuleCollection&Support\Collection<array-key, RuleCollection>`, which would keep the custom methods on the result. Psalm intersects the two `TValue` projections (`Rule` and `RuleCollection`) into `never`: the `foreach` body is unreachable, `first()` is `null`, and `map(fn (RuleCollection $r) => ...)` reports `InvalidArgument`, in either member order. The Eloquent form adds `InvalidTemplateParam`. Type arguments on a template-less class (`RuleCollection<array-key, RuleCollection>`) are ignored with `TooManyTemplateParams`.
+- The family base as the outer class in the stub: every generic subclass loses its own class on the result, and the template-less Eloquent result is still a plain `Support\Collection` without column keys.
+- Delegating to Psalm through a fake call of the base method: Psalm analyses the arguments again and reports every argument issue twice.
+- Checking only a two-element list for a callable: Laravel shifts one selector per level, so the last two elements of a longer list reach `useAsCallable()` as one callback.
+- `array-key` on every nested level: `groupBy(['foreign_id'])` would no longer equal `groupBy('foreign_id')` on model collections.
 
 ### `filter()`/`reject()`/`where()` narrow TValue from a class-typed closure parameter (#1912)
 
@@ -714,6 +759,20 @@ Anything else (`count()`, `forEachSequence()`, `times()`, `new static`, `parent:
 **Boundaries:**
 - The plugin does not model Laravel's conditional `@return` (`''` vs `non-empty-string`): the wrong types are an upstream docblock bug, and `[null]` renders `''`, so the upstream `non-empty-string` is unsound for nullable items. Fix it in laravel/framework, not here.
 - A top-level `null` `$array` stays rejected.
+
+### `throw_if()`/`throw_unless()` take a `\Closure(mixed...)` exception; `retry()` takes a `CarbonInterval` (#2485)
+
+**Decision:** `stubs/12.34.0/Support/helpers.phpstub` widens `$exception` of `throw_if()` / `throw_unless()` with `\Closure(mixed...): (TException|class-string<TException>|string)`; `stubs/12.55.0/Support/helpers.phpstub` widens `retry()`'s `$sleepMilliseconds` to `int|CarbonInterval|\Closure(int, \Throwable): (int|CarbonInterval)`. Each version dir repeats the whole common declaration, because a re-declared free function replaces the earlier one (hard rule 4). `common` stays correct for the older lines, where a closure or interval would fatal.
+
+**Rejected:**
+- Laravel's own `@template TParams` form (`\Closure(TParams): ...` plus `TParams ...$parameters`): it covers exactly one forwarded parameter, so `fn (string $m, int $c)` with `'msg', 1` reports `InvalidScalarArgument`. `mixed...` accepts any arity and keeps the return check, at the cost of an untyped closure parameter inferring `mixed`.
+- A bare `\Closure` in the union: it would accept every closure and drop the return check (`fn (): int` must stay rejected).
+
+**Accepted gap:** a variable typed as bare `\Closure` reports `MixedArgumentTypeCoercion` (an error only at errorLevel 1, info above), as `retry()`'s closure parameter already did.
+
+**Purity:** the closure is `\Closure[_]`, so a `@psalm-mutation-free` caller inherits the closure's effects: Laravel runs it before throwing, and a write to a captured object stays observable after a catch. Two over-approximations are accepted: a first-class reference (`$throw = throw_if(...)`) gets the template's upper bound, so calling it from a mutation-free caller reports `ImpureFunctionCall` even with the default exception, and purity is charged per call, not per branch, so `throw_if(false, $mutatingClosure)` or `throw_unless(true, $mutatingClosure)` reports although the closure never runs.
+
+**Accepted gap:** closure parameters are not checked against the forwarded `...$parameters` (arity, types, named arguments): `throw_if($f, fn (string $m) => ...)` with no parameters passes Psalm but is an `ArgumentCountError` at runtime. Laravel's `TParams` form catches only the one-parameter type case; a full check needs call-site information.
 
 ### Closure-parameter typing in `Eloquent\Builder` where-family stubs
 
