@@ -107,7 +107,8 @@ $unitTests = [];
 foreach (explode("\n", git(['diff', '--name-only', '--diff-filter=d', $base, 'HEAD', '--', 'tests'])) as $file) {
     if (str_starts_with($file, PHPT_ROOT) && str_ends_with($file, '.phpt')) {
         $phpts[] = preg_quote(substr($file, strlen(PHPT_ROOT)), '/');
-    } elseif (str_starts_with($file, 'tests/Unit/') && str_ends_with($file, 'Test.php')) {
+    } elseif (str_starts_with($file, 'tests/Unit/') && !str_starts_with($file, 'tests/Unit/Blade/') && str_ends_with($file, 'Test.php')) {
+        // phpunit.xml.dist excludes the Blade tests on 3.x, but a path given to PHPUnit bypasses that.
         $unitTests[] = $file;
     }
 }

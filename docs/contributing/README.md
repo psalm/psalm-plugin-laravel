@@ -51,7 +51,7 @@ flowchart TD
     I -.->|afterCodebasePopulated| RWM["RedirectWithMethodProvider (registers its with{Key}() return-type + params closures on RedirectResponse and every descendant)"]
     I -.->|afterCodebasePopulated| FSP["FacadeStubPrecedenceHandler (drops conflicting facade @method pseudos when the plugin ships a real stubbed static method, or when the stub's @mixin target has that public method)"]
     I -.->|afterCodebasePopulated| FTF["FacadeTaintForwardingHandler (copies taint sinks from a facade's forwarding target onto its @method pseudo-methods)"]
-    I -.->|afterCodebasePopulated| RCS["RedeclaredClassSealHandler (restores the sealAllMethods / sealAllProperties defaults on stub-re-declared classes whose __call / __get rejects unknown names)"]
+    I -.->|afterCodebasePopulated| RCS["RedeclaredClassSealHandler (restores the sealAllMethods default on stub-re-declared classes whose __call / __get rejects unknown names)"]
     I -.->|afterCodebasePopulated| BCF["Blade CompileFailureReporter (only if a template failed to compile: reports BladeCompileError once Psalm knows the files passed on the command line, which it does not at plugin boot)"]
     J --- models["
         Discover Model subclasses

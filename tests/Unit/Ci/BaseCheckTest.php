@@ -74,6 +74,15 @@ final class BaseCheckTest extends TestCase
     }
 
     #[Test]
+    public function a_blade_test_does_not_count(): void
+    {
+        $this->write('src/Added.php', 'fix');
+        $this->write('tests/Unit/Blade/FooTest.php', 'needs the fix');
+
+        $this->assertStringContainsString('no type test and no unit test', $this->check('fix(blade): handle foo'));
+    }
+
+    #[Test]
     public function skipped_tests_prove_nothing(): void
     {
         $this->write('src/Added.php', 'fix');

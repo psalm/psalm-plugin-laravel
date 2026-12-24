@@ -1,0 +1,39 @@
+<?php
+
+namespace Illuminate\Support;
+
+/**
+ * Laravel 12.22.0 added `every()` and `some()`; a stub in `common` would declare missing methods on Laravel 11. Laravel
+ * types their callback as `callable(mixed, array-key)`, so a mistyped closure param goes unreported. Only these methods
+ * are declared: the rest of `Arr` merges from `common` and reflection.
+ */
+class Arr
+{
+    use Traits\Macroable;
+
+    /**
+     * Laravel declares `iterable`, but before 13.22.0 the body hands the input to `array_all()` unchecked, so a
+     * Traversable throws a TypeError. The array-only type is right for those releases; `stubs/13.22.0/` widens it.
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  (callable(TValue, TKey): bool)  $callback
+     * @return bool
+     */
+    public static function every($array, callable $callback) {}
+
+    /**
+     * Laravel declares `iterable`, but before 13.22.0 the body hands the input to `array_all()` unchecked, so a
+     * Traversable throws a TypeError. The array-only type is right for those releases; `stubs/13.22.0/` widens it.
+     *
+     * @template TKey of array-key
+     * @template TValue
+     *
+     * @param  array<TKey, TValue>  $array
+     * @param  (callable(TValue, TKey): bool)  $callback
+     * @return bool
+     */
+    public static function some($array, callable $callback) {}
+}

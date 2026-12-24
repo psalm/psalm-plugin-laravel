@@ -200,9 +200,8 @@ Builder::macro('testBuilderMacro', static fn(): string => 'builder macro OK');
     static fn(string $name): int => \strlen($name),
 );
 
-// Process\Factory and TestComponent forward unknown calls through a stub `@mixin` and are re-sealed by
-// RedeclaredClassSealHandler: a registered macro must still resolve (ProcessFactoryForwardingTest.phpt,
-// TestComponentTest.phpt).
+// Process\Factory and TestComponent forward unknown calls through a stub `@mixin`: a registered macro must still
+// resolve (ProcessFactoryForwardingTest.phpt, TestComponentTest.phpt).
 \Illuminate\Process\Factory::macro(
     'testProcessFactoryMacro',
     static fn(string $command): int => \strlen($command),

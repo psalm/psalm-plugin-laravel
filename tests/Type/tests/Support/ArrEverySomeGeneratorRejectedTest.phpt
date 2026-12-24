@@ -1,6 +1,7 @@
 --SKIPIF--
 <?php
 require getcwd() . '/vendor/autoload.php';
+\Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipBelow('12.22.0');
 \Tests\Psalm\LaravelPlugin\Type\LaravelVersion::skipFrom('13.22.0');
 --FILE--
 <?php declare(strict_types=1);
@@ -9,8 +10,8 @@ use Illuminate\Support\Arr;
 
 /**
  * Before Laravel 13.22.0, Arr::every() and Arr::some() pass the input straight to `array_all()` / `array_any()`,
- * which throw a TypeError for a Traversable, although the docblock says `iterable`. The `common` stub takes an
- * array only, so a generator is reported.
+ * which throw a TypeError for a Traversable, although the docblock says `iterable`. The `stubs/12.22.0/` stub takes
+ * an array only, so a generator is reported.
  */
 
 /** @param Generator<string, int> $generator */
