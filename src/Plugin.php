@@ -24,6 +24,8 @@ use Psalm\LaravelPlugin\Stubs\CarbonStubProvider;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\LaravelPlugin\Stubs\StubFileFinder;
 use Psalm\Plugin\PluginEntryPointInterface;
+use Psalm\Plugin\PluginFileReads;
+use Psalm\Plugin\PluginFileReadsInterface;
 use Psalm\Plugin\PluginFixableIssuesInterface;
 use Psalm\Plugin\RegistrationInterface;
 
@@ -31,8 +33,24 @@ use Psalm\Plugin\RegistrationInterface;
  * @psalm-api
  * @internal
  */
-final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInterface
+final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterface, PluginFixableIssuesInterface
 {
+    /**
+     * psalm-mcp loads the project again when one of these files changes. It already watches every file that booting
+     * Laravel includes (`config/`, `bootstrap/`, providers), but migrations and schema dumps are parsed, not included.
+     *
+     * `atLeast()`: directories passed to loadMigrationsFrom() are known only after the boot.
+     *
+     * @inheritDoc
+     */
+    #[\Override]
+    public function getFileReads(?\SimpleXMLElement $config = null): PluginFileReads
+    {
+        return PluginFileReads::atLeast(
+            PluginConfig::fromXml($config)->shouldUseMigrations() ? ['database/migrations', 'database/schema'] : [],
+        );
+    }
+
     /**
      * Psalter asks before `__invoke()`, so this is a constant list that never reads config or boots Laravel.
      *
