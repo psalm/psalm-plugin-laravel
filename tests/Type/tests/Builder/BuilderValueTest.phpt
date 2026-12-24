@@ -138,6 +138,32 @@ function test_columns_that_are_not_an_attribute_name_decline(string $column): vo
     /** @psalm-check-type-exact $_aliased = mixed */
 }
 
+/**
+ * The query keeps the columns it already selects, so the requested one can be missing.
+ *
+ * @see https://github.com/psalm/psalm-plugin-laravel/issues/2594
+ */
+function test_selected_columns_decline(Customer $customer): void
+{
+    $_valueOrFail = Customer::query()->select('email')->where('active', true)->valueOrFail('id');
+    /** @psalm-check-type-exact $_valueOrFail = mixed */
+
+    $_soleValue = Customer::select('email')->soleValue('id');
+    /** @psalm-check-type-exact $_soleValue = mixed */
+
+    $_value = Customer::query()->selectRaw('count(*) as id')->value('id');
+    /** @psalm-check-type-exact $_value = mixed */
+
+    $_addSelect = Customer::query()->addSelect('email')->valueOrFail('id');
+    /** @psalm-check-type-exact $_addSelect = mixed */
+
+    $_relation = $customer->vehicles()->select('id')->valueOrFail('make');
+    /** @psalm-check-type-exact $_relation = mixed */
+
+    $_subquery = Customer::query()->whereIn('id', Vehicle::query()->select('id'))->valueOrFail('id');
+    /** @psalm-check-type-exact $_subquery = string */
+}
+
 function test_query_builder_stays_mixed(): void
 {
     $_table = DB::table('customers')->value('id');
