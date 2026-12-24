@@ -585,13 +585,13 @@ final class SqlSchemaParserTest extends TestCase
     {
         $columns = $this->parse(<<<'SQL'
             CREATE TABLE jobs (
-              status ENUM('queued', "done", "say ""hi""", "it's", "a\"b") NOT NULL DEFAULT "done",
+              status ENUM('queued', "done", "say ""hi""", "it's") NOT NULL DEFAULT "done",
               flags SET("a", "b") NOT NULL
             );
             SQL)->tables['jobs']->columns;
 
         $this->assertSame(SchemaColumn::TYPE_ENUM, $columns['status']->type);
-        $this->assertSame(['queued', 'done', 'say "hi"', "it's", 'a"b'], $columns['status']->options);
+        $this->assertSame(['queued', 'done', 'say "hi"', "it's"], $columns['status']->options);
         $this->assertSame('done', $columns['status']->default?->value);
         $this->assertSame(['a', 'b'], $columns['flags']->options);
     }
@@ -599,13 +599,15 @@ final class SqlSchemaParserTest extends TestCase
     #[Test]
     public function it_drops_all_enum_options_when_one_is_unreadable(): void
     {
-        $columns = $this->parse(<<<'SQL'
+        $tables = $this->parse(<<<'SQL'
+            CREATE TABLE jobs (escaped ENUM("a\nb", 'c') NOT NULL, charset ENUM('a', _utf8mb4'b') NOT NULL);
             SET sql_mode = 'ANSI_QUOTES';
-            CREATE TABLE jobs (status ENUM('queued', "done") NOT NULL, kind ENUM('a', _utf8mb4'b') NOT NULL);
-            SQL)->tables['jobs']->columns;
+            CREATE TABLE ansi (status ENUM('queued', "done") NOT NULL);
+            SQL)->tables;
 
-        $this->assertSame([SchemaColumn::TYPE_ENUM, []], [$columns['status']->type, $columns['status']->options]);
-        $this->assertSame([SchemaColumn::TYPE_ENUM, []], [$columns['kind']->type, $columns['kind']->options]);
+        foreach ([$tables['jobs']->columns['escaped'], $tables['jobs']->columns['charset'], $tables['ansi']->columns['status']] as $column) {
+            $this->assertSame([SchemaColumn::TYPE_ENUM, []], [$column->type, $column->options]);
+        }
     }
 
     #[Test]

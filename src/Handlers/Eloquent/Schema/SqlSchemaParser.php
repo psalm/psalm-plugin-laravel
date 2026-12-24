@@ -761,7 +761,8 @@ final class SqlSchemaParser
     }
 
     /**
-     * Double quotes delimit an identifier in PostgreSQL and under MySQL's ANSI_QUOTES, a string otherwise.
+     * Double quotes delimit an identifier in PostgreSQL and under MySQL's ANSI_QUOTES, a string otherwise. One with a
+     * backslash is declined: MySQL reads an escape there, SQLite does not.
      *
      * @psalm-pure
      */
@@ -776,9 +777,12 @@ final class SqlSchemaParser
         }
 
         $body = \substr($value, $start + 1, -1);
+        if ($quote === '"') {
+            return \str_contains($body, '\\') ? null : \str_replace('""', '"', $body);
+        }
 
         return self::backslashEscapes($value, $start, $dialect)
-            ? \strtr($body, [$quote . $quote => $quote, "\\'" => "'", '\\"' => '"', "\\\\" => "\\"])
-            : \str_replace($quote . $quote, $quote, $body);
+            ? \strtr($body, ["''" => "'", "\\'" => "'", "\\\\" => "\\"])
+            : \str_replace("''", "'", $body);
     }
 }
