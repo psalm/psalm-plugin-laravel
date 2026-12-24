@@ -131,15 +131,17 @@ interface Enumerable extends \Illuminate\Contracts\Support\Arrayable, \Illuminat
     public function duplicatesStrict($callback = null);
 
     /**
-     * The input is compared against only, never stored, so it is not bound to TKey/TValue. Collection::diff()/intersect()
-     * compare string representations, so
-     * a value outside TValue must be string-convertible.
+     * The input is compared against only, never stored, so it is not bound to TKey/TValue.
+     * Collection::diff()/intersect() compare string representations, so a value outside TValue must be
+     * string-convertible.
      *
      * 4.x opens the invariant Arrayable key with method templates. Psalm 6 rejects those for a bare Collection
-     * (`TKey:IteratorAggregate as mixed is not in ... as array-key`) and for a union of collections, so each key type is
-     * spelled out.
+     * (`TKey:IteratorAggregate as mixed is not in ... as array-key`) and for a union of collections, so the
+     * receiver's own key and each plain key type are spelled out.
+     * `closed-resource` (also string-convertible) only tells the TKey member apart: Psalm 6 indexes a string subtype as
+     * `string`, so without it a `non-empty-string` TKey merges into the `Arrayable<string, ...>` member.
      *
-     * @param  \Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
+     * @param  \Illuminate\Contracts\Support\Arrayable<TKey, TValue|scalar|\Stringable|resource|closed-resource|null>|\Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
      * @return static
      */
     public function diff($items);
@@ -147,7 +149,7 @@ interface Enumerable extends \Illuminate\Contracts\Support\Arrayable, \Illuminat
     /**
      * @see self::diff()
      *
-     * @param  \Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
+     * @param  \Illuminate\Contracts\Support\Arrayable<TKey, TValue|scalar|\Stringable|resource|closed-resource|null>|\Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
      * @return static
      */
     public function intersect($items);

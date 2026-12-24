@@ -59,5 +59,31 @@ function compares_with_unions_and_arrayables(
     $_ = $enumerable->diff($collections);
     $_ = $enumerable->intersect($collectionOrArray);
 }
+
+/**
+ * An Arrayable that is not iterable, keyed like the receiver by a type narrower than int or string.
+ *
+ * @param Collection<non-empty-string, string> $collection
+ * @param LazyCollection<non-empty-string, string> $lazy
+ * @param Enumerable<non-empty-string, string> $enumerable
+ * @param Arrayable<non-empty-string, string> $arrayable
+ * @param Arrayable<string, string> $stringKeyed
+ */
+function compares_with_an_arrayable_of_the_same_narrow_key(
+    Collection $collection,
+    LazyCollection $lazy,
+    Enumerable $enumerable,
+    Arrayable $arrayable,
+    Arrayable $stringKeyed,
+): void {
+    $_ = $collection->diff($arrayable);
+    $_ = $collection->intersect($arrayable);
+    $_ = $lazy->diff($arrayable);
+    $_ = $lazy->intersect($arrayable);
+    $_ = $enumerable->diff($arrayable);
+    $_ = $enumerable->intersect($arrayable);
+    $_ = $collection->diff($stringKeyed);
+    $_ = $collection->intersect($stringKeyed);
+}
 ?>
 --EXPECTF--
