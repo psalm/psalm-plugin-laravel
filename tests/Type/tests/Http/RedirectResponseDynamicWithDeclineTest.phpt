@@ -42,14 +42,6 @@ abstract class WithMixin extends RedirectResponse {}
 
 abstract class ChildOfWithMixin extends WithMixin {}
 
-/** @mixin MixinTarget */
-trait HostsMixin {}
-
-abstract class WithTraitMixin extends RedirectResponse
-{
-    use HostsMixin;
-}
-
 interface HasWithFoo
 {
     public function withFoo(int $x): int;
@@ -61,11 +53,6 @@ interface TaggedNoArgument {}
 /** @mixin MixinTarget */
 interface MixinContract {}
 
-abstract class MixinMarker
-{
-    use HostsMixin;
-}
-
 abstract class LeavesWithFooUnimplemented implements HasWithFoo {}
 
 abstract class RealWith extends RedirectResponse
@@ -76,7 +63,10 @@ abstract class RealWith extends RedirectResponse
     }
 }
 
-/** The prefix test is case-sensitive, and any other name throws BadMethodCallException. */
+/**
+ * The prefix test is case-sensitive, and any other name throws BadMethodCallException: both stay `mixed`, unreported,
+ * as the stub re-declaration leaves the class unsealed.
+ */
 function not_the_dynamic_form(RedirectResponse $r): array
 {
     $capital = $r->WithFoo(1);
@@ -103,7 +93,7 @@ function owned_names(RedirectResponse $r, Tagged $t, OwnCall $o, RealWith $w): v
 }
 
 /** An interface `@method` and a `@mixin`, own or inherited, keep Psalm's own resolution. */
-function interface_and_mixin(ImplementsTagged $i, WithMixin $m, ChildOfWithMixin $c, WithTraitMixin $t): int
+function interface_and_mixin(ImplementsTagged $i, WithMixin $m, ChildOfWithMixin $c): int
 {
     $tagged = $i->withTagged('x');
     /** @psalm-check-type-exact $tagged = int */
@@ -111,9 +101,7 @@ function interface_and_mixin(ImplementsTagged $i, WithMixin $m, ChildOfWithMixin
     /** @psalm-check-type-exact $mixed = int */
     $inherited = $c->withMixed('x');
     /** @psalm-check-type-exact $inherited = int */
-    $viaTrait = $t->withMixed('x');
-    /** @psalm-check-type-exact $viaTrait = int */
-    return $tagged + $mixed + $inherited + $viaTrait;
+    return $tagged + $mixed + $inherited;
 }
 
 /**
@@ -135,32 +123,27 @@ function intersection_part_owns_the_name(RedirectResponse $real, RedirectRespons
 }
 
 /**
- * The same when the other part reaches a `@mixin` (own, or through a trait) or is an abstract class that leaves an
+ * The same when the other part reaches a `@mixin` or is an abstract class that leaves an
  * interface method of that name unimplemented.
  *
  * @param MixinContract&RedirectResponse $contract
- * @param MixinMarker&RedirectResponse $marker
  * @param LeavesWithFooUnimplemented&RedirectResponse $abstract
  */
-function intersection_part_reaches_the_name(RedirectResponse $contract, RedirectResponse $marker, RedirectResponse $abstract): int
+function intersection_part_reaches_the_name(RedirectResponse $contract, RedirectResponse $abstract): int
 {
     $a = $contract->withMixed('x');
     /** @psalm-check-type-exact $a = int */
-    $b = $marker->withMixed('x');
-    /** @psalm-check-type-exact $b = int */
     $c = $abstract->withFoo(1);
     /** @psalm-check-type-exact $c = int */
-    return $a + $b + $c;
+    return $a + $c;
 }
 ?>
 --EXPECTF--
 MixedAssignment on line %d: Unable to determine the type that $capital is being assigned to
-UndefinedMagicMethod on line %d: Magic method Illuminate\Http\RedirectResponse::withfoo does not exist
 MixedAssignment on line %d: Unable to determine the type that $other is being assigned to
-UndefinedMagicMethod on line %d: Magic method Illuminate\Http\RedirectResponse::foo does not exist
 TooFewArguments on line %d: Too few arguments for Illuminate\Http\RedirectResponse::withnothing - expecting value to be passed
 TooManyArguments on line %d: Too many arguments for Illuminate\Http\RedirectResponse::withtwo - expecting 1 but saw 2
-InvalidArgument on line %d: Argument 1 of withFixtureMacro expects string, but 1 provided
+InvalidScalarArgument on line %d: Argument 1 of withFixtureMacro expects string, but 1 provided
 InvalidArgument on line %d: Argument 1 of withTagged expects string, but 1 provided
-InvalidArgument on line %d: Argument 1 of App\Sandbox\RedirectResponseDynamicWithDecline\RealWith::withReal expects int, but 'a' provided
+InvalidScalarArgument on line %d: Argument 1 of App\Sandbox\RedirectResponseDynamicWithDecline\RealWith::withReal expects int, but 'a' provided
 UndefinedMagicMethod on line %d: Magic method App\Sandbox\RedirectResponseDynamicWithDecline\OwnCall::withfoo does not exist

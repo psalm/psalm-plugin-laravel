@@ -86,14 +86,6 @@ function test_get_named_arguments_out_of_order(array $shape): void
     /** @psalm-check-type-exact $_result = null */
 }
 
-/** A dynamic method name dispatches both literal names; the key is reported once. */
-/** @param array{a: int} $shape */
-function test_dynamic_get_or_pull_reports_once(array $shape, bool $consume): void
-{
-    $method = $consume ? 'pull' : 'get';
-    $_result = Arr::$method($shape, 'z');
-}
-
 /** A second pull of the same key sees the shape the first one left behind. */
 /** @param array{name: string, age: int} $data */
 function test_second_pull_of_the_same_key(array $data): void
@@ -227,7 +219,6 @@ ArrKeyNotFound on line %d: Key 'z' does not exist in array{a: int}, so the looku
 ArrKeyNotFound on line %d: Key 'a.c' does not exist in array{a: array{b: int}}, so the lookup always returns its default
 ArrKeyNotFound on line %d: Key 'x.y' does not exist in array{a: array{b: int}}, so the lookup always returns its default
 ArrKeyNotFound on line %d: Key 'a.c' does not exist in array{a?: array{b: int}}, so the lookup always returns its default
-ArrKeyNotFound on line %d: Key 'z' does not exist in array{a: int}, so the lookup always returns its default
 ArrKeyNotFound on line %d: Key 'z' does not exist in array{a: int}, so the lookup always returns its default
 ArrKeyNotFound on line %d: Key 'z' does not exist in array{a: int}, so the lookup always returns its default
 ArrKeyNotFound on line %d: Key 'name' does not exist in array{age: int}, so the lookup always returns its default

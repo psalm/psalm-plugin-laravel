@@ -14,8 +14,8 @@ function named_argument(RedirectResponse $r): RedirectResponse
 }
 
 /**
- * Psalm asks no return-type provider for a first-class callable, so the closure returns `mixed`, and the sealed
- * class reports the name although Laravel serves it.
+ * Psalm asks no return-type provider for a first-class callable, so the closure returns `mixed` and the
+ * name is reported although Laravel serves it.
  */
 function first_class_callable(RedirectResponse $r): mixed
 {
@@ -27,8 +27,7 @@ function first_class_callable(RedirectResponse $r): mixed
 
 /**
  * A macro registered after boot is invisible to MacroHandler: under a `with*` name it is typed as the receiver and its
- * own signature is lost (`TooFewArguments` for a parameterless one), under any other name the sealed class reports it
- * (RedeclaredClassSealHandler).
+ * own signature is lost (`TooFewArguments` for a parameterless one), under any other name it is `mixed`.
  */
 function post_boot_macros(RedirectResponse $r): RedirectResponse
 {
@@ -51,6 +50,4 @@ abstract class Sub extends RedirectResponse
 ?>
 --EXPECTF--
 UndefinedMagicMethod on line %d: Magic method Illuminate\Http\RedirectResponse::withfoo does not exist
-UndefinedMagicMethod on line %d: Magic method Illuminate\Http\RedirectResponse::latemacro does not exist
 TooFewArguments on line %d: Too few arguments for Illuminate\Http\RedirectResponse::withlatemacro - expecting value to be passed
-UndefinedMagicMethod on line %d: Magic method Illuminate\Http\RedirectResponse::withfoo does not exist

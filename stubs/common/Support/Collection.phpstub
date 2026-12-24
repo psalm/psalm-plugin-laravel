@@ -672,31 +672,4 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * @return static
      */
     public function intersect($items) {}
-
-    /**
-     * The result holds entries of both sides. While the input's keys and values fit TKey/TValue
-     * it stays `static`, keeping a subclass's own template list; otherwise it widens to a
-     * Collection of both key and value types, because positional arguments on `static` would be
-     * misapplied to a subclass with a different template list. The condition compares the whole
-     * widened Collection, one type, so a union input (`int|string` for `string`) is not split
-     * into a `static` part and a widened part.
-     *
-     * @template TUnionKey of array-key
-     * @template TUnionValue
-     *
-     * @param  \Illuminate\Contracts\Support\Arrayable<TUnionKey, TUnionValue>|iterable<TUnionKey, TUnionValue>  $items
-     * @return (Collection<TKey|TUnionKey, TValue|TUnionValue> is Collection<TKey, TValue> ? static : Collection<TKey|TUnionKey, TValue|TUnionValue>)
-     */
-    public function union($items) {}
-
-    /**
-     * @see self::union()
-     *
-     * @template TReplaceKey of array-key
-     * @template TReplaceValue
-     *
-     * @param  \Illuminate\Contracts\Support\Arrayable<TReplaceKey, TReplaceValue>|iterable<TReplaceKey, TReplaceValue>  $items
-     * @return (Collection<TKey|TReplaceKey, TValue|TReplaceValue> is Collection<TKey, TValue> ? static : Collection<TKey|TReplaceKey, TValue|TReplaceValue>)
-     */
-    public function replace($items) {}
 }

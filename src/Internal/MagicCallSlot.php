@@ -30,7 +30,7 @@ final class MagicCallSlot
      * `$name`, and the class runs the `__call()` that `$owner` declares.
      *
      * @param class-string $owner
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function isFree(Codebase $codebase, ClassLikeStorage $storage, string $name, string $owner): bool
     {
@@ -54,7 +54,7 @@ final class MagicCallSlot
      * A real method or a pseudo-method (own, trait, ancestor or interface `@method`, boot macro) of the class owns the
      * lowercase `$name`, an abstract class's unimplemented interface method included.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function owns(Codebase $codebase, ClassLikeStorage $storage, string $name): bool
     {
@@ -68,7 +68,7 @@ final class MagicCallSlot
      * The storage of a class-like named in a type or an ancestry map, through its `class_alias()` target, or null
      * when Psalm has none ("not proven").
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function storage(Codebase $codebase, string $name): ?ClassLikeStorage
     {
@@ -105,7 +105,7 @@ final class MagicCallSlot
      */
     public static function named(Atomic $atomic): ?TNamedObject
     {
-        $atomic = $atomic instanceof TTemplateParam && $atomic->as->isSingleAtomic() ? $atomic->as->getSingleAtomic() : $atomic;
+        $atomic = $atomic instanceof TTemplateParam && $atomic->as->isSingle() ? $atomic->as->getSingleAtomic() : $atomic;
 
         return $atomic instanceof TNamedObject ? $atomic : null;
     }
@@ -114,7 +114,7 @@ final class MagicCallSlot
      * Psalm's own pseudo-method lookup (`MissingMethodCallHandler::findPseudoMethodAndClassStorages()`) also walks
      * the implemented interfaces, resolving an aliased one.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function interfaceDeclares(Codebase $codebase, ClassLikeStorage $storage, string $name): bool
     {

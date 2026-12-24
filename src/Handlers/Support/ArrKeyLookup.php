@@ -84,7 +84,7 @@ final readonly class ArrKeyLookup
      * yet the `static::` calls inside (`pull()`'s `get()` and `forget()`) still bind to the subclass. `self::` and
      * `static::` there need no check: the called method id already names the subclass.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     public static function isParentCall(Expr $call): bool
     {
@@ -151,7 +151,7 @@ final readonly class ArrKeyLookup
             return null;
         }
 
-        if (!$type->isSingleAtomic()) {
+        if (!$type->isSingle()) {
             // Defensive by design, not merely untested: reachable via a mixed-type union
             // (e.g. array{a: int}|string), where Psalm's combiner leaves the atomics
             // separate. Declines rather than guessing which atomic is the real shape.
@@ -167,7 +167,7 @@ final readonly class ArrKeyLookup
     }
 
     /**
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function isSideEffectFree(Expr $expr): bool
     {

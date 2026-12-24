@@ -15,7 +15,7 @@ use Stringable;
  *
  * @todo-by https://github.com/vimeo/psalm/issues/14133 expect TComponent from `$this`-returning mixin calls and promote TestComponentFluentReturnKnownLimitation.phpt to positive coverage
  *
- * @template TComponent of \Illuminate\View\Component = \Illuminate\View\Component
+ * @template TComponent of \Illuminate\View\Component
  *
  * @mixin TComponent
  */

@@ -58,7 +58,7 @@ class BelongsToMany extends Relation
      * @param  (\Closure(): array)|array  $values
      * @param  array  $joining
      * @param  bool  $touch
-     * @return TRelatedModel&object{pivot?: TPivotModel}
+     * @return TRelatedModel&object{pivot: TPivotModel|null}
      */
     public function restoreOrCreate(array $attributes = [], \Closure|array $values = [], array $joining = [], $touch = true) {}
 
@@ -67,7 +67,7 @@ class BelongsToMany extends Relation
      * @param  (\Closure(): array)|array  $values
      * @param  array  $joining
      * @param  bool  $touch
-     * @return TRelatedModel&object{pivot?: TPivotModel}
+     * @return TRelatedModel&object{pivot: TPivotModel|null}
      *
      * @throws \Illuminate\Database\UniqueConstraintViolationException
      */
@@ -79,7 +79,7 @@ class BelongsToMany extends Relation
      * @param  int|float  $default
      * @param  int|float  $step
      * @param  array  $extra
-     * @return TRelatedModel&object{pivot?: TPivotModel}
+     * @return TRelatedModel&object{pivot: TPivotModel|null}
      */
     public function incrementOrCreate(array $attributes, string $column = 'count', $default = 1, $step = 1, array $extra = []) {}
 

@@ -17,7 +17,7 @@ use Illuminate\Http\RedirectResponse;
 function redirect_response_as_contract(RedirectResponse $r): Responsable
 {
     $_kept = $r->onlyInput('email');
-    /** @psalm-check-type-exact $_kept = RedirectResponse */
+    /** @psalm-check-type-exact $_kept = RedirectResponse&static */
 
     return $r;
 }

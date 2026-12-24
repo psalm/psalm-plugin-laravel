@@ -222,7 +222,7 @@ final class ArrGetHandler implements MethodReturnTypeProviderInterface, AfterMet
      * something Psalm tracks separately, so rewriting only its own entry could desynchronise the two.
      * A static local is marked on the analyzer only, not on the context.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function isReference(StatementsSource $source, Context $context, string $varId): bool
     {

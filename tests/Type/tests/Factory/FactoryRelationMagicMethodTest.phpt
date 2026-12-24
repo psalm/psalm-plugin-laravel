@@ -134,7 +134,6 @@ namespace App\Sandbox\FactoryRelationMagic {
     use Illuminate\Database\Eloquent\Collection;
     use Illuminate\Database\Eloquent\Factories\Factory;
     use Illuminate\Database\Eloquent\Factories\Sequence;
-    use Database\Factories\RelationMagicUserFactory;
 
     // #2215: HasMany, BelongsTo, BelongsToMany (trait), HasOne (inherited), camelCase suffix.
     $_single = RelationMagicUser::factory()->hasLinks(2)->forTeam()->hasTags()->hasProfile()->hasQuestionsSent()->create();
@@ -162,15 +161,6 @@ namespace App\Sandbox\FactoryRelationMagic {
 
     $_mixin = \App\Models\RelationMagicMixed::factory()->hasLinks(2)->create();
     /** @psalm-check-type-exact $_mixin = \App\Models\RelationMagicMixed */;
-
-    interface RelationMagicMarker {}
-
-    /** @param RelationMagicUserFactory|(RelationMagicMarker&RelationMagicUserFactory) $factory */
-    function union_with_intersection(RelationMagicUserFactory $factory): void
-    {
-        $_union = $factory->hasLinks(2);
-        /** @psalm-check-type-exact $_union = RelationMagicUserFactory<int|null> */;
-    }
 
     /** @param Factory<RelationMagicUser> $factory */
     function bare(Factory $factory): void

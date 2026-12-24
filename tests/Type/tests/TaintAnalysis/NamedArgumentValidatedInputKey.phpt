@@ -39,5 +39,6 @@ function default_is_not_a_key(NamedArgumentAgeRequest $request): void
 ?>
 --EXPECTF--
 TaintedHtml on line %d: Detected tainted HTML
+TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
-InvalidArgument on line %d: Argument 1 of echo expects string, but array<string, mixed> provided
+TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes

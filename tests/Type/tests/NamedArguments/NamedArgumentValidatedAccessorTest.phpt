@@ -19,8 +19,8 @@ final class NamedArgumentUserRequest extends FormRequest
     public function inside(): void
     {
         // `$key` is the first parameter, not the first written argument
-        $_input = $this->input(default: 'x', key: 'age');
-        /** @psalm-check-type-exact $_input = int|non-empty-string */
+        $_input = $this->input(default: null, key: 'age');
+        /** @psalm-check-type-exact $_input = int|null|numeric-string */
 
         $_integer = $this->integer(default: 0, key: 'age');
         /** @psalm-check-type-exact $_integer = int */

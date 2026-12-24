@@ -33,13 +33,12 @@ use Psalm\Type\Union;
  * and preserves the caller's generic type for fluent (self-returning) methods.
  *
  * Two resolution paths:
- * - Path 2 (receiver): Psalm 7 asks the provider of the receiver class (HasOne, BelongsTo, ...)
- *   first, for a method found via @mixin (real or `@method`) and for one that falls to __call.
- *   The handler resolves via the search classes.
- * - Path 1 (Mixin interception): when Path 2 declines for a REAL method found via @mixin
- *   (e.g., HasOne -> @mixin Builder -> Builder::where), Psalm asks Builder's provider; the
- *   handler detects the original caller was a Relation and returns the Relation's generic type.
- *   A mixin's `@method` (a macro) never gets here: Psalm then types the pseudo-method.
+ * - Path 1 (Mixin interception): Psalm resolves a method via @mixin on the source class
+ *   (e.g., HasOne -> @mixin Builder -> Builder::where). The handler fires for Builder,
+ *   detects the original caller was a Relation, and returns the Relation's generic type.
+ * - Path 2 (Direct __call): The method isn't found via @mixin (mixin is single-hop on Psalm 6)
+ *   or is a macro's `@method`. The handler fires for HasOne directly and resolves via the
+ *   search classes.
  *
  * Also implements MethodParamsProvider for Path 2 methods (QueryBuilder-only methods
  * like orderBy, limit, groupBy) so Psalm can check arguments.
@@ -91,11 +90,8 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * Direct Relation::__call signature hand-off. The return-type provider resolves a
      * custom-builder or trait method immediately before Psalm asks this params provider
      * to validate the same call. Entries are consumed once to prevent cross-call leakage.
-     * null is a macro: Psalm checks the call against the macro's own pseudo-method. A null
-     * entry for a name Psalm resolves as a real mixin method is never consumed (Psalm checks
-     * those arguments through the mixin's own params); harmless, as null only defers to Psalm.
      *
-     * @var array<string, list<FunctionLikeParameter>|null>
+     * @var array<string, list<FunctionLikeParameter>>
      */
     private static array $pendingBuilderMethodParams = [];
 
@@ -526,9 +522,6 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * Caveat: a Relation macro runs first at runtime, so an untyped one named like a fluent Builder method is
      * `mixed` (Psalm's view of the macro), where the real method alone gave the relation.
      *
-     * Caveat: a `Query\Builder` macro declared `never` keeps `never`, also through `MorphTo`, which returns itself
-     * when the macro throws a `BadMethodCallException`.
-     *
      * The answer is the receiver atomic itself (intersections, `*` markers and pivot shapes kept), never the
      * declared type: a provider answer skips Psalm's type expansion, so a declared union (`?Builder`) is left to
      * Psalm. A template receiver declines.
@@ -542,13 +535,15 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        self::$pendingBuilderMethodParams[\strtolower($relation->value) . '::' . $macro->methodName] = null;
+        // The macro's own params, not `null` as on 4.x: Psalm 6 has no params for a Builder macro on the relation class
+        // and throws when the params provider declines.
+        self::$pendingBuilderMethodParams[\strtolower($relation->value) . '::' . $macro->methodName] = $macro->params;
 
         return new Union([$relation]);
     }
 
     /**
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function macroReturnsReceiver(Codebase $codebase, MacroDefinition $macro, string $relationClass): bool
     {
@@ -557,7 +552,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
             return !$macro->returnType->isNever();
         }
 
-        if (!$macro->bound || !$macro->returnType->isSingleAtomic()) {
+        if (!$macro->bound || !$macro->returnType->isSingle()) {
             return false;
         }
 
@@ -606,14 +601,14 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * A related model whose custom builder and scopes are known. Through `HasMany<*, X>` or a relation without
      * type arguments (the `Model` bound) either may hold the name, so which method PHP runs is not established.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function relatedModelIsKnown(Codebase $codebase, ?TGenericObject $relation): bool
     {
         // A union of models: another alternative's custom builder or scopes may hold the name.
         $related = $relation->type_params[0] ?? null;
 
-        if (!$related instanceof Union || !$related->isSingleAtomic()) {
+        if (!$related instanceof Union || !$related->isSingle()) {
             return false;
         }
 
@@ -625,7 +620,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
     /**
      * The declared class is a relation class the receiver is an instance of.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function isRelationOf(Codebase $codebase, TNamedObject $declared, string $relationClass): bool
     {

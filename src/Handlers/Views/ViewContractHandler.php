@@ -377,8 +377,8 @@ final class ViewContractHandler implements AfterCodebasePopulatedInterface, Afte
                 return ViewDataMismatch::Wider;
             }
 
-            // A coerced member counts as fitting, as in Psalm's `TypeMismatchReporter::canFit()`.
-            return UnionTypeComparator::canBeContainedBy($codebase, $supplied, $declared, true, true, coerced_parts_match: true)
+            // Psalm 6's canBeContainedBy() has no `coerced_parts_match`: a member that only coerces counts as not fitting.
+            return UnionTypeComparator::canBeContainedBy($codebase, $supplied, $declared, true, true)
                 ? ViewDataMismatch::PartlyDifferent
                 : ViewDataMismatch::Incompatible;
         }

@@ -25,7 +25,7 @@ final class BannerComponentTest extends \Illuminate\Foundation\Testing\TestCase
     public function test_fluent_component_call(): void
     {
         $_named = $this->component(Banner::class)->withName('x');
-        /** @psalm-check-type-exact $_named = TestComponent<Banner> */
+        /** @psalm-check-type-exact $_named = TestComponent<Banner>&static */
     }
 }
 ?>

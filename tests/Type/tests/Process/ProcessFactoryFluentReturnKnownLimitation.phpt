@@ -15,7 +15,7 @@ use Illuminate\Process\Factory;
 function process_factory_fluent_return(Factory $factory): void
 {
     $_pending = $factory->path('/tmp');
-    /** @psalm-check-type-exact $_pending = Factory */
+    /** @psalm-check-type-exact $_pending = Factory&static */
 
     $_result = $factory->path('/tmp')->env(['A' => 'b'])->run('ls');
     /** @psalm-check-type-exact $_result = \Illuminate\Contracts\Process\ProcessResult */

@@ -44,7 +44,7 @@ function test_belongs_to_many(Shop $shop): void {
 
     // updateOrCreate() returns a pivot-carrying model only for an already attached row, so `pivot` is optional.
     $_upd = $shop->parts()->updateOrCreate(['name' => 'bolt'], fn(): array => ['price' => 1]);
-    /** @psalm-check-type-exact $_upd = Part&object{pivot?: \Illuminate\Database\Eloquent\Relations\Pivot} */
+    /** @psalm-check-type-exact $_upd = Part&object{pivot: \Illuminate\Database\Eloquent\Relations\Pivot|null} */
 }
 ?>
 --EXPECTF--

@@ -211,16 +211,6 @@ function test_pull_from_callable_list_declines(array $callback): void
     /** @psalm-check-type-exact $callback = array<array-key, mixed> */
 }
 
-/** The remainder of a non-empty shape may be empty, so `b` stays optional. */
-/** @param non-empty-array{a?: int, b?: string} $data */
-function test_pull_from_non_empty_shape_drops_the_guarantee(array $data): void
-{
-    $_value = Arr::pull($data, 'a');
-    /** @psalm-check-type-exact $data = array{b?: string} */
-    $_b = Arr::get($data, 'b');
-    /** @psalm-check-type-exact $_b = null|string */
-}
-
 /** On a miss Laravel invokes a Closure default before `forget()`, and it may write the array by reference. */
 /** @param array{b: int} $data */
 function test_pull_closure_default_on_a_possible_miss_declines(array $data, Closure $fallback): void

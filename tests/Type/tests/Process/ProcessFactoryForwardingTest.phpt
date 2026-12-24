@@ -26,7 +26,7 @@ function process_factory_forwards_to_pending_process(Factory $factory): void
     /** @psalm-check-type-exact $_commanded = \Illuminate\Process\InvokedProcess|\Illuminate\Process\FakeInvokedProcess */
 
     $_faked = $factory->fake();
-    /** @psalm-check-type-exact $_faked = Factory */
+    /** @psalm-check-type-exact $_faked = Factory&static */
 
     $_piped = $factory->pipe(['ls', 'wc -l']);
     /** @psalm-check-type-exact $_piped = \Illuminate\Contracts\Process\ProcessResult */

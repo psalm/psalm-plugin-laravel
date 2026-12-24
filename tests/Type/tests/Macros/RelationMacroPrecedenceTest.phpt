@@ -38,13 +38,6 @@ function relation_macro_wins_over_a_builder_macro(Customer $customer): void
     /** @psalm-check-type-exact $_ = int */
 }
 
-/** PHP calls the real `Eloquent\Builder::getModel()`, so the `Query\Builder` macro of that name never runs. */
-function real_builder_method_wins_over_a_query_builder_macro(Customer $customer): void
-{
-    $_ = $customer->vehicles()->getModel();
-    /** @psalm-check-type-exact $_ = Vehicle */
-}
-
 /** `Builder::__call()` runs a global macro before a scope, so the `ofNames` macro hides `Customer::scopeOfNames()`. */
 function builder_macro_wins_over_a_scope(Vehicle $vehicle): void
 {

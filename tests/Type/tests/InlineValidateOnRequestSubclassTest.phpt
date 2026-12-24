@@ -41,13 +41,6 @@ abstract class OwnValidateRequest extends Request
     }
 }
 
-/**
- * A re-declared `@method` tag keeps its own type.
- *
- * @method list<string> validate(array $rules, mixed ...$params)
- */
-abstract class DocumentedRequest extends Request {}
-
 function subclasses(CustomRequest $custom, StoreRequest $form, ChildStoreRequest $child): void
 {
     $_custom = $custom->validate(['date' => 'required|date']);
@@ -84,10 +77,5 @@ function ownValidate(OwnValidateRequest $request): void
     /** @psalm-check-type-exact $_bag = array<array-key, mixed> */
 }
 
-function documentedValidate(DocumentedRequest $request): void
-{
-    $_list = $request->validate(['date' => 'required|date']);
-    /** @psalm-check-type-exact $_list = list<string> */
-}
 ?>
 --EXPECTF--

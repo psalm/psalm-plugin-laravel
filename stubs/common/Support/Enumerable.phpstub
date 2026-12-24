@@ -133,31 +133,4 @@ interface Enumerable extends \Illuminate\Contracts\Support\Arrayable, \Illuminat
      * @return static
      */
     public function intersect($items);
-
-    /**
-     * The result holds entries of both sides. While the input's keys and values fit TKey/TValue
-     * it stays `static`, keeping an implementation's own template list; otherwise it widens to an
-     * Enumerable of both key and value types, because positional arguments on `static` would be
-     * misapplied to an implementation with a different template list. The condition compares the
-     * whole widened Enumerable, one type, so a union input (`int|string` for `string`) is not
-     * split into a `static` part and a widened part.
-     *
-     * @template TUnionKey of array-key
-     * @template TUnionValue
-     *
-     * @param  \Illuminate\Contracts\Support\Arrayable<TUnionKey, TUnionValue>|iterable<TUnionKey, TUnionValue>  $items
-     * @return (Enumerable<TKey|TUnionKey, TValue|TUnionValue> is Enumerable<TKey, TValue> ? static : Enumerable<TKey|TUnionKey, TValue|TUnionValue>)
-     */
-    public function union($items);
-
-    /**
-     * @see self::union()
-     *
-     * @template TReplaceKey of array-key
-     * @template TReplaceValue
-     *
-     * @param  \Illuminate\Contracts\Support\Arrayable<TReplaceKey, TReplaceValue>|iterable<TReplaceKey, TReplaceValue>  $items
-     * @return (Enumerable<TKey|TReplaceKey, TValue|TReplaceValue> is Enumerable<TKey, TValue> ? static : Enumerable<TKey|TReplaceKey, TValue|TReplaceValue>)
-     */
-    public function replace($items);
 }

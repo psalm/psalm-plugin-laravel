@@ -59,7 +59,7 @@ final class AlertComponentTest extends \Illuminate\Foundation\Testing\TestCase
         /** @psalm-check-type-exact $_type = string */
 
         $_asserted = $alert->assertSee('error')->assertDontSee('info');
-        /** @psalm-check-type-exact $_asserted = TestComponent<Alert> */
+        /** @psalm-check-type-exact $_asserted = TestComponent<Alert>&static */
 
         $_html = (string) $alert;
         /** @psalm-check-type-exact $_html = string */
@@ -89,7 +89,7 @@ final class AlertComponentTest extends \Illuminate\Foundation\Testing\TestCase
         /** @psalm-check-type-exact $_either = TestComponent<Alert|Notice> */
 
         $mixed = $this->component($flag ? Alert::class : BoundAlert::class);
-        /** @psalm-check-type-exact $mixed = TestComponent<Alert>|TestComponent<Component> */
+        /** @psalm-check-type-exact $mixed = TestComponent<Alert|BoundAlert>|TestComponent<Component> */
         $mixed->isDismissible();
     }
 }

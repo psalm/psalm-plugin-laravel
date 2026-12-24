@@ -84,9 +84,9 @@ use Psalm\Storage\MethodStorage;
  * `self`/`static` types in the macro signature against the host class instead
  * of the macro's defining class. Issue #648's relation-chain pattern needs no
  * host write: `$user->posts()->active()` finds the Builder pseudo-method through
- * the relation's `@mixin Builder` (Psalm's mixin lookup is transitive, so a
- * `Query\Builder` macro is found too), after the relation's return type
- * provider ({@see MethodForwardingHandler}) declines.
+ * the relation's `@mixin Builder`, after the relation's return type provider
+ * ({@see MethodForwardingHandler}) declines. A declined `Query\Builder` macro
+ * stays `mixed`: Psalm 6 looks mixins up one hop deep.
  *
  * TODO Strategy C / follow-up:
  * - **Docblock-aware closure types** (issue #899 idea #1): IMPLEMENTED for closures

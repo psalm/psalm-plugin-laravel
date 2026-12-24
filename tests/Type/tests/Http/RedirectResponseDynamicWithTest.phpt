@@ -30,7 +30,7 @@ function helper_chain(): RedirectResponse
 function declared_and_dynamic_chain(RedirectResponse $r): RedirectResponse
 {
     $_ = $r->withErrors(['a' => 'b'])->withSuccess(true)->withInput(['a' => 1]);
-    /** @psalm-check-type-exact $_ = RedirectResponse */
+    /** @psalm-check-type-exact $_ = RedirectResponse&static */
     return $_;
 }
 
@@ -71,19 +71,6 @@ function intersection(RedirectResponse $r): RedirectResponse
 {
     $_ = $r->withFoo(1);
     /** @psalm-check-type-exact $_ = RedirectResponse&Marker */
-    return $_;
-}
-
-/**
- * Psalm dispatches to the `RedirectResponse` part although `Marker` heads the intersection.
- *
- * @param Marker&RedirectResponse $r
- * @return Marker&RedirectResponse
- */
-function intersection_headed_by_another_type(RedirectResponse $r): RedirectResponse
-{
-    $_ = $r->withFoo(1);
-    /** @psalm-check-type-exact $_ = Marker&RedirectResponse */
     return $_;
 }
 

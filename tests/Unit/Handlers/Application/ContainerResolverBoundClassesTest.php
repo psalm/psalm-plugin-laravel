@@ -54,11 +54,13 @@ final class ContainerResolverBoundClassesTest extends TestCase
 
         $codebase = $this->createCodebase();
         ContainerResolver::queueBoundClassesForScanning($codebase);
-        $queued = $codebase->scanner->takeQueue()[1];
+        // Psalm 6 has no Scanner::takeQueue().
+        $queued = (new \ReflectionProperty(Scanner::class, 'classes_to_scan'))->getValue($codebase->scanner);
+        $this->assertIsArray($queued);
 
         $this->assertSame(['service'], $resolved);
-        $this->assertArrayHasKey(\SplObjectStorage::class, $queued);
-        $this->assertArrayNotHasKey(\ArrayIterator::class, $queued);
+        $this->assertContains(\SplObjectStorage::class, $queued);
+        $this->assertNotContains(\ArrayIterator::class, $queued);
     }
 
     private function createCodebase(): Codebase

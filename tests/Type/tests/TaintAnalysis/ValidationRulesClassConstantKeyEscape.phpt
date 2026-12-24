@@ -60,7 +60,7 @@ final class WildcardSpreadRequest extends FormRequest
     }
 }
 
-/** @psalm-suppress MixedOperand */
+/** @psalm-suppress MixedArgument */
 final class ConstantKeyController
 {
     private const AGE = 'age';
@@ -69,14 +69,14 @@ final class ConstantKeyController
     {
         $request->validate([self::AGE => 'required|integer']);
 
-        header('X-Age: ' . $request->input('age'));
+        header($request->input('age'));
     }
 
     public function other_class_key(Request $request): void
     {
         $request->validate([RuleKeys::AGE => 'required|integer']);
 
-        header('X-Age: ' . $request->input('age'));
+        header($request->input('age'));
     }
 
     /** @param array<string, string> $overrides */
@@ -84,19 +84,19 @@ final class ConstantKeyController
     {
         $request->validate([self::AGE => 'required|integer', ...$overrides]);
 
-        header('X-Age: ' . $request->input('age'));
+        header($request->input('age'));
     }
 }
 
 function form_request_constant_key(ConstantKeyAgeRequest $request): void
 {
-    header('X-Age: ' . $request->input('age'));
+    header($request->input('age'));
 }
 
-/** @psalm-suppress MixedOperand */
+/** @psalm-suppress MixedArgument */
 function static_key_base(StaticKeyBaseRequest $request): void
 {
-    header('X-Age: ' . $request->input('age'));
+    header($request->input('age'));
 }
 
 function wildcard_spread(WildcardSpreadRequest $request): \Illuminate\Http\RedirectResponse
@@ -105,6 +105,7 @@ function wildcard_spread(WildcardSpreadRequest $request): \Illuminate\Http\Redir
 }
 ?>
 --EXPECTF--
+TaintedHeader on line %d: Detected tainted header
 TaintedHeader on line %d: Detected tainted header
 TaintedHeader on line %d: Detected tainted header
 TaintedHeader on line %d: Detected tainted header

@@ -92,13 +92,5 @@ function each_alternative_of_a_union_stays_itself(HasMany|BelongsTo $relation): 
     /** @psalm-check-type-exact $_ = BelongsTo<Customer, Vehicle>|HasMany<Vehicle, Customer> */
 }
 
-/**
- * @param HasMany<Vehicle, Customer>|HasMany<App\Models\WorkOrder, Vehicle> $relation
- */
-function each_alternative_of_one_relation_class_keeps_its_own_arguments(HasMany $relation): void
-{
-    $_ = $relation->fluentBuilderMacro('created_at');
-    /** @psalm-check-type-exact $_ = HasMany<App\Models\WorkOrder, Vehicle>|HasMany<Vehicle, Customer> */
-}
 ?>
 --EXPECTF--

@@ -14,8 +14,8 @@ function macro_arguments_are_checked(Customer $customer): void
 }
 ?>
 --EXPECTF--
-TooFewArguments on line %d: Too few arguments for fluentBuilderMacro - expecting column to be passed
-InvalidArgument on line %d: Argument 1 of fluentBuilderMacro expects string, but 1 provided
-TooFewArguments on line %d: Too few arguments for whereFluentBuilderMacro - expecting column to be passed
-TooFewArguments on line %d: Too few arguments for fluentRelationMacro - expecting column to be passed
-TooFewArguments on line %d: Too few arguments for fluentQueryMacro - expecting column to be passed
+TooFewArguments on line %d: Too few arguments for Illuminate\Database\Eloquent\Relations\HasMany::fluentbuildermacro - expecting column to be passed
+InvalidArgument on line %d: Argument 1 of Illuminate\Database\Eloquent\Relations\HasMany::fluentbuildermacro expects string, but 1 provided
+TooFewArguments on line %d: Too few arguments for Illuminate\Database\Eloquent\Relations\HasMany::wherefluentbuildermacro - expecting column to be passed
+TooFewArguments on line %d: Too few arguments for Illuminate\Database\Eloquent\Relations\HasMany::fluentrelationmacro - expecting column to be passed
+TooFewArguments on line %d: Too few arguments for Illuminate\Database\Eloquent\Relations\HasMany::fluentquerymacro - expecting column to be passed

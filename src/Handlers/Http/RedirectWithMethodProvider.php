@@ -94,7 +94,7 @@ final class RedirectWithMethodProvider implements AfterCodebasePopulatedInterfac
         return [new FunctionLikeParameter('value', false, Type::getMixed(), null, is_optional: false)];
     }
 
-    /** @psalm-capabilities read-props */
+    /** @psalm-mutation-free */
     private static function isWithSlot(Codebase $codebase, ClassLikeStorage $storage, string $name): bool
     {
         return MagicCallSlot::isFree($codebase, $storage, $name, RedirectResponse::class)
@@ -105,7 +105,7 @@ final class RedirectWithMethodProvider implements AfterCodebasePopulatedInterfac
      * The class, a trait it uses (traits of traits included) or an ancestor or its traits declares a `@mixin`: the
      * scopes Psalm searches for a mixin member. Blanket, since `RedirectResponse` itself has none.
      *
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function reachesMixin(Codebase $codebase, ClassLikeStorage $storage): bool
     {
@@ -141,7 +141,7 @@ final class RedirectWithMethodProvider implements AfterCodebasePopulatedInterfac
      * method would collide with this answer.
      *
      * @return list<Atomic>
-     * @psalm-capabilities read-props
+     * @psalm-mutation-free
      */
     private static function receivers(Codebase $codebase, ?Union $type, string $class, string $name): array
     {
