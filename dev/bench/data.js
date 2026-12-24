@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798062610174,
+  "lastUpdate": 1798113205471,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22460,6 +22460,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 39.93,
             "range": "± 0.22",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e07f195c6ad759991c24f8b323b28f1530794ec2",
+          "message": "fix: adapt to Psalm 7.50 and Laravel 13.49 (#2592)\n\n* fix: adapt to Psalm 7.50\n\nRaise the floor to 7.50.0, declare `optional(null)` as `Illuminate\\Support\\Optional`\ninstead of the `NullObject` stand-in, and update expectations for the new behaviour.\n\n* fix(facades): keep `RateLimiter::hit()` and `retriesLeft()` on Laravel 13.49\n\nLaravel 13.49 omits the deprecated aliases from the facade docblock although the\nfacade still forwards them, so they were reported as undefined magic methods.\n\n* fix(helpers): type the callback result of `optional()`\n\nThe callback form returns null for a null value and the callback result otherwise, never `Optional`.",
+          "timestamp": "2026-12-24T12:50:12+01:00",
+          "tree_id": "b66c62d001721c2f6217327e0f082a32eabd2eb0",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/e07f195c6ad759991c24f8b323b28f1530794ec2"
+        },
+        "date": 1798113204216,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.46,
+            "range": "± 0.23",
             "unit": "s"
           },
           {
