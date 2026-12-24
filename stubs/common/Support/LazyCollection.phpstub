@@ -304,15 +304,15 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
     public function duplicatesStrict($callback = null) {}
 
     /**
-     * The input is compared against only, never stored, so it is not bound to TKey/TValue.
-     * Collection::diff()/intersect() (passthru) compare string representations, so a value
-     * outside TValue must be string-convertible. Method templates keep the invariant Arrayable
-     * input open to any key and value type that fits.
+     * The input is compared against only, never stored, so it is not bound to TKey/TValue. Collection::diff()/intersect()
+     * compare string representations, so
+     * a value outside TValue must be string-convertible.
      *
-     * @template TDiffKey of array-key
-     * @template TDiffValue of TValue|scalar|null|\Stringable|resource
+     * 4.x opens the invariant Arrayable key with method templates. Psalm 6 rejects those for a bare Collection
+     * (`TKey:IteratorAggregate as mixed is not in ... as array-key`) and for a union of collections, so each key type is
+     * spelled out.
      *
-     * @param  \Illuminate\Contracts\Support\Arrayable<TDiffKey, TDiffValue>|iterable<TDiffKey, TDiffValue>  $items
+     * @param  \Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
      * @return static
      */
     public function diff($items) {}
@@ -320,10 +320,7 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
     /**
      * @see self::diff()
      *
-     * @template TIntersectKey of array-key
-     * @template TIntersectValue of TValue|scalar|null|\Stringable|resource
-     *
-     * @param  \Illuminate\Contracts\Support\Arrayable<TIntersectKey, TIntersectValue>|iterable<TIntersectKey, TIntersectValue>  $items
+     * @param  \Illuminate\Contracts\Support\Arrayable<int, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<string, TValue|scalar|\Stringable|resource|null>|\Illuminate\Contracts\Support\Arrayable<array-key, TValue|scalar|\Stringable|resource|null>|iterable<array-key, TValue|scalar|\Stringable|resource|null>  $items
      * @return static
      */
     public function intersect($items) {}
