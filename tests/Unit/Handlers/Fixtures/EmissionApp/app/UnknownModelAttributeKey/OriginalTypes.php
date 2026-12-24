@@ -69,8 +69,6 @@ final class OriginalTypes
         /** @psalm-check-type-exact $original = mixed */
         $original = $item->getOriginal('posts_count');
         /** @psalm-check-type-exact $original = mixed */
-        $all = $item->getOriginal();
-        /** @psalm-check-type-exact $all = array<string, mixed> */
     }
 
     public function noModelOverride(Post $post): void

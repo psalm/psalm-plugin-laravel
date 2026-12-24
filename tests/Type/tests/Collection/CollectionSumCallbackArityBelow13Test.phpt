@@ -51,6 +51,6 @@ function lazy_sum_callback_receives_item_only_on_12(LazyCollection $items): void
 }
 ?>
 --EXPECTF--
-InvalidScalarArgument on line %d: Argument 1 of ArityInts::sum expects callable(int):(bool|float|int|null|numeric-string)|null|string, but pure-Closure(int, string):int%S provided
-InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::sum expects callable(int):(bool|float|int|null|numeric-string)|null|string, but pure-Closure(int, string):int%S provided
-InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\LazyCollection::sum expects callable(int):(bool|float|int|null|numeric-string)|null|string, but pure-Closure(int, string):int%S provided
+InvalidScalarArgument on line %d: Argument 1 of ArityInts::sum expects callable(int):(bool|null)|callable(int):(float|int|null|numeric-string)|null|string, but pure-Closure(int, string):int%S provided
+InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::sum expects callable(int):(bool|null)|callable(int):(float|int|null|numeric-string)|null|string, but pure-Closure(int, string):int%S provided
+InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\LazyCollection::sum expects callable(int):(bool|null)|callable(int):(float|int|null|numeric-string)|null|string, but pure-Closure(int, string):int%S provided

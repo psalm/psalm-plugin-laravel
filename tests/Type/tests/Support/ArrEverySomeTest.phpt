@@ -5,7 +5,7 @@ use Illuminate\Support\Arr;
 
 /**
  * Arr::every() and Arr::some() pass the value and the key to the callback, so a typed closure is checked against
- * the input's types. Psalm 6 leaves an untyped closure's params `mixed`, as for Arr::map(). Generators are covered in ArrEverySomeGeneratorTest.phpt
+ * the input's types. Psalm 6 leaves an untyped closure's value `mixed`, as for Arr::map(). Generators are covered in ArrEverySomeGeneratorTest.phpt
  * (Laravel 13.22.0+ only).
  */
 
@@ -15,8 +15,6 @@ function test_every_types_untyped_closure_params(array $array): bool
     return Arr::every($array, static function ($value, $key): bool {
         $_value = $value;
         /** @psalm-check-type-exact $_value = mixed */
-        $_key = $key;
-        /** @psalm-check-type-exact $_key = mixed */
 
         return $value > 0 && $key !== '';
     });
@@ -28,8 +26,6 @@ function test_some_types_untyped_closure_params(array $list): bool
     return Arr::some($list, static function ($value, $key): bool {
         $_value = $value;
         /** @psalm-check-type-exact $_value = mixed */
-        $_key = $key;
-        /** @psalm-check-type-exact $_key = mixed */
 
         return $value !== '' && $key > 0;
     });

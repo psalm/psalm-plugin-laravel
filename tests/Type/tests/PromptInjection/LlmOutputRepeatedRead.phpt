@@ -7,18 +7,18 @@ require getcwd() . '/vendor/autoload.php';
 --FILE--
 <?php declare(strict_types=1);
 
+// `statement()`, not `select()`: Psalm 6 reports a sink shared with another file of the group only once.
 function readAfterGuard(\Laravel\Ai\Responses\AgentResponse $response): void {
     // The guard reads `$response->text` first; the read inside the branch is a second
     // read of the same property in one scope, and must be sourced on its own.
     if ($response->text !== '') {
-        $query = 'SELECT ' . $response->text;
-        \Illuminate\Support\Facades\DB::select($query);
+        \Illuminate\Support\Facades\DB::statement('SELECT ' . $response->text);
     }
 }
 
 function readAfterLengthCheck(\Laravel\Ai\Responses\AgentResponse $response): void {
     if (strlen($response->text) > 0) {
-        \Illuminate\Support\Facades\DB::select($response->text);
+        \Illuminate\Support\Facades\DB::statement($response->text);
     }
 }
 ?>

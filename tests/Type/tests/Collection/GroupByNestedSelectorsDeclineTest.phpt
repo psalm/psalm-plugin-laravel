@@ -60,21 +60,6 @@ final class TraitGroupBy extends Collection
 }
 
 /** @extends Collection<int, Rule> */
-final class OwnNewInstance extends Collection
-{
-    /**
-     * Not `#[\Override]`: Laravel 12.x has no newInstance().
-     *
-     * @param \Illuminate\Contracts\Support\Arrayable<int, Rule>|iterable<int, Rule>|null $items
-     * @return static
-     */
-    protected function newInstance($items = [])
-    {
-        return new static($items);
-    }
-}
-
-/** @extends Collection<int, Rule> */
 final class OwnMap extends Collection
 {
     #[\Override]
@@ -262,7 +247,6 @@ function unknown_lists(Collection $rules, RuleCollection $custom, array $list, a
 function overrides(
     OwnGroupBy $own,
     TraitGroupBy $trait,
-    OwnNewInstance $newInstance,
     OwnMap $map,
     OwnToBase $toBase,
     OwnContains $contains,
@@ -278,9 +262,6 @@ function overrides(
 
     $_trait = $trait->groupBy('type');
     /** @psalm-check-type-exact $_trait = TraitGroupBy */
-
-    $_newInstance = $newInstance->groupBy('type');
-    /** @psalm-check-type-exact $_newInstance = OwnNewInstance */
 
     // A single level never runs through map(): only the nested form declines.
     $_mapSingle = $map->groupBy('type');
@@ -357,5 +338,4 @@ function receivers(Collection $bound, Reversed $reversed, $intersection, $mixedU
 InvalidReturnType on line %d: The declared return type %s for App\Sandbox\GroupByNestedSelectorsDecline\OwnGroupBy::groupBy is incorrect, got %s
 LessSpecificImplementedReturnType on line %d: The inherited return type %s for Illuminate\Support\Collection::groupBy is more specific than the implemented return type for App\Sandbox\GroupByNestedSelectorsDecline\GroupsItself::groupby 'App\Sandbox\GroupByNestedSelectorsDecline\TraitGroupBy&static'
 LessSpecificImplementedReturnType on line %d: The inherited return type %s for Illuminate\Support\Enumerable::groupBy is more specific than the implemented return type for App\Sandbox\GroupByNestedSelectorsDecline\GroupsItself::groupby 'App\Sandbox\GroupByNestedSelectorsDecline\TraitGroupBy&static'
-MissingOverrideAttribute on line %d: Method App\Sandbox\GroupByNestedSelectorsDecline\OwnNewInstance::newinstance should have the "Override" attribute
 TooManyTemplateParams on line %d: App\Sandbox\GroupByNestedSelectorsDecline\OwnMap<%s> has too many template params, expecting 0

@@ -537,13 +537,14 @@ final class SqlSchemaParser
             return null;
         }
 
-        // A separate `if`: Psalm 6 does not see `$index` set inside a nested `||` operand.
+        // Nested `if`s: Psalm 6 does not see `$index` set by an earlier operand of the same condition.
         if (!$explicit
             && \in_array($keyword, ['FULLTEXT', 'SPATIAL', 'VECTOR'], true)
             && \preg_match('/^(?:KEY|INDEX)\b\s*(.*)$/isD', $definition, $index)
-            && \preg_match(self::INDEX_DEFINITION_TAIL, $index[1])
         ) {
-            return null;
+            if (\preg_match(self::INDEX_DEFINITION_TAIL, $index[1])) {
+                return null;
+            }
         }
 
         if ($alter && $dialect !== self::POSTGRES) {
