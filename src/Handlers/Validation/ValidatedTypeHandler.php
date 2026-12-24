@@ -16,6 +16,7 @@ use Psalm\Type\Atomic\TInt;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Atomic\TLiteralString;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
 
 // @todo-by https://github.com/vimeo/psalm/issues/11765 re-source the stub taint annotations on override; unpin TaintedHtmlInlineValidate and TaintedHtmlValidatedStringViaVariable
@@ -30,6 +31,7 @@ use Psalm\Type\Union;
  * - ValidatedInput::integer('field') → int component, same integer-cast gate stack
  * - $this->input()/$this->integer()/$this->boolean() (or $request->...) →
  *   single field type, gated on presence (see {@see resolveSelfAccessorRule})
+ * - $this->file() (or $request->file()) → UploadedFile, same presence gate, file rules only
  *
  * ValidatedInput is generic: ValidatedInput<TRequest of FormRequest>. When safe() returns
  * ValidatedInput<static>, the template parameter carries the concrete FormRequest class,
@@ -109,6 +111,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
             'input' => self::resolveSelfInput($event),
             'integer' => self::resolveSelfInteger($event),
             'boolean' => self::resolveSelfBoolean($event),
+            'file' => self::resolveSelfFile($event),
             default => null,
         };
     }
@@ -220,7 +223,33 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
     }
 
     /**
-     * Shared prefix for resolveSelfInput()/resolveSelfInteger()/resolveSelfBoolean():
+     * $this->file('field') → UploadedFile, when the rule type is nothing but UploadedFile (or null).
+     * file() reads the files bag, so a rule typed as text or array says nothing about it.
+     */
+    private static function resolveSelfFile(MethodReturnTypeProviderEvent $event): ?Union
+    {
+        $resolved = self::resolveSelfAccessorRule($event);
+
+        if ($resolved === null) {
+            return null;
+        }
+
+        [$rule, $rules] = $resolved;
+
+        foreach ($rule->type->getAtomicTypes() as $atomic) {
+            if (
+                !$atomic instanceof TNull
+                && (!$atomic instanceof TNamedObject || $atomic->value !== \Illuminate\Http\UploadedFile::class)
+            ) {
+                return null;
+            }
+        }
+
+        return self::resolveFieldType($rules, $event->getCallArgs(), $event);
+    }
+
+    /**
+     * Shared prefix for resolveSelfInput()/resolveSelfInteger()/resolveSelfBoolean()/resolveSelfFile():
      * resolves the rule-covered field for `$this->...`/`$request->...`.
      *
      * Presence gate: narrows only when the rule unconditionally guarantees
