@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798145347509,
+  "lastUpdate": 1798147342562,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22570,6 +22570,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d47a0ba112248ee1fe154298a16ee80fdd79b0f7",
+          "message": "fix(schema): make `psalm-mcp` notice changed migrations (#2600)\n\n- declare `database/migrations` and `database/schema` as files the plugin reads, so Psalm loads the project again when one changes\n- migrations are parsed, not included, so Psalm could not see them on its own",
+          "timestamp": "2026-12-24T22:19:18+01:00",
+          "tree_id": "b9ebd07aeb410a7deb91305d5a8a329f9f99eec3",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/d47a0ba112248ee1fe154298a16ee80fdd79b0f7"
+        },
+        "date": 1798147340849,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.21,
+            "range": "± 0.17",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
