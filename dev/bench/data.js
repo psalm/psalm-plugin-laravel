@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798143889372,
+  "lastUpdate": 1798145347509,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22535,6 +22535,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "91aaa5d9473af1841f4a3dc8bd0612bc26440c98",
+          "message": "fix(eloquent): stop typing `value()` from the model column after `select()` (#2597)\n\n* fix: adapt to Psalm 7.51\n\n* fix(eloquent): stop typing `value()` from the model column after `select()`",
+          "timestamp": "2026-12-24T21:45:59+01:00",
+          "tree_id": "c2655b09ebb42c50a9e1cd3db037114dd1e25875",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/91aaa5d9473af1841f4a3dc8bd0612bc26440c98"
+        },
+        "date": 1798145345082,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 24.82,
+            "range": "± 0.35",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
