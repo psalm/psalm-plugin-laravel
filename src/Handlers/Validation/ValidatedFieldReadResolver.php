@@ -35,8 +35,8 @@ use Psalm\Type\Union;
  *   - inline-validate variable — a local bound to one of the above, cached by
  *     {@see InlineValidateRulesCollector} (#834 / #840).
  *
- * Whole-bag reads (`validated()` / `safe()` with no key) get no escape. The array from an inline
- * `validate([...])` or `validateWithBag()` is sourced per field by {@see ValidationTaintHandler}.
+ * Whole-bag reads (`safe()->all()`) get no escape. The array from an inline `validate([...])`,
+ * `validateWithBag()` or `validated()` is sourced per field by {@see ValidationTaintHandler}.
  *
  * @internal
  */

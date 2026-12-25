@@ -971,6 +971,8 @@ final class ValidationRuleAnalyzer
         $wildcardChildren = [];
         /** @var array<string, ResolvedRule> $wildcardDirect */
         $wildcardDirect = [];
+        /** @var array<string, int> $deepRemovedTaints */
+        $deepRemovedTaints = [];
 
         foreach ($rawRules as $field => $segments) {
             // 'items.*.name' pattern
@@ -980,8 +982,11 @@ final class ValidationRuleAnalyzer
                 $parent = \substr($field, 0, $dotStarPos);
                 $child = \substr($field, $dotStarPos + 3);
 
-                // Skip deeper nesting for now (items.*.tags.*.name)
+                // Deeper nesting (items.*.tags.*.name) gives no type, but what its rule lets through is in the parent
                 if (\str_contains($child, '.*')) {
+                    $deepRemovedTaints[$parent] = ($deepRemovedTaints[$parent] ?? TaintKind::ALL_INPUT)
+                        & self::resolveRuleSegments($segments)->removedTaints;
+
                     continue;
                 }
 
@@ -1063,6 +1068,21 @@ final class ValidationRuleAnalyzer
             $topLevel[$parent] = new ResolvedRule(
                 $listType,
                 $aggregatedTaint,
+                $parentRule->nullable ?? false,
+                $parentRule->sometimes ?? false,
+                $parentRule->required ?? false,
+                false,
+                $parentRule->excluded ?? false,
+            );
+        }
+
+        foreach ($deepRemovedTaints as $parent => $removedTaints) {
+            $parentRule = $topLevel[$parent] ?? null;
+
+            $topLevel[$parent] = new ResolvedRule(
+                $parentRule->type ?? Type::getArray(),
+                // only the listed children are returned, so an `array` rule of the parent itself lets nothing else in
+                isset($wildcardChildren[$parent]) ? ($parentRule->removedTaints ?? 0) & $removedTaints : $removedTaints,
                 $parentRule->nullable ?? false,
                 $parentRule->sometimes ?? false,
                 $parentRule->required ?? false,

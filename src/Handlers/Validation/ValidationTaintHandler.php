@@ -20,6 +20,7 @@ use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\AfterFileAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\AfterFunctionLikeAnalysisEvent;
 use Psalm\Plugin\EventHandler\RemoveTaintsInterface;
+use Psalm\StatementsSource;
 use Psalm\Type;
 use Psalm\Type\TaintKind;
 use Psalm\Type\Union;
@@ -40,7 +41,8 @@ use Psalm\Type\Union;
  *   3. afterExpressionAnalysis sources the array from the `@method` pseudo-methods
  *      `$req->validate()` and `$req->validateWithBag()`, which no stub source covers. Not through
  *      addTaints: Psalm asks that hook about the target of `$data = $req->validate([...])`, never
- *      about the call.
+ *      about the call. It also replaces the stub source of the whole `$formRequest->validated()`
+ *      array, which can't tell the fields apart.
  *
  * Escape soundness assumes validation ran against the same data pool the
  * accessor reads (true for an injected FormRequest via ValidatesWhenResolvedTrait).
@@ -136,9 +138,9 @@ final class ValidationTaintHandler implements
     }
 
     /**
-     * Source the array returned by an inline `validate([...])`, one source per validated field so
-     * that `$data['email']` keeps the escape of its rule. Unreadable or incomplete rules taint the
-     * whole array.
+     * Source the array returned by an inline `validate([...])` or a FormRequest's `validated()`, one
+     * source per validated field so that `$data['email']` keeps the escape of its rule. Unreadable or
+     * incomplete rules taint the whole array.
      *
      * @inheritDoc
      */
@@ -154,16 +156,24 @@ final class ValidationTaintHandler implements
         $method = $expr->name->toLowerString();
         $rulesPosition = self::INLINE_VALIDATE_RULES_POSITION[$method] ?? null;
 
-        if ($rulesPosition === null || $expr->isFirstClassCallable()) {
+        if (($rulesPosition === null && $method !== 'validated') || $expr->isFirstClassCallable()) {
             return null;
         }
 
         $codebase = $event->getCodebase();
         $source = $event->getStatementsSource();
 
-        if (!$codebase->tracksTaintFlow($source)
-            || ValidationCallerResolver::resolveCallerClass($expr, $source, $codebase, \Illuminate\Http\Request::class) === null
-        ) {
+        if (!$codebase->tracksTaintFlow($source)) {
+            return null;
+        }
+
+        if ($rulesPosition === null) {
+            self::sourceValidatedFields($expr, $source, $codebase);
+
+            return null;
+        }
+
+        if (ValidationCallerResolver::resolveCallerClass($expr, $source, $codebase, \Illuminate\Http\Request::class) === null) {
             return null;
         }
 
@@ -188,19 +198,77 @@ final class ValidationTaintHandler implements
             return null;
         }
 
+        $array = self::sourceFields($rules, $label, $location, $source, $codebase);
+        $source->getNodeTypeProvider()->setType($expr, $type->addParentNodes([$array->id => $array]));
+
+        return null;
+    }
+
+    /**
+     * Replaces the stub source of `$formRequest->validated()`. Keeps it when the rules are unreadable
+     * or incomplete, the receiver is not one known class, or the class has its own `validated()`.
+     */
+    private static function sourceValidatedFields(MethodCall $expr, StatementsSource $source, Codebase $codebase): void
+    {
+        $types = $source->getNodeTypeProvider();
+        $type = $types->getType($expr);
+        $receiver = $types->getType($expr->var);
+
+        if ($expr->getArgs() !== [] || !$type instanceof Union || !$receiver instanceof Union || \count($receiver->getAtomicTypes()) !== 1) {
+            return;
+        }
+
+        $class = ValidationCallerResolver::resolveCallerClass($expr, $source, $codebase, \Illuminate\Foundation\Http\FormRequest::class);
+
+        if ($class === null) {
+            return;
+        }
+
+        try {
+            $declaring = $codebase->classlike_storage_provider->get($class)->declaring_method_ids['validated'] ?? null;
+        } catch (\InvalidArgumentException) {
+            return;
+        }
+
+        if ($declaring?->fq_class_name !== \Illuminate\Foundation\Http\FormRequest::class) {
+            return;
+        }
+
+        $rules = ValidationRuleAnalyzer::getRulesForFormRequest($class, $open);
+
+        if ($rules === null || $rules === [] || $open) {
+            return;
+        }
+
+        $array = self::sourceFields($rules, $class . '::validated', new CodeLocation($source, $expr), $source, $codebase);
+        $types->setType($expr, $type->setParentNodes([$array->id => $array]));
+    }
+
+    /**
+     * The node of an array with a taint source under each field that its rule leaves tainted.
+     *
+     * @param array<string, ResolvedRule> $rules
+     */
+    private static function sourceFields(
+        array $rules,
+        string $label,
+        CodeLocation $location,
+        StatementsSource $source,
+        Codebase $codebase,
+    ): DataFlowNode {
         $array = DataFlowNode::getForAssignment($label, $location);
 
         foreach (self::fieldTaints($rules, $codebase) as $field => $taints) {
             $fieldType = $codebase->addTaintSource(Type::getMixed(), $label . "['" . $field . "']", $location, $taints);
+            // `'*.name' => ...` validates a list: the field is under any key
+            $path = $field === '*' ? 'arrayvalue-assignment' : "arrayvalue-assignment-'" . $field . "'";
 
             foreach ($fieldType->parent_nodes as $node) {
-                $codebase->addTaintPath($source, $node, $array, "arrayvalue-assignment-'" . $field . "'");
+                $codebase->addTaintPath($source, $node, $array, $path);
             }
         }
 
-        $source->getNodeTypeProvider()->setType($expr, $type->addParentNodes([$array->id => $array]));
-
-        return null;
+        return $array;
     }
 
     /**
