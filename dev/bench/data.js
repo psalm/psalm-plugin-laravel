@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798197415970,
+  "lastUpdate": 1798199030059,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22815,6 +22815,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c2cfb120266003ddb8731fd1342d4b72f7d401cc",
+          "message": "build(deps): require Psalm 7.52.0 and drop the stub workarounds it makes obsolete (#2610)\n\nbuild(deps): require Psalm 7.52.0\n\nStubs now reach subclasses (vimeo/psalm#18392), and a stub that leaves\nout the seal of the class keeps it (vimeo/psalm#18398).\n\n- Drop the tap()/pipe() stubs and the Eloquent copies of the whenEmpty()\n  family; one stub typed with $this covers subclasses\n- Drop the restated @psalm-seal-methods tags\n- Stub ForeignKeyDefinition::notValid(), as the class is sealed again\n- A closure passed to whereHas() on a custom builder follows the Builder\n  stub, so its parameter is mixed where the plugin declines to type it",
+          "timestamp": "2026-12-25T12:40:59+01:00",
+          "tree_id": "8790ea8c5aafdb14bf77af06afd04762f4fbaceb",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/c2cfb120266003ddb8731fd1342d4b72f7d401cc"
+        },
+        "date": 1798199028089,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 24.68,
+            "range": "± 0.35",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
