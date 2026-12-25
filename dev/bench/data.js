@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798148942877,
+  "lastUpdate": 1798163185881,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22675,6 +22675,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "470ecd2763816d8058db8d64bbbde698fea8c99c",
+          "message": "Merge pull request #2604 from psalm/feat/pii-log-context\n\nfeat(taint): report personal data added to the log context with `Log::withContext()` and `Context::add()`",
+          "timestamp": "2026-12-25T02:42:59+01:00",
+          "tree_id": "759edee07766422206ef295fcb7cdb6dbc9cdf52",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/470ecd2763816d8058db8d64bbbde698fea8c99c"
+        },
+        "date": 1798163184106,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 24.22,
+            "range": "± 0.4",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
