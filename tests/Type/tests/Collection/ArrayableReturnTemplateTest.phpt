@@ -57,6 +57,9 @@ function factories(Arrayable $x, NamesDto $dto): void
 /** @param Arrayable<array<int, string>> $_x */
 function takes_names(Arrayable $_x): void {}
 
+/** @param Arrayable<array<string, mixed>> $_x */
+function takes_metadata(Arrayable $_x): void {}
+
 /** @param Arrayable<array<string, int>> $_x */
 function takes_attributes(Arrayable $_x): void {}
 
@@ -74,9 +77,9 @@ function implementations(Collection $c, LazyCollection $l, Enumerable $e, Pagina
     takes_names($c);
     takes_names($l);
     takes_names($e);
-    takes_names($p);
-    takes_names($lap);
-    takes_names($cp);
+    takes_metadata($p);
+    takes_metadata($lap);
+    takes_metadata($cp);
     takes_attributes($f);
 }
 

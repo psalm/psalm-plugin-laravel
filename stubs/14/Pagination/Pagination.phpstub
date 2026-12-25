@@ -4,8 +4,8 @@ namespace Illuminate\Pagination;
 
 /*
  * Laravel 14 replaces `Arrayable<TKey, TValue>` with `Arrayable<TReturn of array>`
- * (laravel/framework#60776). Only what names the template is declared: the rest merges from the
- * lower directories.
+ * (laravel/framework#60776). For a paginator, that is the page metadata `toArray()` returns, not its
+ * items. Only what names the template is declared: the rest merges from the lower directories.
  */
 
 /**
@@ -14,7 +14,7 @@ namespace Illuminate\Pagination;
  *
  * @implements \ArrayAccess<TKey, TValue>
  * @implements \IteratorAggregate<TKey, TValue>
- * @implements \Illuminate\Contracts\Support\Arrayable<array<TKey, TValue>>
+ * @implements \Illuminate\Contracts\Support\Arrayable<array<string, mixed>>
  * @implements \Illuminate\Contracts\Pagination\Paginator<TKey, TValue>
  *
  * @extends AbstractPaginator<TKey, TValue>
@@ -28,7 +28,7 @@ class Paginator extends AbstractPaginator implements \Illuminate\Contracts\Suppo
  *
  * @implements \ArrayAccess<TKey, TValue>
  * @implements \IteratorAggregate<TKey, TValue>
- * @implements \Illuminate\Contracts\Support\Arrayable<array<TKey, TValue>>
+ * @implements \Illuminate\Contracts\Support\Arrayable<array<string, mixed>>
  * @implements \Illuminate\Contracts\Pagination\LengthAwarePaginator<TKey, TValue>
  *
  * @extends AbstractPaginator<TKey, TValue>
@@ -42,7 +42,7 @@ class LengthAwarePaginator extends AbstractPaginator implements \Illuminate\Cont
  *
  * @implements \ArrayAccess<TKey, TValue>
  * @implements \IteratorAggregate<TKey, TValue>
- * @implements \Illuminate\Contracts\Support\Arrayable<array<TKey, TValue>>
+ * @implements \Illuminate\Contracts\Support\Arrayable<array<string, mixed>>
  * @implements \Illuminate\Contracts\Pagination\CursorPaginator<TKey, TValue>
  *
  * @extends AbstractCursorPaginator<TKey, TValue>
