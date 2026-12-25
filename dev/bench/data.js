@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798225749089,
+  "lastUpdate": 1798234558815,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22990,6 +22990,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5b4c0fbd7726c01a2d09e2f7c5de4d9e68b08fb9",
+          "message": "fix(taint): keep `$request->validate()` fields tainted when their rules prove nothing (#2619)\n\n* fix(taint): keep `$request->validate()` fields tainted when their rules prove nothing\n\n- give an escape only to a top-level key whose own rule was read; nested, wildcard and unreadable rules prove nothing\n- stop treating `accepted_if` and `declined_if` as if their condition always held\n- keep a field with an unreadable rule in the inferred shape as `mixed`\n\n* fix(validation): keep only simple top-level keys of unreadable rules in the shape\n\n- keep string keys and null parents of nested unreadable rules\n- leave the shape open beside a root wildcard\n- treat an integer-like root key as unknown, which crashed the analysis",
+          "timestamp": "2026-12-25T22:33:09+01:00",
+          "tree_id": "8e37003c17c2b7a0e9801551f75248972175138d",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/5b4c0fbd7726c01a2d09e2f7c5de4d9e68b08fb9"
+        },
+        "date": 1798234556413,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 24.38,
+            "range": "± 0.3",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
