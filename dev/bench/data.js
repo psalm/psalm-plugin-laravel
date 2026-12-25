@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798163185881,
+  "lastUpdate": 1798193584416,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22710,6 +22710,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f5518bc7394298b4a7b1fc36483453cc2e52b2d9",
+          "message": "Merge pull request #2608 from psalm/alies-dev/pr-rawel\n\nbuild(deps): require Psalm 7.51.1 and drop the facade stub `@method` workaround",
+          "timestamp": "2026-12-25T11:08:25+01:00",
+          "tree_id": "9e082629d0cefd13e36edef1b5a9eecafbf80c74",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/f5518bc7394298b4a7b1fc36483453cc2e52b2d9"
+        },
+        "date": 1798193582228,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.19,
+            "range": "± 0.07",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
