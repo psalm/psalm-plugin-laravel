@@ -14,38 +14,42 @@ use PhpParser\Node\Expr\CallLike;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
+use PhpParser\Node\Expr\Ternary;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Else_;
 use PhpParser\Node\Stmt\If_;
 use Psalm\LaravelPlugin\Handlers\Auth\Concerns\ExtractsGuardNameFromCallLike;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
+use Psalm\Plugin\EventHandler\BeforeExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\BeforeStatementAnalysisInterface;
+use Psalm\Plugin\EventHandler\Event\BeforeExpressionAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\BeforeStatementAnalysisEvent;
 use Psalm\StatementsSource;
 
 /**
- * Narrows `user()` to non-null inside the `if` / `elseif` / `else` branch that a `check()` or `guest()` of the
- * SAME guard proves authenticated. This is what the Blade `@auth('member')`, `@elseauth` and
- * `@guest('member') ... @else` blocks compile to (`if (auth()->guard('member')->check())`).
+ * Narrows `user()` to non-null inside the `if` / `elseif` / `else` branch, the ternary branch or the right operand
+ * of `&&` / `||` that a `check()` or `guest()` of the SAME guard proves authenticated. The Blade `@auth('member')`,
+ * `@elseauth` and `@guest('member') ... @else` blocks compile to such an `if` (`if (auth()->guard('member')->check())`).
  *
  * Psalm cannot link a `check()` answer to a later `user()` call: the helper, `guard()` and facade calls are
  * different receivers, so a memoized method result on one of them says nothing about the others. Before Psalm
- * analyzes the `if`, the `user()` calls of each proven branch are tagged with the guards the conditions proved,
- * and {@see GuardHandler} / {@see AuthMethodHandler} drop `null` from a tagged call of the same guard. The tag
- * lives on the AST of the branch, so it cannot leak past it.
+ * analyzes the `if` or the expression, the `user()` calls of each proven branch are tagged with the guards the
+ * conditions proved, and {@see GuardHandler} / {@see AuthMethodHandler} drop `null` from a tagged call of the same
+ * guard. The tag lives on the AST of the branch, so it cannot leak past it.
  *
  * Guard identity is syntactic: an explicit name (`auth('member')`, `auth()->guard('member')`,
  * `Auth::guard('member')`) or the current default (`auth()`, `auth()->guard()`, `Auth::check()`). The two
  * never match each other, because the default can be switched at runtime (`Auth::shouldUse()`).
  *
- * Not narrowed: a ternary or `&&` / `||` operand, a `user()` after an early `return` on `guest()`, a `user()`
- * inside a loop, closure or nested function, and any `user()` after a call that can change who is logged in
- * (see {@see AuthenticatedUserMarker}).
+ * Not narrowed: a `user()` after an early `return` on `guest()`, a `user()` inside a loop, closure or nested
+ * function that the proof is outside of, and any `user()` after a call that can change who is logged in
+ * (see {@see AuthenticatedUserMarker}). Nor the right operand of an `&&` that is a `while` / `do` condition: Psalm
+ * splits it and analyzes the operands one by one, so no hook sees the `&&`.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1875
  */
-final class AuthenticatedUserScopeHandler implements BeforeStatementAnalysisInterface
+final class AuthenticatedUserScopeHandler implements BeforeExpressionAnalysisInterface, BeforeStatementAnalysisInterface
 {
     use ExtractsGuardNameFromCallLike;
 
@@ -87,6 +91,29 @@ final class AuthenticatedUserScopeHandler implements BeforeStatementAnalysisInte
 
         if ($stmt->else instanceof Else_) {
             AuthenticatedUserMarker::mark($stmt->else->stmts, $provenWhenEarlierFalse);
+        }
+
+        return null;
+    }
+
+    /** @inheritDoc */
+    #[\Override]
+    public static function beforeExpressionAnalysis(BeforeExpressionAnalysisEvent $event): ?bool
+    {
+        $expr = $event->getExpr();
+
+        if ($expr instanceof Ternary) {
+            $source = $event->getStatementsSource();
+
+            if ($expr->if instanceof Expr) {
+                AuthenticatedUserMarker::mark($expr->if, self::guardsProvenBy($expr->cond, true, $source));
+            }
+
+            AuthenticatedUserMarker::mark($expr->else, self::guardsProvenBy($expr->cond, false, $source));
+        } elseif ($expr instanceof BooleanAnd || $expr instanceof LogicalAnd) {
+            AuthenticatedUserMarker::mark($expr->right, self::guardsProvenBy($expr->left, true, $event->getStatementsSource()));
+        } elseif ($expr instanceof BooleanOr || $expr instanceof LogicalOr) {
+            AuthenticatedUserMarker::mark($expr->right, self::guardsProvenBy($expr->left, false, $event->getStatementsSource()));
         }
 
         return null;

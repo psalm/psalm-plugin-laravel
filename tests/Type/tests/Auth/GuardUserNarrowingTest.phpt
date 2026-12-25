@@ -105,11 +105,63 @@ function _defaultGuard(): void
     }
 }
 
-/** Only `if` statements narrow. */
-function _expressions(): void
+/** Each branch or right operand runs only on one outcome of the condition before it. */
+function _ternary(): void
 {
-    $_ternary = auth('web')->check() ? auth('web')->user() : 'guest';
-    /** @psalm-check-type-exact $_ternary = User|'guest'|null */
+    $_check = auth('web')->check() ? auth('web')->user() : 'guest';
+    /** @psalm-check-type-exact $_check = User|'guest' */
+    $_checkElse = auth('web')->check() ? 'user' : auth('web')->user();
+    /** @psalm-check-type-exact $_checkElse = User|'user'|null */
+    $_guest = auth('web')->guest() ? 'guest' : auth('web')->user();
+    /** @psalm-check-type-exact $_guest = User|'guest' */
+    $_short = auth('web')->guest() ?: auth('web')->user();
+    /** @psalm-check-type-exact $_short = User|true */
+    $_default = Auth::check() ? auth()->user() : 'guest';
+    /** @psalm-check-type-exact $_default = User|'guest' */
+    $_nested = auth('web')->check() ? (auth('api')->guest() ? 'guest' : [auth('web')->user(), auth('api')->user()]) : 'guest';
+    /** @psalm-check-type-exact $_nested = 'guest'|list{User, User} */
+    $_otherGuard = auth('api')->check() ? auth('web')->user() : 'guest';
+    /** @psalm-check-type-exact $_otherGuard = User|'guest'|null */
+    $_afterLogout = auth('web')->check() && $_check !== 'guest' ? [auth('web')->logout(), auth('web')->user()] : 'guest';
+    /** @psalm-check-type-exact $_afterLogout = 'guest'|list{void, User|null} */
+}
+
+/** @return list<bool> */
+function _operands(bool $flag): array
+{
+    auth('web')->check() && auth('web')->user()->save();
+
+    if (auth('web')->guest() || auth('web')->user()->getKey() === 1) {
+        return [];
+    }
+
+    foreach ([1, 2] as $_i) {
+        echo auth('web')->check() && auth('web')->user()->getKey() === 1;
+    }
+
+    return [
+        auth('web')->check() && auth('web')->user()->getKey() === 1,
+        auth('web')->guest() || auth('web')->user()->getKey() === 1,
+        (auth()->check() and auth()->user()->getKey() === 1),
+        (auth()->guest() or auth()->user()->getKey() === 1),
+        auth('web')->check() && $flag && auth('web')->user()->getKey() === 1,
+        !(!auth('web')->check() || auth('web')->user()->getKey() === 1),
+        (static fn(): bool => auth('web')->check() && auth('web')->user()->getKey() === 1)(),
+    ];
+}
+
+/** @return list<bool> */
+function _operandsNotProven(bool $flag): array
+{
+    return [
+        auth('web')->check() || auth('web')->user()->getAuthPassword() === '',
+        auth('web')->guest() && auth('web')->user()->getAuthPassword() === '',
+        ($flag || auth('web')->check()) && auth('web')->user()->getAuthPassword() === '',
+        auth('api')->check() && auth('web')->user()->getAuthPassword() === '',
+        auth('web')->check() && auth('web')->loginUsingId(1) !== false && auth('web')->user()->getAuthPassword() === '',
+        auth('web')->guest() || (new Session())->logout() || auth('web')->user()->getAuthPassword() === '',
+        auth()->check() && (new Session())->shouldUse('api') && auth()->user()->getAuthPassword() === '',
+    ];
 }
 
 final class FeatureFlags
@@ -127,6 +179,11 @@ final class FeatureFlags
 
 final class Session
 {
+    public function shouldUse(string $_guard): bool
+    {
+        return true;
+    }
+
     public function logout(): bool
     {
         return true;
@@ -164,6 +221,15 @@ function _invalidated(): void
         /** @psalm-check-type-exact $_afterSetUser = User|null */
     }
 
+    if (auth('web')->check()) {
+        auth()->forgetGuards();
+        $_afterForgetGuards = auth('web')->user();
+        /** @psalm-check-type-exact $_afterForgetGuards = User|null */
+    }
+
+    $_ternaryForgetGuards = auth('web')->check() ? [auth()->forgetGuards(), auth('web')->user()][1] : 'guest';
+    /** @psalm-check-type-exact $_ternaryForgetGuards = User|'guest'|null */
+
     if (auth()->check()) {
         Auth::shouldUse('api');
         $_afterSwitch = auth()->user();
@@ -199,4 +265,11 @@ function _invalidated(): void
 
 ?>
 --EXPECTF--
+PossiblyNullReference on line %d: Cannot call method getAuthPassword on possibly null value
+PossiblyNullReference on line %d: Cannot call method getAuthPassword on possibly null value
+PossiblyNullReference on line %d: Cannot call method getAuthPassword on possibly null value
+PossiblyNullReference on line %d: Cannot call method getAuthPassword on possibly null value
+PossiblyNullReference on line %d: Cannot call method getAuthPassword on possibly null value
+PossiblyNullReference on line %d: Cannot call method getAuthPassword on possibly null value
+PossiblyNullReference on line %d: Cannot call method getAuthPassword on possibly null value
 PossiblyNullReference on line %d: Cannot call method getAuthIdentifierName on possibly null value

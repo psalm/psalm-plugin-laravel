@@ -48,6 +48,7 @@ final class AuthenticatedUserMarker extends NodeVisitorAbstract
         'logoutotherdevices' => true,
         'setuser' => true,
         'forgetuser' => true,
+        'forgetguards' => true,
         'shoulduse' => true,
         'setdefaultdriver' => true,
     ];
