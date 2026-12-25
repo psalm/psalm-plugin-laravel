@@ -7,8 +7,7 @@ namespace Illuminate\Support\Facades;
  * `@method static string|bool environment(string|array ...$environments)` tag, which shadows
  * the correctly-conditional Illuminate\Foundation\Application::environment() stub.
  *
- * FacadeStubPrecedenceHandler removes that shadowing pseudo-method after population, so Psalm
- * resolves this native stub signature instead of the vendor annotation.
+ * A real method of the stub replaces that tag, so Psalm resolves this signature instead of the vendor annotation.
  *
  * Re-declaring the class drops the sealing flag that Laravel's `@method` tags set on the vendor facade,
  * so it is restated to keep an unknown call (`Facade::definitelyNotAMethod()`) reported.
