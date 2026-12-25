@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798199030059,
+  "lastUpdate": 1798199426521,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22850,6 +22850,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "869f6be63e35d2b59011209035605f2fbe2ae679",
+          "message": "fix(collections): narrow `first()` and `last()` after `isNotEmpty()` (#2611)\n\nSince Psalm 7.52 a stubbed method also applies to subclasses, so Eloquent\ncollections lost the narrowing they took from the Laravel docblock.",
+          "timestamp": "2026-12-25T12:47:08+01:00",
+          "tree_id": "71ca4178033b60e7828d963e3960f253cadb1cb3",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/869f6be63e35d2b59011209035605f2fbe2ae679"
+        },
+        "date": 1798199424738,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.26,
+            "range": "± 0.17",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
