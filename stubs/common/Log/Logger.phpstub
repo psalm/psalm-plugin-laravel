@@ -1,0 +1,18 @@
+<?php
+
+namespace Illuminate\Log;
+
+use Psr\Log\LoggerInterface;
+
+class Logger implements LoggerInterface
+{
+    /**
+     * Add context to all future logs.
+     *
+     * @param  array  $context
+     * @return $this
+     *
+     * @psalm-taint-sink log $context
+     */
+    public function withContext(array $context = []) {}
+}
