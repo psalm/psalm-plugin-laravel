@@ -41,10 +41,11 @@ use Psalm\Storage\MethodStorage;
  *  - An array of callbacks (`sortBy()`) and callbacks that get keys (`sortKeysUsing()`) have no flow.
  *  - `pop()`, `shift()`, `random()` and `find()` have the path of the call that returns one item, not of the one that
  *    returns a collection.
- *  - `merge()`, `mergeRecursive()`, `pad()`, `chunk(preserveKeys: false)`, the Eloquent `unique()`, `only()`, `except()`,
- *    `merge()`, `diff()` and `intersect()`, the lazy `concat()` and, on older Laravel, the lazy `select()` renumber integer
- *    keys, so a later read of a literal integer key can be missed. REKEYED would lose the string keys instead and add false
- *    positives.
+ *  - `merge()`, `mergeRecursive()` and `pad()` renumber integer keys, so a later read of a literal integer key can be
+ *    missed. REKEYED would lose the string keys they keep, and add false positives.
+ *  - The same read can be missed after `chunk(preserveKeys: false)`, the Eloquent `unique()`, `only()`, `except()`,
+ *    `merge()`, `diff()` and `intersect()`, the lazy `concat()` and, on older Laravel, the lazy `select()`: all classes
+ *    and arguments share one path per method name, that of the eager collection with its defaults.
  *  - `zip()` reads more arguments than it declares, and only the declared one has a flow.
  *  - Writes into a collection held in a variable (#2617).
  *

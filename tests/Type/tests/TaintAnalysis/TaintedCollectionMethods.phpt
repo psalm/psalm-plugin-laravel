@@ -95,11 +95,11 @@ function zipped(): void {
 }
 
 function lazyFirstDefault(): void {
-    \exec(LazyCollection::make(['a'])->first(null, userInput()));
+    \exec(LazyCollection::make([])->first(null, userInput()));
 }
 
 function lazyLastDefault(): void {
-    \exec(LazyCollection::make(['a'])->last(null, userInput()));
+    \exec(LazyCollection::make([])->last(null, userInput()));
 }
 
 /** Laravel declares numbers, which hold no taint, but the result is the items themselves. */
