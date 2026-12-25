@@ -472,7 +472,7 @@ final class BladeTemplatesTest extends TestCase
         $this->assertSilent('auth-narrowed.blade.php');
     }
 
-    /** Another guard's block, after the block, `@guest`, a named read under the argument-less block, and a ternary. */
+    /** Another guard's block, after the block, `@guest`, a named read under the argument-less block, and another guard's ternary. */
     #[Test]
     public function user_stays_nullable_outside_the_block_that_checked_its_guard(): void
     {

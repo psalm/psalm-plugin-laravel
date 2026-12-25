@@ -11,4 +11,4 @@
 @auth
     {{ auth('member')->user()->name }}
 @endauth
-{{ auth('member')->check() ? auth('member')->user()->name : '' }}
+{{ auth('staff')->check() ? auth('member')->user()->name : '' }}
