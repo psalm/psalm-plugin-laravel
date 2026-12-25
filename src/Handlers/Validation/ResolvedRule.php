@@ -23,6 +23,8 @@ final readonly class ResolvedRule
      * @param bool  $excluded          Whether an exclude/exclude_if/exclude_unless/exclude_with/exclude_without rule was present
      * @param bool  $hasAcceptedRule   Whether an explicit unconditional 'accepted' rule was present (not accepted_if)
      * @param bool  $hasDeclinedRule   Whether an explicit unconditional 'declined' rule was present (not declined_if)
+     * @param Union|null $rawType      The type of the field in the request itself, when it differs from `$type`:
+     *                                 only the validated output leaves out the keys that no rule lists
      */
     public function __construct(
         public Union $type,
@@ -34,6 +36,7 @@ final readonly class ResolvedRule
         public bool $excluded = false,
         public bool $hasAcceptedRule = false,
         public bool $hasDeclinedRule = false,
+        public ?Union $rawType = null,
     ) {}
 
     /**
