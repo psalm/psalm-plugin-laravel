@@ -6,6 +6,7 @@ namespace Tests\Psalm\LaravelPlugin\Unit\Handlers;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Filesystem\Filesystem;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
@@ -114,6 +115,30 @@ final class EmissionAppTest extends TestCase
         'typo_factory_use_model_wins' => ['UseModelWinsFactory::create', 'Article'],
         'typo_factory_docblock_model' => ['DocblockModelFactory::create', 'Article'],
         'typo_ctor_model_create' => ['ConstructedPost::create', 'ConstructedPost'],
+        // #2347: lookup calls that create the model from two maps.
+        'typo_static_attributes' => ['Post::updateOrCreate', 'Post'],
+        'typo_static_values' => ['Post::updateOrCreate', 'Post'],
+        'typo_static_increment' => ['Post::incrementOrCreate', 'Post'],
+        'typo_static_column' => ['Post::incrementOrCreate', 'Post'],
+        'typo_instance_attributes' => ['Post::firstOrCreate', 'Post'],
+        'typo_new_attributes' => ['Builder::firstOrNew', 'KnownThing'],
+        'typo_new_values' => ['Builder::firstOrNew', 'KnownThing'],
+        'typo_first_attributes' => ['Builder::firstOrCreate', 'KnownThing'],
+        'typo_first_values' => ['Builder::firstOrCreate', 'KnownThing'],
+        'typo_create_attributes' => ['Builder::createOrFirst', 'KnownThing'],
+        'typo_create_values' => ['Builder::createOrFirst', 'KnownThing'],
+        'typo_update_attributes' => ['Builder::updateOrCreate', 'KnownThing'],
+        'typo_update_values' => ['Builder::updateOrCreate', 'KnownThing'],
+        'typo_increment_attributes' => ['Builder::incrementOrCreate', 'KnownThing'],
+        'typo_increment_column' => ['Builder::incrementOrCreate', 'KnownThing'],
+        'typo_increment_extra' => ['Builder::incrementOrCreate', 'KnownThing'],
+        'typo_relation_attributes' => ['HasMany::updateOrCreate', 'Post'],
+        'typo_relation_values' => ['HasMany::updateOrCreate', 'Post'],
+        'typo_named_attributes' => ['Builder::updateOrCreate', 'KnownThing'],
+        'typo_named_values' => ['Builder::updateOrCreate', 'KnownThing'],
+        'typo_beside_closure' => ['Builder::firstOrCreate', 'KnownThing'],
+        'typo_create_beside_lookup_override' => ['LookupBuilder::create', 'LookupPost'],
+        'typo_builder_beside_model_override' => ['Builder::updateOrCreate', 'OwnLookupPost'],
     ];
 
     /**
@@ -229,8 +254,8 @@ final class EmissionAppTest extends TestCase
         // receiver::method() and the model the message must carry.
         $expected = self::EXPECTED_CREATION_PATH_FINDINGS;
 
-        // Factory::insert(), Factory::makeMany() and BelongsToMany::forceCreate*() are absent from older
-        // supported Laravel releases, where the call runs through __call() and is declined.
+        // Factory::insert(), Factory::makeMany(), BelongsToMany::forceCreate*() and HasOneOrMany::incrementOrCreate()
+        // are absent from older supported Laravel releases, where the call runs through __call() and is declined.
         if (\method_exists(Factory::class, 'insert')) {
             $expected['typo_factory_insert'] = ['ArticleFactory::insert', 'Article'];
         }
@@ -238,6 +263,11 @@ final class EmissionAppTest extends TestCase
         if (\method_exists(BelongsToMany::class, 'forceCreate')) {
             $expected['typo_btm_force'] = ['BelongsToMany::forceCreate', 'Tag'];
             $expected['typo_btm_force_quiet'] = ['BelongsToMany::forceCreateQuietly', 'Tag'];
+        }
+
+        if (\method_exists(HasOneOrMany::class, 'incrementOrCreate')) {
+            $expected['typo_relation_column'] = ['HasMany::incrementOrCreate', 'Post'];
+            $expected['typo_relation_extra'] = ['HasMany::incrementOrCreate', 'Post'];
         }
 
         if (\method_exists(Factory::class, 'makeMany')) {

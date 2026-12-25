@@ -18,6 +18,7 @@ function gate_suppresses_typos_when_schema_is_unknown(Customer $customer): void
     Customer::create(['zzz_not_a_real_attribute' => 1]);
     $customer->fill(['nonexistent_email' => 'a@b.c']);
     $customer->update(['totally_made_up' => true]);
+    Customer::updateOrCreate(['zzz_not_a_lookup_attribute' => 1], ['zzz_not_a_real_attribute' => 1]);
 }
 
 /**

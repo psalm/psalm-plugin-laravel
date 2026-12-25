@@ -140,8 +140,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     /**
      * Mass-assignment methods taking the attribute map as the first arg (`$attributes`). The
      * `Quietly` twins (events off) and `updateOrFail` (throws) share the shape; `make()` is
-     * {@see ModelMakeHandler}'s; the two-arg family (`updateOrCreate`/`firstOrCreate`/`firstOrNew`)
-     * takes a lookup map, not a pure write map, and is deferred.
+     * {@see ModelMakeHandler}'s; the lookup family is {@see self::LOOKUP_METHODS}.
      *
      * @var array<lowercase-string, true>
      */
@@ -172,6 +171,21 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
     ];
 
     /**
+     * Builder/relation methods that find a model or create it from the lookup map merged with the values =>
+     * [parameter position => name] of each map, and of the literal `$column` of `incrementOrCreate()`.
+     * BelongsToMany is not covered: its lookup query joins the pivot table, so a pivot column is a valid key.
+     *
+     * @var array<lowercase-string, array<int, string>>
+     */
+    private const LOOKUP_METHODS = [
+        'firstornew' => ['attributes', 'values'],
+        'firstorcreate' => ['attributes', 'values'],
+        'createorfirst' => ['attributes', 'values'],
+        'updateorcreate' => ['attributes', 'values'],
+        'incrementorcreate' => [0 => 'attributes', 1 => 'column', 4 => 'extra'],
+    ];
+
+    /**
      * Relation methods taking a list of attribute maps (`$records`).
      *
      * @var array<lowercase-string, true>
@@ -199,10 +213,10 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
      * @var array<class-string, array{string, array<lowercase-string, mixed>, list<lowercase-string>}>
      */
     private const CREATION_RECEIVERS = [
-        Builder::class => ['TModel', self::MAP_CREATION_METHODS, ['newmodelinstance']],
+        Builder::class => ['TModel', [...self::MAP_CREATION_METHODS, ...self::LOOKUP_METHODS], ['newmodelinstance']],
         HasOneOrMany::class => [
             'TRelatedModel',
-            [...self::MAP_CREATION_METHODS, ...self::LIST_CREATION_METHODS],
+            [...self::MAP_CREATION_METHODS, ...self::LIST_CREATION_METHODS, ...self::LOOKUP_METHODS],
             ['setforeignattributesforcreate'],
         ],
         BelongsToMany::class => [
@@ -326,9 +340,12 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         $lowerMethod = \strtolower($expr->name->name);
 
         $columnPosition = self::COLUMN_METHODS[$lowerMethod] ?? null;
+        $isLookup = isset(self::LOOKUP_METHODS[$lowerMethod]);
 
         if ($columnPosition !== null) {
             $maps = self::columnNames(self::dataArgument($expr->args, 'columns', $columnPosition)?->value);
+        } elseif ($isLookup) {
+            $maps = self::lookupMaps($expr->args, self::LOOKUP_METHODS[$lowerMethod]);
         } elseif ($lowerMethod === 'factory' && $expr instanceof StaticCall) {
             $maps = self::modelFactoryState($expr, $event->getStatementsSource());
         } else {
@@ -376,12 +393,16 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         [$modelClass, $receiverClass, $isFactory] = $resolved;
 
+        // A lookup call on the model itself, which `Model::__call()` forwards to its builder.
+        $isModelLookup = $isLookup && $receiverClass === $modelClass;
+
         // Only a factory hands the keys to the constructor (`new $model($attributes)`); the other paths
         // construct the model empty and fill() it.
         $fillMethods = match (true) {
             $isFactory => [...self::MODEL_FILL_METHODS, '__construct'],
             // `Setting::get($key)` declared by the model itself is not the query read.
             $columnPosition !== null => [$lowerMethod],
+            $isModelLookup => [...self::MODEL_FILL_METHODS, $lowerMethod],
             default => self::MODEL_FILL_METHODS,
         };
         $keyMethod = self::ATTRIBUTE_KEY_METHODS[$lowerMethod] ?? null;
@@ -398,6 +419,26 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         if (!$metadata instanceof ModelMetadata) {
             return null;
+        }
+
+        if ($isModelLookup) {
+            $builderClass = $metadata->customBuilder ?? Builder::class;
+
+            // The builder may be a userland one that overrides the lookup, or one that a `newEloquentBuilder()`
+            // without a concrete return type hides.
+            if (
+                self::declaresUserlandMethod(
+                    $builderClass,
+                    $lowerMethod,
+                    self::scannedMethods(Builder::class, $lowerMethod),
+                    self::TRUSTED_RECEIVER_DECLARERS,
+                    $codebase,
+                )
+                || ($builderClass === Builder::class
+                    && self::declaresUserlandMethod($modelClass, null, ['neweloquentbuilder'], self::TRUSTED_MODEL_DECLARERS, $codebase))
+            ) {
+                return null;
+            }
         }
 
         if (
@@ -454,6 +495,8 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         foreach ($keys as $key) {
             if (
                 self::unknownKeys($allowedKeys, [$key->value]) === []
+                // A qualified `posts.title` is valid in the lookup and increment queries.
+                || ($isLookup && \str_contains($key->value, '.'))
                 // Laravel reads a dotted key with `Arr::get()` and returns the whole array for '' / '0'.
                 || ($lowerMethod === 'getoriginal' && !self::isPlainOriginalKey($key->value))
                 // `withCount()` loads `posts_count` into the original attributes.
@@ -550,6 +593,31 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
                 if (self::isMap($item->value)) {
                     $maps[] = $item->value;
                 }
+            }
+        }
+
+        return $maps;
+    }
+
+    /**
+     * The literal maps and the literal `$column` a lookup call passes.
+     *
+     * @param array<array-key, \PhpParser\Node> $args
+     * @param array<int, string>                $params
+     *
+     * @return list<Array_|String_>
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function lookupMaps(array $args, array $params): array
+    {
+        $maps = [];
+
+        foreach ($params as $position => $name) {
+            $value = self::dataArgument($args, $name, $position)?->value;
+
+            if ($value instanceof Array_ || $value instanceof String_) {
+                $maps[] = $value;
             }
         }
 
@@ -865,7 +933,9 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         // Other static calls only ever target a Model; `Model::make()` is ModelMakeHandler's.
         if ($lowerMethod !== 'factory') {
-            return isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod]) || isset(self::COLUMN_METHODS[$lowerMethod])
+            return isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod])
+                || isset(self::LOOKUP_METHODS[$lowerMethod])
+                || isset(self::COLUMN_METHODS[$lowerMethod])
                 ? [$className, $className, false]
                 : null;
         }
@@ -954,6 +1024,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
                 $kind = 'model';
                 // A many-to-many result is `Tag&object{pivot: ...}`: `pivot` / `as()` names are loaded relations.
                 $candidate = isset(self::MASS_ASSIGNMENT_METHODS[$lowerMethod])
+                    || isset(self::LOOKUP_METHODS[$lowerMethod])
                     || (isset(self::ATTRIBUTE_KEY_METHODS[$lowerMethod]) && $atomicType->extra_types === [])
                     ? $atomicType->value
                     : null;
@@ -992,7 +1063,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             return null;
         }
 
-        foreach (self::CREATION_RECEIVERS as $ancestor => [$template, $methods, $hooks]) {
+        foreach (self::CREATION_RECEIVERS as $ancestor => [$template, $methods]) {
             if (!isset($methods[$lowerMethod]) || !ClassLineage::isA($codebase, $atomic->value, $ancestor)) {
                 continue;
             }
@@ -1003,8 +1074,7 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
                 return null;
             }
 
-            /** @var list<lowercase-string> $scanned the allowlist keys and hooks are lowercase literals */
-            $scanned = [...\array_keys($methods), ...$hooks];
+            $scanned = self::scannedMethods($ancestor, $lowerMethod);
 
             if (self::declaresUserlandMethod($atomic->value, $lowerMethod, $scanned, self::TRUSTED_RECEIVER_DECLARERS, $codebase)) {
                 return null;
@@ -1033,6 +1103,27 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
         }
 
         return null;
+    }
+
+    /**
+     * The methods whose userland override makes the keys of `$lowerMethod` unprovable. The lookup methods run
+     * through `create()`, never the other way round, so an override of one matters to that family only.
+     *
+     * @param key-of<self::CREATION_RECEIVERS> $receiver
+     *
+     * @return list<lowercase-string>
+     *
+     * @psalm-pure
+     */
+    private static function scannedMethods(string $receiver, string $lowerMethod): array
+    {
+        [, $methods, $hooks] = self::CREATION_RECEIVERS[$receiver];
+
+        if (!isset(self::LOOKUP_METHODS[$lowerMethod])) {
+            $methods = \array_diff_key($methods, self::LOOKUP_METHODS);
+        }
+
+        return [...\array_keys($methods), ...$hooks];
     }
 
     /**

@@ -227,7 +227,7 @@ function silent_unbound_builder(UnboundBuilder $builder): void
 /** @param HasMany<Post, Author> $relation */
 function silent_relation_unlisted_method(HasMany $relation): void
 {
-    $relation->firstOrCreate(['silent_first_or_create' => 1]);
+    $relation->upsert([['silent_upsert' => 1]], 'title');
 }
 
 function silent_userland_builder_override(ImportBuilder $builder): void
