@@ -62,7 +62,7 @@ class BelongsToMany extends Relation
     /**
      * @template T
      * @psalm-param T $id
-     * @param  int|non-empty-string|array<int|non-empty-string>|\Illuminate\Contracts\Support\Arrayable<int|non-empty-string>  $id
+     * @param  int|non-empty-string|array<int|non-empty-string>|\Illuminate\Contracts\Support\Arrayable  $id
      * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @psalm-return (T is (array|\Illuminate\Contracts\Support\Arrayable) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel&object{pivot: TPivotModel}> : TRelatedModel&object{pivot?: TPivotModel})
      */
@@ -103,7 +103,7 @@ class BelongsToMany extends Relation
     public function find($id, $columns = ['*']) {}
 
     /**
-     * @param  \Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<array-key, int|string>  $ids
+     * @param  \Illuminate\Contracts\Support\Arrayable|array<array-key, int|string>  $ids
      * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
      * @return \Illuminate\Database\Eloquent\Collection<int, TRelatedModel&object{pivot: TPivotModel}>
      */
