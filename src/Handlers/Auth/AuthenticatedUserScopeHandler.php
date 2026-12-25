@@ -44,7 +44,8 @@ use Psalm\StatementsSource;
  *
  * Not narrowed: a `user()` after an early `return` on `guest()`, a `user()` inside a loop, closure or nested
  * function that the proof is outside of, and any `user()` after a call that can change who is logged in
- * (see {@see AuthenticatedUserMarker}).
+ * (see {@see AuthenticatedUserMarker}). Nor the right operand of an `&&` that is a `while` / `do` condition: Psalm
+ * splits it and analyzes the operands one by one, so no hook sees the `&&`.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1875
  */

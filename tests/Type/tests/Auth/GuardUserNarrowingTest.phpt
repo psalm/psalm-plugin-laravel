@@ -221,6 +221,15 @@ function _invalidated(): void
         /** @psalm-check-type-exact $_afterSetUser = User|null */
     }
 
+    if (auth('web')->check()) {
+        auth()->forgetGuards();
+        $_afterForgetGuards = auth('web')->user();
+        /** @psalm-check-type-exact $_afterForgetGuards = User|null */
+    }
+
+    $_ternaryForgetGuards = auth('web')->check() ? [auth()->forgetGuards(), auth('web')->user()][1] : 'guest';
+    /** @psalm-check-type-exact $_ternaryForgetGuards = User|'guest'|null */
+
     if (auth()->check()) {
         Auth::shouldUse('api');
         $_afterSwitch = auth()->user();
