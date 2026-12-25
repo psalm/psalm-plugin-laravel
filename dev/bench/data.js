@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798199426521,
+  "lastUpdate": 1798205017840,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22885,6 +22885,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1da69c6c69ae4c375dffd59b1e43dc10f2531307",
+          "message": "fix(eloquent): type the untyped closure parameter of `whereHas()` when the related model is unknown (#2612)\n\nfix(eloquent): type the closure parameter of relation queries on an unknown model\n\nA stub that declares a bare `\\Closure` leaves an untyped `$q` mixed, and\nsince Psalm 7.52 it also hides Laravel's own type on custom builders.\nLaravel's type alone rejects closures declaring a custom builder, so the\ncallback is now a union of both.\n\n- `withWhereHas()` and `withWhereRelation()` also name the Relation they\n  pass to the closure\n- Known limitation: an untyped `$q` is a nominal `Builder<Model>`, so\n  passing it where a concrete model's or custom builder is required, or\n  calling a method with arguments only the real builder or a same-named\n  local scope accepts, is reported\n- `withWhereHas()` accepts any declared closure on an unproven relation,\n  so a Builder-only hint (a TypeError at runtime) is no longer reported",
+          "timestamp": "2026-12-25T14:19:55+01:00",
+          "tree_id": "bcf0d4c34139a212d22ca3d943f8391add9c371d",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/1da69c6c69ae4c375dffd59b1e43dc10f2531307"
+        },
+        "date": 1798205012333,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.41,
+            "range": "± 0.03",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
