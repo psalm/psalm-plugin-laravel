@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798205017840,
+  "lastUpdate": 1798212349044,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22920,6 +22920,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "006c5d8f1f8fcbfc8ea5c358028d41653698ab23",
+          "message": "docs(taint): explain how to choose IDs for taint sources and graph nodes (#2615)\n\n* docs(taint): explain how to choose IDs for taint sources and graph nodes\n\nRefs #2445\n\n* docs(taint): connect the source in the ID example\n\nRefs #2445",
+          "timestamp": "2026-12-25T16:21:46+01:00",
+          "tree_id": "fb3ff44e858fb2d5ebaa4c9fff138857d03f0129",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/006c5d8f1f8fcbfc8ea5c358028d41653698ab23"
+        },
+        "date": 1798212346888,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.69,
+            "range": "± 0.23",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
