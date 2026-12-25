@@ -6,8 +6,8 @@
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Facade path: Schema::hasTable() resolves via the concrete facade stub after
- * FacadeStubPrecedenceHandler removes Laravel's shadowing pseudo-method. Verifies that
+ * Facade path: Schema::hasTable() resolves via the concrete facade stub, which
+ * replaces Laravel's `@method` tag. Verifies that
  * the concrete method supplies both the widened type and @psalm-taint-sink annotation.
  *
  * Builder variant lives in TaintedSqlSchemaBuilderHasTable.phpt.
