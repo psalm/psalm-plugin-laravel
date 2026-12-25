@@ -10,7 +10,7 @@ use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Contracts\Database\Query\Expression;
 
 /**
- * RelationCallbackParamsHandler declines (the stub's bare `\Closure` stands) when it cannot know the callback's
+ * RelationCallbackParamsHandler declines (the stub's callback type stands) when it cannot know the callback's
  * builder, instead of guessing base `Builder<Child>`:
  *  - the related model overrides `newEloquentBuilder()` with a docblock-only return type, which the plugin's
  *    detector does not register (it needs a native named return type), so the real builder is unknown;
@@ -267,7 +267,7 @@ final class HasOverridingBuilder extends Builder
 function test_delegate_override_declines(HasOverridingBuilder $builder): void
 {
     $builder->whereHas('rel', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
 }
@@ -349,5 +349,3 @@ function test_plain_related_model_stays_typed(): void
 --EXPECTF--
 InvalidNullableReturnType on line %d: The declared return type 'Illuminate\Database\Eloquent\Builder<NullableBaseChild>' for NullableBaseChild::newEloquentBuilder is not nullable, but 'null' contains null
 NullableReturnStatement on line %d: The declared return type 'Illuminate\Database\Eloquent\Builder<NullableBaseChild>' for NullableBaseChild::newEloquentBuilder is not nullable, but the function returns 'null'
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where

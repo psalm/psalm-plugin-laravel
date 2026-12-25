@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Morph callbacks run as `$callback($query, $type)` once per literal type, with the TYPE's builder
  * (Laravel wraps the call in `whereHas($belongsTo, ...)`): `$q` is the union of the literal types'
  * builders and `$type` the union of their class-strings. `'*'` and any non-literal `$types` keep the
- * stub (mixed). The `$relation` must be a direct MorphTo.
+ * stub (`Builder<Model>` and `class-string<Model>`). The `$relation` must be a direct MorphTo.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1676
  */
