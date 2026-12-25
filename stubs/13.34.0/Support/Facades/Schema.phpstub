@@ -10,7 +10,7 @@ namespace Illuminate\Support\Facades;
  * bare `array` avoids both.
  *
  * Facade-only on purpose: the Builder instance (`$schema->getColumn()`, `Schema::connection()->getColumn()`)
- * keeps Laravel's docblock. FacadeStubPrecedenceHandler drops the shadowed pseudo-method. The class
+ * keeps Laravel's docblock. The stub method replaces the facade tag. The class
  * header is copied verbatim (hard rule 2); the common stub's other methods and `@mixin` survive.
  *
  * Re-declaring the class drops the sealing flag that Laravel's `@method` tags set on the vendor facade,

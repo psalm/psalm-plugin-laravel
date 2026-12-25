@@ -6,8 +6,7 @@ namespace Illuminate\Support\Facades;
  * Laravel declares a narrower `@method static bool hasTable(string $table)` on the
  * facade. The concrete method below both widens that parameter and carries the taint sink.
  *
- * FacadeStubPrecedenceHandler removes the shadowing vendor pseudo-method after population,
- * so native resolution consults this concrete stub for both type and taint metadata.
+ * It replaces the vendor tag, so Psalm takes both type and taint metadata from this stub.
  *
  * Runtime: Builder::hasTable string-concatenates the table prefix with `$table`, which
  * coerces any stringable object via __toString.

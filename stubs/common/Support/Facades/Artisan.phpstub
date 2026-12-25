@@ -17,7 +17,7 @@ class Artisan extends Facade
      * Register a Closure based command with the application.
      *
      * Needs a real method: `@method static` cannot carry `@param-closure-this`, and
-     * FacadeStubPrecedenceHandler drops the generated pseudo-method in favour of this one. At
+     * the stub method replaces the generated tag. At
      * runtime ClosureCommand::execute() binds the callback to the command instance, so `$this`
      * inside the closure is the ClosureCommand.
      *
