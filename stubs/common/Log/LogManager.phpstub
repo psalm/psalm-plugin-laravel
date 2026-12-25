@@ -1,0 +1,21 @@
+<?php
+
+namespace Illuminate\Log;
+
+use Psr\Log\LoggerInterface;
+
+/**
+ * @mixin \Illuminate\Log\Logger
+ */
+class LogManager implements LoggerInterface
+{
+    /**
+     * Share context across channels and stacks.
+     *
+     * @param  array  $context
+     * @return $this
+     *
+     * @psalm-taint-sink log $context
+     */
+    public function shareContext(array $context) {}
+}

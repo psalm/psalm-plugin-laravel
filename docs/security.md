@@ -45,7 +45,7 @@ Recommendations:
 | Insecure Cookie | A05:2021 | `cookie()`, `Cookie::make()`, `forever()` and `$response->cookie()` with `secure: false`, reported as `InsecureCookie` |
 | Crypto misuse   | A02:2021 | Tracks encryption/hashing taint escape and unescape           |
 | Timing attack   | A02:2021 | Secret compared with `===`, `<=>`, `strcmp()` (CWE-208), reported as `TaintedTimingComparison`. See [Timing-safe comparisons](#timing-safe-comparisons-cwe-208) |
-| Personal data in logs | A09:2021 | Opt-in: Eloquent attributes marked with `@psalm-taint-source pii $attribute` reaching `Log::info()` and the other `Log` level methods, `logger()`, `info()`, a PSR-3 logger or `error_log()`, reported as `TaintedPii` (CWE-532). See [Personal data in logs](#personal-data-in-logs-cwe-532) |
+| Personal data in logs | A09:2021 | Opt-in: Eloquent attributes marked with `@psalm-taint-source pii $attribute` reaching `Log::info()` and the other `Log` level methods, `Log::withContext()`, `Log::shareContext()`, `Context::add()`, `logger()`, `info()`, a PSR-3 logger or `error_log()`, reported as `TaintedPii` (CWE-532). See [Personal data in logs](#personal-data-in-logs-cwe-532) |
 | Prompt injection | LLM01:2025 | `laravel/ai` prompt sinks: agent prompts, messages, media, documents, reranking, classification, and tool descriptions. See [LLM integration](#llm-integration) |
 | LLM output reuse | LLM01:2025 | `laravel/ai` model-output and tool-result sources: response text, reasoning, structured output, streamed deltas, transcripts, and classification answers |
 
@@ -195,7 +195,7 @@ Mark the model attributes that hold personal data with a class-level tag on the 
 final class User extends Model {}
 ```
 
-Every read of a marked attribute (`$user->email`, `$this->email` inside the model, `$user?->email`, and reads naming it with a literal string: `$user->{'email'}`, or `$user->$key` where `$key` is `'email'`) is then a `pii` source, and Psalm reports `TaintedPii` where it reaches a log: the `Log` facade level methods (message and context), `logger()`, `info()`, any `Psr\Log\LoggerInterface` method, `error_log()`, and Psalm's other personal-data sinks. Output to a page or response is not reported, since personal data may be shown to its owner.
+Every read of a marked attribute (`$user->email`, `$this->email` inside the model, `$user?->email`, and reads naming it with a literal string: `$user->{'email'}`, or `$user->$key` where `$key` is `'email'`) is then a `pii` source, and Psalm reports `TaintedPii` where it reaches a log: the `Log` facade level methods (message and context), `Log::withContext()` and `Log::shareContext()`, the `Context` facade and `context()` repository methods that add data to every log (`add()`, `addIf()`, `push()`, `remember()`, `scope()`), `logger()`, `info()`, any `Psr\Log\LoggerInterface` method, `error_log()`, and Psalm's other personal-data sinks. Output to a page or response is not reported, since personal data may be shown to its owner. Hidden context (`Context::addHidden()`) is not reported either: Laravel keeps it out of logs.
 
 Marking attributes is opt-in: without a tag no attribute is a source. The `Log` facade, `logger()` and `info()` sinks apply to every project, so a value already carrying Psalm's `pii` taint (a function or property marked `@psalm-taint-source pii` in your own code) is now reported when it reaches them too.
 
