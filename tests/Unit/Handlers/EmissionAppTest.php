@@ -138,6 +138,7 @@ final class EmissionAppTest extends TestCase
         'typo_named_values' => ['Builder::updateOrCreate', 'KnownThing'],
         'typo_beside_closure' => ['Builder::firstOrCreate', 'KnownThing'],
         'typo_create_beside_lookup_override' => ['LookupBuilder::create', 'LookupPost'],
+        'typo_builder_beside_model_override' => ['Builder::updateOrCreate', 'OwnLookupPost'],
     ];
 
     /**

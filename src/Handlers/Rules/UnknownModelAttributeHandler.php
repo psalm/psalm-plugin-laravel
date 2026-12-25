@@ -393,13 +393,16 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
 
         [$modelClass, $receiverClass, $isFactory] = $resolved;
 
+        // A lookup call on the model itself, which `Model::__call()` forwards to its builder.
+        $isModelLookup = $isLookup && $receiverClass === $modelClass;
+
         // Only a factory hands the keys to the constructor (`new $model($attributes)`); the other paths
         // construct the model empty and fill() it.
         $fillMethods = match (true) {
             $isFactory => [...self::MODEL_FILL_METHODS, '__construct'],
             // `Setting::get($key)` declared by the model itself is not the query read.
             $columnPosition !== null => [$lowerMethod],
-            $isLookup => [...self::MODEL_FILL_METHODS, $lowerMethod],
+            $isModelLookup => [...self::MODEL_FILL_METHODS, $lowerMethod],
             default => self::MODEL_FILL_METHODS,
         };
         $keyMethod = self::ATTRIBUTE_KEY_METHODS[$lowerMethod] ?? null;
@@ -418,19 +421,24 @@ final class UnknownModelAttributeHandler implements AfterExpressionAnalysisInter
             return null;
         }
 
-        // A lookup call on the model itself is forwarded to its builder, which may be a userland one.
-        if (
-            $isLookup
-            && $receiverClass === $modelClass
-            && self::declaresUserlandMethod(
-                $metadata->customBuilder ?? Builder::class,
-                $lowerMethod,
-                self::scannedMethods(Builder::class, $lowerMethod),
-                self::TRUSTED_RECEIVER_DECLARERS,
-                $codebase,
-            )
-        ) {
-            return null;
+        if ($isModelLookup) {
+            $builderClass = $metadata->customBuilder ?? Builder::class;
+
+            // The builder may be a userland one that overrides the lookup, or one that a `newEloquentBuilder()`
+            // without a concrete return type hides.
+            if (
+                self::declaresUserlandMethod(
+                    $builderClass,
+                    $lowerMethod,
+                    self::scannedMethods(Builder::class, $lowerMethod),
+                    self::TRUSTED_RECEIVER_DECLARERS,
+                    $codebase,
+                )
+                || ($builderClass === Builder::class
+                    && self::declaresUserlandMethod($modelClass, null, ['neweloquentbuilder'], self::TRUSTED_MODEL_DECLARERS, $codebase))
+            ) {
+                return null;
+            }
         }
 
         if (

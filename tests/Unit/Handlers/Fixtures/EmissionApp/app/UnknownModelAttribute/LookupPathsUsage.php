@@ -6,6 +6,7 @@ namespace KnownAttributeFixture;
 
 use Illuminate\Database\Eloquent\Builder;
 use KnownAttributeFixture\Models\Author;
+use KnownAttributeFixture\Models\HiddenBuilderPost;
 use KnownAttributeFixture\Models\KnownThing;
 use KnownAttributeFixture\Models\LookupPost;
 use KnownAttributeFixture\Models\OwnLookupPost;
@@ -64,6 +65,12 @@ function lookup_override_keeps_create_checked(): void
     LookupPost::query()->create(['typo_create_beside_lookup_override' => 1]);
 }
 
+/** The builder runs its own lookup method, never the one the model declares. */
+function lookup_model_override_keeps_builder_checked(): void
+{
+    OwnLookupPost::query()->updateOrCreate(['typo_builder_beside_model_override' => 1]);
+}
+
 // ---- must stay silent ------------------------------------------------------------------------
 
 /** @param array<string, mixed> $values */
@@ -100,6 +107,7 @@ function silent_lookup_userland_overrides(): void
 {
     LookupPost::query()->updateOrCreate(['silent_builder_override' => 1]);
     LookupPost::updateOrCreate(['silent_static_builder_override' => 1]);
+    HiddenBuilderPost::updateOrCreate(['silent_hidden_builder' => 1]);
     OwnLookupPost::updateOrCreate(['silent_model_override' => 1]);
     VirtualTag::updateOrCreate(['custom_fields' => [1]]);
 }
