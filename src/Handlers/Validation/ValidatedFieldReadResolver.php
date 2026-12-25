@@ -35,8 +35,8 @@ use Psalm\Type\Union;
  *   - inline-validate variable — a local bound to one of the above, cached by
  *     {@see InlineValidateRulesCollector} (#834 / #840).
  *
- * Whole-bag sources (`validated()` / `validate([...])` / `validateWithBag()` /
- * `safe()` with no key) resolve to source-only, no escape.
+ * Whole-bag reads (`validated()` / `safe()` with no key) get no escape. The array from an inline
+ * `validate([...])` or `validateWithBag()` is sourced per field by {@see ValidationTaintHandler}.
  *
  * @internal
  */
@@ -51,13 +51,6 @@ final class ValidatedFieldReadResolver
      * @internal shared only with {@see InlineValidateRulesCollector}.
      */
     public const KEYED_ACCESSOR_METHODS = ['validated', 'input', 'get', 'string', 'str', 'array', 'collect'];
-
-    /**
-     * Every method name relevant to a validated read — the source names
-     * (validated/validate/validateWithBag/safe/input) unioned with {@see KEYED_ACCESSOR_METHODS}.
-     * Lets {@see fromMethodCall} bail on name before resolving the caller type.
-     */
-    private const ACCESSOR_METHODS = ['validated', 'validate', 'validatewithbag', 'safe', 'input', 'get', 'string', 'str', 'array', 'collect'];
 
     /**
      * Recognise the taint event's expression as a validated read. Null for the
@@ -83,31 +76,20 @@ final class ValidatedFieldReadResolver
     }
 
     /**
-     * Method-call front door. One call may be both a source (`validate()` or
-     * `validateWithBag()`, pseudo-methods with no stub source) and an escape
-     * (literal key selects a rule). The caller class is resolved once for the escape.
+     * Method-call front door. Escape-only: the stubs source the keyed accessors.
      */
     private static function fromMethodCall(AddRemoveTaintsEvent $event, MethodCall $expr, string $method): ?ValidatedFieldRead
     {
         // getArgs() throws on a first-class callable (`$request->input(...)`), which reads no field.
-        if (!\in_array($method, self::ACCESSOR_METHODS, true) || $expr->isFirstClassCallable()) {
+        if (!\in_array($method, self::KEYED_ACCESSOR_METHODS, true) || $expr->isFirstClassCallable()) {
             return null;
         }
-
-        $source = ($method === 'validate' || $method === 'validatewithbag')
-            && self::resolveCallerClass($event, \Illuminate\Http\Request::class) !== null
-            ? $event->getCodebase()->getInputTaints()
-            : 0;
 
         $formRequest = self::resolveCallerClass($event, \Illuminate\Foundation\Http\FormRequest::class);
         $validatedInput = $formRequest === null ? self::extractFormRequestFromValidatedInput($event) : null;
         $escape = self::methodEscape($event, $expr, $method, $formRequest, $validatedInput);
 
-        if ($source === 0 && $escape === 0) {
-            return null;
-        }
-
-        return new ValidatedFieldRead($source, $escape);
+        return $escape === 0 ? null : new ValidatedFieldRead(0, $escape);
     }
 
     /**
@@ -124,10 +106,6 @@ final class ValidatedFieldReadResolver
         ?string $formRequest,
         ?string $validatedInput,
     ): int {
-        if (!\in_array($method, self::KEYED_ACCESSOR_METHODS, true)) {
-            return 0;
-        }
-
         $key = self::literalKey($event, $expr, $method);
 
         if ($key === null) {
