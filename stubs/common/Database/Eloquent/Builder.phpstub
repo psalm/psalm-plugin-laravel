@@ -142,7 +142,7 @@ class Builder implements BuilderContract
     /**
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|\Closure|null  $callback
      * @param  string  $operator
      * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
@@ -154,7 +154,7 @@ class Builder implements BuilderContract
     /**
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
-     * @param  \Closure|string|array<array-key, mixed>|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|\Closure|string|array<array-key, mixed>|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return $this
@@ -173,7 +173,7 @@ class Builder implements BuilderContract
     /**
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
-     * @param  \Closure|string|array<array-key, mixed>|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|\Closure|string|array<array-key, mixed>|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return $this
@@ -185,7 +185,7 @@ class Builder implements BuilderContract
     /**
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|\Closure|null  $callback
      * @param  string  $operator
      * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
@@ -202,7 +202,7 @@ class Builder implements BuilderContract
      * @param  string  $operator
      * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @param  string  $boolean
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, class-string<\Illuminate\Database\Eloquent\Model>): mixed)|\Closure|null  $callback
      * @return $this
      *
      * @psalm-taint-sink callable $relation
@@ -228,7 +228,7 @@ class Builder implements BuilderContract
      * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TChildModel>|string  $relation
      * @param  string|array<string>  $types
      * @param  string  $boolean
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, class-string<\Illuminate\Database\Eloquent\Model>): mixed)|\Closure|null  $callback
      * @return $this
      *
      * @psalm-taint-sink callable $relation
@@ -251,7 +251,7 @@ class Builder implements BuilderContract
      * @template TChildModel of Model
      * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TChildModel>|string  $relation
      * @param  string|array<string>  $types
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, class-string<\Illuminate\Database\Eloquent\Model>): mixed)|\Closure|null  $callback
      * @param  string  $operator
      * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
@@ -265,7 +265,7 @@ class Builder implements BuilderContract
      * @template TChildModel of Model
      * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TChildModel>|string  $relation
      * @param  string|array<string>  $types
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, class-string<\Illuminate\Database\Eloquent\Model>): mixed)|\Closure|null  $callback
      * @param  string  $operator
      * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @return $this
@@ -279,7 +279,7 @@ class Builder implements BuilderContract
      * @template TChildModel of Model
      * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TChildModel>|string  $relation
      * @param  string|array<string>  $types
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, class-string<\Illuminate\Database\Eloquent\Model>): mixed)|\Closure|null  $callback
      * @return $this
      *
      * @psalm-taint-sink callable $relation
@@ -291,7 +291,7 @@ class Builder implements BuilderContract
      * @template TChildModel of Model
      * @param  \Illuminate\Database\Eloquent\Relations\MorphTo<TRelatedModel, TChildModel>|string  $relation
      * @param  string|array<string>  $types
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>, class-string<\Illuminate\Database\Eloquent\Model>): mixed)|\Closure|null  $callback
      * @return $this
      *
      * @psalm-taint-sink callable $relation
@@ -307,7 +307,7 @@ class Builder implements BuilderContract
     /**
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|\Closure|null  $callback
      * @return $this
      *
      * @psalm-taint-sink callable $relation
@@ -317,7 +317,7 @@ class Builder implements BuilderContract
     /**
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|\Closure|null  $callback
      * @return $this
      *
      * @psalm-taint-sink callable $relation
@@ -496,12 +496,19 @@ class Builder implements BuilderContract
     public function getModels($columns = ['*']) {}
 
     /**
+     * Callback of the whole has() family: the typed member types an untyped `$q`, the bare `\Closure` accepts a declared
+     * one (params are contravariant). For a relation name `$q` is `Builder<Model>`, plus the Relation in `withWhereHas()`
+     * and `withWhereRelation()`; morph callbacks also get the model class. RelationCallbackParamsHandler replaces the
+     * union for a proven model. Accepted limit: `$q` is a nominal base builder, so passing it where a concrete model's or
+     * custom builder is required, or calling a method with arguments only the real builder or a same-named local scope
+     * accepts, is reported.
+     *
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  string  $operator
      * @param  \Illuminate\Contracts\Database\Query\Expression|int  $count
      * @param  string  $boolean
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|\Closure|null  $callback
      * @return $this
      *
      * @throws \RuntimeException
@@ -525,7 +532,7 @@ class Builder implements BuilderContract
      * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
      * @param  \Illuminate\Database\Eloquent\Relations\Relation<TRelatedModel>|string  $relation
      * @param  string  $boolean
-     * @param  \Closure|null  $callback
+     * @param  (\Closure(\Illuminate\Database\Eloquent\Builder<TRelatedModel>): mixed)|\Closure|null  $callback
      * @return $this
      *
      * @psalm-taint-sink callable $relation

@@ -181,7 +181,7 @@ function test_non_model_template_declines(): void
     /** @var TrailingModelBuilder<Customer, Supplier> $builder */
     $builder = Customer::query();
     $builder->whereHas('vehicles', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
 }
@@ -212,11 +212,11 @@ function test_late_static_relation_on_a_subclass_receiver(): void
         $q->where('id', 1);
     });
     PowerTool::query()->whereHas('replacementTool', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
     PowerTool::query()->whereHas('lateBoundReplacement', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
 }
@@ -235,11 +235,5 @@ function test_morph_map_applies_to_class_literals(): void
 function takes_string(string $_value): void {}
 ?>
 --EXPECTF--
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
 InvalidArgument on line %d: Argument 3 of TransparentBuilder::whereHas expects string, but array<never, never> provided
 InvalidArgument on line %d: Argument 4 of TransparentBuilder::whereHas expects Illuminate\Contracts\Database\Query\Expression|int, but 'wrong' provided
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where

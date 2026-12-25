@@ -56,8 +56,8 @@ use Psalm\Type\Union;
  * Types the closure-literal callback of Eloquent's relation-query methods (`whereHas()`, `has()`,
  * `whereRelation()`, `withWhereHas()`, `whereHasMorph()`, ...) as `Closure(<related builder>)`:
  * `$q` is the related model's builder (its custom builder when it has one), so `fn (VehicleBuilder $q)`
- * is accepted and `$q->whereElectric()` resolves. The stub's bare `\Closure` leaves `$q` mixed, and
- * Laravel's own docblock names `Builder<TRelatedModel>` with no custom-builder knowledge.
+ * is accepted and `$q->whereElectric()` resolves. The stub alone types an untyped `$q` as `Builder<Model>`, see
+ * `Builder::has()` there, and Laravel's own docblock names `Builder<TRelatedModel>` with no custom-builder knowledge.
  *
  * Slots (Laravel's runtime calls, identical v12 to v13):
  *  - plain families: `$q` is the related builder;

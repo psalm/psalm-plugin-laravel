@@ -112,7 +112,7 @@ function test_trait_hosted_relation(): void
 function test_trait_on_parent_model_declines(): void
 {
     Contract::query()->whereHas('revisions', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
     Contract::query()->withWhereHas('revisions', function ($q): void {
@@ -141,7 +141,7 @@ function test_native_only_relation_inherited_from_parent(): void
 function test_declared_union_of_relations_declines(): void
 {
     AmbiguousOwner::query()->whereHas('either', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
 }
@@ -150,11 +150,11 @@ function test_declared_union_of_relations_declines(): void
 function test_ancestor_related_model_declines_on_delegation(): void
 {
     PeerChild::query()->whereHas('peers', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
     PeerChild::query()->whereHas('wrappedPeers', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
 }
@@ -203,19 +203,9 @@ function test_eager_load_without_a_parsed_relation_type_declines(): void
 function test_custom_relation_with_reordered_templates_declines(): void
 {
     CustomRelationOwner::query()->whereHas('swapped', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
 }
 ?>
 --EXPECTF--
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where

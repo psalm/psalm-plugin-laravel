@@ -10,7 +10,7 @@ use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * RelationCallbackParamsHandler declines (the stub / Laravel signature stands, so `$q` keeps today's type)
+ * RelationCallbackParamsHandler declines (the stub signature stands, so an untyped `$q` is `Builder<Model>`)
  * wherever the callback's builder is not provably ONE model's builder. Each case would change if its own
  * decline gate were removed (the closure param would become the related builder).
  *
@@ -22,7 +22,7 @@ function test_union_receiver_declines(bool $b): void
 {
     $builder = $b ? Customer::query() : Supplier::query();
     $builder->whereHas('vehicles', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->whereElectric();
     });
 }
@@ -31,7 +31,7 @@ function test_union_receiver_declines(bool $b): void
 function test_non_literal_relation_name_declines(string $relation): void
 {
     Customer::query()->whereHas($relation, function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->whereElectric();
     });
 }
@@ -39,15 +39,15 @@ function test_non_literal_relation_name_declines(string $relation): void
 function test_unresolvable_segments_decline(): void
 {
     Customer::query()->whereHas('missingRelation', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->whereElectric();
     });
     Customer::query()->whereHas('vehicles.missingRelation', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->whereElectric();
     });
     Customer::query()->whereHas('vehicles..workOrders', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->whereElectric();
     });
 }
@@ -56,11 +56,11 @@ function test_unresolvable_segments_decline(): void
 function test_morph_to_declines_for_plain_methods(): void
 {
     DamageReport::query()->whereHas('reportable', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
     DamageReport::query()->whereHas('reportable.workOrders', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('id', 1);
     });
 }
@@ -69,23 +69,23 @@ function test_morph_to_declines_for_plain_methods(): void
 function test_morph_method_declines(string $type): void
 {
     Customer::query()->whereHasMorph('vehicles', [Vehicle::class], function ($q, $t): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('type', $t);
     });
     DamageReport::query()->whereHasMorph('reportable.vehicle', [Vehicle::class], function ($q, $t): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('type', $t);
     });
     DamageReport::query()->whereHasMorph('reportable', '*', function ($q, $t): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('type', $t);
     });
     DamageReport::query()->whereHasMorph('reportable', [$type], function ($q, $t): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('type', $t);
     });
     DamageReport::query()->whereHasMorph('reportable', [Vehicle::class, 'unknown-alias'], function ($q, $t): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->where('type', $t);
     });
 }
@@ -101,7 +101,7 @@ function test_passed_through_callable_declines(): void
 function test_unpacked_args_decline(): void
 {
     Customer::query()->whereHas('vehicles', static function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->whereElectric();
     }, ...['>=', 1]);
 }
@@ -110,7 +110,7 @@ function test_unpacked_args_decline(): void
 function test_model_instance_receiver_declines(Customer $customer): void
 {
     $customer->whereHas('vehicles', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->whereElectric();
     });
 }
@@ -119,7 +119,7 @@ function test_model_instance_receiver_declines(Customer $customer): void
 function test_variadic_first_param_declines(): void
 {
     Customer::query()->whereHas('vehicles', function (...$args): void {
-        /** @psalm-check-type-exact $args = array<array-key, mixed> */
+        /** @psalm-check-type-exact $args = array<array-key, Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>> */
         takes_mixed($args);
     });
 }
@@ -132,11 +132,11 @@ class LocalCustomer extends Customer
     public function staticCalls(): void
     {
         static::whereHas('vehicles', function ($q): void {
-            /** @psalm-check-type-exact $q = mixed */
+            /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
             $q->whereElectric();
         });
         self::whereHas('vehicles', function ($q): void {
-            /** @psalm-check-type-exact $q = mixed */
+            /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
             $q->whereElectric();
         });
     }
@@ -159,7 +159,7 @@ final class BuilderMixinHost
 function test_mixin_host_receiver_declines(BuilderMixinHost $host): void
 {
     $host->whereHas('vehicles', function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model> */
         $q->whereElectric();
     });
 }
@@ -167,43 +167,3 @@ function test_mixin_host_receiver_declines(BuilderMixinHost $host): void
 function takes_mixed(mixed $_value): void {}
 ?>
 --EXPECTF--
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $t has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $t has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $t has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $t has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $t has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $args has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
