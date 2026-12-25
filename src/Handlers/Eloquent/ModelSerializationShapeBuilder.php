@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsCollection;
+use Illuminate\Database\Eloquent\Casts\AsFluent;
 use Illuminate\Database\Eloquent\Concerns\HasAttributes;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Psalm\Codebase;
 use Psalm\Internal\Type\Comparator\UnionTypeComparator;
@@ -43,8 +47,8 @@ use Psalm\Type\Union;
  * relations) and partial loads / runtime visibility changes mean no key is guaranteed and unknown keys
  * must not false-positive.
  *
- * Not modeled: runtime mutators (`makeHidden`/`append`/…); divergent casts other than date/backed-enum
- * (kept at read-type); collection element shapes past one level.
+ * Not modeled: runtime mutators (`makeHidden`/`append`/…); encrypted, enum-collection and custom-caster
+ * serialization (kept at read-type); collection element shapes past one level.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/923
  * @internal
@@ -120,12 +124,11 @@ final class ModelSerializationShapeBuilder
     }
 
     /**
-     * Serialized column type, precedence class-cast > accessor > date/backed-enum cast > read type,
+     * Serialized column type, precedence class-cast > accessor > other divergent cast > read type,
      * mirroring {@see HasAttributes::mutateAttributeForArray()} (isClassCastable before the accessor) and
-     * the mutator-before-other-casts order of {@see HasAttributes::attributesToArray()}. A class cast
-     * keeps the read type (class-cast serialization is not modeled); else an accessor serializes via
-     * {@see serializedAppendType()}; else a divergent cast via {@see serializedCastType()}; else the read
-     * type ({@see ModelPropertyHandler::resolveColumnType()}).
+     * the mutator-before-other-casts order of {@see HasAttributes::attributesToArray()}. An accessor
+     * serializes via {@see serializedAppendType()}, a divergent cast via {@see serializedCastType()};
+     * anything else keeps the read type ({@see ModelPropertyHandler::resolveColumnType()}).
      *
      * @param class-string<Model> $modelClass
      * @param ModelMetadata<Model> $metadata
@@ -140,9 +143,8 @@ final class ModelSerializationShapeBuilder
         $cast = $metadata->casts()[$columnName] ?? null;
 
         // A class cast (CastsAttributes/Castable) wins over a get accessor: mutateAttributeForArray()
-        // applies isClassCastable() BEFORE the accessor. We don't model class-cast serialization, so such
-        // a column keeps its read type whether or not it also has an accessor (the same as a class-cast
-        // column without one).
+        // applies isClassCastable() BEFORE the accessor, so such a column has the same type whether or
+        // not it also has an accessor.
         $hasClassCast = $cast instanceof CastInfo && $cast->shape->isClassCastable();
 
         // Otherwise the accessor wins over the (primitive/date/enum) cast and schema: Laravel applies
@@ -175,8 +177,24 @@ final class ModelSerializationShapeBuilder
         return match ($cast->shape) {
             CastShape::DateTime => self::scalarOrNull(new TString(), $columnInfo->nullable), // Carbon -> ISO string.
             CastShape::BackedEnum => self::backedEnumValueType($codebase, $cast, $columnInfo), // backing value, not the case.
+            // The `collection` cast has no shape of its own, only its read type tells it from other primitives.
+            CastShape::Primitive => isset($cast->psalmType->getAtomicTypes()[Collection::class])
+                ? self::arrayOrNull($columnInfo->nullable)
+                : null,
+            CastShape::CustomCastsAttributes => match ($cast->targetClass) {
+                // get() returns null for a JSON value that is not an array, whatever the column allows.
+                AsCollection::class, AsArrayObject::class => self::arrayOrNull(true),
+                AsFluent::class => self::arrayOrNull($columnInfo->nullable),
+                default => null,
+            },
             default => null,
         };
+    }
+
+    /** @psalm-pure */
+    private static function arrayOrNull(bool $nullable): Union
+    {
+        return self::scalarOrNull(new TArray([Type::getArrayKey(), Type::getMixed()]), $nullable);
     }
 
     /**
