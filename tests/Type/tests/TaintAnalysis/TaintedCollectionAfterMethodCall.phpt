@@ -21,7 +21,33 @@ function keptAfterAssignedCall(Request $request): void {
     \exec($items->implode(','));
     echo $labels->implode(',');
 }
+
+/** A string cast calls `__toString()` without the hook of a method call. */
+function keptAfterCast(Request $request): void {
+    $items = $request->collect('x');
+    echo \strlen((string) $items);
+    \exec((string) $items);
+}
+
+function keptAfterInterpolation(Request $request): void {
+    $items = $request->collect('x');
+    echo \strlen("ids: $items");
+    \exec((string) $items->first());
+}
+
+/** @param \Illuminate\Support\Enumerable<array-key, mixed> $items */
+function enumerableKeptAfterCast(\Illuminate\Support\Enumerable $items): void {
+    echo \strlen((string) $items);
+    \exec((string) $items);
+}
+
+function enumerableCaller(Request $request): void {
+    enumerableKeptAfterCast($request->collect('x'));
+}
 ?>
 --EXPECTF--
+TaintedShell on line %d: Detected tainted shell code
+TaintedShell on line %d: Detected tainted shell code
+TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code

@@ -47,10 +47,22 @@ function sinkCallbackResult(mixed $value): void { echo \gettype($value); }
 function sinkCallbackResultControl(mixed $value): void { echo \gettype($value); }
 
 /** @psalm-taint-sink html $value */
-function sinkCreated(mixed $value): void { echo \gettype($value); }
+function sinkCreatedCollect(mixed $value): void { echo \gettype($value); }
 
 /** @psalm-taint-sink html $value */
-function sinkCreatedControl(mixed $value): void { echo \gettype($value); }
+function sinkCreatedCollectControl(mixed $value): void { echo \gettype($value); }
+
+/** @psalm-taint-sink html $value */
+function sinkCreatedMake(mixed $value): void { echo \gettype($value); }
+
+/** @psalm-taint-sink html $value */
+function sinkCreatedMakeControl(mixed $value): void { echo \gettype($value); }
+
+/** @psalm-taint-sink html $value */
+function sinkCreatedNew(mixed $value): void { echo \gettype($value); }
+
+/** @psalm-taint-sink html $value */
+function sinkCreatedNewControl(mixed $value): void { echo \gettype($value); }
 
 /** @psalm-taint-sink html $value */
 function sinkOtherKey(mixed $value): void { echo \gettype($value); }
@@ -101,12 +113,12 @@ function callbackResult(): void {
 
 /** `($value) -> return` of `collect()`, `make()` and the constructor */
 function created(): void {
-    sinkCreatedControl([
-        collect([userInput()]),
-        Collection::make([userInput()]),
-        new Collection([userInput()]),
-    ]);
-    sinkCreated([collect(['a']), Collection::make(['a']), new Collection(['a'])]);
+    sinkCreatedCollectControl(collect([userInput()]));
+    sinkCreatedCollect(collect(['a']));
+    sinkCreatedMakeControl(Collection::make([userInput()]));
+    sinkCreatedMake(Collection::make(['a']));
+    sinkCreatedNewControl(new Collection([userInput()]));
+    sinkCreatedNew(new Collection(['a']));
 }
 
 /** Methods that keep the keys of the items keep literal keys apart. */
@@ -117,6 +129,8 @@ function otherKey(): void {
 }
 ?>
 --EXPECTF--
+TaintedHtml on line %d: Detected tainted HTML
+TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML

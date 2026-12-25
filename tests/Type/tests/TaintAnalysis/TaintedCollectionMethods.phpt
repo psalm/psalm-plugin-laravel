@@ -32,7 +32,7 @@ function constructed(): void {
 }
 
 function made(): void {
-    \exec((string) Collection::make([userInput()])->firstWhere('active', true));
+    \exec(Collection::make([['active' => true, 'name' => userInput()]])->firstWhere('active', true)['name'] ?? '');
 }
 
 function lazy(): void {
@@ -94,6 +94,14 @@ function zipped(): void {
     \exec((string) collect(['a'])->zip([userInput()])->first()?->last());
 }
 
+function lazyFirstDefault(): void {
+    \exec(LazyCollection::make(['a'])->first(null, userInput()));
+}
+
+function lazyLastDefault(): void {
+    \exec(LazyCollection::make(['a'])->last(null, userInput()));
+}
+
 /** Laravel declares numbers, which hold no taint, but the result is the items themselves. */
 function mode(): void {
     /** @var list<string> $modes */
@@ -102,6 +110,8 @@ function mode(): void {
 }
 ?>
 --EXPECTF--
+TaintedShell on line %d: Detected tainted shell code
+TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code

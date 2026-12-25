@@ -34,16 +34,17 @@ use Psalm\Storage\MethodStorage;
  * Accepted gaps, the main ones pinned in CollectionTaintFlowKnownLimitation.phpt:
  *  - `get('b')`, `value('b')` and `pluck('b')` do not tell literal keys apart, and every parameter of a callback gets the
  *    items, the key too: an annotation has no path per literal key or per callback parameter.
- *  - `implode()`, `max()`, `min()` and `duplicates()` have the receiver flow even when a callback escapes the items, because
- *    they return the items without one.
+ *  - `implode()`, `max()`, `min()`, `duplicates()` and `countBy()` have the receiver flow even when a callback escapes the
+ *    items, because they return the items without one.
  *  - A key that is also the name of a function of the project (`sortBy('label')`) is read as that function.
  *  - One closure given to several collections shares its taint between them: Psalm has one node per closure.
  *  - An array of callbacks (`sortBy()`) and callbacks that get keys (`sortKeysUsing()`) have no flow.
  *  - `pop()`, `shift()`, `random()` and `find()` have the path of the call that returns one item, not of the one that
  *    returns a collection.
- *  - `merge()`, `mergeRecursive()`, `pad()`, `chunk(preserveKeys: false)` and the Eloquent `unique()`, `only()`, `except()`
- *    and `merge()` renumber integer keys, so a later read of a literal integer key can be missed. REKEYED would lose the
- *    string keys instead and add false positives.
+ *  - `merge()`, `mergeRecursive()`, `pad()`, `chunk(preserveKeys: false)`, the Eloquent `unique()`, `only()`, `except()`,
+ *    `merge()`, `diff()` and `intersect()`, the lazy `concat()` and, on older Laravel, the lazy `select()` renumber integer
+ *    keys, so a later read of a literal integer key can be missed. REKEYED would lose the string keys instead and add false
+ *    positives.
  *  - `zip()` reads more arguments than it declares, and only the declared one has a flow.
  *  - Writes into a collection held in a variable (#2617).
  *
@@ -73,6 +74,9 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
     private const NESTED_ITEM = self::ITEM . '+' . self::ITEM;
 
     private const NESTED_REKEYED = self::ITEM . '+' . self::REKEYED;
+
+    /** The array a callback returns gives the key of a group and an item of it. */
+    private const GROUPED = self::REKEYED_WRAPPED . '|arraykey-fetch+arraykey-assignment';
 
     /** Path => the methods whose result holds what the collection holds. */
     private const RECEIVER_FLOWS = [
@@ -128,6 +132,7 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
             'zip' => self::REKEYED_WRAPPED,
         ],
         'source' => ['__construct' => self::KEPT, 'concat' => self::REKEYED],
+        'default' => ['first' => self::KEPT, 'last' => self::KEPT],
         'json' => ['fromjson' => self::KEPT],
         'value' => [
             'getorput' => self::KEPT, 'unwrap' => self::KEPT, 'wrap' => self::KEPT,
@@ -149,12 +154,13 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
             'map' => [self::ITEM, self::WRAPPED], 'transform' => [self::ITEM, self::WRAPPED],
             'mapspread' => [self::NESTED_ITEM, self::WRAPPED],
             'flatmap' => [self::ITEM, self::REKEYED], 'mapwithkeys' => [self::ITEM, self::KEPT],
-            'maptodictionary' => [self::ITEM, self::REKEYED_WRAPPED], 'maptogroups' => [self::ITEM, self::REKEYED_WRAPPED],
+            'maptodictionary' => [self::ITEM, self::GROUPED], 'maptogroups' => [self::ITEM, self::GROUPED],
             'reduce' => [self::ITEM, self::KEPT], 'reducewithkeys' => [self::ITEM, self::KEPT],
             'pipe' => [self::KEPT, self::KEPT],
             'unlessempty' => [self::KEPT, self::KEPT], 'unlessnotempty' => [self::KEPT, self::KEPT],
             'whenempty' => [self::KEPT, self::KEPT], 'whennotempty' => [self::KEPT, self::KEPT],
         ],
+        'countBy' => ['countby' => [self::ITEM, 'arraykey-assignment']],
         'value' => ['implode' => [self::ITEM, self::KEPT]],
         'default' => [
             'unlessempty' => [self::KEPT, self::KEPT], 'unlessnotempty' => [self::KEPT, self::KEPT],
@@ -169,7 +175,6 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
             'intersectusing', 'last', 'percentage', 'reject', 'sort', 'sortby', 'sortbydesc', 'sum', 'takeuntiltimeout',
             'tapeach',
         ],
-        'countBy' => ['countby'],
         'groupBy' => ['groupby'],
         'key' => [
             'chunkby', 'contains', 'containsstrict', 'doesntcontain', 'doesntcontainstrict', 'every', 'firstorfail',

@@ -28,6 +28,9 @@ function sinkCallbackKey(mixed $value): void { echo \gettype($value); }
 function sinkImplodeEscaped(mixed $value): void { echo \gettype($value); }
 
 /** @psalm-taint-sink html $value */
+function sinkReduceEscaped(mixed $value): void { echo \gettype($value); }
+
+/** @psalm-taint-sink html $value */
 function sinkSharedClosure(mixed $value): void { echo \gettype($value); }
 
 /** @psalm-taint-sink html $value */
@@ -54,6 +57,11 @@ function callbackKey(): void {
 /** False positive: `implode()` returns the items, or what a callback makes of them, and the flow is that of the items. */
 function implodeEscaped(): void {
     sinkImplodeEscaped(collect([userInput()])->implode(fn (string $item): string => e($item), ','));
+}
+
+/** False positive: both parameters of a `reduce()` callback get the items. */
+function reduceEscaped(): void {
+    sinkReduceEscaped(collect([userInput()])->reduce(fn (string $html, string $name): string => $html . e($name), ''));
 }
 
 /** False positive: a closure given to several collections has one parameter and one result for all of them. */
@@ -108,6 +116,7 @@ function times(): void {
 }
 ?>
 --EXPECTF--
+TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML

@@ -48,6 +48,15 @@ function implodeCallback(): void {
     \exec(collect([1])->implode(fn (): string => userInput(), ','));
 }
 
+/** The keys are those the callback returns. */
+function mapToGroupsKeys(): void {
+    \exec((string) collect([1])->mapToGroups(fn (): array => [userInput() => 1])->keys()->first());
+}
+
+function countByKeys(): void {
+    \exec((string) collect([1])->countBy(fn (): string => userInput())->keys()->first());
+}
+
 function pipe(): void {
     \exec(collect([userInput()])->pipe(fn (Collection $items): string => $items->implode(',')));
 }
@@ -139,10 +148,12 @@ function whenEmptyKeepsItems(): void {
 }
 
 function whenEmptyReturnsTaint(): void {
-    \exec((string) collect(['a'])->whenEmpty(fn (): Collection => collect([userInput()]))->first());
+    \exec((string) collect([])->whenEmpty(fn (): Collection => collect([userInput()]))->first());
 }
 ?>
 --EXPECTF--
+TaintedShell on line %d: Detected tainted shell code
+TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
