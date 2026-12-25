@@ -15,10 +15,11 @@ use Laravel\Ai\Responses\Data\TextUsage;
 use Traversable;
 
 /**
- * Classification answers are model output and therefore untrusted. Psalm does
- * not honor a source annotation on the public `$answers` property, so every
- * accessor that exposes the answer payload is annotated instead, matching the
- * method-level source coverage for `TextResponse`.
+ * Classification answers are model output and therefore untrusted. Reads of the
+ * public `$answers` property are sourced by Handlers\Ai\LlmOutputTaintHandler,
+ * whose one map covers each property with its subclasses. Every accessor that
+ * exposes the answer payload is annotated here, matching the method-level
+ * source coverage for `TextResponse`.
  *
  * `$raw`, `withRawResponse()` and `__serialize()` come from the `HasRawResponse`
  * trait that laravel/ai 1.4.0 added. They are restated instead of mirroring the
