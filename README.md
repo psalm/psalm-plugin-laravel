@@ -156,14 +156,14 @@ Treat `vendor/bin/psalm` like `php artisan` or `phpunit`: do not run it on an un
 - **Larastan** excels at Laravel-specific type rules: `model-property` validation, `view-string` checks, and 17+ custom rules.
 - **Psalm-Laravel** in addition to type checks, it provides taint-based security analysis that PHPStan structurally [cannot offer](https://github.com/phpstan/phpstan/issues/8038), plus deep type support for Request data, Eloquent attributes, scopes, attributes, etc.
 
-| Tool              | PHP types | Laravel types | Taint analysis      | Free      |
-|-------------------|-----------|---------------|---------------------|-----------|
-| **Psalm-Laravel** | Yes       | Yes           | Yes, dataflow       | Yes       |
-| Larastan          | Yes       | Yes           | No                  | Yes       |
-| Mago              | Yes       | No            | Superglobals only   | Yes       |
-| SonarQube         | Partial   | No            | Yes, generic        | Paid only |
-| Semgrep           | No        | No            | Yes, interfile paid | Free tier |
-| Snyk Code         | No        | Claimed       | Yes, generic        | Freemium  |
+| Tool              | PHP types | Laravel types | Taint analysis            | Free      |
+|-------------------|-----------|---------------|---------------------------|-----------|
+| **Psalm-Laravel** | Yes       | Yes           | Yes, dataflow             | Yes       |
+| Larastan          | Yes       | Yes           | No                        | Yes       |
+| Mago              | Yes       | No            | Superglobals only         | Yes       |
+| SonarQube         | Partial   | No            | Yes, generic              | Paid only |
+| Semgrep           | No        | No            | Yes, cross-function paid  | Free tier |
+| Snyk Code         | No        | Claimed       | Yes, generic              | Freemium  |
 
 The first three rows are from our own testing. The commercial rows summarize vendor documentation, so check their current tiers before relying on them.
 

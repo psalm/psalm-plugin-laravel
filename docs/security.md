@@ -321,10 +321,10 @@ Reading a single element back out of an array-typed source is covered. Both the 
 
 ## How it compares
 
-| Tool              | Laravel-aware types | Taint analysis     | Free               |
-|-------------------|---------------------|--------------------|--------------------|
-| **psalm-laravel** | Yes                 | Yes (dataflow)     | Yes                |
-| Larastan          | Yes                 | No (PHPStan can't) | Yes                |
-| SonarQube         | Generic PHP         | Yes (generic)      | Paid editions only |
-| Semgrep           | Pro tier only       | Pattern-based      | Limited free tier  |
-| Snyk Code         | Generic             | Yes (generic)      | Freemium           |
+| Tool              | Laravel-aware types | Taint analysis            | Free               |
+|-------------------|---------------------|---------------------------|--------------------|
+| **psalm-laravel** | Yes                 | Yes (dataflow)            | Yes                |
+| Larastan          | Yes                 | No (PHPStan can't)        | Yes                |
+| SonarQube         | Generic PHP         | Yes (generic)             | Paid editions only |
+| Semgrep           | No                  | Yes (cross-function paid) | Limited free tier  |
+| Snyk Code         | Generic             | Yes (generic)             | Freemium           |
