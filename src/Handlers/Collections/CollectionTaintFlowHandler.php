@@ -20,7 +20,8 @@ use Psalm\Storage\MethodStorage;
  *  - RECEIVER_FLOWS: `($this) -> return`
  *  - ARGUMENT_FLOWS: `($items) -> return`
  *  - CALLBACK_FLOWS: `($this) -> $callback()` and `($callback()) -> return`
- *  - CARRY_METHODS: `($callback()) -> $callback()`
+ *  - ITEM_CALLBACKS: `($this) -> $callback()`
+ *  - CARRY_METHODS: `($initial, $callback()) -> $callback()`
  *
  * Not a stub: that would declare more than a hundred methods again, most of them on several classes, and a stub method
  * replaces the types of the vendor docblock, so every copied type could change inference.
@@ -33,10 +34,17 @@ use Psalm\Storage\MethodStorage;
  * Accepted gaps, the main ones pinned in CollectionTaintFlowKnownLimitation.phpt:
  *  - `get('b')`, `value('b')` and `pluck('b')` do not tell literal keys apart, and every parameter of a callback gets the
  *    items, the key too: an annotation has no path per literal key or per callback parameter.
- *  - `implode()` takes a glue, a key or a callback, so it has the receiver flow even when the callback escapes the items.
+ *  - `implode()`, `max()`, `min()` and `duplicates()` have the receiver flow even when a callback escapes the items, because
+ *    they return the items without one.
+ *  - A key that is also the name of a function of the project (`sortBy('label')`) is read as that function.
+ *  - One closure given to several collections shares its taint between them: Psalm has one node per closure.
+ *  - An array of callbacks (`sortBy()`) and callbacks that get keys (`sortKeysUsing()`) have no flow.
  *  - `pop()`, `shift()`, `random()` and `find()` have the path of the call that returns one item, not of the one that
  *    returns a collection.
- *  - `merge()` keeps integer keys, which Laravel renumbers: the path Psalm gives `array_merge()`.
+ *  - `merge()`, `mergeRecursive()`, `pad()`, `chunk(preserveKeys: false)` and the Eloquent `unique()`, `only()`, `except()`
+ *    and `merge()` renumber integer keys, so a later read of a literal integer key can be missed. REKEYED would lose the
+ *    string keys instead and add false positives.
+ *  - `zip()` reads more arguments than it declares, and only the declared one has a flow.
  *  - Writes into a collection held in a variable (#2617).
  *
  * @todo-by https://github.com/vimeo/psalm/issues/18448 remove afterMethodCallAnalysis()
@@ -99,7 +107,7 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
             'collapsewithkeys',
         ],
         self::REKEYED => [
-            'getdictionary', 'keyby', 'multiply', 'nth', 'prepend', 'shuffle', 'splice', 'undot', 'unshift', 'values',
+            'getdictionary', 'keyby', 'mode', 'multiply', 'nth', 'prepend', 'shuffle', 'splice', 'undot', 'unshift', 'values',
         ],
         self::WRAPPED => ['chunk', 'chunkby', 'chunkwhile', 'partition', 'sliding', 'splitin'],
         self::REKEYED_WRAPPED => ['crossjoin', 'groupby', 'split', 'zip'],
@@ -135,15 +143,15 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
     /** Parameter name => method => path of the collection into the callback, and of what it returns into the result. */
     private const CALLBACK_FLOWS = [
         'callback' => [
-            'each' => [self::ITEM, null], 'eachspread' => [self::NESTED_ITEM, null], 'tapeach' => [self::ITEM, null],
-            'filter' => [self::ITEM, null], 'reject' => [self::ITEM, null],
-            'first' => [self::ITEM, null], 'last' => [self::ITEM, null],
+            'eachspread' => [self::NESTED_ITEM, null], 'tap' => [self::KEPT, null],
+            'duplicates' => [self::ITEM, self::WRAPPED], 'duplicatesstrict' => [self::ITEM, self::WRAPPED],
+            'max' => [self::ITEM, self::KEPT], 'min' => [self::ITEM, self::KEPT],
             'map' => [self::ITEM, self::WRAPPED], 'transform' => [self::ITEM, self::WRAPPED],
             'mapspread' => [self::NESTED_ITEM, self::WRAPPED],
             'flatmap' => [self::ITEM, self::REKEYED], 'mapwithkeys' => [self::ITEM, self::KEPT],
             'maptodictionary' => [self::ITEM, self::REKEYED_WRAPPED], 'maptogroups' => [self::ITEM, self::REKEYED_WRAPPED],
             'reduce' => [self::ITEM, self::KEPT], 'reducewithkeys' => [self::ITEM, self::KEPT],
-            'pipe' => [self::KEPT, self::KEPT], 'tap' => [self::KEPT, null],
+            'pipe' => [self::KEPT, self::KEPT],
             'unlessempty' => [self::KEPT, self::KEPT], 'unlessnotempty' => [self::KEPT, self::KEPT],
             'whenempty' => [self::KEPT, self::KEPT], 'whennotempty' => [self::KEPT, self::KEPT],
         ],
@@ -154,7 +162,24 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
         ],
     ];
 
-    /** The methods that give their callback what it returned for the item before. */
+    /** Parameter name => the methods that give an item to that callback, and return nothing of what it returns. */
+    private const ITEM_CALLBACKS = [
+        'callback' => [
+            'average', 'avg', 'chunkwhile', 'containsmanyitems', 'containsoneitem', 'diffusing', 'each', 'filter', 'first',
+            'intersectusing', 'last', 'percentage', 'reject', 'sort', 'sortby', 'sortbydesc', 'sum', 'takeuntiltimeout',
+            'tapeach',
+        ],
+        'countBy' => ['countby'],
+        'groupBy' => ['groupby'],
+        'key' => [
+            'chunkby', 'contains', 'containsstrict', 'doesntcontain', 'doesntcontainstrict', 'every', 'firstorfail',
+            'firstwhere', 'hasmany', 'hassole', 'partition', 'sole', 'some', 'unique', 'uniquestrict', 'where',
+        ],
+        'keyBy' => ['keyby'],
+        'value' => ['after', 'before', 'search', 'skipuntil', 'skipwhile', 'takeuntil', 'takewhile'],
+    ];
+
+    /** The methods that give their callback what it returned for the item before, and `$initial` for the first one. */
     private const CARRY_METHODS = ['reduce', 'reducewithkeys'];
 
     #[\Override]
@@ -172,9 +197,10 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
     #[\Override]
     public static function afterMethodCallAnalysis(AfterMethodCallAnalysisEvent $event): void
     {
+        $codebase = $event->getCodebase();
         $call = $event->getExpr();
 
-        if (!$call instanceof MethodCall) {
+        if ($codebase->taint_flow_graph === null || !$call instanceof MethodCall) {
             return;
         }
 
@@ -182,7 +208,7 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
         $source = $event->getStatementsSource();
 
         // without taint analysis the parent nodes are those of the search for unused variables
-        if (!isset(self::CLASSES[$declaringClass]) || !$event->getCodebase()->tracksTaintFlow($source)) {
+        if (!isset(self::CLASSES[$declaringClass]) || !$codebase->tracksTaintFlow($source)) {
             return;
         }
 
@@ -243,6 +269,22 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
 
                 if (\in_array($name, self::CARRY_METHODS, true)) {
                     $method->callable_param_argument_callable_sources[$offset][$offset] = self::KEPT;
+                    $initialOffset = $method->getParamOffset('initial');
+
+                    if ($initialOffset !== null) {
+                        $method->callable_param_argument_sources[$offset][$initialOffset] = self::KEPT;
+                    }
+                }
+            }
+        }
+
+        foreach (self::ITEM_CALLBACKS as $param => $names) {
+            foreach ($names as $name) {
+                $offset = ($methods[$name] ?? null)?->getParamOffset($param);
+
+                if ($offset !== null) {
+                    $methods[$name]->specialize_call = true;
+                    $methods[$name]->callable_param_argument_this_sources[$offset] = self::ITEM;
                 }
             }
         }

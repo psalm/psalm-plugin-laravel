@@ -28,6 +28,9 @@ function sinkCallbackKey(mixed $value): void { echo \gettype($value); }
 function sinkImplodeEscaped(mixed $value): void { echo \gettype($value); }
 
 /** @psalm-taint-sink html $value */
+function sinkSharedClosure(mixed $value): void { echo \gettype($value); }
+
+/** @psalm-taint-sink html $value */
 function sinkMissed(mixed $value): void { echo \gettype($value); }
 
 /** False positive: a lookup by key returns what any key holds. */
@@ -53,6 +56,13 @@ function implodeEscaped(): void {
     sinkImplodeEscaped(collect([userInput()])->implode(fn (string $item): string => e($item), ','));
 }
 
+/** False positive: a closure given to several collections has one parameter and one result for all of them. */
+function sharedClosure(): void {
+    $label = fn (string $item): string => $item . '.';
+    echo collect([userInput()])->map($label)->count();
+    sinkSharedClosure(collect(['a'])->map($label)->first());
+}
+
 /** The control: the sink of the cases below works. */
 function missedControl(): void {
     sinkMissed(collect([userInput()])->first());
@@ -64,6 +74,19 @@ function lookupAfterIsNotEmpty(Request $request): void {
     if ($items->isNotEmpty()) {
         sinkMissed($items->first());
     }
+}
+
+/**
+ * Missed: as above, after an early return.
+ *
+ * @todo-by https://github.com/vimeo/psalm/issues/18447 expect TaintedHtml here and in lookupAfterIsNotEmpty()
+ */
+function lookupAfterEarlyReturn(Request $request): void {
+    $items = $request->collect('x');
+    if ($items->isEmpty()) {
+        return;
+    }
+    sinkMissed($items->first());
 }
 
 /** Missed: a write into a collection held in a variable (#2617). */
@@ -85,6 +108,7 @@ function times(): void {
 }
 ?>
 --EXPECTF--
+TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML

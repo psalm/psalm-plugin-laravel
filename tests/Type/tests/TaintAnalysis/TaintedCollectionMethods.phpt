@@ -93,8 +93,16 @@ function prepended(): void {
 function zipped(): void {
     \exec((string) collect(['a'])->zip([userInput()])->first()?->last());
 }
+
+/** Laravel declares numbers, which hold no taint, but the result is the items themselves. */
+function mode(): void {
+    /** @var list<string> $modes */
+    $modes = collect([userInput()])->mode();
+    \exec(\implode(',', $modes));
+}
 ?>
 --EXPECTF--
+TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code

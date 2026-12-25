@@ -58,6 +58,12 @@ function sinkOtherKey(mixed $value): void { echo \gettype($value); }
 /** @psalm-taint-sink html $value */
 function sinkOtherKeyControl(mixed $value): void { echo \gettype($value); }
 
+/** @psalm-taint-sink html $value */
+function sinkPredicate(mixed $value): void { echo \gettype($value); }
+
+/** @psalm-taint-sink html $value */
+function sinkPredicateControl(mixed $value): void { echo \gettype($value); }
+
 function escaped(Request $request): void {
     sinkEscaped($request->collect('x')->map(fn (mixed $item): string => e((string) $item))->first());
     sinkEscapedControl($request->collect('x')->map(fn (mixed $item): string => \trim((string) $item))->first());
@@ -79,6 +85,12 @@ function argument(): void {
 function callbackArgument(Request $request): void {
     $request->collect('x')->each(function (mixed $item): void { sinkCallbackArgumentControl($item); });
     collect(['a'])->each(function (string $item): void { sinkCallbackArgument($item); });
+}
+
+/** A callback that only tests the items */
+function predicate(): void {
+    collect([userInput()])->contains(function (string $item): bool { sinkPredicateControl($item); return true; });
+    collect(['a'])->contains(function (string $item): bool { sinkPredicate($item); return true; });
 }
 
 /** `($callback()) -> return` */
@@ -105,6 +117,7 @@ function otherKey(): void {
 }
 ?>
 --EXPECTF--
+TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
 TaintedHtml on line %d: Detected tainted HTML
