@@ -195,6 +195,7 @@ final class ValidationTaintHandler implements
             if ($taints === 0) {
                 continue;
             }
+
             $fieldType = $codebase->addTaintSource(Type::getMixed(), $label . "['" . $field . "']", $location, $taints);
 
             foreach ($fieldType->parent_nodes as $node) {

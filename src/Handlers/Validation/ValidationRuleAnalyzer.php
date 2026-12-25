@@ -239,12 +239,6 @@ final class ValidationRuleAnalyzer
             }
 
             $root = \explode('.', $field, 2)[0];
-
-            // `0.name`: PHP stores the root as an integer key
-            if ((string) (int) $root === $root) {
-                return null;
-            }
-
             $removedTaints[$root] = ($removedTaints[$root] ?? TaintKind::ALL_INPUT)
                 & ($root === $field ? self::resolveRuleSegments($rawRules[$field] ?? [])->removedTaints : 0);
         }
@@ -1016,7 +1010,6 @@ final class ValidationRuleAnalyzer
         $wildcardChildren = [];
         /** @var array<string, ResolvedRule> $wildcardDirect */
         $wildcardDirect = [];
-        $deepParents = [];
 
         foreach ($rawRules as $field => $segments) {
             // 'items.*.name' pattern
@@ -1028,8 +1021,6 @@ final class ValidationRuleAnalyzer
 
                 // Skip deeper nesting for now (items.*.tags.*.name)
                 if (\str_contains($child, '.*')) {
-                    $deepParents[] = $parent;
-
                     continue;
                 }
 
@@ -1048,13 +1039,6 @@ final class ValidationRuleAnalyzer
 
             // Regular top-level field
             $topLevel[$field] = self::resolveRuleSegments($segments);
-        }
-
-        // The parent of a skipped rule is still a validated field
-        foreach ($deepParents as $parent) {
-            if (!isset($wildcardChildren[$parent]) && !isset($wildcardDirect[$parent]) && !\is_numeric($parent)) {
-                $topLevel[$parent] ??= self::resolveRuleSegments([]);
-            }
         }
 
         // Build list types from wildcards
@@ -1297,6 +1281,7 @@ final class ValidationRuleAnalyzer
     {
         $rules = [];
         $open = false;
+        $roots = [];
 
         foreach ($array->items as $item) {
             // An implicit key (`[..., 'x']`) is above every integer key, so it replaces no field
@@ -1308,14 +1293,20 @@ final class ValidationRuleAnalyzer
 
             if ($fieldName === null) {
                 $rules = [];
+                $roots = [];
                 $open = true;
 
                 continue;
             }
 
-            // Moved to the end, and without segments until its rule is read: the field is validated either way
             unset($rules[$fieldName]);
-            $rules[$fieldName] = [];
+
+            if (\str_starts_with($fieldName, '*')) {
+                // The client chooses the keys, beside the listed ones
+                $open = true;
+            } elseif (!\str_contains($fieldName, '\\')) {
+                $roots[\explode('.', $fieldName, 2)[0]] = true;
+            }
 
             // Value: string literal → pipe-delimited rules
             if ($item->value instanceof Node\Scalar\String_) {
@@ -1390,7 +1381,9 @@ final class ValidationRuleAnalyzer
                     }
                 }
 
-                $rules[$fieldName] = $segments;
+                if ($segments !== []) {
+                    $rules[$fieldName] = $segments;
+                }
 
                 continue;
             }
@@ -1411,13 +1404,25 @@ final class ValidationRuleAnalyzer
             // Value is a variable, function call, or unsupported Rule expression — cannot resolve statically
         }
 
+        // A key with no rule that gives it a type is still validated: without segments it is optional and mixed
+        foreach (\array_keys($rules) as $fieldName) {
+            // resolveRules() skips deeper nesting (items.*.tags.*)
+            if (\preg_match('/\.\*\..*\.\*/', $fieldName) !== 1) {
+                unset($roots[\explode('.', $fieldName, 2)[0]]);
+            }
+        }
+
+        foreach (\array_keys($roots) as $root) {
+            $rules[$root] = [];
+        }
+
         return $rules !== [] ? $rules : null;
     }
 
     /**
      * The field a rules-array key names: a string literal, or a `self::`/`Foo::` class constant whose inferred type
      * is one. Null when it can't be told: `static::` (a subclass can redefine the constant) and `parent::`, and an
-     * integer-like string (`'0'`), which PHP stores as an int key.
+     * integer-like top-level key (`'0'`, `'0.name'`), which PHP stores as an int key.
      */
     private static function literalRuleKey(Node\Expr $key, ?string $selfClass): ?string
     {
@@ -1433,7 +1438,13 @@ final class ValidationRuleAnalyzer
             return null;
         }
 
-        return $field === null || (string) (int) $field === $field ? null : $field;
+        if ($field === null) {
+            return null;
+        }
+
+        $root = \explode('.', $field, 2)[0];
+
+        return (string) (int) $root === $root ? null : $field;
     }
 
     /** The literal string value of the constant `$class::$name`, or null. */
