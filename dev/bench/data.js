@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798212349044,
+  "lastUpdate": 1798225749089,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22955,6 +22955,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "eec9b86896f52f42ac6c262d8d1f28acf693ba61",
+          "message": "feat(taint): track `$request->validate()` data assigned to a variable (#2616)\n\n- source the returned array per validated field, so each field keeps the escape of its own rule\n- taint the whole array when the rules are not a literal array or spread another one",
+          "timestamp": "2026-12-25T20:05:49+01:00",
+          "tree_id": "3df7feaf92f02a0921aabcca892f2e6b226de62d",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/eec9b86896f52f42ac6c262d8d1f28acf693ba61"
+        },
+        "date": 1798225747165,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 32.43,
+            "range": "± 0.15",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
