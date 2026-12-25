@@ -137,8 +137,8 @@ final class ValidationTaintHandler implements
 
     /**
      * Source the array returned by an inline `validate([...])`, one source per validated field so
-     * that `$data['email']` keeps the escape of its rule. Unreadable or incomplete rules taint the
-     * whole array.
+     * that `$data['email']` keeps the escape of its rule. The whole array is tainted when the rules
+     * don't name every key.
      *
      * @inheritDoc
      */
@@ -175,14 +175,13 @@ final class ValidationTaintHandler implements
 
         $location = new CodeLocation($source, $expr);
         $label = 'Illuminate\Http\Request::' . $method;
-        $rules = ValidationRuleAnalyzer::getRulesFromValidateArgs(
+        $removedTaints = ValidationRuleAnalyzer::getRemovedTaintsFromValidateArgs(
             \array_values($expr->getArgs()),
             $rulesPosition,
             $source->getFQCLN(),
-            $open,
         );
 
-        if ($rules === null || $open) {
+        if ($removedTaints === null) {
             $source->getNodeTypeProvider()->setType($expr, $codebase->addTaintSource($type, $label, $location));
 
             return null;
@@ -190,7 +189,12 @@ final class ValidationTaintHandler implements
 
         $array = DataFlowNode::getForAssignment($label, $location);
 
-        foreach (self::fieldTaints($rules, $codebase) as $field => $taints) {
+        foreach ($removedTaints as $field => $removed) {
+            $taints = $codebase->getInputTaints() & ~self::withCustomInputTaints($removed, $codebase);
+
+            if ($taints === 0) {
+                continue;
+            }
             $fieldType = $codebase->addTaintSource(Type::getMixed(), $label . "['" . $field . "']", $location, $taints);
 
             foreach ($fieldType->parent_nodes as $node) {
@@ -201,44 +205,6 @@ final class ValidationTaintHandler implements
         $source->getNodeTypeProvider()->setType($expr, $type->addParentNodes([$array->id => $array]));
 
         return null;
-    }
-
-    /**
-     * Taints left in each top-level key of the validated array. Nested rules (`address.city`) share
-     * the key of their root, which holds what any of them lets through. A rule on a parent of other
-     * rules is skipped: Laravel returns only the listed children.
-     *
-     * @param array<string, ResolvedRule> $rules
-     *
-     * @return array<array-key, int> without the fields no taint is left in
-     *
-     * @psalm-pure
-     */
-    private static function fieldTaints(array $rules, Codebase $codebase): array
-    {
-        $parents = [];
-
-        foreach (\array_keys($rules) as $field) {
-            $parent = (string) $field;
-
-            while (($dot = \strrpos($parent, '.')) !== false) {
-                $parent = \substr($parent, 0, $dot);
-                $parents[$parent] = true;
-            }
-        }
-
-        $taints = [];
-
-        foreach ($rules as $field => $rule) {
-            $left = $codebase->getInputTaints() & ~self::withCustomInputTaints($rule->removedTaints, $codebase);
-
-            if ($left !== 0 && !isset($parents[$field])) {
-                $root = \explode('.', (string) $field, 2)[0];
-                $taints[$root] = ($taints[$root] ?? 0) | $left;
-            }
-        }
-
-        return $taints;
     }
 
     /**

@@ -207,6 +207,52 @@ final class ValidationRuleAnalyzer
     }
 
     /**
+     * What the rules of an inline validate() call prove about each top-level key of the array it returns:
+     * key => removed taints, or null when they don't name every key.
+     *
+     * Apart from {@see getRulesFromValidateArgs()}, which drops the rules it can't read: a type may miss a field,
+     * but a missed field here would lose its taint. So a field with an unreadable rule removes nothing. Neither does
+     * a key with nested rules (`items.*.id`): Laravel returns unlisted data beside them unless the key has an
+     * `array` rule and the nested rules match the input.
+     *
+     * @param list<Node\Arg> $args
+     *
+     * @return array<string, int>|null
+     */
+    public static function getRemovedTaintsFromValidateArgs(array $args, int $rulesPosition, ?string $contextClass): ?array
+    {
+        $rulesExpr = ArgUtil::byNameOrPosition($args, $rulesPosition, 'rules')?->value;
+
+        if (!$rulesExpr instanceof Node\Expr\Array_) {
+            return null;
+        }
+
+        $rawRules = self::extractRulePairsFromArrayNode($rulesExpr, $contextClass, $open) ?? [];
+        $removedTaints = [];
+
+        foreach ($rulesExpr->items as $item) {
+            $field = $item->key === null ? null : self::literalRuleKey($item->key, $contextClass);
+
+            // `*` stands for keys the client chooses, `\.` for a dot in the key itself
+            if ($field === null || \str_starts_with($field, '*') || \str_contains($field, '\\')) {
+                return null;
+            }
+
+            $root = \explode('.', $field, 2)[0];
+
+            // `0.name`: PHP stores the root as an integer key
+            if ((string) (int) $root === $root) {
+                return null;
+            }
+
+            $removedTaints[$root] = ($removedTaints[$root] ?? TaintKind::ALL_INPUT)
+                & ($root === $field ? self::resolveRuleSegments($rawRules[$field] ?? [])->removedTaints : 0);
+        }
+
+        return $removedTaints;
+    }
+
+    /**
      * Look up a resolved rule for an accessor key, with a fallback for
      * indexed access to wildcard-array-shaped fields.
      *
@@ -605,9 +651,9 @@ final class ValidationRuleAnalyzer
             // Laravel's boolean rule accepts: true, false, 0, 1, '0', '1'
             'boolean' => self::booleanRuleType(),
             // Laravel's accepted rule accepts: 'yes', 'on', 1, '1', true
-            'accepted', 'accepted_if' => self::acceptedRuleType(),
+            'accepted' => self::acceptedRuleType(),
             // Laravel's declined rule accepts: 'no', 'off', 0, '0', false
-            'declined', 'declined_if' => self::declinedRuleType(),
+            'declined' => self::declinedRuleType(),
             'array' => new Union([
                 new TArray([Type::getArrayKey(), Type::getMixed()]),
             ]),
@@ -675,10 +721,9 @@ final class ValidationRuleAnalyzer
             'decimal',
             'digits',
             'digits_between',
+            // not accepted_if/declined_if: any value passes while their condition does not hold
             'accepted',
-            'accepted_if',
             'declined',
-            'declined_if',
             'uuid',
             'ulid',
             'alpha',
@@ -971,6 +1016,7 @@ final class ValidationRuleAnalyzer
         $wildcardChildren = [];
         /** @var array<string, ResolvedRule> $wildcardDirect */
         $wildcardDirect = [];
+        $deepParents = [];
 
         foreach ($rawRules as $field => $segments) {
             // 'items.*.name' pattern
@@ -982,6 +1028,8 @@ final class ValidationRuleAnalyzer
 
                 // Skip deeper nesting for now (items.*.tags.*.name)
                 if (\str_contains($child, '.*')) {
+                    $deepParents[] = $parent;
+
                     continue;
                 }
 
@@ -1000,6 +1048,13 @@ final class ValidationRuleAnalyzer
 
             // Regular top-level field
             $topLevel[$field] = self::resolveRuleSegments($segments);
+        }
+
+        // The parent of a skipped rule is still a validated field
+        foreach ($deepParents as $parent) {
+            if (!isset($wildcardChildren[$parent]) && !isset($wildcardDirect[$parent]) && !\is_numeric($parent)) {
+                $topLevel[$parent] ??= self::resolveRuleSegments([]);
+            }
         }
 
         // Build list types from wildcards
@@ -1258,7 +1313,9 @@ final class ValidationRuleAnalyzer
                 continue;
             }
 
+            // Moved to the end, and without segments until its rule is read: the field is validated either way
             unset($rules[$fieldName]);
+            $rules[$fieldName] = [];
 
             // Value: string literal → pipe-delimited rules
             if ($item->value instanceof Node\Scalar\String_) {
@@ -1333,9 +1390,7 @@ final class ValidationRuleAnalyzer
                     }
                 }
 
-                if ($segments !== []) {
-                    $rules[$fieldName] = $segments;
-                }
+                $rules[$fieldName] = $segments;
 
                 continue;
             }
