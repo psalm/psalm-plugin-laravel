@@ -21,7 +21,7 @@ final class CollectionCallbackParamsTest
     public function collection(Collection $customers): void
     {
         $customers->tap(function ($_c): void {
-            /** @psalm-check-type-exact $_c = Collection<int, Customer> */
+            /** @psalm-check-type-exact $_c = Collection<int, Customer>&static */
         });
         $customers->tap(fn (Collection $c): int => $c->count());
 
@@ -34,7 +34,7 @@ final class CollectionCallbackParamsTest
         });
 
         $_n = $customers->whenEmpty(function ($_c, $_value): void {
-            /** @psalm-check-type-exact $_c = Collection<int, Customer> */
+            /** @psalm-check-type-exact $_c = Collection<int, Customer>&static */
             /** @psalm-check-type-exact $_value = bool */
         })->count();
         $_n = $customers->whenNotEmpty(fn ($_c) => null)->count();
@@ -56,7 +56,7 @@ final class CollectionCallbackParamsTest
     public function eloquentCollection(EloquentCollection $customers): void
     {
         $customers->tap(function ($_c): void {
-            /** @psalm-check-type-exact $_c = EloquentCollection<int, Customer> */
+            /** @psalm-check-type-exact $_c = EloquentCollection<int, Customer>&static */
         });
         $customers->tap(fn (EloquentCollection $c): array => $c->modelKeys());
 
@@ -73,7 +73,7 @@ final class CollectionCallbackParamsTest
             /** @psalm-check-type-exact $keys = array<int, array-key> */
         }
         $_n = $customers->whenNotEmpty(function ($_c): void {
-            /** @psalm-check-type-exact $_c = EloquentCollection<int, Customer> */
+            /** @psalm-check-type-exact $_c = EloquentCollection<int, Customer>&static */
         })->count();
         $_n = $customers->unlessEmpty(fn ($_c) => null)->count();
         $_n = $customers->unlessNotEmpty(fn ($_c) => null)->count();
@@ -83,14 +83,14 @@ final class CollectionCallbackParamsTest
     public function lazyCollection(LazyCollection $customers): void
     {
         $customers->tap(function ($_c): void {
-            /** @psalm-check-type-exact $_c = LazyCollection<int, Customer> */
+            /** @psalm-check-type-exact $_c = LazyCollection<int, Customer>&static */
         });
 
         $_count = $customers->pipe(fn ($c) => $c->count());
         /** @psalm-check-type-exact $_count = int */
 
         $_n = $customers->whenEmpty(function ($_c): void {
-            /** @psalm-check-type-exact $_c = LazyCollection<int, Customer> */
+            /** @psalm-check-type-exact $_c = LazyCollection<int, Customer>&static */
         })->count();
         $_n = $customers->whenNotEmpty(fn ($_c) => null)->count();
         $_n = $customers->unlessEmpty(fn ($_c) => null)->count();
@@ -98,9 +98,8 @@ final class CollectionCallbackParamsTest
     }
 
     /**
-     * Laravel's `callable($this)` resolves `static` in the callee scope, so the callbacks of tap() and
-     * pipe() (since Psalm 7.3, vimeo/psalm#13494) and of the whenEmpty() family (since Psalm 7.13)
-     * reach a subclass without the stub. chunkWhile() is a Collection method, so its chunk is typed too.
+     * The callbacks receive the subclass, not the `Collection` its stub declares the methods on.
+     * chunkWhile() is a Collection method, so its chunk is typed too.
      */
     public function subclass(CallbackParamsSubclassList $customers): void
     {
@@ -172,6 +171,6 @@ final class CollectionCallbackParamsTest
 }
 ?>
 --EXPECTF--
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::tap expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>):mixed, but Closure[pure](App\Models\Customer):1 provided
-InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::whenEmpty expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>):(1|null)|callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>, bool):(1|null), but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>, bool, int):1 provided
-InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::whenEmpty expects %s, but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>, array<array-key, mixed>):int<0, max> provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::tap expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>&static):mixed, but Closure[pure](App\Models\Customer):1 provided
+InvalidScalarArgument on line %d: Argument 1 of Illuminate\Support\Collection::whenEmpty expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>&static):(1|null)|callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>&static, bool):(1|null), but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>&static, bool, int):1 provided
+InvalidArgument on line %d: Argument 1 of Illuminate\Support\Collection::whenEmpty expects %s, but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>&static, array<array-key, mixed>):int<0, max> provided

@@ -9,13 +9,8 @@ use Illuminate\Support\Fluent;
  * in Laravel's source (kept when Psalm merges this declaration into the reflected class).
  *
  * length() is missing from Laravel's @method list, yet it works: Fluent::__call() stores the
- * `length` attribute that the grammars read for string and char columns. The class is sealed
- * (below), so without this declaration `->length(50)` reports UndefinedMagicMethod.
- *
- * The stub docblock replaces the sealing flag that Laravel's own @method tags set on the reflected
- * class, so the seal is restated here to keep unknown modifiers (`->indexed()`) reported.
- *
- * @psalm-seal-methods
+ * `length` attribute that the grammars read for string and char columns. Those tags seal the
+ * class, so without this declaration `->length(50)` reports UndefinedMagicMethod.
  */
 class ColumnDefinition extends Fluent
 {

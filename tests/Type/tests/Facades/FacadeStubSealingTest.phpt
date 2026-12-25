@@ -13,8 +13,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * A stub that re-declares a facade replaces the sealing flag that Laravel's own `@method` tags set on the
- * vendor class, so each re-declaring stub restates it. A misspelled static call must be reported, not
+ * Laravel's own `@method` tags seal the vendor facade, and a stub re-declaring it keeps that seal. A misspelled static call must be reported, not
  * resolved to mixed.
  */
 function test_facade_stubs_stay_sealed(): void

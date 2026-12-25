@@ -36,6 +36,6 @@ Psalm also reads attributes such as `#[Psalm\Pure]`, `#[Psalm\Immutable]`, `#[Ps
 ## Sealing in stubs
 
 - `sealAllProperties` / `sealAllMethods` from `psalm.xml` apply only to user-defined classes (`ClassLikeStorage::hasSealedMethods()` / `hasSealedProperties()`).
-- A stub class docblock replaces the reflected class's seal flag. A stub re-declaring a class Laravel seals through `@method` / `@property` tags must restate `@psalm-seal-methods` / `@psalm-seal-properties`, otherwise the class resolves to unsealed.
+- A stub re-declaring a class Laravel seals through `@method` / `@property` tags keeps that seal. Do not restate `@psalm-seal-methods` / `@psalm-seal-properties`.
 - A class sealed only by the config default (a Macroable class without tags, or one forwarding `__call` / `__get` to a stub `@mixin` or a wrapped object, like `AnonymousResourceCollection`) gets no tag: list it in `RedeclaredClassSealHandler`.
 - A re-declared class whose `__call` accepts every name (`Fluent`) stays unsealed with no tag: Psalm copies an explicit parent seal onto every child.

@@ -80,7 +80,7 @@ public function where($column, $operator = null, $value = null, $boolean = 'and'
 - **Variadic arguments.** `@psalm-variadic` relaxes the argument count only. The sink covers the first argument: in `delete($safe, $tainted)` the second one is not checked.
 - **Facade static calls.** A `@method` tag cannot carry a sink, so `Facade::method($tainted)` is checked only through one of these:
   1. an entry in `FacadeTaintForwardingHandler::FACADE_TARGETS`
-  2. a facade stub with a `@mixin` of the target class, when the facade forwards its whole surface. Restate `@psalm-seal-methods` there
+  2. a facade stub with a `@mixin` of the target class, when the facade forwards its whole surface.
   3. real static methods in the facade stub, which carry their own annotations
 - **Narrowed classes.** A stubbed class that no analyzed code names is safe only because `Plugin::registerStubs()` queues it. See [Stub merging](README.md#stub-merging-how-psalm-combines-annotations).
 - **Overrides inherit sources and sinks.** An override that does not return tainted data opts out with `@psalm-taint-source none`.

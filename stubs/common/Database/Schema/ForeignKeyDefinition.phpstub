@@ -5,11 +5,10 @@ namespace Illuminate\Database\Schema;
 use Illuminate\Support\Fluent;
 
 /**
- * Only onDelete() and onUpdate() are stubbed; every other fluent method resolves from the
- * class-level @method tags in Laravel's source (kept when Psalm merges this declaration into the
- * reflected class).
+ * Every fluent method not stubbed here resolves from the class-level @method tags in Laravel's source
+ * (kept when Psalm merges this declaration into the reflected class).
  *
- * Both deliberately narrow Laravel's `string` param, an exception to the usual "match the vendor
+ * onDelete() and onUpdate() deliberately narrow Laravel's `string` param, an exception to the usual "match the vendor
  * signature" rule. That catches typos by allowing exactly the four actions Laravel's own helpers
  * emit (cascadeOnDelete(), restrictOnDelete(), nullOnDelete(), noActionOnDelete() and their onUpdate
  * twins); lowercase only, so PostgreSQL's `set default` and upper-case spellings are rejected.
@@ -29,4 +28,9 @@ class ForeignKeyDefinition extends Fluent
      * @param 'cascade'|'restrict'|'set null'|'no action' $action
      */
     public function onUpdate(string $action): ForeignKeyDefinition {}
+
+    /**
+     * Skip checking the existing rows (PostgreSQL). Laravel's grammar reads it, but no @method tag lists it.
+     */
+    public function notValid(bool $value = true): ForeignKeyDefinition {}
 }
