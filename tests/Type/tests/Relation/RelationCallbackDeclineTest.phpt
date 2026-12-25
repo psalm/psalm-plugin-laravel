@@ -90,8 +90,8 @@ function test_morph_method_declines(string $type): void
     });
 }
 
-/** A passed-through callable is not a literal: the custom-builder receiver keeps Laravel's `Builder<Model>` hint. */
-function test_passed_through_callable_keeps_today_behaviour(): void
+/** A passed-through callable is not a literal: the call keeps the stub, which accepts any closure. */
+function test_passed_through_callable_declines(): void
 {
     $typed = static fn (WorkOrderBuilder $q): WorkOrderBuilder => $q->whereCompleted();
     Vehicle::query()->whereHas('workOrders', $typed);
@@ -196,7 +196,6 @@ MixedMethodCall on line %d: Cannot determine the type of $q when calling method 
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $t has no provided type
 MixedMethodCall on line %d: Cannot determine the type of $q when calling method where
-ArgumentTypeCoercion on line %d: Argument 2 of App\Builders\VehicleBuilder::whereHas expects Closure[impure](Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>):mixed|null, but parent type Closure[write-props|read-globals|write-globals|write-refs|io|time](App\Builders\WorkOrderBuilder):App\Builders\WorkOrderBuilder<Illuminate\Database\Eloquent\Model> provided
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MixedMethodCall on line %d: Cannot determine the type of $q when calling method whereElectric
 MissingClosureParamType on line %d: Parameter $q has no provided type

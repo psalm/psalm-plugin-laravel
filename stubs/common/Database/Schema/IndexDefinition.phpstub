@@ -16,11 +16,6 @@ namespace Illuminate\Database\Schema;
  *
  * Parameter types mirror Laravel's @method annotations verbatim, including lock()'s
  * literal-string union ('none'|'shared'|'default'|'exclusive').
- *
- * The stub docblock replaces the sealing flag that Laravel's @method tags set on the reflected
- * class, so the seal is restated here to keep unknown modifiers reported.
- *
- * @psalm-seal-methods
  */
 class IndexDefinition extends \Illuminate\Support\Fluent
 {

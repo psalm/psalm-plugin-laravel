@@ -267,7 +267,7 @@ final class HasOverridingBuilder extends Builder
 function test_delegate_override_declines(HasOverridingBuilder $builder): void
 {
     $builder->whereHas('rel', function ($q): void {
-        /** @psalm-check-type-exact $q = Builder<Model> */
+        /** @psalm-check-type-exact $q = mixed */
         $q->where('id', 1);
     });
 }
@@ -349,3 +349,5 @@ function test_plain_related_model_stays_typed(): void
 --EXPECTF--
 InvalidNullableReturnType on line %d: The declared return type 'Illuminate\Database\Eloquent\Builder<NullableBaseChild>' for NullableBaseChild::newEloquentBuilder is not nullable, but 'null' contains null
 NullableReturnStatement on line %d: The declared return type 'Illuminate\Database\Eloquent\Builder<NullableBaseChild>' for NullableBaseChild::newEloquentBuilder is not nullable, but the function returns 'null'
+MissingClosureParamType on line %d: Parameter $q has no provided type
+MixedMethodCall on line %d: Cannot determine the type of $q when calling method where

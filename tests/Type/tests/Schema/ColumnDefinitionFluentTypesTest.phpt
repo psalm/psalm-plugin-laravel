@@ -4,8 +4,8 @@
 use Illuminate\Database\Schema\ColumnDefinition;
 use Illuminate\Database\Schema\ForeignKeyDefinition;
 
-// The fluent methods come from the vendor class-level @method tags; only onDelete()/onUpdate()
-// are stubbed. Pins that the slim stub re-declaration keeps the reflected @method list resolvable
+// The fluent methods come from the vendor class-level @method tags; only the methods
+// Laravel leaves out or types too widely are stubbed. Pins that the slim stub re-declaration keeps the reflected @method list resolvable
 // and that chains keep their receiver type.
 function fluentChains(ColumnDefinition $c, ForeignKeyDefinition $f): void {
     $_nullable = $c->nullable();
@@ -24,6 +24,10 @@ function fluentChains(ColumnDefinition $c, ForeignKeyDefinition $f): void {
     // length() is undocumented in vendor @method but works through Fluent::__call(); stubbed.
     $_lengthThenNullable = $c->length(50)->nullable();
     /** @psalm-check-type-exact $_lengthThenNullable = ColumnDefinition */
+
+    // The PostgreSQL grammar reads notValid(), but no vendor @method tag lists it; stubbed.
+    $_notValid = $f->references('id')->on('t')->notValid()->onDelete('cascade');
+    /** @psalm-check-type-exact $_notValid = ForeignKeyDefinition */
 
     $_on = $f->on('t');
     /** @psalm-check-type-exact $_on = ForeignKeyDefinition */

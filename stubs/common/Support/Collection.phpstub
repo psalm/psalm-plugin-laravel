@@ -443,8 +443,7 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * Laravel's `static<int, static<...>>` puts the inner collection into the outer class's
      * template: for an Eloquent collection (and any `@extends Eloquent\Collection<TKey, TModel of X>`
      * subclass) that is `TModel of Model` receiving a collection, reported as InvalidTemplateParam
-     * (#1699). A `Support\Collection` outer avoids the bound. The Eloquent stub cannot carry this:
-     * a method it adds, rather than re-declares, does not reach user subclasses.
+     * (#1699). A `Support\Collection` outer avoids the bound.
      *
      * @param  int  $size
      * @param  bool  $preserveKeys
@@ -489,29 +488,6 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      */
     public function chunkWhile(callable $callback) {}
 
-    // @todo-by https://github.com/vimeo/psalm/issues/12158 let these overrides reach subclasses, drop the Eloquent Collection tap()/pipe() redeclarations and check the subclass() case of CollectionCallbackParamsTest.phpt
-    /**
-     * Laravel's `callable($this)` gives an untyped closure param the unresolved `static` (the
-     * enclosing class inside a class body), so every untyped closure was rejected. The callbacks
-     * below name the class with its templates instead. These stubs reach `Collection` itself only:
-     * a subclass keeps the `EnumeratesValues` declaration, whose `callable($this)` params resolve to
-     * the subclass (`tap()`/`pipe()` since Psalm 7.3, the `whenEmpty()` family since Psalm 7.13).
-     * Changing the trait does not work: `callable(static<TKey, TValue>)` still infers an unresolved `static`,
-     * and `callable(Enumerable<TKey, TValue>)` rejects `fn (Collection $c)`.
-     *
-     * @param  callable(\Illuminate\Support\Collection<TKey, TValue>): mixed  $callback
-     * @return $this
-     */
-    public function tap(callable $callback) {}
-
-    /**
-     * @template TPipeReturnType
-     *
-     * @param  callable(\Illuminate\Support\Collection<TKey, TValue>): TPipeReturnType  $callback
-     * @return TPipeReturnType
-     */
-    public function pipe(callable $callback) {}
-
     /**
      * The whenEmpty() family runs `when($condition, $callback, $default)`, which passes the condition
      * as the second argument and returns `$callback(...) ?? $this`. The callable return is
@@ -524,8 +500,8 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      *
      * @template TWhenEmptyReturnType
      *
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TWhenEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TWhenEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TWhenEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TWhenEmptyReturnType|null))|null  $default
+     * @param  (callable($this): (TWhenEmptyReturnType|null))|(callable($this, bool): (TWhenEmptyReturnType|null))  $callback
+     * @param  (callable($this): (TWhenEmptyReturnType|null))|(callable($this, bool): (TWhenEmptyReturnType|null))|null  $default
      * @return (TWhenEmptyReturnType is void ? $this : (TWhenEmptyReturnType is null ? $this : $this|TWhenEmptyReturnType))
      */
     public function whenEmpty(callable $callback, ?callable $default = null) {}
@@ -533,8 +509,8 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * @template TWhenNotEmptyReturnType
      *
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TWhenNotEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TWhenNotEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TWhenNotEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TWhenNotEmptyReturnType|null))|null  $default
+     * @param  (callable($this): (TWhenNotEmptyReturnType|null))|(callable($this, bool): (TWhenNotEmptyReturnType|null))  $callback
+     * @param  (callable($this): (TWhenNotEmptyReturnType|null))|(callable($this, bool): (TWhenNotEmptyReturnType|null))|null  $default
      * @return (TWhenNotEmptyReturnType is void ? $this : (TWhenNotEmptyReturnType is null ? $this : $this|TWhenNotEmptyReturnType))
      */
     public function whenNotEmpty(callable $callback, ?callable $default = null) {}
@@ -542,8 +518,8 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * @template TUnlessEmptyReturnType
      *
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TUnlessEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TUnlessEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TUnlessEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TUnlessEmptyReturnType|null))|null  $default
+     * @param  (callable($this): (TUnlessEmptyReturnType|null))|(callable($this, bool): (TUnlessEmptyReturnType|null))  $callback
+     * @param  (callable($this): (TUnlessEmptyReturnType|null))|(callable($this, bool): (TUnlessEmptyReturnType|null))|null  $default
      * @return (TUnlessEmptyReturnType is void ? $this : (TUnlessEmptyReturnType is null ? $this : $this|TUnlessEmptyReturnType))
      */
     public function unlessEmpty(callable $callback, ?callable $default = null) {}
@@ -551,8 +527,8 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * @template TUnlessNotEmptyReturnType
      *
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TUnlessNotEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TUnlessNotEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TUnlessNotEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TUnlessNotEmptyReturnType|null))|null  $default
+     * @param  (callable($this): (TUnlessNotEmptyReturnType|null))|(callable($this, bool): (TUnlessNotEmptyReturnType|null))  $callback
+     * @param  (callable($this): (TUnlessNotEmptyReturnType|null))|(callable($this, bool): (TUnlessNotEmptyReturnType|null))|null  $default
      * @return (TUnlessNotEmptyReturnType is void ? $this : (TUnlessNotEmptyReturnType is null ? $this : $this|TUnlessNotEmptyReturnType))
      */
     public function unlessNotEmpty(callable $callback, ?callable $default = null) {}
