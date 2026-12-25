@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798193584416,
+  "lastUpdate": 1798196527422,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22740,6 +22740,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 38.19,
             "range": "± 0.07",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "pawellwankiewicz@gmail.com",
+            "name": "Paweł Wankiewicz",
+            "username": "pawell67"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6218f1860b3bb71d5a0a31ab5129bc0d6bbec6b8",
+          "message": "feat(eloquent): report unknown attributes in `updateOrCreate()`, `firstOrCreate()` and `incrementOrCreate()` (#2607)\n\n* feat(eloquent): report unknown attributes in lookup calls\n\n`firstOrNew()`, `firstOrCreate()`, `createOrFirst()`, `updateOrCreate()` and\n`incrementOrCreate()` fill the model from both maps when no record matches, so\na misspelled key in either one is a bug. `UnknownModelAttribute` skipped them.\n\n* fix(eloquent): scan the right class for lookup overrides\n\n- Skip static lookup calls when `newEloquentBuilder()` hides the builder\n- Keep checking builder calls when only the model overrides the lookup\n\n---------\n\nCo-authored-by: Alies Lapatsin <5278175+alies-dev@users.noreply.github.com>",
+          "timestamp": "2026-12-25T11:58:15+01:00",
+          "tree_id": "3b21c9333386766693917744f7335757817ab853",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/6218f1860b3bb71d5a0a31ab5129bc0d6bbec6b8"
+        },
+        "date": 1798196524271,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 37.61,
+            "range": "± 0.24",
             "unit": "s"
           },
           {
