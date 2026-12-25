@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798196527422,
+  "lastUpdate": 1798197415970,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -22780,6 +22780,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "pawellwankiewicz@gmail.com",
+            "name": "Paweł Wankiewicz",
+            "username": "pawell67"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0a6a7f41b0e52453bfbc63e969714d33f86e8037",
+          "message": "fix(eloquent): type `collection`, `AsCollection`, `AsArrayObject` and `AsFluent` casts as arrays in `toArray()` (#2606)\n\nLaravel converts the value of these casts to an array when it serializes a\nmodel, but the inferred shape kept the object type the attribute reads as.\n\n`AsCollection` and `AsArrayObject` stay nullable on any column, because they\nalso return null for JSON that is not an array.\n\nCo-authored-by: Alies Lapatsin <5278175+alies-dev@users.noreply.github.com>",
+          "timestamp": "2026-12-25T12:12:50+01:00",
+          "tree_id": "b9108332ef27c7c3f9f2152e15ceeb7c613e9bf5",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/0a6a7f41b0e52453bfbc63e969714d33f86e8037"
+        },
+        "date": 1798197414710,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.67,
+            "range": "± 0.61",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
