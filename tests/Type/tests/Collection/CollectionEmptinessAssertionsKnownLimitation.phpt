@@ -12,9 +12,9 @@ use Illuminate\Support\Collection;
  * 1. (Fixed in Psalm 7.43, vimeo/psalm#17415; now a plain regression test.) For a receiver union, `first()` lost
  *    `null` after an `isEmpty()` early return even when one alternative's `TValue` is nullable, in either union
  *    order. The sound result `Model|null|string` is asserted below.
- * 2. `isNotEmpty()` asserts only `count()`: a `TValue` assertion on first()/last() is not common to the
- *    alternatives of a receiver union (`Collection<int, string>|Collection<int, int>`), so first() would
- *    turn into `mixed`; a plain generic class reproduces it. first() therefore stays nullable after the guard.
+ * 2. The `TValue` assertions of `isNotEmpty()` on first()/last() are not common to the alternatives of a receiver
+ *    union (`Collection<int, string>|Collection<int, int>`), so Psalm drops them and first() stays nullable after
+ *    the guard; a plain generic class reproduces it (vimeo/psalm#18434).
  */
 final class CollectionEmptinessAssertionsKnownLimitation
 {
@@ -41,7 +41,7 @@ final class CollectionEmptinessAssertionsKnownLimitation
     }
 
     /** @param Collection<int, string>|Collection<int, int> $items */
-    public function isNotEmptyKeepsFirstUnassertedForReceiverUnion(Collection $items): void
+    public function isNotEmptyKeepsFirstNullableForReceiverUnion(Collection $items): void
     {
         if ($items->isNotEmpty()) {
             $_count = $items->count();
