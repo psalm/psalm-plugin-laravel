@@ -383,13 +383,13 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * Determine if the collection is not empty.
      *
-     * Only count() is asserted. first()/last() are not: Psalm keeps only the assertions every alternative of a
-     * receiver union makes, and the expanded `TValue` assertions of `Collection<int, string>|Collection<int, int>`
-     * differ, so first() would turn into `mixed` (a plain generic class reproduces it, see
-     * tests/Type/tests/Collection/CollectionEmptinessAssertionsKnownLimitation.phpt). `positive-int` has no
-     * template, so it holds for every alternative.
+     * Psalm keeps only the assertions every alternative of a receiver union makes, so first() and last() stay
+     * nullable on `Collection<int, string>|Collection<int, int>`
+     * (tests/Type/tests/Collection/CollectionEmptinessAssertionsKnownLimitation.phpt).
      *
      * @psalm-mutation-free
+     * @psalm-assert-if-true TValue $this->first()
+     * @psalm-assert-if-true TValue $this->last()
      * @psalm-assert-if-true positive-int $this->count()
      * @return bool
      */
