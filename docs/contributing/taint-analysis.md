@@ -74,7 +74,7 @@ public function where($column, $operator = null, $value = null, $boolean = 'and'
 
 ## Traps that fail silently
 
-- **Wrong scope.** `@psalm-taint-source`, `@psalm-taint-sink` and `@psalm-flow` on a class docblock are ignored.
+- **Wrong scope.** `@psalm-taint-source`, `@psalm-taint-sink` and `@psalm-flow` on a class docblock are ignored by Psalm, so a class-level tag does nothing for a plain `@property`. On a declared property, `@psalm-taint-source` works, also in a stub and for subclasses. For Eloquent attributes the plugin reads the class-level form `@psalm-taint-source <kind> $attribute` itself (`ModelAttributeTaintSourceHandler`).
 - **Mistyped kind.** Psalm registers an unknown name as a new custom kind, so the annotation matches nothing.
 - **Conditional escape on a constructor** is parsed and never applied (`ConditionalTaintEscapeConstructorKnownLimitation.phpt`). Use a `RemoveTaintsInterface` handler. An argument Psalm cannot resolve keeps the taint, so a runtime value is still reported.
 - **Variadic arguments.** `@psalm-variadic` relaxes the argument count only. The sink covers the first argument: in `delete($safe, $tainted)` the second one is not checked.
@@ -87,6 +87,24 @@ public function where($column, $operator = null, $value = null, $boolean = 'and'
 - **Invented members.** A stub method that the vendor class does not have, such as `__toString()`, hides real errors.
 - **Handlers that replace the type of a property read** must keep its `parent_nodes`, or they drop its taint.
 - **Return-value sinks do not exist.** `@psalm-taint-sink` accepts parameter names only (#484).
+
+## IDs of taint sources and graph nodes
+
+Psalm keys the taint graph by ID. `addTaintSource()`, `addTaintSink()` and `getTaintNode()` add the code location to the label, so only equal labels at the same expression collide. Psalm merges the masks of such sources into one entry, and the trace cannot tell which producer reported the kind.
+
+```php
+// Collides with the source Psalm creates for a declared property
+$codebase->addTaintSource($type, $class . '::$email', $location, TaintKind::PII);
+
+// A separate source, named in the trace
+$codebase->addTaintSource($type, 'eloquent-attribute ' . $class . '::$email', $location, TaintKind::PII);
+```
+
+- **New source or sink:** a producer prefix plus a semantic key, as in `ModelAttributeTaintSourceHandler`. `TaintedPiiModelAttribute.phpt` covers a property that has a native `html` source and a `pii` mark.
+- **Several kinds from one producer:** one call, kinds combined with `|`.
+- **`AddTaintsInterface` handlers** return only the mask, as `LlmOutputTaintHandler` does. Psalm creates the node.
+- **Joining a flow Psalm already tracks:** reuse the exact native node. A prefixed copy has no edges. `ViewTaintBridge` links component data to the native constructor argument and reads the native property node on purpose.
+- **Existing IDs stay as they are:** their labels appear in the taint traces of users.
 
 ## URL context vs HTML escaping (`html_url`)
 

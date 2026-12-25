@@ -764,7 +764,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
 
         // laravel/ai integration: LLM output as taint source. Stubs cover the prompt
         // sinks declaratively; this handler covers the property-level `$response->text`
-        // source because Psalm doesn't honor `@psalm-taint-source` on properties.
+        // source because one map there covers each property with its subclasses.
         // Guarded the same way as the matching stubs in optionalIntegrationStubs().
         if ($this->laravelAiIntegrationEnabled()) {
             require_once __DIR__ . '/Handlers/Ai/LlmOutputTaintHandler.php';
