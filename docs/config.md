@@ -320,6 +320,8 @@ Use `value` to toggle analysis, `cacheDir` to set the cache path, and `<plainTex
 
 Where compiled templates are cached. Absolute, or relative to the directory Psalm runs in. A directory inside the project must be gitignored and kept out of `<projectFiles>`.
 
+At most once a day, a run deletes the outdated compiled templates that no run has used for at least 7 days.
+
 ### `plainTextView`
 
 **default**: no plain text views
@@ -373,7 +375,7 @@ The cache key is a fingerprint of sorted migration and SQL dump file paths, hash
 
 A change in `database/migrations` or `database/schema` also resets Psalm's own cache, so the next run is a cold one. A running `psalm-mcp` server loads the project again after such a change. It does not notice a change in a directory registered with `loadMigrationsFrom()`: restart it then.
 
-**Cache invalidation**: run `--clear-cache` to remove all plugin caches (including migration schema). The plugin also cleans up stale cache files automatically on each cache miss.
+**Cache invalidation**: run `--clear-cache` to remove all plugin caches (including migration schema). The plugin also deletes outdated migration schemas automatically on each cache miss. Compiled Blade templates have [their own cleanup](#cachedir).
 
 **Diagnostics**: if the plugin detects a corrupt or unreadable cache file, it logs a warning and falls back to a full parse. Run with `--debug` to see cache hit/miss messages.
 
