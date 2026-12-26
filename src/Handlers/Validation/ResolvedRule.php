@@ -25,6 +25,10 @@ final readonly class ResolvedRule
      * @param bool  $hasDeclinedRule   Whether an explicit unconditional 'declined' rule was present (not declined_if)
      * @param Union|null $rawType      The type of the field in the request itself, when it differs from `$type`:
      *                                 only the validated output leaves out the keys that no rule lists
+     * @param bool  $returnedWhole     Whether nested rules leave the validated value whole, unlisted keys included: the
+     *                                 field or a dotted ancestor has a rule that isn't a plain `array` / `list`
+     * @param bool  $unreadable        Stands for a parent rule that can't be read: it only opens the shape, and says
+     *                                 nothing about presence or type
      */
     public function __construct(
         public Union $type,
@@ -37,6 +41,8 @@ final readonly class ResolvedRule
         public bool $hasAcceptedRule = false,
         public bool $hasDeclinedRule = false,
         public ?Union $rawType = null,
+        public bool $returnedWhole = false,
+        public bool $unreadable = false,
     ) {}
 
     /**
