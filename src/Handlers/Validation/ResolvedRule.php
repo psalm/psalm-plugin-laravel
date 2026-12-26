@@ -25,6 +25,12 @@ final readonly class ResolvedRule
      * @param bool  $hasDeclinedRule   Whether an explicit unconditional 'declined' rule was present (not declined_if)
      * @param Union|null $rawType      The type of the field in the request itself, when it differs from `$type`:
      *                                 only the validated output leaves out the keys that no rule lists
+     * @param bool  $returnedWhole     Whether nested rules leave the validated value whole, unlisted keys included: the
+     *                                 field or a dotted ancestor has a rule that isn't a plain `array` / `list`. A level
+     *                                 is closed again by {@see allowsOnly()}
+     * @param bool  $unreadable        Stands for a parent rule that can't be read: it only opens the shape, and says
+     *                                 nothing about presence or type
+     * @param list<list<string>> $arrayKeys The keys each `array:k1,k2` rule of the field allows
      */
     public function __construct(
         public Union $type,
@@ -37,7 +43,28 @@ final readonly class ResolvedRule
         public bool $hasAcceptedRule = false,
         public bool $hasDeclinedRule = false,
         public ?Union $rawType = null,
+        public bool $returnedWhole = false,
+        public bool $unreadable = false,
+        public array $arrayKeys = [],
     ) {}
+
+    /**
+     * Whether an `array:` rule rejects every key but these, so validated data has no other.
+     *
+     * @param array<array-key, mixed> $properties
+     *
+     * @psalm-mutation-free
+     */
+    public function allowsOnly(array $properties): bool
+    {
+        foreach ($this->arrayKeys as $keys) {
+            if (\array_diff($keys, \array_keys($properties)) === []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * Whether the rule unconditionally guarantees that the field will be

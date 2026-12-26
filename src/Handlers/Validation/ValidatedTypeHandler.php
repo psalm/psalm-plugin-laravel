@@ -415,8 +415,10 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             }
         }
 
-        // An open rule map may validate a requested key it doesn't list
-        return self::buildArrayShape($filtered, $open && \count($filtered) < \count($keys));
+        // An open rule map may validate a requested key it doesn't list; an unreadable entry lists nothing
+        $listed = \array_filter($filtered, static fn(ResolvedRule $rule): bool => !$rule->unreadable);
+
+        return self::buildArrayShape($filtered, $open && \count($listed) < \count($keys));
     }
 
     /**
@@ -729,7 +731,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
 
             // Leaf node — has a rule but no nested children.
             if ($child->children === []) {
-                if ($child->rule === null) {
+                if ($child->rule === null || $child->rule->unreadable) {
                     continue;
                 }
 
@@ -743,10 +745,10 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             }
 
             // Branch node — recurse into nested children.
-            $nested = self::buildUnionFromTree($child, $open);
+            $nested = self::buildUnionFromTree($child, $open || ($child->rule->returnedWhole ?? false));
 
             if ($nested instanceof Union) {
-                if ($child->rule !== null && !$child->rule->guaranteesPresence()) {
+                if ($child->rule !== null && !$child->rule->unreadable && !$child->rule->guaranteesPresence()) {
                     $nested = $nested->setPossiblyUndefined(true);
                 }
 
@@ -761,7 +763,9 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         /** @var non-empty-array<string, Union> $properties */
         return new Union([TKeyedArray::make(
             $properties,
-            fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null,
+            fallback_params: $open && !($node->rule?->allowsOnly($properties) ?? false)
+                ? [Type::getArrayKey(), Type::getMixed()]
+                : null,
         )]);
     }
 }
