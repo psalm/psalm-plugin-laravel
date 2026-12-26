@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798282299915,
+  "lastUpdate": 1798282562922,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23095,6 +23095,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c6b90977f1589ecbc2f1cab6d328c8a450387151",
+          "message": "fix(taint): report unlisted keys of arrays validated with `items.*.id` rules (#2622)\n\n- give the array no escape from the rules of its elements' keys\n- type the array read from the request itself with open elements\n- leave the element open beside a nested or unreadable rule",
+          "timestamp": "2026-12-26T11:52:21+01:00",
+          "tree_id": "554b56fbe0a68051e01c844e6a172555825e3e0e",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/c6b90977f1589ecbc2f1cab6d328c8a450387151"
+        },
+        "date": 1798282561500,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.3,
+            "range": "± 0.81",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
