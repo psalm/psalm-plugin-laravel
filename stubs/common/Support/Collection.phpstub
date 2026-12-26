@@ -371,7 +371,6 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * The if-false type is conditional because Psalm also applies the negated if-true `null` to the else branch,
      * so a plain `TValue` would drop null from a nullable TValue (`int|null` became `int`). A possibly-null
      * TValue resolves to `mixed` (no narrowing).
-     * Known limits: tests/Type/tests/Collection/CollectionEmptinessAssertionsKnownLimitation.phpt.
      *
      * @psalm-mutation-free
      * @psalm-assert-if-true null $this->first()
@@ -382,10 +381,6 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
 
     /**
      * Determine if the collection is not empty.
-     *
-     * Psalm keeps only the assertions every alternative of a receiver union makes, so first() and last() stay
-     * nullable on `Collection<int, string>|Collection<int, int>`
-     * (tests/Type/tests/Collection/CollectionEmptinessAssertionsKnownLimitation.phpt).
      *
      * @psalm-mutation-free
      * @psalm-assert-if-true TValue $this->first()
