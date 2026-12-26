@@ -6,7 +6,7 @@
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 
-/** A parent with a plain `array` rule returns the listed children only. */
+/** A parent with a plain `array` rule returns the listed children only; `array:id` allows no other key. */
 final class ListedProfileRequest extends FormRequest
 {
     /** @return array<string, string> */
@@ -20,6 +20,8 @@ final class ListedProfileRequest extends FormRequest
 function formSink(mixed $_value): void {}
 /** @psalm-taint-sink sql $_value */
 function inlineSink(mixed $_value): void {}
+/** @psalm-taint-sink sql $_value */
+function arrayKeysSink(mixed $_value): void {}
 
 function form(ListedProfileRequest $request): void {
     $data = $request->validated();
@@ -29,6 +31,11 @@ function form(ListedProfileRequest $request): void {
 function inline(Request $request): void {
     $data = $request->validate(['profile' => 'required|array', 'profile.id' => 'required|integer']);
     inlineSink($data['profile']);
+}
+
+function arrayKeys(Request $request): void {
+    $data = $request->validate(['profile' => 'required|array:id', 'profile.id' => 'required|integer']);
+    arrayKeysSink($data['profile']);
 }
 ?>
 --EXPECTF--

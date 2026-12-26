@@ -763,7 +763,9 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
         /** @var non-empty-array<string, Union> $properties */
         return new Union([TKeyedArray::make(
             $properties,
-            fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null,
+            fallback_params: $open && !($node->rule?->allowsOnly($properties) ?? false)
+                ? [Type::getArrayKey(), Type::getMixed()]
+                : null,
         )]);
     }
 }

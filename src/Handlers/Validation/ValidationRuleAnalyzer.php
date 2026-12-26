@@ -315,8 +315,12 @@ final class ValidationRuleAnalyzer
      *
      * @param list<string> $segments
      */
-    public static function resolveRuleSegments(array $segments, bool $returnedWhole = false): ResolvedRule
-    {
+    public static function resolveRuleSegments(
+        array $segments,
+        bool $returnedWhole = false,
+        bool $openMap = false,
+    ): ResolvedRule {
+        $arrayKeys = [];
         $type = null;
         $removedTaints = 0;
         $nullable = false;
@@ -374,6 +378,10 @@ final class ValidationRuleAnalyzer
             }
 
             [$ruleName, $ruleParam] = self::splitRule($segment);
+
+            if ($ruleName === 'array' && $ruleParam !== null) {
+                $arrayKeys[] = \explode(',', $ruleParam);
+            }
 
             // Modifiers
             if ($ruleName === 'nullable') {
@@ -461,6 +469,8 @@ final class ValidationRuleAnalyzer
             $hasAcceptedRule,
             $hasDeclinedRule,
             returnedWhole: $returnedWhole,
+            // An open rule map closes nothing
+            arrayKeys: $openMap ? [] : $arrayKeys,
         );
     }
 
@@ -1089,7 +1099,7 @@ final class ValidationRuleAnalyzer
             }
 
             // Regular top-level field
-            $topLevel[$field] = self::resolveRuleSegments($segments, self::isReturnedWhole($rawRules, $field));
+            $topLevel[$field] = self::resolveRuleSegments($segments, self::isReturnedWhole($rawRules, $field), $open);
         }
 
         // Build list types from wildcards
@@ -1139,7 +1149,9 @@ final class ValidationRuleAnalyzer
 
             $nullable = $parentRule->nullable ?? false;
             $openList = self::elementList($properties, true, $nullable);
-            $openElement = $open || isset($openElements[$parent]) || self::isReturnedWhole($rawRules, $parent . '.*');
+            $openElement = $open || isset($openElements[$parent])
+                || self::isReturnedWhole($rawRules, $parent . '.*')
+                && !(($wildcardDirect[$parent] ?? null)?->allowsOnly($properties) ?? false);
 
             $topLevel[$parent] = new ResolvedRule(
                 $openElement ? $openList : self::elementList($properties, false, $nullable),

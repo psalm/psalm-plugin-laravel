@@ -7,7 +7,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Laravel returns the whole value of a key with nested rules, unlisted keys included, unless the key has a plain
- * `array` or `list` rule. Whatever is below a key returned whole is returned whole too.
+ * `array` or `list` rule. Whatever is below a key returned whole is returned whole too. `array:k1,k2` rejects other
+ * keys, which closes its own level once each of them has a rule.
  */
 final class RequiredParentRequest extends FormRequest
 {
@@ -164,6 +165,73 @@ function selectedBelowAncestor(NestedRequest $readable, NestedUnreadableRequest 
 
     $_unreadable = $unreadable->safe(['a.b', 'a.b.c']);
     /** @psalm-check-type-exact $_unreadable = array{a: array{b: array{c: string, ...<array-key, mixed>}}} */
+}
+
+final class CoveredKeysRequest extends FormRequest
+{
+    /** @return array<string, string> */
+    public function rules(): array
+    {
+        return ['profile' => 'required|array:id', 'profile.id' => 'required|integer'];
+    }
+}
+
+final class AllListedKeysRequest extends FormRequest
+{
+    /** @return array<string, string> */
+    public function rules(): array
+    {
+        return ['profile' => 'required|array:id,note', 'profile.id' => 'required|integer', 'profile.note' => 'required|string'];
+    }
+}
+
+/** safe() closes a level only when every key `array:` allows there is selected. */
+function selectedArrayKeys(CoveredKeysRequest $covered, AllListedKeysRequest $listed): void
+{
+    $_covered = $covered->safe(['profile', 'profile.id']);
+    /** @psalm-check-type-exact $_covered = array{profile: array{id: int|numeric-string}} */
+
+    // The requested parent brings `note` along
+    $_partly = $listed->safe(['profile', 'profile.id']);
+    /** @psalm-check-type-exact $_partly = array{profile: array{id: int|numeric-string, ...<array-key, mixed>}} */
+}
+
+/** `array:k1,k2` rejects every other key, so the level is closed once each named key is listed. */
+function arrayKeyRules(Request $request, string $rule, string $key): void
+{
+    $_elements = $request->validate([
+        'images' => 'required|list',
+        'images.*' => ['required', 'array:image'],
+        'images.*.image' => ['filled', 'url'],
+    ]);
+    /** @psalm-check-type-exact $_elements = array{images: list<array{image?: string}>} */
+
+    $_pipe = $request->validate(['profile' => 'required|array:id', 'profile.id' => 'required|integer']);
+    /** @psalm-check-type-exact $_pipe = array{profile: array{id: int|numeric-string}} */
+
+    $_anyRule = $request->validate(['profile' => ['required', 'array:id,note', 'array:id'], 'profile.id' => 'required|integer']);
+    /** @psalm-check-type-exact $_anyRule = array{profile: array{id: int|numeric-string}} */
+
+    // Demands the key, but allows others
+    $_requiredKeys = $request->validate(['profile' => 'required|required_array_keys:id', 'profile.id' => 'required|integer']);
+    /** @psalm-check-type-exact $_requiredKeys = array{profile: array{id: int|numeric-string, ...<array-key, mixed>}} */
+
+    // The value is still copied whole, so only this level is closed
+    $_below = $request->validate(['a' => 'required|array:b', 'a.b' => 'required|array', 'a.b.c' => 'required|string']);
+    /** @psalm-check-type-exact $_below = array{a: array{b: array{c: string, ...<array-key, mixed>}}} */
+
+    $_belowNoRule = $request->validate(['a' => 'required|array:b', 'a.b.c' => 'required|string']);
+    /** @psalm-check-type-exact $_belowNoRule = array{a: array{b: array{c: string, ...<array-key, mixed>}}} */
+
+    $_underWhole = $request->validate(['a' => 'required', 'a.b' => 'required|array:c', 'a.b.c' => 'required|string']);
+    /** @psalm-check-type-exact $_underWhole = array{a: array{b: array{c: string}, ...<array-key, mixed>}} */
+
+    // `note` may be there, its rule just can't be read
+    $_unread = $request->validate(['profile' => 'required|array:id,note', 'profile.id' => 'required|integer', 'profile.note' => $rule]);
+    /** @psalm-check-type-exact $_unread = array{profile: array{id: int|numeric-string, ...<array-key, mixed>}} */
+
+    $_openMap = $request->validate([$key => 'string', 'profile' => 'required|array:id', 'profile.id' => 'required|integer']);
+    /** @psalm-check-type-exact $_openMap = array{profile: array{id: int|numeric-string, ...<array-key, mixed>}, ...<array-key, mixed>} */
 }
 
 function wildcardRules(Request $request): void
