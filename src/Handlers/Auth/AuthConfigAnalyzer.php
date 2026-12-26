@@ -139,4 +139,24 @@ final class AuthConfigAnalyzer
 
         return $all_authenticatables;
     }
+
+    /**
+     * The models the default guard can return during a request: the `auth:<guard>` middleware makes
+     * its guard the default one, so with different models any of them is possible.
+     *
+     * Null when the models differ and a guard has no known one: it may return any class. Apps with a
+     * single model keep it, because Sanctum adds such a guard to every app that installs it.
+     *
+     * @return list<class-string<\Illuminate\Contracts\Auth\Authenticatable>>|null
+     */
+    public function getRequestAuthenticatables(): ?array
+    {
+        $authenticatables = $this->getAllAuthenticatables();
+        $distinct = \array_values(\array_unique($authenticatables));
+
+        /** @var array<string, mixed> $guards */
+        $guards = $this->config->get('auth.guards');
+
+        return \count($distinct) === 1 || \count($authenticatables) === \count($guards) ? $distinct : null;
+    }
 }

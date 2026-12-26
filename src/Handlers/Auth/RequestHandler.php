@@ -128,8 +128,15 @@ final class RequestHandler implements MethodReturnTypeProviderInterface, AfterCo
             return null;
         }
 
+        $authenticatables = self::isDefaultGuardArgument($event->getStmt()->getArgs()[0]->value ?? null)
+            ? AuthConfigAnalyzer::instance()->getRequestAuthenticatables()
+            : [$authenticatable_fqcn];
+        if ($authenticatables === null) {
+            return null;
+        }
+
         return new Type\Union([
-            new Type\Atomic\TNamedObject($authenticatable_fqcn),
+            ...\array_map(static fn(string $fqcn): Type\Atomic\TNamedObject => new Type\Atomic\TNamedObject($fqcn), $authenticatables),
             new Type\Atomic\TNull(),
         ]);
     }
