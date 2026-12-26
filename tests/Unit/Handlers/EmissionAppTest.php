@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psalm\LaravelPlugin\Handlers\Auth\RequestHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistryBuilder;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelAggregateLoadHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler;
@@ -54,6 +55,7 @@ use Symfony\Component\Process\Process;
 #[CoversClass(UnresolvableAppendedModelAttributeHandler::class)]
 #[CoversClass(StorageHandler::class)]
 #[CoversClass(UnregisteredRouteNameHandler::class)]
+#[CoversClass(RequestHandler::class)]
 #[Group('subprocess')]
 final class EmissionAppTest extends TestCase
 {
@@ -480,6 +482,16 @@ final class EmissionAppTest extends TestCase
         $this->assertStringNotContainsString("'dashboard'", $joined);
         $this->assertStringNotContainsString("'posts.show'", $joined);
         $this->assertSame(\array_fill(0, 13, 'error'), \array_column($findings, 'severity'));
+    }
+
+    #[Test]
+    public function request_user_without_a_guard_may_be_the_model_of_any_guard(): void
+    {
+        // Only the call with an explicit guard is limited to that guard's model.
+        $this->assertSame(
+            ['Cannot resolve types for $user - RequestUserFixture\\Admin|null does not contain RequestUserFixture\\Member'],
+            $this->messages($this->scenarioFindings('RequestUserMultiGuard', 'TypeDoesNotContainType', 'MixedAssignment')),
+        );
     }
 
     #[Test]
