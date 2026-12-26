@@ -1,7 +1,7 @@
 name: Canary
 
 # Runs the plugin's own checks nightly against UNRELEASED upstream code (Psalm's dev-master, the next
-# Laravel 13 minor), so an upstream change that breaks the plugin shows up before it ships in a release
+# Laravel 13 minor, Laravel 14), so an upstream change that breaks the plugin shows up before it ships in a release
 # instead of after (each Psalm minor has needed an "Adapt to Psalm 7.x" follow-up). Non-blocking: it
 # never runs on push, and each upstream keeps one rolling issue that the next green run closes.
 
@@ -49,6 +49,13 @@ jobs:
           - upstream: laravel/framework 13.x-dev
             package: laravel/framework
             constraint: 13.x-dev
+          # The next Laravel major. The alias satisfies the Laravel 14 constraints of its dependents, and only
+          # this Testbench branch supports it.
+          - upstream: laravel/framework dev-master
+            package: laravel/framework
+            constraint: dev-master as 14.0.x-dev
+            testbench: 12.x-dev
+            laravel_version: 14.0.0
     steps:
       - name: Harden the runner (Block all outbound calls except allowlist)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -75,15 +82,22 @@ jobs:
           ini-values: zend.assertions=1
           coverage: none
 
-      # `--with` overrides the root `vimeo/psalm: ^7.52.0@stable` for this run only; minimum-stability
+      # `--with` overrides the root `vimeo/psalm: ^7.53.0@stable` for this run only; minimum-stability
       # is already dev. The cooldown policy does not withhold dev branches, only tagged releases.
       - name: Install with ${{ matrix.upstream }}
         env:
           PACKAGE: ${{ matrix.package }}
           CONSTRAINT: ${{ matrix.constraint }}
-        run: >-
-          composer update --with="$PACKAGE:$CONSTRAINT" --with-all-dependencies
-          --no-interaction --no-progress --prefer-dist
+          TESTBENCH: ${{ matrix.testbench }}
+        run: |
+          # `--with` can only narrow a root constraint, and the next major is outside of it.
+          if [[ -n $TESTBENCH ]]; then
+            composer require --dev --no-update --no-interaction "$PACKAGE:$CONSTRAINT" "orchestra/testbench-core:$TESTBENCH"
+            composer update --no-interaction --no-progress --prefer-dist
+          else
+            composer update --with="$PACKAGE:$CONSTRAINT" --with-all-dependencies \
+              --no-interaction --no-progress --prefer-dist
+          fi
 
       # A canary that silently resolved a stable release would stay green while testing nothing new.
       - name: Verify the unreleased upstream is installed
@@ -100,6 +114,17 @@ jobs:
           file_put_contents(getenv('GITHUB_STEP_SUMMARY'), "Tested `$package` $version at `$reference`\n", FILE_APPEND);
           exit(str_starts_with($version, 'dev-') || str_ends_with($version, '-dev') ? 0 : 1);
           PHP
+
+      # Laravel's master keeps the VERSION of the last 13.x merge until the release, so without this
+      # neither `stubs/14/` nor the tests gated on it would run.
+      - name: Set the Laravel version to ${{ matrix.laravel_version }}
+        if: ${{ matrix.laravel_version }}
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel_version }}
+        run: |
+          file=vendor/laravel/framework/src/Illuminate/Foundation/Application.php
+          sed -i -E "s/(const VERSION = ')[^']+'/\1$LARAVEL_VERSION'/" "$file"
+          grep -F "const VERSION = '$LARAVEL_VERSION'" "$file"
 
       # The checks below run even when an earlier one fails, so one run reports every broken check.
       - name: Run Unit tests

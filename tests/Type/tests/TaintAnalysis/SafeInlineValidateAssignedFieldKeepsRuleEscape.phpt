@@ -6,8 +6,8 @@
 use Illuminate\Http\Request;
 
 /**
- * Each field of the array from `validate()` carries the escape of its own rule. The last sink
- * proves that the array is tainted and that only the rule of the read field counts.
+ * Each field of the array from `validate()` carries the escape of its own rule. The last two sinks,
+ * each of a kind of its own, prove that only the rule of the read field counts.
  */
 
 /** @psalm-taint-sink header $_value */
@@ -16,9 +16,9 @@ function emailSink(string $_value): void {}
 function uuidSink(string $_value): void {}
 /** @psalm-taint-sink sql $_value */
 function allowlistSink(string $_value): void {}
-/** @psalm-taint-sink header $_value */
-function nestedEmailSink(string $_value): void {}
-/** @psalm-taint-sink header $_value */
+/** @psalm-taint-sink shell $_value */
+function emailShellSink(string $_value): void {}
+/** @psalm-taint-sink file $_value */
 function freeTextSink(string $_value): void {}
 
 function store(Request $request): void {
@@ -26,17 +26,16 @@ function store(Request $request): void {
         'email' => 'required|email',
         'id' => 'required|uuid',
         'sort' => 'required|in:name,date',
-        'owner' => 'required|array',
-        'owner.email' => 'required|email',
         'name' => 'required|string',
     ]);
 
     emailSink($data['email']);
     uuidSink($data['id']);
     allowlistSink($data['sort']);
-    nestedEmailSink($data['owner']['email']);
+    emailShellSink($data['email']);
     freeTextSink($data['name']);
 }
 ?>
 --EXPECTF--
-TaintedHeader on line %d: Detected tainted header
+TaintedShell on line %d: Detected tainted shell code
+TaintedFile on line %d: Detected tainted file handling

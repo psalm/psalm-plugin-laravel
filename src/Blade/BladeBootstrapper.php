@@ -131,7 +131,7 @@ final class BladeBootstrapper
             );
         }
 
-        // An incomplete scan can hide templates still on disk; pruning is only safe once
+        // An incomplete scan can hide templates still on disk; a template only counts as deleted once
         // discovery is known-complete, or a transient read failure deletes live shadows.
         $templatesFullyDiscovered = $failures === [];
 
@@ -156,11 +156,9 @@ final class BladeBootstrapper
 
         $shadows = $this->compileAll(new ShadowCompiler($compiler), $manifest, $templates, $roots, $failures, $trustedEnvironment);
 
-        if ($templatesFullyDiscovered) {
-            $manifest->prune($templates);
-        }
-
+        $manifest->prune($templates, $templatesFullyDiscovered);
         $manifest->flush();
+        $manifest->deleteUnusedShadows();
 
         if ($shadows === []) {
             // Nothing joins the analysis and no template fact is published, but a compile failure

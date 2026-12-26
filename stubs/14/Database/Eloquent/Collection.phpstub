@@ -1,0 +1,28 @@
+<?php
+
+namespace Illuminate\Database\Eloquent;
+
+use Illuminate\Contracts\Queue\QueueableCollection;
+use Illuminate\Support\Collection as BaseCollection;
+
+/**
+ * Laravel 14 replaces `Arrayable<TKey, TValue>` with `Arrayable<TReturn of array>`
+ * (laravel/framework#60776). Only what names the template is declared: the rest merges from the
+ * lower directories.
+ *
+ * @template TKey of array-key
+ * @template TModel of \Illuminate\Database\Eloquent\Model
+ * @extends \Illuminate\Support\Collection<TKey, TModel>
+ */
+class Collection extends BaseCollection implements QueueableCollection
+{
+    /**
+     * @template TZipValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<array-key, TZipValue>>|iterable<array-key, TZipValue>  $items
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, TModel|TZipValue|null>>
+     *
+     * @psalm-variadic
+     */
+    public function zip($items) {}
+}

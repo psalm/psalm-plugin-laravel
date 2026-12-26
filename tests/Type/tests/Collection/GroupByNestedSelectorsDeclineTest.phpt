@@ -61,12 +61,12 @@ final class OwnNewInstance extends Collection
     /**
      * Not `#[\Override]`: Laravel 12.x has no newInstance().
      *
-     * @param \Illuminate\Contracts\Support\Arrayable<int, Rule>|iterable<int, Rule>|null $items
+     * @param \Illuminate\Contracts\Support\Arrayable|iterable<int, Rule>|null $items
      * @return static
      */
     protected function newInstance($items = [])
     {
-        return new static($items);
+        return new static(\is_array($items) ? $items : []);
     }
 }
 

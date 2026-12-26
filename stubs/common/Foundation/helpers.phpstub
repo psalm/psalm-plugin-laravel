@@ -424,7 +424,7 @@ function validator(array $data = [], array $rules = [], array $messages = [], ar
  * arbitrary file the way `Factory::file()`'s path argument can — include only.
  *
  * @param  string|null  $view
- * @param  \Illuminate\Contracts\Support\Arrayable<string, mixed>|array<string, mixed>  $data
+ * @param  \Illuminate\Contracts\Support\Arrayable|array<string, mixed>  $data
  * @param  array<string, mixed>  $mergeData
  * @return (func_num_args() is 0 ? \Illuminate\Contracts\View\Factory : \Illuminate\Contracts\View\View)
  *

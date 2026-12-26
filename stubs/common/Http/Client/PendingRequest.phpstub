@@ -64,7 +64,7 @@ class PendingRequest
      * Issue a POST request to the given URL.
      *
      * @param  string  $url
-     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|object|null  $data
+     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable|object|null  $data
      * @return \Illuminate\Http\Client\Response
      *
      * @psalm-taint-sink ssrf $url
@@ -75,7 +75,7 @@ class PendingRequest
      * Issue a PUT request to the given URL.
      *
      * @param  string  $url
-     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|object|null  $data
+     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable|object|null  $data
      * @return \Illuminate\Http\Client\Response
      *
      * @psalm-taint-sink ssrf $url
@@ -86,7 +86,7 @@ class PendingRequest
      * Issue a PATCH request to the given URL.
      *
      * @param  string  $url
-     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|object|null  $data
+     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable|object|null  $data
      * @return \Illuminate\Http\Client\Response
      *
      * @psalm-taint-sink ssrf $url
@@ -97,7 +97,7 @@ class PendingRequest
      * Issue a DELETE request to the given URL.
      *
      * @param  string  $url
-     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|object|null  $data
+     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable|object|null  $data
      * @return \Illuminate\Http\Client\Response
      *
      * @psalm-taint-sink ssrf $url

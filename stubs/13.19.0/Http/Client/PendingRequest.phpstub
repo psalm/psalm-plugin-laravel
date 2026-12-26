@@ -11,7 +11,7 @@ class PendingRequest
      * Issue a QUERY request to the given URL.
      *
      * @param  string  $url
-     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|object|null  $data
+     * @param  array<array-key, mixed>|\JsonSerializable|\Illuminate\Contracts\Support\Arrayable|object|null  $data
      * @return \Illuminate\Http\Client\Response
      *
      * @psalm-taint-sink ssrf $url

@@ -1,0 +1,51 @@
+<?php
+
+namespace Illuminate\Pagination;
+
+/*
+ * Laravel 14 replaces `Arrayable<TKey, TValue>` with `Arrayable<TReturn of array>`
+ * (laravel/framework#60776). For a paginator, that is the page metadata `toArray()` returns, not its
+ * items. Only what names the template is declared: the rest merges from the lower directories.
+ */
+
+/**
+ * @template TKey of array-key
+ * @template-covariant TValue
+ *
+ * @implements \ArrayAccess<TKey, TValue>
+ * @implements \IteratorAggregate<TKey, TValue>
+ * @implements \Illuminate\Contracts\Support\Arrayable<array<string, mixed>>
+ * @implements \Illuminate\Contracts\Pagination\Paginator<TKey, TValue>
+ *
+ * @extends AbstractPaginator<TKey, TValue>
+ */
+class Paginator extends AbstractPaginator implements \Illuminate\Contracts\Support\Arrayable, \ArrayAccess, \Countable, \IteratorAggregate, \Illuminate\Contracts\Support\Jsonable, \JsonSerializable, \Illuminate\Contracts\Pagination\Paginator
+{}
+
+/**
+ * @template TKey of array-key
+ * @template-covariant TValue
+ *
+ * @implements \ArrayAccess<TKey, TValue>
+ * @implements \IteratorAggregate<TKey, TValue>
+ * @implements \Illuminate\Contracts\Support\Arrayable<array<string, mixed>>
+ * @implements \Illuminate\Contracts\Pagination\LengthAwarePaginator<TKey, TValue>
+ *
+ * @extends AbstractPaginator<TKey, TValue>
+ */
+class LengthAwarePaginator extends AbstractPaginator implements \Illuminate\Contracts\Support\Arrayable, \ArrayAccess, \Countable, \IteratorAggregate, \Illuminate\Contracts\Support\Jsonable, \JsonSerializable, \Illuminate\Contracts\Pagination\LengthAwarePaginator
+{}
+
+/**
+ * @template TKey of array-key
+ * @template-covariant TValue
+ *
+ * @implements \ArrayAccess<TKey, TValue>
+ * @implements \IteratorAggregate<TKey, TValue>
+ * @implements \Illuminate\Contracts\Support\Arrayable<array<string, mixed>>
+ * @implements \Illuminate\Contracts\Pagination\CursorPaginator<TKey, TValue>
+ *
+ * @extends AbstractCursorPaginator<TKey, TValue>
+ */
+class CursorPaginator extends AbstractCursorPaginator implements \Illuminate\Contracts\Support\Arrayable, \ArrayAccess, \Countable, \IteratorAggregate, \Illuminate\Contracts\Support\Jsonable, \JsonSerializable, \Illuminate\Contracts\Pagination\CursorPaginator
+{}

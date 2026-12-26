@@ -62,7 +62,7 @@ class Collection extends BaseCollection implements QueueableCollection
      *
      * @param  TFindKey  $key
      * @param  TFindDefault  $default
-     * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel|TFindDefault : (TFindKey is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? static<TKey, TModel> : TModel|TFindDefault))
+     * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel|TFindDefault : (TFindKey is (\Illuminate\Contracts\Support\Arrayable|array<mixed>) ? static<TKey, TModel> : TModel|TFindDefault))
      */
     public function find($key, $default = null) {}
 
@@ -339,7 +339,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * @template TFindKey
      *
      * @param  TFindKey  $key
-     * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel : (TFindKey is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? static<TKey, TModel> : TModel))
+     * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel : (TFindKey is (\Illuminate\Contracts\Support\Arrayable|array<mixed>) ? static<TKey, TModel> : TModel))
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
      */

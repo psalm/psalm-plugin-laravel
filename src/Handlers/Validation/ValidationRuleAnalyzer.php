@@ -207,6 +207,46 @@ final class ValidationRuleAnalyzer
     }
 
     /**
+     * What the rules of an inline validate() call prove about each top-level key of the array it returns:
+     * key => removed taints, or null when they don't name every key.
+     *
+     * Apart from {@see getRulesFromValidateArgs()}, which drops the rules it can't read: a type may miss a field,
+     * but a missed field here would lose its taint. So a field with an unreadable rule removes nothing. Neither does
+     * a key with nested rules (`items.*.id`): Laravel returns unlisted data beside them unless the key has an
+     * `array` rule and the nested rules match the input.
+     *
+     * @param list<Node\Arg> $args
+     *
+     * @return array<string, int>|null
+     */
+    public static function getRemovedTaintsFromValidateArgs(array $args, int $rulesPosition, ?string $contextClass): ?array
+    {
+        $rulesExpr = ArgUtil::byNameOrPosition($args, $rulesPosition, 'rules')?->value;
+
+        if (!$rulesExpr instanceof Node\Expr\Array_) {
+            return null;
+        }
+
+        $rawRules = self::extractRulePairsFromArrayNode($rulesExpr, $contextClass, $open) ?? [];
+        $removedTaints = [];
+
+        foreach ($rulesExpr->items as $item) {
+            $field = $item->key === null ? null : self::literalRuleKey($item->key, $contextClass);
+
+            // `*` stands for keys the client chooses, `\.` for a dot in the key itself
+            if ($field === null || \str_starts_with($field, '*') || \str_contains($field, '\\')) {
+                return null;
+            }
+
+            $root = \explode('.', $field, 2)[0];
+            $removedTaints[$root] = ($removedTaints[$root] ?? TaintKind::ALL_INPUT)
+                & ($root === $field ? self::resolveRuleSegments($rawRules[$field] ?? [])->removedTaints : 0);
+        }
+
+        return $removedTaints;
+    }
+
+    /**
      * Look up a resolved rule for an accessor key, with a fallback for
      * indexed access to wildcard-array-shaped fields.
      *
@@ -605,9 +645,9 @@ final class ValidationRuleAnalyzer
             // Laravel's boolean rule accepts: true, false, 0, 1, '0', '1'
             'boolean' => self::booleanRuleType(),
             // Laravel's accepted rule accepts: 'yes', 'on', 1, '1', true
-            'accepted', 'accepted_if' => self::acceptedRuleType(),
+            'accepted' => self::acceptedRuleType(),
             // Laravel's declined rule accepts: 'no', 'off', 0, '0', false
-            'declined', 'declined_if' => self::declinedRuleType(),
+            'declined' => self::declinedRuleType(),
             'array' => new Union([
                 new TArray([Type::getArrayKey(), Type::getMixed()]),
             ]),
@@ -675,10 +715,9 @@ final class ValidationRuleAnalyzer
             'decimal',
             'digits',
             'digits_between',
+            // not accepted_if/declined_if: any value passes while their condition does not hold
             'accepted',
-            'accepted_if',
             'declined',
-            'declined_if',
             'uuid',
             'ulid',
             'alpha',
@@ -1242,6 +1281,7 @@ final class ValidationRuleAnalyzer
     {
         $rules = [];
         $open = false;
+        $roots = [];
 
         foreach ($array->items as $item) {
             // An implicit key (`[..., 'x']`) is above every integer key, so it replaces no field
@@ -1253,12 +1293,20 @@ final class ValidationRuleAnalyzer
 
             if ($fieldName === null) {
                 $rules = [];
+                $roots = [];
                 $open = true;
 
                 continue;
             }
 
             unset($rules[$fieldName]);
+
+            if (\str_starts_with($fieldName, '*')) {
+                // The client chooses the keys, beside the listed ones
+                $open = true;
+            } elseif (!\str_contains($fieldName, '\\')) {
+                $roots[\explode('.', $fieldName, 2)[0]] = true;
+            }
 
             // Value: string literal → pipe-delimited rules
             if ($item->value instanceof Node\Scalar\String_) {
@@ -1356,13 +1404,25 @@ final class ValidationRuleAnalyzer
             // Value is a variable, function call, or unsupported Rule expression — cannot resolve statically
         }
 
+        // A key with no rule that gives it a type is still validated: without segments it is optional and mixed
+        foreach (\array_keys($rules) as $fieldName) {
+            // resolveRules() skips deeper nesting (items.*.tags.*)
+            if (\preg_match('/\.\*\..*\.\*/', $fieldName) !== 1) {
+                unset($roots[\explode('.', $fieldName, 2)[0]]);
+            }
+        }
+
+        foreach (\array_keys($roots) as $root) {
+            $rules[$root] = [];
+        }
+
         return $rules !== [] ? $rules : null;
     }
 
     /**
      * The field a rules-array key names: a string literal, or a `self::`/`Foo::` class constant whose inferred type
      * is one. Null when it can't be told: `static::` (a subclass can redefine the constant) and `parent::`, and an
-     * integer-like string (`'0'`), which PHP stores as an int key.
+     * integer-like top-level key (`'0'`, `'0.name'`), which PHP stores as an int key.
      */
     private static function literalRuleKey(Node\Expr $key, ?string $selfClass): ?string
     {
@@ -1378,7 +1438,13 @@ final class ValidationRuleAnalyzer
             return null;
         }
 
-        return $field === null || (string) (int) $field === $field ? null : $field;
+        if ($field === null) {
+            return null;
+        }
+
+        $root = \explode('.', $field, 2)[0];
+
+        return (string) (int) $root === $root ? null : $field;
     }
 
     /** The literal string value of the constant `$class::$name`, or null. */

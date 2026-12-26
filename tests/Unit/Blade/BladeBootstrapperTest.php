@@ -553,6 +553,28 @@ final class BladeBootstrapperTest extends TestCase
     }
 
     #[Test]
+    public function a_replaced_shadow_is_deleted_once_unused_for_a_week(): void
+    {
+        $this->writeTemplate('profile.blade.php', "<p>{{ \$name }}</p>\n");
+        $first = new RecordingShadowRegistrar();
+        $this->bootstrapper($this->app(), $first)->boot();
+        $replaced = $first->analyzedShadows[0];
+
+        $this->writeTemplate('profile.blade.php', "<p>{{ \$title }}</p>\n");
+        $second = new RecordingShadowRegistrar();
+        $this->bootstrapper($this->app(), $second)->boot();
+        $this->assertFileExists($replaced);
+
+        \touch($replaced, \time() - 10 * 86_400);
+        \touch(\dirname($replaced) . '/last-cleanup', \time() - 2 * 86_400);
+        \clearstatcache();
+        $this->bootstrapper($this->app(), new RecordingShadowRegistrar())->boot();
+
+        $this->assertFileDoesNotExist($replaced);
+        $this->assertFileExists($second->analyzedShadows[0]);
+    }
+
+    #[Test]
     public function a_directory_scan_failure_does_not_prune_a_shadow_it_could_not_rediscover(): void
     {
         $nested = $this->viewDir . '/protected';

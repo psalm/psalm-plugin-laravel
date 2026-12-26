@@ -1,0 +1,13 @@
+<?php
+
+/**
+ * Same contract as the `common` declaration, with the `Arrayable` template of Laravel 14
+ * (laravel/framework#60776).
+ *
+ * @template TKey of array-key
+ * @template TValue
+ *
+ * @param  \Illuminate\Contracts\Support\Arrayable<array<TKey, TValue>>|iterable<TKey, TValue>|scalar|\UnitEnum|object|null  $value
+ * @psalm-return \Illuminate\Support\Collection<TKey, TValue>
+ */
+function collect($value = []) {}
