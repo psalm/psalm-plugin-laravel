@@ -994,9 +994,9 @@ final class ValidationRuleAnalyzer
      *   'items.*' → wraps in list<T>
      *   'items.*.name' → builds list<array{name: T}>
      *
-     * An open rule map (see {@see extractRulePairsFromArrayNode()}) may validate
-     * child fields of a wildcard it doesn't list: the element shape stays open
-     * and the children's escapes are not the whole element's.
+     * The element shape stays open when a child gets no type of its own (`items.*.tags.*`,
+     * `items.*.owner.name`, an unreadable rule), and in an open rule map (see
+     * {@see extractRulePairsFromArrayNode()}), which may validate children it doesn't list.
      *
      * @param array<string, list<string>> $rawRules field => rule segments
      * @return array<string, ResolvedRule>
@@ -1008,6 +1008,8 @@ final class ValidationRuleAnalyzer
         // Keyed by parent field name → list of [childField, resolvedRule]
         /** @var array<string, array<string, ResolvedRule>> $wildcardChildren */
         $wildcardChildren = [];
+        /** @var array<string, true> $openElements */
+        $openElements = [];
         /** @var array<string, ResolvedRule> $wildcardDirect */
         $wildcardDirect = [];
 
@@ -1019,8 +1021,9 @@ final class ValidationRuleAnalyzer
                 $parent = \substr($field, 0, $dotStarPos);
                 $child = \substr($field, $dotStarPos + 3);
 
-                // Skip deeper nesting for now (items.*.tags.*.name)
-                if (\str_contains($child, '.*')) {
+                if (!self::givesElementKeyType($field, $segments)) {
+                    $openElements[$parent] = true;
+
                     continue;
                 }
 
@@ -1075,12 +1078,7 @@ final class ValidationRuleAnalyzer
             /** @var non-empty-array<string, Union> $properties */
             $properties = [];
 
-            // Aggregate child taint removal — if ALL children remove all taint,
-            // the list container is also safe. Otherwise keep tainted.
-            $aggregatedTaint = $open ? 0 : TaintKind::ALL_INPUT;
-
             foreach ($children as $childField => $childRule) {
-                $aggregatedTaint &= $childRule->removedTaints;
                 $childType = $childRule->type;
 
                 if (!$childRule->guaranteesPresence()) {
@@ -1090,27 +1088,49 @@ final class ValidationRuleAnalyzer
                 $properties[$childField] = $childType;
             }
 
-            $shape = TKeyedArray::make($properties, fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null);
-            $listType = new Union([
-                Type::getListAtomic(new Union([$shape])),
-            ]);
-
-            if ($parentRule?->nullable) {
-                $listType = Type::combineUnionTypes($listType, Type::getNull());
-            }
+            $nullable = $parentRule->nullable ?? false;
+            $openList = self::elementList($properties, true, $nullable);
 
             $topLevel[$parent] = new ResolvedRule(
-                $listType,
-                $aggregatedTaint,
-                $parentRule->nullable ?? false,
+                $open || isset($openElements[$parent]) ? $openList : self::elementList($properties, false, $nullable),
+                // The rules of the children say nothing about the other keys of an element, nor about the client's keys
+                0,
+                $nullable,
                 $parentRule->sometimes ?? false,
                 $parentRule->required ?? false,
                 false,
                 $parentRule->excluded ?? false,
+                rawType: $openList,
             );
         }
 
         return $topLevel;
+    }
+
+    /**
+     * @param non-empty-array<string, Union> $properties
+     *
+     * @psalm-capabilities read-props|write-this-props|write-refs
+     */
+    private static function elementList(array $properties, bool $open, bool $nullable): Union
+    {
+        $element = TKeyedArray::make($properties, fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null);
+        $list = new Union([Type::getListAtomic(new Union([$element]))]);
+
+        return $nullable ? Type::combineUnionTypes($list, Type::getNull()) : $list;
+    }
+
+    /**
+     * Whether the rule of a wildcard child (`items.*.name`) types a key of the element. Not when it couldn't be read,
+     * nor when the child is nested itself (`items.*.owner.name`, `items.*.tags.*`).
+     *
+     * @param list<string> $segments
+     *
+     * @psalm-pure
+     */
+    private static function givesElementKeyType(string $field, array $segments): bool
+    {
+        return $segments !== [] && \preg_match('/\.\*\..*[.*]/', $field) !== 1;
     }
 
     /**
@@ -1306,6 +1326,11 @@ final class ValidationRuleAnalyzer
                 $open = true;
             } elseif (!\str_contains($fieldName, '\\')) {
                 $roots[\explode('.', $fieldName, 2)[0]] = true;
+
+                // Kept without segments until its rule is read: the element has a key that can't be typed
+                if (\str_contains($fieldName, '.*.')) {
+                    $rules[$fieldName] = [];
+                }
             }
 
             // Value: string literal → pipe-delimited rules
@@ -1405,9 +1430,8 @@ final class ValidationRuleAnalyzer
         }
 
         // A key with no rule that gives it a type is still validated: without segments it is optional and mixed
-        foreach (\array_keys($rules) as $fieldName) {
-            // resolveRules() skips deeper nesting (items.*.tags.*)
-            if (\preg_match('/\.\*\..*\.\*/', $fieldName) !== 1) {
+        foreach ($rules as $fieldName => $segments) {
+            if (!\str_contains($fieldName, '.*.') || self::givesElementKeyType($fieldName, $segments)) {
                 unset($roots[\explode('.', $fieldName, 2)[0]]);
             }
         }

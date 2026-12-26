@@ -112,9 +112,10 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             return null;
         }
 
-        [, $rules] = $resolved;
+        [$rule, $rules] = $resolved;
 
-        return self::resolveFieldType($rules, $event->getCallArgs(), $event);
+        // The field is present, so the default is never returned
+        return $rule->rawType ?? self::resolveFieldType($rules, $event->getCallArgs(), $event);
     }
 
     /**

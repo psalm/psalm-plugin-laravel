@@ -141,7 +141,9 @@ final class FormRequestPropertyHandler implements AfterCodebasePopulatedInterfac
             return null;
         }
 
-        return self::resolveRuleForProperty($event->getFqClasslikeName(), $event->getPropertyName())?->type;
+        $rule = self::resolveRuleForProperty($event->getFqClasslikeName(), $event->getPropertyName());
+
+        return $rule->rawType ?? $rule?->type;
     }
 
     /**
