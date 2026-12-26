@@ -268,6 +268,52 @@ final class CollectionEmptinessAssertionsTest
         /** @psalm-check-type-exact $_first = class-string|null */
     }
 
+    /** @param Collection<int, string|null>|EloquentCollection<int, Model> $items */
+    public function receiverUnionKeepsNullAfterIsEmptyEarlyReturn(Collection|EloquentCollection $items): void
+    {
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $_first = $items->first();
+        /** @psalm-check-type-exact $_first = Model|null|string */
+    }
+
+    /** @param EloquentCollection<int, Model>|Collection<int, string|null> $items */
+    public function reversedReceiverUnionKeepsNullAfterIsEmptyEarlyReturn(Collection|EloquentCollection $items): void
+    {
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $_first = $items->first();
+        /** @psalm-check-type-exact $_first = Model|null|string */
+    }
+
+    /** @param Collection<int, string>|Collection<int, int> $items */
+    public function receiverUnionAfterIsNotEmpty(Collection $items): void
+    {
+        if ($items->isNotEmpty()) {
+            $_count = $items->count();
+            /** @psalm-check-type-exact $_count = int<1, max> */
+
+            $_first = $items->first();
+            /** @psalm-check-type-exact $_first = int|string */
+
+            $_last = $items->last();
+            /** @psalm-check-type-exact $_last = int|string */
+        }
+    }
+
+    /** @param Collection<int, string|null>|EloquentCollection<int, Model> $items */
+    public function receiverUnionKeepsNullAfterIsNotEmpty(Collection|EloquentCollection $items): void
+    {
+        if ($items->isNotEmpty()) {
+            $_first = $items->first();
+            /** @psalm-check-type-exact $_first = Model|null|string */
+        }
+    }
+
     /** @param Collection<int, class-string<Model>> $models */
     public function reportedShapeClassStringStaticCall(Collection $models): void
     {
