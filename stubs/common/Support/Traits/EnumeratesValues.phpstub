@@ -132,4 +132,14 @@ trait EnumeratesValues
      * )
      */
     public function sum($callback = null) {}
+
+    /**
+     * A string cast calls this without AfterMethodCallAnalysis, so CollectionTaintFlowHandler cannot give the variable its
+     * taint back. A stubbed method does not take it.
+     *
+     * @return string
+     *
+     * @todo-by https://github.com/vimeo/psalm/issues/18448 remove this declaration
+     */
+    public function __toString() {}
 }

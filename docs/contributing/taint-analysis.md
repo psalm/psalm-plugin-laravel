@@ -22,6 +22,9 @@ How to write and review taint annotations for this plugin. Annotation syntax is 
 | `@psalm-taint-escape ($param is X ? 'kind' : null)` | the same, only when the argument proves the condition | **yes** |
 | `@psalm-taint-unescape <kind>` | adds the kind back (decrypt, decode) | **yes** |
 | `@psalm-flow ($a, $b) -> return` | taint of the parameters reaches the return value | |
+| `@psalm-flow ($this) -> return` | taint of the object the method is called on reaches the return value | |
+| `@psalm-flow ($this) -> $callback()` | taint of the object reaches the arguments of the callback | |
+| `@psalm-flow ($callback()) -> return` | taint of what the callback returns reaches the return value | |
 | `@psalm-taint-specialize` | tracks taint per call site; on a class, per instance | no |
 | `@psalm-assert-untainted $param` | clears **every** kind from the caller's variable | no |
 
@@ -52,8 +55,16 @@ Without it, a stub with `@psalm-flow` shares one return node between all its cal
 
 - Add it to a stub that returns a concrete value (model, scalar, collection, `mixed`), also when the stub escapes a kind: the other kinds still pool.
 - Leave it off fluent builder methods such as `Query\Builder::where()`. There it breaks the flow of non-SQL kinds through the value arguments.
-- `@psalm-flow ($this) -> return` needs it on the **class** (`Stringable.phpstub`).
+- `@psalm-flow ($this) -> return` and the callback flows need it too, on the method or on the class (`Stringable.phpstub`). Without it, a call returns what any object of the class holds.
 - It can silently stop the flow inside one call. Pin both directions with a test: a `Tainted*` test for a kind the stub does not escape, and a `Safe*SpecializePerCallsite` test for the isolation (model: `SafeJsEncodeSpecializePerCallsite.phpt`). When the first one stops reporting, remove the annotation.
+
+## Flows of collections
+
+The flows of `Collection`, `LazyCollection`, `Eloquent\Collection` and `Enumerable` are in the tables of `CollectionTaintFlowHandler`, not in stubs. A stub would declare more than a hundred methods again, with copies of the Laravel types.
+
+- A new Laravel method that returns items goes into a table under its path. A path says what happens to the array of items: `=` keeps the keys, `arrayvalue-fetch` takes one item out, `arrayvalue-fetch+arrayvalue-assignment` gives the items other keys.
+- A method that returns only what its callback returns (`map()`) gets no `($this) -> return` flow. Otherwise a callback that escapes its argument is still reported.
+- A specialized call of a vendor method clears the taint of the variable it is called on, because Psalm does not analyze the body ([vimeo/psalm#18448](https://github.com/vimeo/psalm/issues/18448)). A stub method is not affected. The handler adds the taint back after each call. Do not set `MethodStorage::$stubbed` for this: Psalm then stops reporting some `InvalidTemplateParam` issues.
 
 ## SQL: bound values versus identifiers
 

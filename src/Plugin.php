@@ -624,6 +624,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         $registration->registerHooksFromClass(Handlers\Collections\CollectionGroupByKeyByHandler::class);
         require_once __DIR__ . '/Handlers/Collections/CollectionReindexAllHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\CollectionReindexAllHandler::class);
+        require_once __DIR__ . '/Handlers/Collections/CollectionTaintFlowHandler.php';
+        $registration->registerHooksFromClass(Handlers\Collections\CollectionTaintFlowHandler::class);
         require_once __DIR__ . '/Handlers/Collections/HigherOrderCollectionProxyHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\HigherOrderCollectionProxyHandler::class);
 

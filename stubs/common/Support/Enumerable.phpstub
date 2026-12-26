@@ -206,4 +206,13 @@ interface Enumerable extends \Illuminate\Contracts\Support\Arrayable, \Illuminat
      * @return (Enumerable<TKey|TReplaceKey, TValue|TReplaceValue> is Enumerable<TKey, TValue> ? static : Enumerable<TKey|TReplaceKey, TValue|TReplaceValue>)
      */
     public function replace($items);
+
+    /**
+     * See the declaration in EnumeratesValues.
+     *
+     * @return string
+     *
+     * @todo-by https://github.com/vimeo/psalm/issues/18448 remove this declaration
+     */
+    public function __toString();
 }
