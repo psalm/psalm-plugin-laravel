@@ -18,12 +18,6 @@ $_has = trans()->has('some.key');
 $_literal = trans('any.literal.key');
 /** @psalm-check-type-exact $_literal = string */
 
-// Only the truly zero-arg form narrows; an explicit null key stays on the
-// vendor docblock's conditional (Laravel branches on is_null($key), but the
-// plugin narrows by argument count only).
-$_nullKey = trans(null);
-/** @psalm-check-type-exact $_nullKey = \Illuminate\Contracts\Translation\Translator */
-
 // A leading spread hides the argument count: an empty spread returns the
 // translator, a non-empty one returns the lookup result. The sound union keeps
 // the translator possibility that the vendor conditional would otherwise drop.

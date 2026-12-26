@@ -113,8 +113,9 @@ abstract class Relation implements BuilderContract
      *
      * The signature mirrors Eloquent\Builder::paginate (the __call forwarding target),
      * including the Closure $perPage and the fifth $total argument. BelongsToMany and
-     * HasOneOrManyThrough declare their OWN narrower paginate() in Laravel (no $total),
-     * so they keep the four-argument override — passing $total there errors at runtime.
+     * HasOneOrManyThrough declare their OWN narrower paginate() before Laravel 14 (no $total),
+     * so they keep the four-argument override (passing $total there errors at runtime);
+     * `stubs/14/` adds it.
      *
      * @param  int|null|(\Closure(int): int)  $perPage
      * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns

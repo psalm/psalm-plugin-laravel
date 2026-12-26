@@ -32,7 +32,7 @@ abstract class HasOneOrManyThrough extends Relation
      * @template T
      * @param  T  $id
      * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
-     * @psalm-return (T is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel> : TRelatedModel|null)
+     * @psalm-return (T is (\Illuminate\Contracts\Support\Arrayable|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel> : TRelatedModel|null)
      */
     public function find($id, $columns = ['*']) {}
 
@@ -40,7 +40,7 @@ abstract class HasOneOrManyThrough extends Relation
      * @template T
      * @param  T  $id
      * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
-     * @psalm-return (T is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel> : TRelatedModel)
+     * @psalm-return (T is (\Illuminate\Contracts\Support\Arrayable|array<mixed>) ? \Illuminate\Database\Eloquent\Collection<int, TRelatedModel> : TRelatedModel)
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
      */

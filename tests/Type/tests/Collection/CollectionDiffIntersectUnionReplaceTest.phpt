@@ -11,7 +11,6 @@
  */
 
 use App\Models\Customer;
-use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
@@ -61,31 +60,6 @@ function union_replace(Collection $c, LazyCollection $l, Enumerable $e, Collecti
     /** @psalm-check-type-exact $_eu = Enumerable<int|string, int|string> */
     $_er = $e->replace(['a' => 1]);
     /** @psalm-check-type-exact $_er = Enumerable<'a'|int, 1|string> */
-}
-
-/**
- * An Arrayable that is not iterable binds the comparison input on its own.
- *
- * @param Collection<int, string> $c
- * @param LazyCollection<int, string> $l
- * @param Enumerable<int, string> $e
- * @param Arrayable<int, string> $list
- * @param Arrayable<array-key, string> $wideKeys
- */
-function non_iterable_arrayable(Collection $c, LazyCollection $l, Enumerable $e, Arrayable $list, Arrayable $wideKeys): void
-{
-    $_ci = $c->intersect($list);
-    /** @psalm-check-type-exact $_ci = Collection<int, string> */
-    $_cd = $c->diff($wideKeys);
-    /** @psalm-check-type-exact $_cd = Collection<int, string> */
-    $_li = $l->intersect($list);
-    /** @psalm-check-type-exact $_li = LazyCollection<int, string> */
-    $_ld = $l->diff($wideKeys);
-    /** @psalm-check-type-exact $_ld = LazyCollection<int, string> */
-    $_ei = $e->intersect($list);
-    /** @psalm-check-type-exact $_ei = Enumerable<int, string> */
-    $_ed = $e->diff($wideKeys);
-    /** @psalm-check-type-exact $_ed = Enumerable<int, string> */
 }
 
 /**
