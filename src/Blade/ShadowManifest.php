@@ -30,22 +30,23 @@ final class ShadowManifest
     private const CLEANUP_INTERVAL_SECONDS = 86_400;
 
     /**
-     * Days rather than hours, because a language server or an MCP server marks its shadows as used
-     * only at boot and can read them again much later.
+     * A week without use, plus the most an mtime can lag behind the last use. Days rather than hours,
+     * because a language server or an MCP server marks its shadows as used only at boot and can read
+     * them again much later.
      */
-    private const UNUSED_RETENTION_SECONDS = 7 * 86_400;
+    private const UNUSED_RETENTION_SECONDS = 7 * 86_400 + self::USE_MARK_INTERVAL_SECONDS;
 
     /**
      * How far in the past a use is recorded. psalm-mcp starts over when a file it scanned was modified
-     * after it started, so marking a shadow at boot must not look like a change of it.
+     * after it started, so a mark, by its own boot or by a run on the same day, must not look like a change.
      */
-    private const USE_MARK_AGE_SECONDS = 3_600;
+    private const USE_MARK_AGE_SECONDS = 86_400;
 
     /** An mtime younger than this is recent enough, which spares a warm run one write per template. */
     private const USE_MARK_INTERVAL_SECONDS = 2 * self::USE_MARK_AGE_SECONDS;
 
     /**
-     * A shadow (named by {@see self::shadowPath()}, or with the SHA-1 prefix of releases before 4.23),
+     * A shadow (named by {@see self::shadowPath()}, or with the SHA-1 prefix of releases before 4.22.4),
      * or a temp file an interrupted write left behind.
      */
     private const DELETABLE_FILE_PATTERN = '~^(?:(?:[0-9a-f]{16}|[0-9a-f]{40})-[0-9a-f]{32}\.php(?:\.tmp\.\w+)?|manifest\.php\.tmp\.\w+)$~D';
@@ -582,13 +583,14 @@ final class ShadowManifest
      * Removes deleted-template shadows and retires superseded live-template entries.
      *
      * @param list<string> $liveTemplatePaths
+     * @param bool $complete false when templates may exist that the list lacks: no template counts as deleted then
      */
-    public function prune(array $liveTemplatePaths): void
+    public function prune(array $liveTemplatePaths, bool $complete = true): void
     {
         $live = \array_flip($liveTemplatePaths);
 
         foreach ($this->entries as $shadowPath => $entry) {
-            if (isset($live[$entry[0]])) {
+            if (!$complete || isset($live[$entry[0]])) {
                 if (isset($this->activeGenerations[$entry[0]])
                     && $this->activeGenerations[$entry[0]] !== $shadowPath
                 ) {
@@ -623,9 +625,9 @@ final class ShadowManifest
     }
 
     /**
-     * Deletes the shadows that no manifest entry names and no run has used for a week, at most once a
-     * day. Reads the directory, because a retired shadow has no entry left. A file that cannot be
-     * deleted waits for the next pass.
+     * Deletes the shadows that no manifest entry names and no run has used for at least a week. Runs at
+     * most once a day. Reads the directory, because a retired shadow has no entry left. A file that
+     * cannot be deleted waits for the next pass.
      */
     public function deleteUnusedShadows(): void
     {

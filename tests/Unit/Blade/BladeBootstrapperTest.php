@@ -565,7 +565,7 @@ final class BladeBootstrapperTest extends TestCase
         $this->bootstrapper($this->app(), $second)->boot();
         $this->assertFileExists($replaced);
 
-        \touch($replaced, \time() - 8 * 86_400);
+        \touch($replaced, \time() - 10 * 86_400);
         \touch(\dirname($replaced) . '/last-cleanup', \time() - 2 * 86_400);
         \clearstatcache();
         $this->bootstrapper($this->app(), new RecordingShadowRegistrar())->boot();

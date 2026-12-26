@@ -320,7 +320,7 @@ Use `value` to toggle analysis, `cacheDir` to set the cache path, and `<plainTex
 
 Where compiled templates are cached. Absolute, or relative to the directory Psalm runs in. A directory inside the project must be gitignored and kept out of `<projectFiles>`.
 
-At most once a day, a run deletes the outdated compiled templates that no run has used for 7 days.
+At most once a day, a run deletes the outdated compiled templates that no run has used for at least 7 days.
 
 ### `plainTextView`
 
