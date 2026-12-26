@@ -161,6 +161,7 @@ final class BladeBootstrapper
         }
 
         $manifest->flush();
+        $manifest->deleteUnusedShadows();
 
         if ($shadows === []) {
             // Nothing joins the analysis and no template fact is published, but a compile failure

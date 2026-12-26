@@ -24,6 +24,23 @@ final class ShadowManifest
 {
     private const MANIFEST_FILE = 'manifest.php';
 
+    /** Its mtime is the time of the last {@see self::deleteUnusedShadows()} pass. */
+    private const CLEANUP_STAMP_FILE = 'last-cleanup';
+
+    private const CLEANUP_INTERVAL_SECONDS = 86_400;
+
+    /**
+     * Days rather than hours, because a language server or an MCP server marks its shadows as used
+     * only at boot and can read them again much later.
+     */
+    private const UNUSED_RETENTION_SECONDS = 7 * 86_400;
+
+    /** An mtime younger than this is recent enough, which spares a warm run one write per template. */
+    private const USE_MARK_INTERVAL_SECONDS = 3_600;
+
+    /** A shadow (named by {@see self::shadowPath()}), or a temp file an interrupted write left behind. */
+    private const DELETABLE_FILE_PATTERN = '~^(?:[0-9a-f]{16}-[0-9a-f]{32}\.php(?:\.tmp\.\w+)?|manifest\.php\.tmp\.\w+)$~D';
+
     /**
      * Bump when anything the plugin writes around a shadow changes for the same source: the marker
      * pass, the prelude ({@see PreludeBuilder}), or suppression injection. It also invalidates a changed
@@ -381,7 +398,42 @@ final class ShadowManifest
             return false;
         }
 
+        if (!$this->markUsed($shadowPath)) {
+            return false;
+        }
+
         $this->activeGenerations[$templatePath] = $shadowPath;
+
+        return true;
+    }
+
+    /**
+     * Keeps the mtime of a shadow at its last use, which {@see self::deleteUnusedShadows()} reads.
+     *
+     * @return bool false when the shadow is gone
+     */
+    private function markUsed(string $shadowPath): bool
+    {
+        $mtime = @\filemtime($shadowPath);
+
+        if ($mtime === false) {
+            return false;
+        }
+
+        if ($mtime > \time() - self::USE_MARK_INTERVAL_SECONDS) {
+            return true;
+        }
+
+        @\touch($shadowPath);
+        \clearstatcache(true, $shadowPath);
+
+        // touch() creates a missing file, so a shadow another run deleted since the read above is now
+        // an empty one, which would pass for a template without issues. A real shadow has a prelude.
+        if (@\filesize($shadowPath) === 0) {
+            @\unlink($shadowPath);
+
+            return false;
+        }
 
         return true;
     }
@@ -535,7 +587,8 @@ final class ShadowManifest
                     && $this->activeGenerations[$entry[0]] !== $shadowPath
                 ) {
                     // Another invocation can still be analyzing these bytes. Retire metadata
-                    // now; reclaim retained generations only when the cache is explicitly cleared.
+                    // now; deleteUnusedShadows() reclaims the file once nothing has used it for a while.
+                    $this->markUsed($shadowPath);
                     unset($this->entries[$shadowPath]);
                 }
 
@@ -560,6 +613,47 @@ final class ShadowManifest
 
         if (!@\rename($tmpPath, $path)) {
             @\unlink($tmpPath);
+        }
+    }
+
+    /**
+     * Deletes the shadows that no manifest entry names and no run has used for a week, at most once a
+     * day. Reads the directory, because a retired shadow has no entry left. A file that cannot be
+     * deleted waits for the next pass.
+     */
+    public function deleteUnusedShadows(): void
+    {
+        $now = \time();
+        $stampPath = $this->shadowDir . \DIRECTORY_SEPARATOR . self::CLEANUP_STAMP_FILE;
+        $lastCleanup = @\filemtime($stampPath);
+
+        if ($lastCleanup !== false && $lastCleanup > $now - self::CLEANUP_INTERVAL_SECONDS) {
+            return;
+        }
+
+        // Stamped first, so that overlapping runs do not all list the directory.
+        if (!@\touch($stampPath)) {
+            return;
+        }
+
+        $files = @\scandir($this->shadowDir, \SCANDIR_SORT_NONE);
+
+        if ($files === false) {
+            return;
+        }
+
+        foreach ($files as $file) {
+            $path = $this->shadowDir . \DIRECTORY_SEPARATOR . $file;
+
+            if (isset($this->entries[$path]) || \preg_match(self::DELETABLE_FILE_PATTERN, $file) !== 1) {
+                continue;
+            }
+
+            $lastUsed = @\filemtime($path);
+
+            if ($lastUsed !== false && $lastUsed < $now - self::UNUSED_RETENTION_SECONDS) {
+                @\unlink($path);
+            }
         }
     }
 

@@ -72,6 +72,12 @@ The fingerprint covers the template text, `ShadowManifest::MARKER_PASS_VERSION`,
 - **Not covered: state that a directive reads while it compiles**, such as `config()`, a global, a static property or a property of the service provider.
 - **Not covered: component metadata.** Blade reads a component's constructor parameters and the existing anonymous component templates while it compiles a tag. After adding a constructor parameter or a component template, templates that use the tag keep their old shadow until the cache is cleared.
 
+### Cleanup
+
+- **A deleted template** loses its shadow in the same run (`ShadowManifest::prune()`).
+- **A replaced shadow** only loses its manifest entry, because another run can still read the file. `deleteUnusedShadows()` deletes it after 7 days without use. It lists the directory at most once a day; `last-cleanup` holds the time of the last pass.
+- **The mtime of a shadow is its last use**, accurate to an hour. Reusing or replacing a shadow updates it.
+
 ### Debugging a shadow
 
 The file name is `<xxh3 of the absolute template path>-<fingerprint>.php`:
