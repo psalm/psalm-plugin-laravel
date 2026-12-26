@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798282562922,
+  "lastUpdate": 1798293106766,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23125,6 +23125,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 30.3,
             "range": "± 0.81",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1aac7a36d1d08b053f9a54a6f648d398df61ede3",
+          "message": "fix(taint): report unlisted keys of validated fields that have no `array` rule (#2629)\n\n* fix(taint): keep unlisted keys of validated fields without an `array` rule\n\nLaravel returns a field with nested rules whole, unless its own rules contain a plain `array` or `list`. The inferred shape of the field and of everything below it is now open, so reading such a key is not an error and its taint is reported.\n\nFixes #2628\n\n* fix(taint): keep the shape closed when `array:` rules name every key\n\n`array:id` rejects any other key, so a field whose allowed keys all have rules has no unlisted ones.",
+          "timestamp": "2026-12-26T14:47:46+01:00",
+          "tree_id": "efaddbdcd267183d47c9d1df0d34dab0f983b51c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/1aac7a36d1d08b053f9a54a6f648d398df61ede3"
+        },
+        "date": 1798293104547,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.82,
+            "range": "± 0.01",
             "unit": "s"
           },
           {
