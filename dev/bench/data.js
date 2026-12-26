@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798281580403,
+  "lastUpdate": 1798282299915,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23055,6 +23055,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 33.32,
             "range": "± 0.4",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1e84ef220a3cab11dea9548139269efa47aa592c",
+          "message": "feat(stubs): support the `Arrayable` template and new query parameters of Laravel 14 (#2620)\n\n* ci: run the canary against Laravel 14\n\n* feat(stubs): support the `Arrayable` template and new query parameters of Laravel 14\n\n* fix(stubs): type the `Arrayable` of Laravel 14 paginators as page metadata",
+          "timestamp": "2026-12-26T11:46:20+01:00",
+          "tree_id": "429cd7655247ae9bd8a53ae96305e9128ec3589d",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/1e84ef220a3cab11dea9548139269efa47aa592c"
+        },
+        "date": 1798282297988,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.85,
+            "range": "± 0.12",
             "unit": "s"
           },
           {
