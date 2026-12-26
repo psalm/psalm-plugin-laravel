@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798234558815,
+  "lastUpdate": 1798281580403,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23025,6 +23025,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "561eb2abeaf40c6842b3ea1e2b7aff849f384a1f",
+          "message": "build: require Psalm 7.53 (#2627)\n\nPsalm 7.53 fixes vimeo/psalm#18434, so `isNotEmpty()` narrows `first()` and\n`last()` on a union of collections. The known-limitation test that pinned\nthe old type failed on every branch; its cases are regression tests now.",
+          "timestamp": "2026-12-26T11:36:06+01:00",
+          "tree_id": "292287a36e2364e648f08ae3d48adce2fd9e8d4b",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/561eb2abeaf40c6842b3ea1e2b7aff849f384a1f"
+        },
+        "date": 1798281577935,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 33.32,
+            "range": "± 0.4",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
