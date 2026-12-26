@@ -387,7 +387,12 @@ final class ShadowManifestTest extends TestCase
         $unused = $this->storeShadow($other, 'unused');
         $recent = $this->storeShadow($other, 'recent');
         $foreign = $this->shadowDir . '/notes.php';
-        $leftovers = [$unused . '.tmp.123', $this->shadowDir . '/manifest.php.tmp.123'];
+        $leftovers = [
+            $unused . '.tmp.123',
+            $this->shadowDir . '/manifest.php.tmp.123',
+            // The name releases before 4.23 gave a shadow.
+            $this->shadowDir . '/' . \sha1('/a.blade.php') . '-' . \hash('xxh128', 'a') . '.php',
+        ];
 
         foreach ([$foreign, ...$leftovers] as $file) {
             \file_put_contents($file, 'x');
@@ -405,8 +410,10 @@ final class ShadowManifestTest extends TestCase
         $this->assertFileExists($recent);
         $this->assertFileExists($foreign);
         $this->assertFileDoesNotExist($unused);
-        $this->assertFileDoesNotExist($leftovers[0]);
-        $this->assertFileDoesNotExist($leftovers[1]);
+
+        foreach ($leftovers as $file) {
+            $this->assertFileDoesNotExist($file);
+        }
     }
 
     #[Test]
@@ -446,17 +453,35 @@ final class ShadowManifestTest extends TestCase
         $this->assertFileExists($reused);
     }
 
+    /** psalm-mcp starts over when a file it scanned has an mtime after its own start. */
+    #[Test]
+    public function reusing_a_shadow_does_not_make_it_look_written_now(): void
+    {
+        $manifest = new ShadowManifest($this->shadowDir);
+        $shadow = $this->storeShadow($manifest, 'a');
+        \touch($shadow, \time() - 8 * 86_400);
+        $startedAt = \time();
+
+        $this->assertTrue($manifest->isFresh('/a.blade.php', 'a'));
+
+        \clearstatcache();
+        $this->assertLessThan($startedAt, \filemtime($shadow));
+        $this->assertGreaterThan($startedAt - 86_400, \filemtime($shadow));
+    }
+
     /** What touch() leaves when another run deletes the shadow just before it. */
     #[Test]
-    public function an_empty_shadow_is_not_fresh(): void
+    public function an_empty_shadow_is_not_fresh_whatever_its_age(): void
     {
         $manifest = new ShadowManifest($this->shadowDir);
         $shadow = $this->storeShadow($manifest, 'a');
         \file_put_contents($shadow, '');
-        \touch($shadow, \time() - 7_200);
-
+        \clearstatcache();
         $this->assertFalse($manifest->isFresh('/a.blade.php', 'a'));
-        $this->assertFileDoesNotExist($shadow);
+
+        \touch($shadow, \time() - 86_400);
+        \clearstatcache();
+        $this->assertFalse($manifest->isFresh('/a.blade.php', 'a'));
     }
 
     private function storeShadow(ShadowManifest $manifest, string $source): string

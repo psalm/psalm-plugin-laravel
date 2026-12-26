@@ -76,7 +76,7 @@ The fingerprint covers the template text, `ShadowManifest::MARKER_PASS_VERSION`,
 
 - **A deleted template** loses its shadow in the same run (`ShadowManifest::prune()`).
 - **A replaced shadow** only loses its manifest entry, because another run can still read the file. `deleteUnusedShadows()` deletes it after 7 days without use. It lists the directory at most once a day; `last-cleanup` holds the time of the last pass.
-- **The mtime of a shadow is its last use**, accurate to an hour. Reusing or replacing a shadow updates it.
+- **The mtime of a shadow is its last use**, accurate to two hours. Reusing or replacing a shadow updates it, but to an hour ago: `psalm-mcp` starts over when a file it scanned was modified after its own start.
 
 ### Debugging a shadow
 

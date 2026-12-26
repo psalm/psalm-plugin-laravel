@@ -35,11 +35,20 @@ final class ShadowManifest
      */
     private const UNUSED_RETENTION_SECONDS = 7 * 86_400;
 
-    /** An mtime younger than this is recent enough, which spares a warm run one write per template. */
-    private const USE_MARK_INTERVAL_SECONDS = 3_600;
+    /**
+     * How far in the past a use is recorded. psalm-mcp starts over when a file it scanned was modified
+     * after it started, so marking a shadow at boot must not look like a change of it.
+     */
+    private const USE_MARK_AGE_SECONDS = 3_600;
 
-    /** A shadow (named by {@see self::shadowPath()}), or a temp file an interrupted write left behind. */
-    private const DELETABLE_FILE_PATTERN = '~^(?:[0-9a-f]{16}-[0-9a-f]{32}\.php(?:\.tmp\.\w+)?|manifest\.php\.tmp\.\w+)$~D';
+    /** An mtime younger than this is recent enough, which spares a warm run one write per template. */
+    private const USE_MARK_INTERVAL_SECONDS = 2 * self::USE_MARK_AGE_SECONDS;
+
+    /**
+     * A shadow (named by {@see self::shadowPath()}, or with the SHA-1 prefix of releases before 4.23),
+     * or a temp file an interrupted write left behind.
+     */
+    private const DELETABLE_FILE_PATTERN = '~^(?:(?:[0-9a-f]{16}|[0-9a-f]{40})-[0-9a-f]{32}\.php(?:\.tmp\.\w+)?|manifest\.php\.tmp\.\w+)$~D';
 
     /**
      * Bump when anything the plugin writes around a shadow changes for the same source: the marker
@@ -410,7 +419,7 @@ final class ShadowManifest
     /**
      * Keeps the mtime of a shadow at its last use, which {@see self::deleteUnusedShadows()} reads.
      *
-     * @return bool false when the shadow is gone
+     * @return bool false when the shadow is gone or empty
      */
     private function markUsed(string $shadowPath): bool
     {
@@ -420,22 +429,19 @@ final class ShadowManifest
             return false;
         }
 
-        if ($mtime > \time() - self::USE_MARK_INTERVAL_SECONDS) {
-            return true;
+        $now = \time();
+
+        if ($mtime <= $now - self::USE_MARK_INTERVAL_SECONDS) {
+            @\touch($shadowPath, $now - self::USE_MARK_AGE_SECONDS);
+            \clearstatcache(true, $shadowPath);
         }
 
-        @\touch($shadowPath);
-        \clearstatcache(true, $shadowPath);
+        // Another run can delete the shadow at any point here, and touch(), in this run or that one,
+        // creates a missing file: an empty shadow would pass for a template without issues. A real one
+        // has a prelude. The empty file stays, because store() may be replacing it right now.
+        $size = @\filesize($shadowPath);
 
-        // touch() creates a missing file, so a shadow another run deleted since the read above is now
-        // an empty one, which would pass for a template without issues. A real shadow has a prelude.
-        if (@\filesize($shadowPath) === 0) {
-            @\unlink($shadowPath);
-
-            return false;
-        }
-
-        return true;
+        return $size !== false && $size > 0;
     }
 
     /**
