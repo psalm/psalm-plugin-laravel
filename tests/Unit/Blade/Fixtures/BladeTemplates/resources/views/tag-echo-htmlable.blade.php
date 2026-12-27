@@ -1,1 +1,3 @@
-<?php echo (new \Fx\Source())->htmlable();
+<?php
+
+echo (new \Fx\Source())->htmlable();
