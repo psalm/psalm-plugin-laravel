@@ -10,7 +10,7 @@ use Psalm\Internal\MethodIdentifier;
 
 /**
  * Writes Laravel's statically-proven indirect calls into Psalm's code-use graph via
- * {@see Codebase::addReferenceToFunctionLike()}.
+ * {@see Codebase::addReferenceToFunctionLike()} and its class and property siblings.
  *
  * Keeping this mutation in one small collaborator makes it difficult for handlers to mutate Psalm's
  * method storage instead of its supported reference graph.
@@ -43,5 +43,11 @@ final class IndirectMethodReferenceRecorder
         } else {
             $codebase->addReferenceToProperty(\strtolower($target[0]), $target[1], true, null, $context, $filePath);
         }
+    }
+
+    /** Record that the top-level code of a file makes Laravel use a class. */
+    public static function recordClass(Codebase $codebase, string $filePath, string $class): void
+    {
+        $codebase->addReferenceToClass(\strtolower($class), null, null, $filePath);
     }
 }
