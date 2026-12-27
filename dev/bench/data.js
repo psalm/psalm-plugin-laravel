@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798399477412,
+  "lastUpdate": 1798406260562,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24040,6 +24040,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c966ebcd2e7e0e62722ef5bfd1d4c7be2b3db9eb",
+          "message": "fix(dead-code): stop reporting `send()` and the constructor of a custom notification channel (#2678)\n\n* fix(dead-code): stop reporting `send()` and the constructor of a custom notification channel\n\n- A class whose `send()` names its second parameter `$notification` is treated as a notification channel: `send()`, the constructor and its autowired dependencies are used when the class is.\n- Closes #2663\n\n* test(dead-code): cover the return value of a notification channel\n\n- Assert that a channel's `send()` response reads as used, and complete the accepted gaps in the handler docblock.",
+          "timestamp": "2026-12-27T21:12:48Z",
+          "tree_id": "4a6efd1d362599b03439e88a16183d52665668f6",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/c966ebcd2e7e0e62722ef5bfd1d4c7be2b3db9eb"
+        },
+        "date": 1798406259096,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.77,
+            "range": "± 0.32",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
