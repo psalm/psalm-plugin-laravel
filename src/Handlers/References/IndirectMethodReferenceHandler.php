@@ -159,8 +159,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         ShouldBroadcast::class => [
             'hooks' => ['broadcastAs', 'broadcastWith', 'broadcastQueue', 'broadcastWhen', 'broadcastConnections', 'shouldBroadcastNow'],
         ],
-        // First-party packages, not dependencies of the plugin, hence strings. The Fortify and Jetstream contracts
-        // declare these by `@method` only; the app binds its action and the container builds it.
+        // First-party packages, not dependencies of the plugin, hence strings. Most Fortify and Jetstream contracts
+        // declare the method by `@method` only; the app binds its action and the container builds it.
         'Laravel\\Fortify\\Contracts\\CreatesNewUsers' => ['hooks' => ['create'], 'container' => true],
         'Laravel\\Fortify\\Contracts\\ResetsUserPasswords' => ['hooks' => ['reset'], 'container' => true],
         'Laravel\\Fortify\\Contracts\\UpdatesUserPasswords' => ['hooks' => ['update'], 'container' => true],
