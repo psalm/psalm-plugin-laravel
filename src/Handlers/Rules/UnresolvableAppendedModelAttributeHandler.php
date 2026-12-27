@@ -27,7 +27,7 @@ use Psalm\Storage\ClassLikeStorage;
  * unconditional fatal. The rationale (and why plain columns / relations do NOT back an appended
  * attribute) lives on {@see UnresolvableAppendedModelAttribute}.
  *
- * Enabled by default: registered unconditionally (see Plugin::registerHandlers()), like
+ * Enabled by default: registered unconditionally (see EloquentModule::registerRules()), like
  * {@see PublicScopeAccessorVisibilityHandler}. Silence per project through the issueHandlers config.
  *
  * Hook choice — AfterCodebasePopulated:

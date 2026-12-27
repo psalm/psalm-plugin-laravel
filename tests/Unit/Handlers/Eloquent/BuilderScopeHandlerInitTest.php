@@ -18,7 +18,7 @@ final class BuilderScopeHandlerInitTest extends TestCase
     }
 
     /**
-     * Regression: Plugin::registerHandlers calls BuilderScopeHandler::init() on every
+     * Regression: EloquentModule::registerTypes calls BuilderScopeHandler::init() on every
      * (re-)bootstrap so no per-process state leaks across analysis runs. $pendingScopeModel
      * is the most sensitive entry — a short-lived producer->consumer hand-off whose stale
      * survival would shadow a later scope call — but every cache must clear too so a config

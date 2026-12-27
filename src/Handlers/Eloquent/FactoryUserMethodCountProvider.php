@@ -68,7 +68,7 @@ final class FactoryUserMethodCountProvider implements AfterCodebasePopulatedInte
 {
     /**
      * Registers the provider on every class that received a synthesized `TCount`. Runs after
-     * `FactoryModelBindingHandler` (registered before this class in `Plugin::registerHandlers()`), which sets the marker.
+     * `FactoryModelBindingHandler` (registered before this class in `EloquentModule::registerTypes()`), which sets the marker.
      */
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void

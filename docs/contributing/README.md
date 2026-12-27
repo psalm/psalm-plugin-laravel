@@ -89,7 +89,7 @@ Failures:
 | Issue raised | `BeforeAddIssue` | in the worker for type issues, in the main process after the workers exit for taint issues |
 | Run complete, once | `AfterAnalysis` | main process |
 
-Which handler uses which hook: `Plugin::registerHandlers()` and the handler's `implements` clause.
+Which handler uses which hook: `Plugin::registerHandlers()`, the `EloquentModule` and `CollectionsModule` methods it calls, and the handler's `implements` clause.
 
 ## How to add a stub
 
@@ -174,7 +174,11 @@ A new integration follows the same shape: one shared gate, used at every call si
 ## How to add a handler
 
 1. Create the class in `src/Handlers/<Feature>/` and implement the Psalm event interfaces. Read [Code Patterns](code-patterns.md) first.
-2. Register it in `Plugin::registerHandlers()`: a `require_once` and `$registration->registerHooksFromClass()` side by side. Psalm does not autoload the class and throws without the `require_once`.
+2. Register it: a `require_once` and `$registration->registerHooksFromClass()` side by side. Psalm does not autoload the class and throws without the `require_once`. The place depends on what the handler needs:
+   - only `illuminate/database`: `EloquentModule`;
+   - only `illuminate/collections` or `illuminate/conditionable`: `CollectionsModule`;
+   - anything else, such as the booted application: `Plugin::registerHandlers()`.
+   - In a module, a handler that only reports or drops issues goes to `registerRules()`, any other to `registerTypes()`.
 3. Give static state that depends on the application or the run a `reset()`, and call it from `Plugin::resetInvocationState()`.
 4. Add type tests for what the handler answers and for what it declines.
 

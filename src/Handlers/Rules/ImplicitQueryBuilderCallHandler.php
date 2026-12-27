@@ -42,7 +42,7 @@ use Psalm\Type\Union;
  * `Model::query()->...` form, which keeps the call chain concrete and easy to follow.
  *
  * Registered only when `<reportImplicitQueryBuilderCalls value="true" />` is set (see
- * {@see \Psalm\LaravelPlugin\Plugin::registerHandlers()}). Sibling of {@see ModelMakeHandler},
+ * {@see \Psalm\LaravelPlugin\EloquentModule::registerRules()}). Sibling of {@see ModelMakeHandler},
  * which flags the single `Model::make()` case; this generalises the idea to the whole forwarded
  * surface, while deferring `make()` itself back to that handler (its correct fix is `new Model()`,
  * not a query).

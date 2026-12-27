@@ -63,7 +63,7 @@ vendor/bin/structarmed analyse --no-progress                           # archite
 Gotchas:
 
 - The final pre-commit psalm gate must DROP `--no-suggestions` to match CI, which runs bare `psalm` (`.github/workflows/psalm.yml`) and reports what the flag hides locally. Keep the flag for iteration only.
-- `structarmed.php` maps each `src/` directory (plus `src/Plugin.php`) to a layer and lists the layers it may depend on. A new cross-directory dependency fails the `StructArmed` workflow: add it to the ruleset only when the direction is intended, and register a layer for any new top-level `src/` directory.
+- `structarmed.php` maps each `src/` directory (plus `src/Plugin.php` and the two `src/*Module.php` files) to a layer and lists the layers it may depend on. A new cross-directory dependency fails the `StructArmed` workflow: add it to the ruleset only when the direction is intended, and register a layer for any new top-level `src/` directory.
 - Before citing Psalm source or defaults, confirm `vendor/composer/installed.json` carries the Psalm major that composer.json requires: a stale vendor from an interrupted install answers every source read and probe with the PREVIOUS major's behavior, convincingly.
 - `composer.json` sets a one-day Composer cooldown (`config.policy.cooldown`, Composer 2.11+), with `vimeo/psalm` and `psalm/*` exempt. A requirement floor that only a release younger than a day satisfies fails to resolve, both locally and in CI (no `composer.lock` is committed). Wait out the cooldown, or exempt the package in `config.policy.cooldown.ignore` when it must land the same day.
 
@@ -112,7 +112,7 @@ Fixes #2345
 
 Each rule exists because violating it shipped a bug. The pointer holds the full story.
 
-1. Every handler in `Plugin::registerHandlers()` keeps its paired `require_once`. Rationale: decisions.md, "Class Loading and Discovery".
+1. Every handler registered in `Plugin`, `EloquentModule` or `CollectionsModule` keeps its paired `require_once`. Rationale: decisions.md, "Class Loading and Discovery".
 2. A stub that re-declares a class must copy the full Laravel class header, above all the `implements` clause (for an interface stub, its `extends` list): Psalm resets `class_implements` / `parent_interfaces` on re-declaration and silently strips the contracts. See "Stub merging" in the contributing README.
 3. In template positions of relation stubs (the declaring-model argument of `HasRelationships` factory returns, the chainable branch of conditional returns), write `static`, and keep `TDeclaringModel` covariant (`@template-covariant`); do not make it invariant to match other tools. Psalm substitutes both `$this` and `static` there, but on a non-final receiver it keeps the late-static marker (`Order&static`), and an invariant slot then rejects a call-site `@return BelongsTo<..., self>`. Plain fluent `@return $this` on non-generic methods is fine. Full rationale: docblock of `stubs/common/Database/Eloquent/Relations/Relation.phpstub` and psalm/psalm-plugin-laravel#913.
 4. Keep all annotations for one method in the SAME file. Across stub files, types are last-loaded-wins; a re-declared method keeps the `@psalm-taint-sink` and `@psalm-assert-untainted` of the earlier declaration only on a parameter of the SAME NAME (vimeo/psalm#12479), and method-level taints (`@psalm-taint-source`, `@psalm-taint-escape`, `@psalm-taint-unescape`) accumulate. Restate the sink or assertion when a re-declaration renames the parameter, and always for a re-declared free function, whose last-loaded declaration replaces them. See "Stub merging" in the contributing README.
@@ -145,6 +145,7 @@ Pattern catalog: `docs/contributing/code-patterns.md`. Non-negotiables:
 ## Layout
 
 - `src/Plugin.php`: entry point (parse config, boot app, build migration schema, register handlers, register stubs).
+- `src/EloquentModule.php`, `src/CollectionsModule.php`: registration of the handlers of `illuminate/database`, and of `illuminate/collections` and `illuminate/conditionable`. `Plugin::registerHandlers()` calls them.
 - `src/Handlers/<Feature>/`: Psalm hook handlers, one directory per feature area.
 - `src/Handlers/Eloquent/Metadata/`: `ModelMetadataRegistry`, the per-model metadata store; completeness-gating semantics are in code-patterns.md.
 - `src/Bootstrap/`: Laravel app boot. `ApplicationProvider::doGetApp()` holds the resolution logic.

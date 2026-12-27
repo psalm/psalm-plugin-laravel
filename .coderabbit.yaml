@@ -38,7 +38,7 @@ reviews:
     - path: "src/Handlers/**/*.php"
       instructions: |
         - Handlers must return null when unsure; a non-null answer overrides Psalm's inference permanently.
-        - New handlers need a paired `require_once` in Plugin::registerHandlers().
+        - New handlers need a paired `require_once` next to their registration in Plugin, EloquentModule or CollectionsModule.
         - Narrowing must apply only to a receiver resolved to exactly one known class.
     - path: "tests/Type/**/*.phpt"
       instructions: |

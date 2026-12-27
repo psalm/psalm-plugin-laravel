@@ -29,7 +29,7 @@ use Psalm\Storage\MethodStorage;
  * normal style across whole codebases (see the v4.13.2 benchmark). Only the `#[Scope]` form, whose static
  * call is a genuine runtime fatal, is worth flagging.
  *
- * Enabled by default: registered unconditionally (see Plugin::registerHandlers()), like ModelMakeHandler.
+ * Enabled by default: registered unconditionally (see EloquentModule::registerRules()), like ModelMakeHandler.
  * Silence per project through the issueHandlers config.
  *
  * Hook choice — AfterCodebasePopulated:

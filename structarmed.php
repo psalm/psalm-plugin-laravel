@@ -10,7 +10,7 @@ use Boundwize\StructArmed\Rule\Rules\Class_\MustBeFinalRule;
 
 return Architecture::define()
     ->withPresets(Preset::PSR4(), Preset::CODEQUALITY(), Preset::YAGNI())
-    ->layer('Plugin', 'src/Plugin.php')
+    ->layer('Plugin', ['src/Plugin.php', 'src/EloquentModule.php', 'src/CollectionsModule.php'])
     ->layer('Blade', 'src/Blade/')
     ->layer('Bootstrap', 'src/Bootstrap/')
     ->layer('Cli', 'src/Cli/')

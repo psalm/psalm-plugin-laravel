@@ -47,7 +47,7 @@ The decisions that set the strategy of the plugin. A decision belongs here only 
 
 ## Class Loading and Discovery
 
-- **Every handler has a paired `require_once`** in `Plugin::registerHandlers()`. Psalm's `registerHooksFromClass()` calls `class_exists($handler, false)` and throws for a class that is not loaded yet.
+- **Every handler has a paired `require_once`** next to its registration in `Plugin`, `EloquentModule` or `CollectionsModule`. Psalm's `registerHooksFromClass()` calls `class_exists($handler, false)` and throws for a class that is not loaded yet.
 - **Models are discovered from Psalm's codebase** in `AfterCodebasePopulated`, not from configured directories. Earlier hooks see only the direct parent of a class.
 - **Per-run state has an idempotent `reset()`** called by `Plugin::resetInvocationState()`. Psalm reuses the PHP process, for example in the language server, and an `init()` that is skipped would leave the previous application's state in place.
 

@@ -90,7 +90,7 @@ final class DynamicWhereResolver
     private static array $normalizedPropertiesCache = [];
 
     /**
-     * Enable dynamic where{Column} resolution. Wired from `Plugin::registerHandlers()`
+     * Enable dynamic where{Column} resolution. Wired from `EloquentModule::registerTypes()`
      * when `<resolveDynamicWhereClauses value="true" />` is set (default true).
      */
     public static function enable(): void
@@ -107,7 +107,7 @@ final class DynamicWhereResolver
      * Reset all state, including the enable flag. Called by handler init() pathways so a
      * re-bootstrap doesn't leak caches OR a previously-enabled flag across analysis runs.
      *
-     * Plugin::registerHandlers() re-runs enable() after init() when the config still has
+     * EloquentModule::registerTypes() re-runs enable() after init() when the config still has
      * `<resolveDynamicWhereClauses value="true" />`, so a config flip true->false in a
      * second bootstrap correctly leaves the resolver disabled. Without resetting the flag,
      * the second bootstrap would inherit "enabled" from the first run and silently ignore
