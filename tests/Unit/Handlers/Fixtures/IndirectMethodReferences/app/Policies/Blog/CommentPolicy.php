@@ -6,8 +6,13 @@ namespace IndirectMethodReferencesFixture\Policies\Blog;
 
 use IndirectMethodReferencesFixture\Models\User;
 
-final class CommentPolicy
+class CommentPolicy
 {
+    public function before(User $unreadBeforeUser, string $ability): ?bool
+    {
+        return $ability === '' ? false : null;
+    }
+
     public function view(User $user): bool
     {
         return $user->exists;

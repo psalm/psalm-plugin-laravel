@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IndirectMethodReferencesFixture\Policies;
 
+use IndirectMethodReferencesFixture\Models\User;
+
 /** In the `Policies` namespace, but no policy: only the constructor is called, by the container. */
 final class ServerAccess
 {
@@ -14,5 +16,5 @@ final class ServerAccess
         $this->allowed = true;
     }
 
-    public function unusedAccessCheck(): void {}
+    public function unusedAccessCheck(?User $unreadNonPolicyUser): void {}
 }

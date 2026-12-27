@@ -10,7 +10,8 @@ use Psalm\Internal\MethodIdentifier;
 
 /**
  * Writes Laravel's statically-proven indirect calls into Psalm's code-use graph via
- * {@see Codebase::addReferenceToFunctionLike()} and its class and property siblings.
+ * {@see Codebase::addReferenceToFunctionLike()} and its class and property siblings, and the parameters
+ * that Laravel passes into the parameter uses of its file reference provider.
  *
  * Keeping this mutation in one small collaborator makes it difficult for handlers to mutate Psalm's
  * method storage instead of its supported reference graph.
@@ -43,6 +44,16 @@ final class IndirectMethodReferenceRecorder
         } else {
             $codebase->addReferenceToProperty(\strtolower($target[0]), $target[1], true, null, $context, $filePath);
         }
+    }
+
+    /**
+     * Record that Laravel passes the first parameter of a method, so it counts as used.
+     */
+    public static function recordFirstParamUse(Codebase $codebase, MethodIdentifier $method, string $class, string $filePath): void
+    {
+        // Psalm keeps one file per [method][offset][referencing ID]: the ID names the class that has the method, so two
+        // policies inheriting one method do not overwrite each other.
+        $codebase->file_reference_provider->addMethodParamUse(\strtolower((string) $method), 0, \strtolower($class) . '::' . $method->method_name, $filePath);
     }
 
     /**

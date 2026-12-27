@@ -40,6 +40,9 @@ final class IndirectMethodReferencesTest extends TestCase
     /** @var list<string> */
     private const DEAD_RETURNS = ['PossiblyUnusedReturnValue', 'UnusedReturnValue'];
 
+    /** @var list<string> */
+    private const DEAD_PARAMS = ['PossiblyUnusedParam', 'UnusedParam'];
+
     /**
      * One cold and one warm run over a private fixture copy cover everything: the cold run asserts the
      * dead-code report, the warm run (after touching some files) asserts the references replay from cache.
@@ -79,7 +82,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Policies/BasePolicy.php', '/app/Policies/ServerAbilities.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -88,6 +91,8 @@ final class NestedIntoResolved
             $findings = $this->runPsalm($fixtureDir);
             $deadCode = $this->report($findings, self::DEAD_CODE);
             $this->assertInterfaceScopes($findings);
+
+            $this->assertPolicyParams($findings);
 
             $this->assertStringContainsString(
                 'Models\User::privateTeam',
@@ -556,6 +561,32 @@ final class NestedIntoResolved
 
         $this->assertBuilderCallsThroughRelation($findings);
         $this->assertInterfaceScopes($findings);
+        $this->assertPolicyParams($findings);
+    }
+
+    /**
+     * The user parameter of a policy method is unused only where removing it changes nothing: a sole parameter
+     * that does not accept null (#2679).
+     *
+     * @param list<array{type: string, message: string, snippet: string}> $findings
+     */
+    private function assertPolicyParams(array $findings): void
+    {
+        $params = $this->report($findings, self::DEAD_PARAMS);
+        $first = $this->firstParams($params);
+        foreach (['$unreadNullableUser', '$unreadDefaultUser', '$unreadFinalUser', '$unreadBeforeUser', '$unreadInheritedUser', '$unreadTraitUser'] as $marker) {
+            $this->assertStringNotContainsString($marker, $first, "Expected the parameter {$marker} to read as used.");
+        }
+
+        foreach (['$unreadOnlyUser', '$unreadInheritedSoleUser', '$unreadTraitSoleUser', '$unreadPrivateUser', '$unreadConstructorAccess', '$unreadNonPolicyUser', '$unreadLaterPost'] as $marker) {
+            $this->assertStringContainsString($marker, $params, "Expected {$marker} to remain reportable.");
+        }
+    }
+
+    /** Only the findings about a first parameter: a snippet is the whole line, later parameters included. */
+    private function firstParams(string $params): string
+    {
+        return \implode("\n", \preg_grep('/^Param #1 /', \explode("\n", $params)) ?: []);
     }
 
     /**

@@ -9,6 +9,8 @@ use IndirectMethodReferencesFixture\Models\User;
 /** Registered with `Gate::policy()`. */
 final class ServerPolicy extends BasePolicy
 {
+    use ServerAbilities;
+
     public function __construct(private readonly ServerAccess $access) {}
 
     public function before(User $user, string $ability): ?bool
