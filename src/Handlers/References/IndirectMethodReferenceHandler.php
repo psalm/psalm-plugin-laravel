@@ -538,9 +538,10 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 || ($isPolicy && $isPublic)
             ) {
                 IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
-                // Gate::callPolicyMethod() and callPolicyBefore() always pass the user first;
-                // methodAllowsGuests() reads its type.
-                if ($isPolicy && $method['name'] !== '__construct') {
+                // The Gate passes the user first, by position, and lets a guest in if that parameter accepts null (a null
+                // default too), so a sole non-null one stays reported: without it the Gate behaves the same.
+                $params = $method['storage']->params;
+                if ($isPolicy && $method['name'] !== '__construct' && (isset($params[1]) || ($params[0]->is_nullable ?? false))) {
                     IndirectMethodReferenceRecorder::recordFirstParamUse($codebase, $method['declaring'], $storage->name, $filePath);
                 }
 

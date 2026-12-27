@@ -82,7 +82,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Policies/BasePolicy.php', '/app/Policies/ServerAbilities.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -92,9 +92,7 @@ final class NestedIntoResolved
             $deadCode = $this->report($findings, self::DEAD_CODE);
             $this->assertInterfaceScopes($findings);
 
-            $params = $this->report($findings, self::DEAD_PARAMS);
-            $this->assertStringNotContainsString('$unreadFinalUser', $this->firstParams($params), 'Expected the user edge to be replayed after the policy file changed.');
-            $this->assertStringContainsString('$unreadLaterPost', $params, 'Expected the unread later parameter of the changed policy to stay reported.');
+            $this->assertPolicyParams($findings);
 
             $this->assertStringContainsString(
                 'Models\User::privateTeam',
@@ -567,7 +565,8 @@ final class NestedIntoResolved
     }
 
     /**
-     * The Gate passes the user first whether an ability reads it or not (#2679).
+     * The user parameter of a policy method is unused only where removing it changes nothing: a sole parameter
+     * that does not accept null (#2679).
      *
      * @param list<array{type: string, message: string, snippet: string}> $findings
      */
@@ -575,15 +574,13 @@ final class NestedIntoResolved
     {
         $params = $this->report($findings, self::DEAD_PARAMS);
         $first = $this->firstParams($params);
-        foreach (['$unreadFinalUser', '$unreadOnlyUser', '$unreadBeforeUser', '$unreadInheritedUser', '$unreadTraitUser'] as $marker) {
-            $this->assertStringNotContainsString($marker, $first, "Expected the user parameter {$marker} to be passed by the Gate.");
+        foreach (['$unreadNullableUser', '$unreadDefaultUser', '$unreadFinalUser', '$unreadBeforeUser', '$unreadInheritedUser', '$unreadTraitUser'] as $marker) {
+            $this->assertStringNotContainsString($marker, $first, "Expected the parameter {$marker} to read as used.");
         }
 
-        foreach (['$unreadPrivateUser', '$unreadConstructorAccess', '$unreadNonPolicyUser'] as $marker) {
+        foreach (['$unreadOnlyUser', '$unreadInheritedSoleUser', '$unreadTraitSoleUser', '$unreadPrivateUser', '$unreadConstructorAccess', '$unreadNonPolicyUser', '$unreadLaterPost'] as $marker) {
             $this->assertStringContainsString($marker, $params, "Expected {$marker} to remain reportable.");
         }
-
-        $this->assertStringContainsString('$unreadLaterPost', $params, 'Expected an unread later parameter to remain reportable.');
     }
 
     /** Only the findings about a first parameter: a snippet is the whole line, later parameters included. */

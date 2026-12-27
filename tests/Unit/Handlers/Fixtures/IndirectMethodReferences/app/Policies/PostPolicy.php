@@ -22,6 +22,16 @@ final class PostPolicy
         return true;
     }
 
+    public function viewTrashed(?User $unreadNullableUser): bool
+    {
+        return true;
+    }
+
+    public function restore($unreadDefaultUser = null): bool
+    {
+        return true;
+    }
+
     public function update(User $unreadFinalUser, Post $post): bool
     {
         return $post->exists;
