@@ -215,6 +215,15 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
+            'HookedException::render',                // called by the exception handler
+            'HookedException::report',                // through Container::call()
+            'HookedException::context',
+            'Conventions\InjectedIntoReport',
+            'HookedComposer::compose',                // View::composer()
+            'HookedComposer::__construct',            // built by the container
+            'Conventions\InjectedIntoComposer',
+            'BindingProvider::$bindings',             // read by Application::register()
+            'BindingProvider::$singletons',
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -258,6 +267,10 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedJob::broadcastOn',                            // an event hook
             'HookedRequest::unusedRequestHelper',
             'HookedModel::unusedModelHelper',
+            'HookedException::unusedExceptionHelper',
+            'NotAnException::render',                            // no Throwable
+            'NotAComposer::compose',                             // no parameter named $view
+            'BindingProvider::$unusedProviderProperty',
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
