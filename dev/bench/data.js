@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798377387269,
+  "lastUpdate": 1798379012608,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23410,6 +23410,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b4549c5cb57556e8552ca427e95185fc67c803a0",
+          "message": "fix(collections): accept `make()` of a list as `Collection<int, T>` (#2649)\n\n- require Psalm 7.55, which opens the type arguments of `static<...>` returns",
+          "timestamp": "2026-12-27T13:38:12Z",
+          "tree_id": "4139a1b58c7f7f7d853d1483cd6d0f1c1f9b3c5d",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/b4549c5cb57556e8552ca427e95185fc67c803a0"
+        },
+        "date": 1798379010509,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.58,
+            "range": "± 0.53",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
