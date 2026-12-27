@@ -2,7 +2,6 @@
 <?php declare(strict_types=1);
 
 // `filled()` / `blank()` remove null from `mixed|null`, so only the mixed issues remain.
-// See https://github.com/vimeo/psalm/pull/18656.
 
 /** @param array<string, mixed> $data */
 function filled_removes_null_from_mixed(array $data): int
