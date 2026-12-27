@@ -20,6 +20,8 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\ServiceProvider;
+use PhpParser\Node;
+use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\Context;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
@@ -54,7 +56,9 @@ use Psalm\Type\Union;
  *
  * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
- * registration, because doing so would broadly hide genuine dead-code findings. Every other
+ * registration, because doing so would broadly hide genuine dead-code findings. Two registrations Psalm cannot
+ * see are read from the source of every analyzed file: a `Fully\Qualified\Class@method` string literal, and a
+ * string naming a public method of `X` inside `->group()` after `controller(X::class)`. Every other
  * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
  * derived method name, so an unreferenced class stays dead.
  *
@@ -63,7 +67,9 @@ use Psalm\Type\Union;
  * dead classes get rooted.
  *
  * Accepted gaps: the methods of a policy, view composer or event subscriber registered only in `boot()` are
- * reported, and so are non-resource actions of a controller that does not extend Illuminate's base class.
+ * reported, and so are non-resource actions of a controller that does not extend Illuminate's base class when
+ * they are named only through `group(['controller' => X::class])`, `group('file.php')`, a route namespace
+ * prefix, or a dynamic string.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -180,6 +186,97 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             if ($storage instanceof ClassLikeStorage) {
                 self::recordReferences($codebase, $storage, $file->file_path);
             }
+        }
+
+        self::recordRouteReferences($codebase, $event->getStmts(), $file->file_path);
+    }
+
+    /**
+     * Route actions named by a string, which Psalm does not read as a reference.
+     *
+     * @param array<array-key, Node\Stmt> $stmts
+     */
+    private static function recordRouteReferences(Codebase $codebase, array $stmts, string $filePath): void
+    {
+        // Spares the traversal for the files that have neither a `\Class@method` string nor `controller()`.
+        if (\preg_match('/\\\\\w+@[A-Za-z_]|(?:->|::)\s*controller\s*\(/i', $codebase->getFileContents($filePath)) !== 1) {
+            return;
+        }
+
+        $finder = new NodeFinder();
+        $nodes = $finder->find($stmts, static fn(Node $node): bool => $node instanceof Node\Scalar\String_
+            || ($node instanceof Node\Expr\MethodCall
+                && $node->name instanceof Node\Identifier
+                && $node->name->toLowerString() === 'group'));
+
+        foreach ($nodes as $node) {
+            if ($node instanceof Node\Scalar\String_) {
+                $identifier = '[A-Za-z_\x80-\xff][\w\x80-\xff]*';
+                if (\preg_match("/^\\\\?((?:{$identifier}\\\\)+{$identifier})@({$identifier})$/D", $node->value, $matches) === 1) {
+                    self::recordRouteAction($codebase, $filePath, $matches[1], $matches[2]);
+                }
+            } elseif ($node instanceof Node\Expr\MethodCall) {
+                $controller = self::groupController($node);
+                if ($controller === null) {
+                    continue;
+                }
+
+                foreach ($finder->findInstanceOf($node->args, Node\Scalar\String_::class) as $action) {
+                    self::recordRouteAction($codebase, $filePath, $controller, $action->value);
+                }
+            }
+        }
+    }
+
+    /**
+     * The `X` of the nearest `controller(X::class)` in the receiver chain of a `->group()` call.
+     */
+    private static function groupController(Node\Expr\MethodCall $group): ?string
+    {
+        $call = $group->var;
+        while ($call instanceof Node\Expr\MethodCall || $call instanceof Node\Expr\StaticCall) {
+            if ($call->name instanceof Node\Identifier && $call->name->toLowerString() === 'controller') {
+                $argument = $call->args[0] ?? null;
+                $value = $argument instanceof Node\Arg ? $argument->value : null;
+
+                return $value instanceof Node\Expr\ClassConstFetch
+                    && $value->class instanceof Node\Name
+                    && $value->name instanceof Node\Identifier
+                    && $value->name->toLowerString() === 'class'
+                    ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString())
+                    : null;
+            }
+
+            $call = $call instanceof Node\Expr\MethodCall ? $call->var : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * The route file runs outside any class, so the edges are sourced at the file. An unknown class or a method
+     * that is not public records nothing: Laravel cannot dispatch it.
+     */
+    private static function recordRouteAction(Codebase $codebase, string $filePath, string $class, string $method): void
+    {
+        $storage = ClassLineage::storage($codebase, $class);
+        if (!$storage instanceof ClassLikeStorage) {
+            return;
+        }
+
+        $action = self::publicMethod($codebase, $storage, $method);
+        if (!$action instanceof MethodIdentifier) {
+            return;
+        }
+
+        IndirectMethodReferenceRecorder::record($codebase, $filePath, $action, true);
+        IndirectMethodReferenceRecorder::recordClass($codebase, $filePath, $storage->name);
+
+        self::recordInjectedConstructors($codebase, $filePath, $codebase->methods->getStorage($action));
+
+        $constructor = self::publicMethod($codebase, $storage, '__construct');
+        if ($constructor instanceof MethodIdentifier) {
+            self::recordConstructorReference($codebase, $filePath, $constructor);
         }
     }
 

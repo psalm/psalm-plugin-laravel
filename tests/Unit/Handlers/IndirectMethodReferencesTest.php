@@ -42,7 +42,7 @@ final class IndirectMethodReferencesTest extends TestCase
 
     /**
      * One cold and one warm run over a private fixture copy cover everything: the cold run asserts the
-     * dead-code report, the warm run (after touching four files) asserts the references replay from cache.
+     * dead-code report, the warm run (after touching five files) asserts the references replay from cache.
      *
      * The config sets `findUnusedCode="false"` and the run passes `--find-dead-code`: the flag turns
      * reference collection on after the config is parsed, so the plugin must gate handler registration on
@@ -59,7 +59,7 @@ final class IndirectMethodReferencesTest extends TestCase
         try {
             $this->assertColdReport($this->runPsalm($fixtureDir));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Controllers/PlainResourceController.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -93,6 +93,17 @@ final class IndirectMethodReferencesTest extends TestCase
                 $deadCode,
                 'Expected the class-sourced hook edges to be replayed after the mailable file changed.',
             );
+            $this->assertStringNotContainsString(
+                'StringRoutedAction::$readByExport',
+                $deadCode,
+                'Expected the route-string edges of the unchanged routes file to survive a change of the controller file.',
+            );
+            // A lost class edge folds every member into one UnusedClass finding, so the member marker above cannot fail for it.
+            $unusedClasses = $this->report($findings, ['UnusedClass']);
+            $this->assertStringNotContainsString('Controllers\StringRoutedAction', $unusedClasses, 'Expected the class edge to be replayed.');
+            $this->assertStringNotContainsString('Controllers\GroupRouted', $unusedClasses, 'Expected the group controller to stay used.');
+            $this->assertStringNotContainsString('GroupRouted::category', $deadCode, 'Expected the group action edge to be replayed.');
+            $this->assertStringContainsString('GroupRouted::untouched', $deadCode, 'Expected the changed controller to stay checked.');
             $this->assertStringContainsString(
                 'HookedMail::$unusedMailProperty',
                 $deadCode,
@@ -139,6 +150,18 @@ final class IndirectMethodReferencesTest extends TestCase
             'Dependencies\TraitActionDependency',     // parameter of a trait-provided action
             'PlainResourceController::$readByShow',   // resource action of a controller without a base class
             'Controllers\InjectedIntoPlainController', // its constructor parameter
+            // `Class@method` route strings (#1788), also in the `['uses' => ...]` form.
+            'StringRoutedAction::export',
+            'StringRoutedAction::getImage',
+            'StringRoutedAction::__construct',
+            'StringRoutedAction::$readByExport',
+            'StringRoutedAction::calledByExport',
+            'Controllers\InjectedIntoStringRouted',
+            'Controllers\StringActionParameter',
+            'Controllers\IlluminateRoutedAction',    // the entrypoint rule keeps the action, not the class
+            // `Route::controller()` group (#1788)
+            'GroupRouted::category',
+            'GroupRouted::$readByCategory',
             // Convention entry points (#1779): Laravel calls these without a Psalm-visible call, so
             // everything below is reachable only through the class-conditional edges.
             'Conventions\PlainInvokable',             // invokable: promoted dep, __construct, __invoke
@@ -196,6 +219,9 @@ final class IndirectMethodReferencesTest extends TestCase
             'Dependencies\DocblockOnlyDependency::__construct',  // docblock-only type: invisible to the container
             'PlainResourceController::export',                   // no resource action
             'ResourceWithoutSuffix::index',                      // only the Controller suffix tells a plain controller
+            'StringRoutedAction::privateOnly',                   // Laravel cannot dispatch a private method
+            'GroupRouted::untouched',                            // no string in the group names it
+            'GroupRouted::hidden',
             'Commands\ReferenceCommand::helper',                 // public command method other than handle()
             'Models\User::privateTeam',                          // non-public relationship
             'Models\User::ordinaryUnused',                       // plain model method
@@ -267,6 +293,7 @@ final class IndirectMethodReferencesTest extends TestCase
         $this->assertStringNotContainsString('function uniqueId(): string', $deadReturns, 'Expected a queue hook return value to read as used.');
         $this->assertStringNotContainsString('function handle(ListenedEvent $event): bool', $deadReturns, 'Expected the listener return value to read as used.');
         $this->assertStringNotContainsString('function build(): static', $deadReturns, 'Expected the fluent return value of build() to read as used.');
+        $this->assertStringNotContainsString('function getImage(', $deadReturns, 'Expected the return value of a string route action to read as used.');
         $this->assertStringContainsString('function discarded(', $deadReturns, 'Expected a discarded return value to remain reportable.');
 
         // A custom builder is mutable, so its builder-returning methods read as fluent (#1448).
