@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798386354561,
+  "lastUpdate": 1798386647844,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23650,6 +23650,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 39.03,
             "range": "± 0.05",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3595325527325d211b91205652ce3ed17000ad6d",
+          "message": "fix(dead-code): stop reporting the hooks of Fortify, Scout, MCP and AI classes (#2655)",
+          "timestamp": "2026-12-27T16:46:43+01:00",
+          "tree_id": "60c225c6de5e25fb86e641971596f2feb2542cb5",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/3595325527325d211b91205652ce3ed17000ad6d"
+        },
+        "date": 1798386646489,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 41.58,
+            "range": "± 0.71",
             "unit": "s"
           },
           {
