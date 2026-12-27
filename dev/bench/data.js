@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798386978619,
+  "lastUpdate": 1798388981909,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23725,6 +23725,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "78a94decc9475da14445684e90eecf6c1a4c422a",
+          "message": "docs(stubs): make the `filled()` and `blank()` workaround wait for the next Psalm release (#2658)\n\ndocs(stubs): wait for the Psalm release before dropping the `=T` assertion of `filled()`",
+          "timestamp": "2026-12-27T17:25:36+01:00",
+          "tree_id": "3e0fa88c2ee28fb4cefe20ef01eff27265a96102",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/78a94decc9475da14445684e90eecf6c1a4c422a"
+        },
+        "date": 1798388979012,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 42.36,
+            "range": "± 0.38",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
