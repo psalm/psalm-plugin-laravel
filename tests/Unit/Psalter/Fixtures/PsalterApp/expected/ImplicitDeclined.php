@@ -101,6 +101,9 @@ final class OwnForwardPost extends Model
     }
 }
 
+/** @property string $email */
+final class DynamicWherePost extends Model {}
+
 function declinedCalls(DeclinedPost $post): void
 {
     $post->where('title', 'a');
@@ -109,6 +112,7 @@ function declinedCalls(DeclinedPost $post): void
     TraitCallPost::where('title', 'a');
     OwnCallStaticPost::where('title', 'a');
     OwnForwardPost::where('title', 'a');
+    DynamicWherePost::whereEmail('a@example.com');
 }
 
 /** @psalm-suppress ImplicitQueryBuilderCall */

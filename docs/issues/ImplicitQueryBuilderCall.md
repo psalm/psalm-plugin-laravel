@@ -51,6 +51,7 @@ These findings are left for manual fixing, because the rewrite could change beha
 - instance calls (`$user->where(...)`) and calls through `self` or `static`;
 - first-class callables (`User::where(...)` used as a closure);
 - models that override `__callStatic()`, `__call()`, `query()` or `forwardCallTo()`;
+- dynamic `where{Column}()` clauses (`User::whereEmail(...)`), because the plugin does not type them on a builder yet;
 - calls where `$this` may be the model: inside an instance method of the model, its subclasses, its parents, or a trait;
 - calls in Blade templates.
 

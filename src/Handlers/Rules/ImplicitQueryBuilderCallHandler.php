@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Rules;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
@@ -22,6 +24,7 @@ use Psalm\LaravelPlugin\Blade\ShadowEntry;
 use Psalm\LaravelPlugin\Blade\ShadowRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\BuilderScopeHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelMethodHandler;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
 use Psalm\LaravelPlugin\Issues\ImplicitQueryBuilderCall;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
@@ -86,6 +89,7 @@ use Psalm\Type\Union;
  *  - instance calls, `self` / `static` / `parent`: the runtime class may be a subclass with its own `newQuery()`;
  *  - first-class callables: the rewrite would share one builder between invocations;
  *  - models overriding `__callStatic`, `__call`, `query()` or `forwardCallTo()`;
+ *  - dynamic `where{Column}()`: the plugin cannot type it on a Builder, so the chain would turn into `mixed`;
  *  - calls where `$this` may be the model (an instance method of its class hierarchy, or of a trait): PHP routes
  *    those to `$this->__call()`, which keeps the instance's connection.
  *
@@ -157,7 +161,7 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
             new CodeLocation($event->getStatementsSource(), $expr),
         );
         $suppressed = $event->getStatementsSource()->getSuppressedIssues();
-        $fixable = $expr instanceof StaticCall && self::isFixable($expr, $modelClass, $event);
+        $fixable = $expr instanceof StaticCall && self::isFixable($expr, $modelClass, $methodNameLower, $event);
 
         if ($fixable && $codebase->shouldFixIssue($issue, $suppressed)) {
             // Zero-length insertion before the method name keeps whitespace and comments.
@@ -176,9 +180,14 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
      * Whether rewriting the call to `Model::query()->method()` keeps its behavior (see the class docblock).
      *
      * @param class-string<Model> $modelClass
+     * @param lowercase-string $methodNameLower
      */
-    private static function isFixable(StaticCall $expr, string $modelClass, AfterExpressionAnalysisEvent $event): bool
-    {
+    private static function isFixable(
+        StaticCall $expr,
+        string $modelClass,
+        string $methodNameLower,
+        AfterExpressionAnalysisEvent $event,
+    ): bool {
         if (!$expr->class instanceof Name || $expr->class->isSpecialClassName() || $expr->isFirstClassCallable()) {
             return false;
         }
@@ -192,7 +201,21 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
         }
 
         return self::usesFrameworkForwarding($modelClass, $codebase)
-            && !self::thisMayBeModel($modelClass, $source, $event->getContext(), $codebase);
+            && !self::thisMayBeModel($modelClass, $source, $event->getContext(), $codebase)
+            && !self::isDynamicWhere($modelClass, $methodNameLower, $codebase);
+    }
+
+    /**
+     * Declared builder methods (`whereIn`, `whereDate`, ...) are not dynamic, whatever the columns are named.
+     *
+     * @param class-string<Model> $modelClass
+     * @param lowercase-string $methodNameLower
+     */
+    private static function isDynamicWhere(string $modelClass, string $methodNameLower, Codebase $codebase): bool
+    {
+        return !\method_exists(Builder::class, $methodNameLower)
+            && !\method_exists(QueryBuilder::class, $methodNameLower)
+            && DynamicWhereResolver::methodMatchesColumns($codebase, $modelClass, $methodNameLower);
     }
 
     /**
