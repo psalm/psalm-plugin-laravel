@@ -79,7 +79,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -134,6 +134,15 @@ final class NestedIntoResolved
             $this->assertStringNotContainsString('PostPolicy::view', $deadCode, 'Expected the ability edge to be replayed.');
             $this->assertStringNotContainsString('Policies\Blog\CommentPolicy', $unusedClasses, 'Expected the policy edge to be replayed after the model changed.');
             $this->assertStringContainsString('PostPolicy::unusedPolicyHelper', $deadCode, 'Expected the changed policy to stay checked.');
+            foreach (['Seeders\DemoSeeder', 'Seeders\InheritingSeeder'] as $marker) {
+                $this->assertStringNotContainsString($marker, $unusedClasses, 'Expected the seeder class edge to be replayed.');
+            }
+
+            foreach (['Seeders\DemoRows', 'ConstructingSeeder::__construct', 'Seeders\InheritedSeederRows'] as $marker) {
+                $this->assertStringNotContainsString($marker, $deadCode, "Expected the seeder constructor edge to {$marker} to be replayed.");
+            }
+
+            $this->assertStringContainsString('DemoSeeder::neverCalled', $deadCode, 'Expected the changed seeder to stay checked.');
             $this->assertStringContainsString(
                 'HookedMail::$unusedMailProperty',
                 $deadCode,
@@ -300,6 +309,12 @@ final class NestedIntoResolved
             'Conventions\OnlyFromMigration',         // used by up() only
             'Database\Seeders\DatabaseSeeder',       // the default class of `db:seed`
             'Database\Seeders\CalledFromDatabaseSeeder',
+            // Seeders only `db:seed --class` runs (#2668), built by the container.
+            'Seeders\DemoRows',
+            'DemoRows::__construct',
+            'DemoRows::insert',
+            'ConstructingSeeder::__construct',        // inherited by a concrete seeder
+            'Seeders\InheritedSeederRows',
             // The class of an `app()`, `resolve()` or `make()` call: the constructor is called by the container.
             'Container\ResolvedByApp',                // app()
             'Container\AutowiredIntoResolved',        // its constructor parameter
@@ -422,6 +437,7 @@ final class NestedIntoResolved
             'HookedPackageTest::definedUnknownGroup',
             'HookedPackageTest::privateEnvironment',
             'HookedPackageTest::neverDefined',
+            'DemoSeeder::neverCalled',
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -449,7 +465,7 @@ final class NestedIntoResolved
             'Conventions\DeadJob',                // an edge from a dead class never fires
             'Conventions\DemotedPipeDependency',  // `handle as protected` on the parent demotes the inherited pipe handle()
             'Conventions\UnreferencedMail',
-            'Conventions\UnreferencedSeeder',
+            'Seeders\AbandonedSeeder',            // abstract, and no seeder extends it
             'Conventions\UnregisteredListener',
             'Conventions\UnregisteredObserver',
             'Fixture\Policies\CommentPolicy',     // Laravel finds `Policies\Blog\CommentPolicy` first
@@ -459,6 +475,11 @@ final class NestedIntoResolved
             'Conventions\OnlyFromDeadTestHook',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
+        }
+
+        // Checked against classes only: `DemoSeeder` also occurs in the `neverCalled` finding.
+        foreach (['Seeders\DemoSeeder', 'Seeders\InheritingSeeder', 'Conventions\UnreferencedSeeder'] as $marker) {
+            $this->assertStringNotContainsString($marker, $unusedClasses, "Expected {$marker} to be an entry point of `db:seed --class`.");
         }
 
         // Laravel consumes what an entrypoint and a relationship return (the router, the console
