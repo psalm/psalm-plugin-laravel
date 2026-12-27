@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798396487805,
+  "lastUpdate": 1798397231075,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23935,6 +23935,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "580eff29136193dd9f4a99ecaff0e533672b1e10",
+          "message": "fix(dead-code): stop reporting the URL methods of a custom Flysystem adapter (#2676)\n\n- `Illuminate\\Filesystem\\FilesystemAdapter` calls `getUrl()`, `getTemporaryUrl()` and `temporaryUploadUrl()` after `method_exists()`, so Psalm sees no call (#2666)",
+          "timestamp": "2026-12-27T18:42:29Z",
+          "tree_id": "99afc320e8fc4901ec5016d2a7c6ebefca7b65e8",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/580eff29136193dd9f4a99ecaff0e533672b1e10"
+        },
+        "date": 1798397229250,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 33.95,
+            "range": "± 1.16",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
