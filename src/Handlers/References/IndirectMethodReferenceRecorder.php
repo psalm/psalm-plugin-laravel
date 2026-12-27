@@ -45,9 +45,15 @@ final class IndirectMethodReferenceRecorder
         }
     }
 
-    /** Record that the top-level code of a file makes Laravel use a class. */
-    public static function recordClass(Codebase $codebase, string $filePath, string $class): void
+    /**
+     * Record that Laravel uses a class.
+     *
+     * @param Context|string $caller as in {@see self::record()}
+     */
+    public static function recordClass(Codebase $codebase, Context|string $caller, string $class): void
     {
-        $codebase->addReferenceToClass(\strtolower($class), null, null, $filePath);
+        [$context, $filePath] = $caller instanceof Context ? [$caller, null] : [null, $caller];
+
+        $codebase->addReferenceToClass(\strtolower($class), null, $context, $filePath);
     }
 }
