@@ -26,6 +26,11 @@ final class NotAPipe
     {
         \assert($request !== '' && \is_callable($next));
     }
+
+    public function broadcastAs(): string
+    {
+        return 'not-an-event';
+    }
 }
 
 trait PublicPipeTrait
