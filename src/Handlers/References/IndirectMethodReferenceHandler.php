@@ -23,14 +23,18 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\Component;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\Context;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
+use Psalm\LaravelPlugin\Blade\ComponentViewRegistry;
+use Psalm\LaravelPlugin\Blade\ReadSetResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
+use Psalm\LaravelPlugin\Handlers\Views\ComponentRenderData;
 use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
@@ -77,7 +81,8 @@ use Psalm\Type\Union;
  *
  * Accepted gaps: a subscriber that is alive but not registered is not reported, a class that only a string outside
  * an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other class in
- * `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. Also reported are a view
+ * `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. What only an unused Blade component
+ * uses is not reported either: Psalm reaches every component through the abstract `Component::render()`. Also reported are a view
  * composer whose `compose()` parameter is not named `$view`, a policy found only through
  * `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not named `...\Policies\...Policy`, and
  * non-resource actions of a controller that does not extend Illuminate's base class when they are named only through
@@ -191,6 +196,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         ],
         // Illuminate\Filesystem\FilesystemAdapter finds these on the adapter with `method_exists()`.
         \League\Flysystem\FilesystemAdapter::class => ['hooks' => ['getUrl', 'getTemporaryUrl', 'temporaryUploadUrl']],
+        // Component::resolve(); the members that the view reads: recordConventionReferences().
+        Component::class => ['container' => true],
         // First-party packages, not dependencies of the plugin, hence strings. Most Fortify and Jetstream contracts
         // declare the method by `@method` only; the app binds its action and the container builds it.
         'Laravel\\Fortify\\Contracts\\CreatesNewUsers' => ['hooks' => ['create'], 'container' => true],
@@ -584,6 +591,15 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         $active['queued'] = $active['busJob'] || $shouldQueue;
         $active['queuedNotification'] = $isNotification && $shouldQueue;
         $active['unique'] = $active['queued'] && ClassLineage::isA($codebase, $storage->name, ShouldBeUnique::class);
+
+        // Component::data() hands the public members to the view: all of them count when it is not known what that reads.
+        if (!$storage->abstract && isset($ancestors[\strtolower(Component::class)])) {
+            $view = ComponentViewRegistry::viewNameFor($storage->name);
+            $reads = $view === null ? null : ReadSetResolver::reads($view);
+            foreach (ComponentRenderData::membersReadBy($codebase, $storage, $reads) as $member) {
+                IndirectMethodReferenceRecorder::record($codebase, $class, $member, true);
+            }
+        }
 
         // `[self::class, 'onSaved']` or a returned `event => 'onSaved'` map: any name in subscribe() counts.
         if ($active['subscriber']) {

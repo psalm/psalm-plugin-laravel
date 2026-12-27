@@ -1,0 +1,1 @@
+<footer>{{ $readByInclude }}</footer>
