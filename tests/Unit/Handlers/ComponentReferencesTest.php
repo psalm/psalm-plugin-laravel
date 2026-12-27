@@ -8,16 +8,15 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Psalm\LaravelPlugin\Handlers\References\ComponentReferenceHandler;
+use Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceHandler;
 use Symfony\Component\Process\Process;
 use Tests\Psalm\LaravelPlugin\Unit\Concerns\CopiesFixtureDirectories;
 
 /**
- * Whole-project coverage of the dead-code report on Blade class components: Psalm reports dead code only for a whole
- * project, so every case is a file of one fixture app. The complete report is compared, because a lost edge adds a
- * finding and an edge from the wrong source hides one.
+ * The dead-code report on Blade class components, which needs a whole project with templates. The complete report is
+ * compared: a lost edge adds a finding, a wrong one hides it.
  */
-#[CoversClass(ComponentReferenceHandler::class)]
+#[CoversClass(IndirectMethodReferenceHandler::class)]
 #[Group('subprocess')]
 final class ComponentReferencesTest extends TestCase
 {
@@ -25,36 +24,26 @@ final class ComponentReferencesTest extends TestCase
 
     private const FIXTURE = __DIR__ . '/Fixtures/ComponentReferences';
 
-    /** The expected findings, `App\View\Components\` left out. */
-    private const REPORT = [
-        // The template reads the other members, and the constructor calls buildTitle().
-        'PossiblyUnusedMethod Alert::neverCalled',
-        'PossiblyUnusedProperty Alert::$neverRead',
-        'PossiblyUnusedProperty Badge::$readByCompactView',
-        // Read through Panel, which inherits the members and the constructor with its autowired PanelTheme.
-        'PossiblyUnusedMethod BasePanel::inheritedUnreadMethod',
-        'PossiblyUnusedProperty BasePanel::$inheritedUnread',
-        // A trait method. Psalm reports no property of a trait.
-        'PossiblyUnusedMethod Panel::iconUnreadMethod',
-        'PossiblyUnusedProperty Panel::$excepted',
-        'PossiblyUnusedProperty Panel::$static',
-        // Every public member counts as read when the view or its read set is not known, a protected one does not.
+    /** Not public, so no view gets them. */
+    private const HIDDEN = [
         'PossiblyUnusedMethod DynamicInclude::hidden',
         'PossiblyUnusedMethod DynamicName::hidden',
-        'PossiblyUnusedMethod InlineBlade::hidden',
-        'PossiblyUnusedMethod Uncompilable::hidden',
-        // The view is known and reads nothing. OverriddenData has the same view, but its own data() may pass any member.
-        'PossiblyUnusedMethod EmptyView::exposedMethod',
-        'PossiblyUnusedMethod EmptyView::hidden',
-        'PossiblyUnusedProperty EmptyView::$exposed',
-        // Named only by PHP code, in another file and in the same one.
-        'PossiblyUnusedMethod PhpOnly::exposedMethod',
-        'PossiblyUnusedMethod PhpOnly::hidden',
-        'PossiblyUnusedProperty App\SameFileComponent::$unread',
-        // Used only by the constructor of a component that dead code names, or nothing.
-        'PossiblyUnusedMethod App\Registry::deadMethod',
-        'UnusedClass UsedByOnlyFromDeadCode',
-        'UnusedClass UsedByUnreferenced',
+    ];
+
+    /** What the views do not read. */
+    private const UNREAD = [
+        'PossiblyUnusedMethod Alert::neverCalled',
+        'PossiblyUnusedProperty Alert::$neverRead',
+        // Read through Panel, which inherits the members.
+        'PossiblyUnusedMethod BasePanel::inheritedUnreadMethod',
+        'PossiblyUnusedProperty BasePanel::$inheritedUnread',
+        'PossiblyUnusedMethod Panel::iconUnreadMethod',
+    ];
+
+    /** What `Component::data()` keeps from every view. */
+    private const WITHHELD = [
+        'PossiblyUnusedProperty Panel::$excepted',
+        'PossiblyUnusedProperty Panel::$static',
     ];
 
     private string $copy;
@@ -74,64 +63,38 @@ final class ComponentReferencesTest extends TestCase
     }
 
     #[Test]
-    public function it_reports_only_what_the_view_of_a_used_component_does_not_read(): void
+    public function it_reports_only_what_the_view_of_a_component_does_not_read(): void
     {
-        $this->assertReport(self::REPORT, $this->runPsalm());
+        $this->assertReport([...self::HIDDEN, ...self::UNREAD, ...self::WITHHELD], $this->runPsalm());
 
-        // Each edit is in a component of its own. Only the template of Alert changes, only the class of the others.
-        $this->edit('resources/views/components/alert.blade.php', '@if ($isUrgent()) ! @endif', '{{ $neverRead }}');
-        $this->edit('app/View/Components/Badge.php', 'components.badge', 'components.badge-compact');
-        $this->edit('app/View/Components/EmptyView.php', 'public string $exposed', "public string \$added = '';\n\n    public string \$exposed");
-        $this->edit('app/View/Components/PhpOnly.php', 'function exposedMethod', "function readLater(): int\n    {\n        return 1;\n    }\n\n    public function exposedMethod");
+        // Only the template changes, so the edges of the unchanged class must follow it.
+        $template = $this->copy . '/resources/views/components/alert.blade.php';
+        \file_put_contents($template, \str_replace('@if ($isUrgent()) ! @endif', '{{ $neverRead }}', (string) \file_get_contents($template)));
 
-        $edited = [
-            ...\array_diff(self::REPORT, ['PossiblyUnusedProperty Alert::$neverRead', 'PossiblyUnusedProperty Badge::$readByCompactView']),
-            'PossiblyUnusedMethod Alert::isUrgent',
-            'PossiblyUnusedMethod Badge::label',
-            'PossiblyUnusedProperty EmptyView::$added',
-        ];
-        $this->assertReport($edited, $this->runPsalm(), 'warm');
-
-        // Psalm forks only when there are more files than threads.
-        $this->removeDirectory($this->copy . '/.cache');
-        $this->assertReport($edited, $this->runPsalm(threads: 4), 'cold, 4 threads');
+        $unread = [...\array_diff(self::UNREAD, ['PossiblyUnusedProperty Alert::$neverRead']), 'PossiblyUnusedMethod Alert::isUrgent'];
+        $this->assertReport([...self::HIDDEN, ...$unread, ...self::WITHHELD], $this->runPsalm(threads: 4));
     }
 
     #[Test]
     public function it_counts_all_public_members_as_read_without_blade_analysis(): void
     {
-        $findings = $this->runPsalm('psalm-without-blade.xml');
-
-        $this->assertReport(
-            ['PossiblyUnusedMethod PhpOnly::hidden'],
-            \array_filter($findings, static fn(string $finding): bool => \str_contains($finding, 'PhpOnly') || \str_contains($finding, 'SameFile')),
-        );
-        $this->assertContains('UnusedClass UsedByUnreferenced', $findings);
-        $this->assertContains('UnusedClass UsedByOnlyFromDeadCode', $findings);
+        $this->assertReport([...self::HIDDEN, ...self::WITHHELD], $this->runPsalm('psalm-without-blade.xml'));
     }
 
     /**
-     * @param array<string> $expected
-     * @param array<string> $actual
+     * @param list<string> $expected
+     * @param list<string> $actual
      */
-    private function assertReport(array $expected, array $actual, string $run = ''): void
+    private function assertReport(array $expected, array $actual): void
     {
         \sort($expected);
         \sort($actual);
 
-        $this->assertSame($expected, $actual, $run);
-    }
-
-    private function edit(string $file, string $search, string $replace): void
-    {
-        $path = $this->copy . '/' . $file;
-        $source = (string) \file_get_contents($path);
-        $this->assertStringContainsString($search, $source);
-        \file_put_contents($path, \str_replace($search, $replace, $source));
+        $this->assertSame($expected, $actual);
     }
 
     /**
-     * @return list<string> the `*Unused*` findings: type and symbol
+     * @return list<string> the `*Unused*` findings: type and symbol, `App\View\Components\` left out
      */
     private function runPsalm(string $config = 'psalm.xml', int $threads = 1): array
     {

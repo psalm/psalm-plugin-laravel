@@ -119,7 +119,7 @@ A **contract** is what a template declares with raw `@var` docblocks and `@props
 - **An include passes its scope only through the exact shape** `array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1])`. `@includeIsolated` and `@each` do not have it.
 - **Composers are read, never run.** `ComposerSourceReader` finds the class and `ComposerKeyResolver` reads its literal `with()` keys. A key set may be too large but never too small, so any other use of `$view` makes it unknown and the view is skipped.
 - **Names the template binds itself** (a `@foreach` alias, an assignment, a closure parameter) are read but never declared, neither by the contract nor by `blade:annotate`.
-- **The dead-code report uses the read sets too.** `Handlers\References\ComponentReferenceHandler` marks the constructor of a class component and the public members that its view reads as used. When the view or its read set is unknown, all public members count. The handler registers for every run that looks for unused code, also without Blade analysis.
+- **The dead-code report uses the read sets too.** `Handlers\References\IndirectMethodReferenceHandler` marks the constructor of a class component and the public members that its view reads as used. When the view or its read set is unknown, also without Blade analysis, all public members count.
 
 ## Taint bridge
 

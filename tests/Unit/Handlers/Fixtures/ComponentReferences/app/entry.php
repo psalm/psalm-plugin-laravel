@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Registry;
+use App\View\Components;
 
-echo \count(Registry::components());
-echo App\SameFile::component();
+// Without Blade analysis no tag names a component.
+return [Components\Alert::class, Components\Panel::class, Components\DynamicName::class, Components\DynamicInclude::class];

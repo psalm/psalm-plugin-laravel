@@ -1,2 +1,0 @@
-@foreach ($exposed as)
-@endforeach

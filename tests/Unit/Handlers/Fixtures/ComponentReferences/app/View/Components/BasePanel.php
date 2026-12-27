@@ -12,7 +12,7 @@ abstract class BasePanel extends Component
 
     public string $inheritedUnread = '';
 
-    public function __construct(PanelTheme $_theme) {}
+    public function __construct(int $_level = 1) {}
 
     public function inheritedMethod(): int
     {

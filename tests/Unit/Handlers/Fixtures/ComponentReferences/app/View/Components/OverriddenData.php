@@ -20,6 +20,6 @@ final class OverriddenData extends Component
     #[\Override]
     public function render(): View
     {
-        return \view('components.empty-view');
+        return \view('components.alert');
     }
 }

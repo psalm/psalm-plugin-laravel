@@ -499,8 +499,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         ) {
             $registration->registerHooksFromClass(Handlers\References\IndirectMethodReferenceHandler::class);
             require_once __DIR__ . '/Blade/ReadSetResolver.php';
-            require_once __DIR__ . '/Handlers/References/ComponentReferenceHandler.php';
-            $registration->registerHooksFromClass(Handlers\References\ComponentReferenceHandler::class);
         }
 
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderNativeStaticReturnTypeHandler::class);
