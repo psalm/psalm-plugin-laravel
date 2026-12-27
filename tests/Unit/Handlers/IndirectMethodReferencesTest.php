@@ -534,6 +534,7 @@ final class NestedIntoResolved
         // return of an ordinary public method.
         $deadReturns = $this->report($findings, self::DEAD_RETURNS);
         $this->assertStringNotContainsString('function team(', $deadReturns, 'Expected the relationship return value to read as used.');
+        $this->assertStringNotContainsString('function send(object $recipient', $deadReturns, 'Expected the channel response to read as used.');
         $this->assertStringNotContainsString('function show(', $deadReturns, 'Expected the controller action return value to read as used.');
         $this->assertStringNotContainsString('function __invoke(InvokeParamDependency', $deadReturns, 'Expected the invokable return value to read as used.');
         $this->assertStringNotContainsString('function handle(string $request, \Closure $next)', $deadReturns, 'Expected the middleware return value to read as used.');

@@ -7,7 +7,7 @@ namespace IndirectMethodReferencesFixture\Conventions;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Notification as Notifications;
 
-/** Custom channels: ChannelManager builds the class that `via()` or `extend()` names, then calls send(). */
+/** Custom channels: ChannelManager builds the class that `via()` names or calls the `extend()` factory, then NotificationSender calls send(). */
 final class PushChannel
 {
     public function __construct(private readonly InjectedIntoChannel $gateway) {}
@@ -52,9 +52,9 @@ final class SmsChannel
 
 final class RecipientNamedChannel
 {
-    public function send(object $notifiable, Notification $notification): void
+    public function send(object $recipient, Notification $notification): string
     {
-        \assert($notifiable !== $notification);
+        return $recipient::class . $notification::class;
     }
 }
 

@@ -79,13 +79,14 @@ use Psalm\Type\Union;
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
  * dead classes get rooted.
  *
- * Accepted gaps: a subscriber that is alive but not registered is not reported, neither is the `send()` of an alive
- * class that is no notification channel but names its second parameter `$notification`, a class that only a string outside
- * an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other class in
- * `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. What only an unused Blade component
- * uses is not reported either: Psalm reaches every component through the abstract `Component::render()`. Also reported are a view
- * composer whose `compose()` parameter is not named `$view`, a notification channel whose `send()` does not name its
- * second parameter `$notification`, a policy found only through `Gate::guessPolicyNamesUsing()`, the methods of a
+ * Accepted gaps: a subscriber that is alive but not registered is not reported, neither are the `send()` and the
+ * constructor of an alive class that is no channel but has a second `send()` parameter `$notification`, a class that
+ * only a string outside an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other
+ * class in `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. What only an unused Blade
+ * component uses is not reported either: Psalm reaches every component through the abstract `Component::render()`.
+ * Also reported are a view composer whose `compose()` parameter is not named `$view`, a notification channel whose
+ * `send()` does not name its second parameter `$notification`, the `send()` that an interface of the application
+ * declares for its channels, a policy found only through `Gate::guessPolicyNamesUsing()`, the methods of a
  * policy that is not named `...\Policies\...Policy`, and non-resource actions of a controller
  * that does not extend Illuminate's base class when they are named only through
  * `group(['controller' => X::class])`, `group('file.php')`, a route namespace prefix, or a dynamic string. So is the
