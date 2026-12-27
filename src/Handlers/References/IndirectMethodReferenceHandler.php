@@ -17,6 +17,7 @@ use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
 use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Queue\Queueable as FoundationQueueable;
+use Illuminate\Foundation\Support\Providers\EventServiceProvider;
 use Illuminate\Foundation\Testing\TestCase as LaravelTestCase;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
@@ -30,6 +31,7 @@ use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
+use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
@@ -61,9 +63,10 @@ use Psalm\Type\Union;
  *
  * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
- * registration, because doing so would broadly hide genuine dead-code findings. Two registrations Psalm cannot
- * see are read from the source of every analyzed file: a `Fully\Qualified\Class@method` string literal, and a
- * string naming a public method of `X` inside `->group()` after `controller(X::class)`. Every other
+ * registration, because doing so would broadly hide genuine dead-code findings. Registrations Psalm cannot see
+ * are read from the source: in every analyzed file a `Fully\Qualified\Class@method` string literal and a string
+ * naming a public method of `X` inside `->group()` after `controller(X::class)`, and in the file of an
+ * `EventServiceProvider` the class-name strings (edges from that provider). Every other
  * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
  * derived method name, so an unreferenced class stays dead. Migrations and seeders are the exception:
  * Laravel finds them by name (`db:seed --class` takes any seeder), so the file that declares them uses them.
@@ -72,7 +75,9 @@ use Psalm\Type\Union;
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
  * dead classes get rooted.
  *
- * Accepted gaps: the methods of an event subscriber registered only in `boot()` are reported, and so are a view
+ * Accepted gaps: a subscriber that is alive but not registered is not reported, a class that only a string outside
+ * an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other class in
+ * `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. Also reported are a view
  * composer whose `compose()` parameter is not named `$view`, a policy found only through
  * `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not named `...\Policies\...Policy`, and
  * non-resource actions of a controller that does not extend Illuminate's base class when they are named only through
@@ -150,6 +155,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         ],
         // View::composer(): ManagesEvents::buildClassEventCallback() builds the class and passes the view; returning false stops the event.
         'viewComposer' => ['entries' => ['compose' => [true, false]], 'container' => true],
+        // Events\Dispatcher::subscribe() builds the class and calls it; the handlers: recordConventionReferences().
+        'subscriber' => ['hooks' => ['subscribe'], 'container' => true],
         // Foundation\Exceptions\Handler: only report() goes through `Container::call()`.
         \Throwable::class => ['entries' => ['render' => [true, false], 'report' => [true, true], 'context' => [true, false]]],
         // Gate::resolvePolicy(); the abilities have no fixed names, see recordConventionReferences().
@@ -237,6 +244,15 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             if ($storage instanceof ClassLikeStorage) {
                 self::recordReferences($codebase, $storage, $file->file_path);
                 self::recordDispatchedEvents($codebase, $storage, $event->getStmts());
+                // Its `$subscribe` and `$listen` may name a class by a string, which Psalm does not read.
+                if (isset($storage->parent_classes[\strtolower(EventServiceProvider::class)])) {
+                    foreach ((new NodeFinder())->findInstanceOf($event->getStmts(), Node\Scalar\String_::class) as $string) {
+                        $named = ClassLineage::storage($codebase, $string->value);
+                        if ($named instanceof ClassLikeStorage) {
+                            IndirectMethodReferenceRecorder::recordClass($codebase, new Context($storage->name), $named->name);
+                        }
+                    }
+                }
             }
         }
 
@@ -557,6 +573,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'observer' => \str_ends_with($storage->name, 'Observer'),
             // The `$view` parameter every composer is documented with tells it apart.
             'viewComposer' => ($methods['compose']['storage']->params[0]->name ?? null) === 'view',
+            // The usual names of the dispatcher parameter, or the class name for a `subscribe()` that takes none.
+            'subscriber' => isset($methods['subscribe']) && (\str_ends_with($storage->name, 'Subscriber')
+                || \in_array($methods['subscribe']['storage']->params[0]->name ?? null, ['events', 'dispatcher'], true)),
             'searchable' => isset($traits[\strtolower('Laravel\\Scout\\Searchable')]),
             'policy' => $isPolicy,
         ];
@@ -565,6 +584,17 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         $active['queued'] = $active['busJob'] || $shouldQueue;
         $active['queuedNotification'] = $isNotification && $shouldQueue;
         $active['unique'] = $active['queued'] && ClassLineage::isA($codebase, $storage->name, ShouldBeUnique::class);
+
+        // `[self::class, 'onSaved']` or a returned `event => 'onSaved'` map: any name in subscribe() counts.
+        if ($active['subscriber']) {
+            $body = ClassMethodResolver::resolve($codebase, $methods['subscribe']['declaring'])['classMethod']->stmts ?? [];
+            foreach ((new NodeFinder())->findInstanceOf($body, Node\Scalar\String_::class) as $name) {
+                $handler = $methods[\strtolower($name->value)] ?? null;
+                if ($handler !== null) {
+                    IndirectMethodReferenceRecorder::record($codebase, $class, $handler['declaring'], true);
+                }
+            }
+        }
 
         foreach (self::RULES as $rule => $config) {
             if (!($active[$rule] ?? isset($ancestors[\strtolower($rule)]))) {

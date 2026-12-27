@@ -257,6 +257,18 @@ final class NestedIntoResolved
             'HookedObserver::__construct',            // built by the container
             'HookedObserver::$afterCommit',
             'Conventions\InjectedIntoObserver',
+            // Event subscribers: the dispatcher calls subscribe(), then the handlers that it names.
+            'PairListener::subscribe',                // the `$dispatcher` parameter
+            'PairListener::__construct',
+            'Conventions\InjectedIntoSubscriber',
+            'PairListener::onSaved',                  // [self::class, ...]
+            'PairListener::touch',
+            'SubscribedEvent::$title',
+            'MapSubscriber::subscribe',               // the class name
+            'MapSubscriber::onMapped',                // returned event => method map
+            'BaseListener::subscribe',                // the `$events` parameter, inherited
+            'InheritingListener::onInheritedStatic',
+            'Conventions\StringRegisteredSubscriber', // named by a string of an EventServiceProvider
             // Policies: the Gate calls an ability by its name, and guesses the class from the model.
             'PostPolicy::view',
             'Policies\Blog\CommentPolicy',            // from a model in a nested namespace
@@ -374,6 +386,9 @@ final class NestedIntoResolved
             'Dependencies\UnusedDependency::__construct',        // referenced by nothing
             'Dependencies\UnionDependencyA::__construct',        // union parameter: not autowirable
             'Dependencies\ContractImplementation::__construct',  // only its interface is type-hinted
+            'PairListener::neverCalled',
+            'Newsletter::subscribe',                             // no event dispatcher
+            'Newsletter::onNewsletter',
             'Dependencies\ProtectedDependency::__construct',     // non-public constructor
             'Dependencies\AbstractDependency::__construct',      // abstract type hint
             'Dependencies\DocblockOnlyDependency::__construct',  // docblock-only type: invisible to the container
@@ -484,6 +499,8 @@ final class NestedIntoResolved
             'Fixture\Policies\CommentPolicy',     // Laravel finds `Policies\Blog\CommentPolicy` first
             'Policies\GhostPolicy',               // there is no such model
             'Container\NeverResolved',
+            'Conventions\PlainStringSubscriber',      // a string outside an EventServiceProvider
+            'Conventions\UnreferencedSubscriber',
             'Conventions\UnreferencedLaravelTest',
             'Conventions\OnlyFromDeadTestHook',
         ] as $marker) {
