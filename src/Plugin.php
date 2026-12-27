@@ -734,6 +734,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         require_once __DIR__ . '/Handlers/Facades/DateFacadeHandler.php';
         $registration->registerHooksFromClass(Handlers\Facades\DateFacadeHandler::class);
 
+        require_once __DIR__ . '/Handlers/Session/SessionArrayTaintHandler.php';
+        $registration->registerHooksFromClass(Handlers\Session\SessionArrayTaintHandler::class);
+
         // Copies taint sinks from each mapped facade's forwarding target onto the surviving
         // `@method` pseudo-methods, so `Storage::get($userInput)` is a sink like the
         // `Storage::disk()->get($userInput)` chain already is. FacadeStubPrecedenceHandler

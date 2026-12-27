@@ -353,7 +353,9 @@ function response($content = '', $status = 200, array $headers = []) {}
  * @param  mixed  $default
  * @return ($key is null ? \Illuminate\Session\SessionManager : ($key is array ? null : mixed))
  *
- * @psalm-flow ($key) -> \Illuminate\Contracts\Session\Session::$attributes[*]
+ * An array `$key` is stored by `SessionArrayTaintHandler`.
+ *
+ * @psalm-taint-specialize
  * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$key] -> return
  * @psalm-flow ($default) -> return
  */
