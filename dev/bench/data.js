@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798388981909,
+  "lastUpdate": 1798389742183,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23760,6 +23760,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "177ac4bd0ef7ff516e78ebab1be66c877d31fdec",
+          "message": "fix(dead-code): stop reporting the test hooks that Laravel and Testbench call (#2659)",
+          "timestamp": "2026-12-27T17:38:27+01:00",
+          "tree_id": "8244531c672c77b6eb6a1bcc28efb9acda605a22",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/177ac4bd0ef7ff516e78ebab1be66c877d31fdec"
+        },
+        "date": 1798389740521,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.47,
+            "range": "± 0.09",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
