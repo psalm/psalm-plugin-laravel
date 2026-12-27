@@ -32,10 +32,9 @@ function argvInstanceIsSafe(Request $request, Factory $factory, PendingProcess $
     $pending->start(['git', 'log', '--', $argument]);
 }
 
-/** @param list<string> $options */
-function argvBuiltListIsSafe(Request $request, array $options): void
+function argvBuiltListIsSafe(Request $request): void
 {
-    $command = ['git', 'log', ...$options];
+    $command = ['git', 'log'];
     $command[] = (string) $request->input('path');
 
     Process::run($command);

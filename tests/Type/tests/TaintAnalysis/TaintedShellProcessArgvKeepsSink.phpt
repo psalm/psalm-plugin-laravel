@@ -29,6 +29,38 @@ function argvUnpackedString(Request $request): void
     Process::run(...[(string) $request->input('command')]);
 }
 
+/**
+ * The loop hides the elements after it from the type, `sh -c` included.
+ *
+ * @param list<string> $volumes
+ */
+function argvShellPushedAfterLoop(Request $request, array $volumes): void
+{
+    $command = ['docker', 'run'];
+    foreach ($volumes as $volume) {
+        $command[] = '-v';
+        $command[] = $volume;
+    }
+
+    array_push($command, '/bin/sh', '-c', (string) $request->input('script'));
+
+    Process::run($command);
+}
+
+/** A conditional element is merged with its neighbour, which hides `sh -c` in the same way. */
+function argvShellPushedConditionally(Request $request, bool $inShell): void
+{
+    $command = ['sudo'];
+    if ($inShell) {
+        $command[] = 'sh';
+        $command[] = '-c';
+    }
+
+    $command[] = (string) $request->input('script');
+
+    Process::run($command);
+}
+
 function argvStringKeys(Request $request): void
 {
     Process::run(['program' => 'git', 'path' => (string) $request->input('path')]);
@@ -52,6 +84,8 @@ function argvImplodedAfterSafeCall(Request $request): void
 }
 ?>
 --EXPECTF--
+TaintedShell on line %d: Detected tainted shell code
+TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code

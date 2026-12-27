@@ -52,7 +52,7 @@ Process::run('grep ' . $request->input('pattern') . ' /var/log/app.log');
 Process::run('grep -- ' . escapeshellarg($request->string('pattern')->toString()) . ' /var/log/app.log');
 ```
 
-The array form (`Process::run(['grep', '--', $pattern, $file])`) avoids the shell, so Psalm does not report it when the program is a literal. It still reports a tainted program name, a list whose program it cannot see, and a value that a shell or interpreter runs (`['sh', '-c', $input]`). A tainted option can stay dangerous without a report: put `--` before the value or validate it.
+The array form (`Process::run(['grep', '--', $pattern, $file])`) avoids the shell, so Psalm does not report it when the program is a literal. It still reports a tainted program name, a list with elements it cannot see (spread, or added in a loop or a condition), and a value that a shell or interpreter runs (`['sh', '-c', $input]`). A tainted option can stay dangerous without a report: put `--` before the value or validate it.
 
 ### TaintedHtml / TaintedTextWithQuotes
 

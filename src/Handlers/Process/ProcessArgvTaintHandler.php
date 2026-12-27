@@ -15,7 +15,10 @@ use Psalm\Type\Union;
  * `PendingProcess::toSymfonyProcess()` runs a string through the shell, but an array as an argument list without one.
  * So a list with a literal program is no shell sink, unless it makes an interpreter run a non-literal element: the
  * policy of Psalm core for `proc_open()`. The stub sink stays, so every argument this cannot prove safe is reported.
- * Known gap: a `PendingProcess` subclass whose override runs the array through a shell itself loses the taint too.
+ * Stricter than core: a list with spread, loop-added or conditional elements is reported, as its type can hide `sh -c`.
+ * Known gaps:
+ * - a `PendingProcess` subclass whose override runs the array through a shell itself loses the taint too;
+ * - branches pushing the same number of elements merge into plain `string`, which hides an `sh -c` in one of them.
  *
  * @internal
  */
@@ -42,21 +45,26 @@ final class ProcessArgvTaintHandler implements RemoveCallTaintsInterface
 
         $type = $event->getArgumentType();
 
-        return $type instanceof Union && self::isArgvWithFixedProgram($type) ? TaintKind::INPUT_SHELL : 0;
+        return $type instanceof Union && self::isVisibleListWithFixedProgram($type) ? TaintKind::INPUT_SHELL : 0;
     }
 
     /** @psalm-pure */
-    private static function isArgvWithFixedProgram(Union $type): bool
+    private static function isVisibleListWithFixedProgram(Union $type): bool
     {
         foreach ($type->getAtomicTypes() as $atomic) {
-            if (!$atomic instanceof TKeyedArray || !$atomic->is_list) {
+            if (!$atomic instanceof TKeyedArray || !$atomic->is_list || $atomic->fallback_params !== null) {
                 return false;
+            }
+
+            foreach ($atomic->properties as $element) {
+                if ($element->possibly_undefined) {
+                    return false;
+                }
             }
 
             $program = $atomic->properties[0] ?? null;
 
             if (!$program instanceof Union
-                || $program->possibly_undefined
                 || !$program->allStringLiterals()
                 || InterpreterArguments::getSinks($atomic) !== []
             ) {
