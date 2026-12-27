@@ -32,8 +32,12 @@
  * stops matching it. Accepted gap: a zero `GMP` / `BcMath\Number` also casts to
  * `false`, but is typed like any other object here.
  *
- * @param  mixed  $value
- * @psalm-assert-if-false !null $value
+ * For the `=T` and `!=null` assertions, see {@see filled()}.
+ *
+ * @template T
+ * @param  T|null  $value
+ * @psalm-assert-if-false =T $value
+ * @psalm-assert-if-false !=null $value
  * @psalm-return ($value is \Illuminate\Database\Eloquent\Model
  *  ? false
  *  : ($value is (\Countable|\Stringable|\SimpleXMLElement)
@@ -106,9 +110,18 @@ function e($value, $doubleEncode = true) {}
  *
  * See {@see blank()} for the rationale behind the nested conditional shape.
  *
- * Only `@psalm-assert-if-true !null` is applied, narrowing `?string` to
- * `string` (not `non-empty-string`) inside the true branch. A previous
- * iteration (#762) added `@psalm-assert-if-true !='' $value` to tighten
+ * The assertions only remove null, narrowing `?string` to `string` (not
+ * `non-empty-string`) inside the true branch. Not `!null`: these are not null
+ * checks, and `!null` is two way, so it reports a redundant check on a
+ * non-nullable argument and types the opposite branch as null.
+ *
+ * Both assertions are needed, in this order: `=T` removes null from
+ * `mixed|null`, which `!=null` leaves on Psalm <= 7.54; `!=null` removes it from
+ * a caller template (`U of string|null`), which `=T` alone rebinds with its null.
+ *
+ * @todo-by https://github.com/vimeo/psalm/pull/18656 drop T and the =T assertion here and in blank() once the Psalm floor includes the fix
+ *
+ * A previous iteration (#762) added `@psalm-assert-if-true !='' $value` to tighten
  * the narrowing to `non-empty-string`, but Psalm applies that
  * loose-equality assertion to every atomic of the input type, which
  * caused:
@@ -127,8 +140,10 @@ function e($value, $doubleEncode = true) {}
  *
  * Object arms come first for the reason given in {@see blank()}.
  *
- * @param  mixed  $value
- * @psalm-assert-if-true !null $value
+ * @template T
+ * @param  T|null  $value
+ * @psalm-assert-if-true =T $value
+ * @psalm-assert-if-true !=null $value
  * @psalm-return ($value is \Illuminate\Database\Eloquent\Model
  *  ? true
  *  : ($value is (\Countable|\Stringable|\SimpleXMLElement)
