@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798371693689,
+  "lastUpdate": 1798372889847,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23230,6 +23230,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 28.24,
             "range": "± 0.3",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "pawellwankiewicz@gmail.com",
+            "name": "Paweł Wankiewicz",
+            "username": "pawell67"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "04619a784a64bee8383575921b22fed6ab416c99",
+          "message": "fix(eloquent): type the closure of `where()` and `orWhere()` as the custom builder of the model (#2630)\n\nFixes #1677",
+          "timestamp": "2026-12-27T12:57:33+01:00",
+          "tree_id": "ac8b473d0c93fcd359f64a9028b379ea0da3f9b8",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/04619a784a64bee8383575921b22fed6ab416c99"
+        },
+        "date": 1798372888128,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.67,
+            "range": "± 0.03",
             "unit": "s"
           },
           {
