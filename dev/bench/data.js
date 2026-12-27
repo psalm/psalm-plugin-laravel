@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798397231075,
+  "lastUpdate": 1798397521157,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23970,6 +23970,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8f7e7be8b4211f9136fffaa1d5f79e13c797590a",
+          "message": "fix(dead-code): stop reporting the methods of registered event subscribers (#2674)\n\n* fix(dead-code): stop reporting the methods of registered event subscribers\n\n`Event::subscribe()` and the `$subscribe` of an `EventServiceProvider` now record the subscriber, its `subscribe()` and the handlers that it registers as used.\n\nCloses #2661\n\n* refactor(dead-code): recognize event subscribers by convention\n\n- A `subscribe()` with a dispatcher or `$events` parameter, or in a `*Subscriber` class, marks its class as a subscriber; no registration is read.\n- Class-name strings in the file of an `EventServiceProvider` mark the classes as used.\n\n* refactor(dead-code): record the resolved class of a provider string",
+          "timestamp": "2026-12-27T18:48:50Z",
+          "tree_id": "3281c871d6aefab5b746b2d22020e2be19426127",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8f7e7be8b4211f9136fffaa1d5f79e13c797590a"
+        },
+        "date": 1798397519130,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 22.74,
+            "range": "± 0.12",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
