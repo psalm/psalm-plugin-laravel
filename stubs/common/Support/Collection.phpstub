@@ -433,8 +433,35 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     public function keyBy($keyBy) {}
 
     /**
-     * `times()` builds the result through `map()`, which on Eloquent calls `toBase()` for items that are not models.
+     * Chunk the collection into chunks of the given size.
      *
+     * A subclass that fixes its value type to a model (`@extends Collection<int, Post>`) would read the chunks of
+     * Laravel's `static<int, static<...>>` as models, hence the base outer class for models. The Eloquent stub
+     * overrides `chunk()`, `split()`, `splitIn()` and `chunkWhile()`.
+     *
+     * @param  int  $size
+     * @param  bool  $preserveKeys
+     * @return (TValue is \Illuminate\Database\Eloquent\Model
+     *     ? \Illuminate\Support\Collection<int, static<($preserveKeys is true ? TKey : int), TValue>>
+     *     : ($preserveKeys is true ? static<int, static<TKey, TValue>> : static<int, static<int, TValue>>))
+     */
+    public function chunk($size, $preserveKeys = true) {}
+
+    /**
+     * Nests `static` like `chunk()`, see there. Same for `splitIn()` and `sliding()`.
+     *
+     * @param  int  $numberOfGroups
+     * @return (TValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Support\Collection<int, static<TKey, TValue>> : static<int, static<TKey, TValue>>)
+     */
+    public function split($numberOfGroups) {}
+
+    /**
+     * @param  int  $numberOfGroups
+     * @return (TValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Support\Collection<int, static<TKey, TValue>> : static<int, static<TKey, TValue>>)
+     */
+    public function splitIn($numberOfGroups) {}
+
+    /**
      * @param  positive-int  $size
      * @param  positive-int  $step
      * @return (TValue is \Illuminate\Database\Eloquent\Model ? \Illuminate\Support\Collection<int, static<TKey, TValue>> : static<int, static<TKey, TValue>>)
@@ -449,7 +476,9 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * as an unresolved `static`, which the check then rejects.
      *
      * @param  callable(TValue, TKey, \Illuminate\Support\Collection<TKey, TValue>): bool  $callback
-     * @return static<int, static<TKey, TValue>>
+     * @return (TValue is \Illuminate\Database\Eloquent\Model
+     *     ? \Illuminate\Support\Collection<int, static<TKey, TValue>>
+     *     : static<int, static<TKey, TValue>>)
      */
     public function chunkWhile(callable $callback) {}
 

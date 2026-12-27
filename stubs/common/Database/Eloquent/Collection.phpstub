@@ -165,9 +165,10 @@ class Collection extends BaseCollection implements QueueableCollection
     public function flatMap(callable $callback) {}
 
     /**
-     * Laravel declares `static<int, static<...>>`. Psalm applies these arguments by position, so a subclass without
+     * `newInstance()` builds the outer collection, so it is an Eloquent collection. The outer class is spelled out
+     * because Psalm applies the arguments of Laravel's `static<int, static<...>>` by position: a subclass without
      * templates (`@extends Collection<int, Post>`) would read its chunks as models. Same for `split()`, `splitIn()`
-     * and `chunkWhile()`. `sliding()` is not one of them: it returns a base collection.
+     * and `chunkWhile()`, but not for `sliding()`, which returns a base collection.
      *
      * @todo-by https://github.com/vimeo/psalm/issues/13988 remove these four methods if Laravel's own types work for such a subclass
      *

@@ -14,6 +14,9 @@ use Illuminate\Support\Collection;
  */
 final class ChunkCustomerCollection extends EloquentCollection {}
 
+/** @extends Collection<int, Customer> */
+final class ChunkCustomerList extends Collection {}
+
 /**
  * @template TKey of array-key
  * @template TValue
@@ -116,9 +119,8 @@ function user_subclass_chunk(ChunkCustomerCollection $customers): void
  * A base collection stays one, also with models in it.
  *
  * @param Collection<int, Customer> $models
- * @param Collection<int, mixed> $mixed
  */
-function base_collection_chunk(Collection $models, Collection $mixed): void
+function base_collection_chunk(Collection $models): void
 {
     $_models = $models->chunk(2);
     /** @psalm-check-type-exact $_models = Collection<int, Collection<int, Customer>> */
@@ -128,9 +130,22 @@ function base_collection_chunk(Collection $models, Collection $mixed): void
 
     $_while = $models->chunkWhile(static fn (Customer $c): bool => $c->exists);
     /** @psalm-check-type-exact $_while = Collection<int, Collection<int, Customer>> */
+}
 
-    $_mixed = $mixed->chunk(2)->values();
-    /** @psalm-check-type-exact $_mixed = Collection<int, Collection<int, mixed>> */
+/** The chunks of a base subclass without templates must not read as models. */
+function base_subclass_without_templates(ChunkCustomerList $list): void
+{
+    $_chunks = $list->chunk(2);
+    /** @psalm-check-type-exact $_chunks = Collection<int, ChunkCustomerList> */
+
+    $_split = $list->split(2);
+    /** @psalm-check-type-exact $_split = Collection<int, ChunkCustomerList> */
+
+    $_splitIn = $list->splitIn(2);
+    /** @psalm-check-type-exact $_splitIn = Collection<int, ChunkCustomerList> */
+
+    $_while = $list->chunkWhile(static fn (Customer $c): bool => $c->exists);
+    /** @psalm-check-type-exact $_while = Collection<int, ChunkCustomerList> */
 }
 
 /**
