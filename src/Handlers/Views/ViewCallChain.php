@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Views;
 
 use Illuminate\View\ViewName;
+use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt;
+use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\Exception\UnpopulatedClasslikeException;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
@@ -472,7 +474,7 @@ final class ViewCallChain
                 continue;
             }
 
-            return self::fromBinder(self::roleOfReceiver($node->var, $source, $methodName), self::receiverClass($node->var, $source), $methodName, $args, $source, $pending, $trimName);
+            return self::fromBinder(self::roleOfReceiver($node->var, $source, $methodName), $node->var, $methodName, $args, $source, $pending, $trimName);
         }
     }
 
@@ -535,7 +537,7 @@ final class ViewCallChain
      */
     private static function fromBinder(
         ?string $role,
-        ?string $receiverClass,
+        ?Expr $receiver,
         string $methodName,
         array $args,
         StatementsSource $source,
@@ -553,7 +555,11 @@ final class ViewCallChain
             return null;
         }
 
-        $complete = $role !== ViewNameSignatures::ROLE_VIEW_FACTORY || !ArgUtil::byNameOrPosition($args, 2, 'mergedata') instanceof Arg;
+        $complete = match ($role) {
+            ViewNameSignatures::ROLE_VIEW_FACTORY => !ArgUtil::byNameOrPosition($args, 2, 'mergedata') instanceof Arg,
+            ViewNameSignatures::ROLE_MAILABLE => self::isClosedMailableReceiver($receiver, $source),
+            default => true,
+        };
 
         // `SimpleMessage::with($line)`, which is what a MailMessage chain's `with()` reaches, appends
         // an intro/outro line to the notification body and never touches the template's data.
@@ -569,6 +575,7 @@ final class ViewCallChain
         $chain = self::build($view, ArgUtil::byNameOrPosition($args, 1, 'data'), $source, $pending, $carriesData, $complete, $role, $trimName);
 
         $markdown = $methodName === 'markdown';
+        $receiverClass = $receiver instanceof Expr ? self::receiverClass($receiver, $source) : null;
 
         return match ($role) {
             ViewNameSignatures::ROLE_MAILABLE => $chain?->supplying(FrameworkViewData::forMailable($receiverClass, $chain->data, $chain->complete, $markdown, $source)),
@@ -577,6 +584,27 @@ final class ViewCallChain
             ),
             default => $chain,
         };
+    }
+
+    /**
+     * Whether a Mailable's binder runs on plain `$this` in a method that adds no data outside the
+     * chain. Anything unproven is open.
+     */
+    private static function isClosedMailableReceiver(?Expr $receiver, StatementsSource $source): bool
+    {
+        $method = self::enclosingFunctionLike($source);
+
+        if (!$receiver instanceof Expr\Variable || $receiver->name !== 'this' || !$method instanceof MethodAnalyzer) {
+            return false;
+        }
+
+        return !(new NodeFinder())->findFirst(
+            $method->getFunctionLikeNode()->stmts ?? [],
+            // `Mailable::__call()` forwards `withTotal()` to `with()`.
+            static fn(Node $node): bool => ($node instanceof Expr\MethodCall || $node instanceof Expr\NullsafeMethodCall)
+                && $node->var instanceof Expr\Variable && $node->var->name === 'this'
+                && $node->name instanceof Identifier && \str_starts_with($node->name->toLowerString(), 'with'),
+        ) instanceof Node;
     }
 
     /**
