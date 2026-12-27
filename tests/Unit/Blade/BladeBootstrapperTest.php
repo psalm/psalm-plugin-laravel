@@ -697,6 +697,25 @@ final class BladeBootstrapperTest extends TestCase
     }
 
     #[Test]
+    public function a_template_declaring_a_named_class_is_skipped_on_every_run_but_an_anonymous_class_is_not(): void
+    {
+        $named = $this->writeTemplate('named.blade.php', "<?php class NamedInView {} ?>\n");
+        $this->writeTemplate('volt.blade.php', "<?php \$component = new class {}; ?>\n");
+
+        foreach (['cold', 'warm'] as $run) {
+            $this->progress = new RecordingProgress();
+            $registrar = new RecordingShadowRegistrar();
+
+            $this->bootstrapper($this->app(), $registrar)->boot();
+
+            $this->assertCount(1, $registrar->analyzedShadows, $run);
+            $this->assertStringContainsString('new class', (string) \file_get_contents($registrar->analyzedShadows[0]), $run);
+            $this->assertStringContainsString("1 Blade template(s) were skipped and are not analyzed ({$named})", $this->progress->warningText(), $run);
+            $this->assertNotNull(ContractRegistry::contractFor('named'), 'call sites of the view stay checked');
+        }
+    }
+
+    #[Test]
     public function a_compile_failure_is_reported_even_when_no_template_compiled(): void
     {
         $broken = $this->writeTemplate('broken.blade.php', "@unparseable\n");

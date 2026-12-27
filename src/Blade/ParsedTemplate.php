@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Blade;
 
 use PhpParser\ErrorHandler\Collecting;
+use PhpParser\Node;
+use PhpParser\Node\Identifier;
 use PhpParser\Node\Stmt;
+use PhpParser\Node\Stmt\ClassLike;
+use PhpParser\NodeFinder;
 use PhpParser\Parser;
 use PhpParser\ParserFactory;
 
@@ -47,6 +51,15 @@ final class ParsedTemplate
         }
 
         return new self($php, $statements, !$errors->hasErrors());
+    }
+
+    /** A class, interface, trait or enum at any depth; an anonymous class declares no name. */
+    public function declaresNamedClass(): bool
+    {
+        return (new NodeFinder())->findFirst(
+            $this->statements,
+            static fn(Node $node): bool => $node instanceof ClassLike && $node->name instanceof Identifier,
+        ) instanceof Node;
     }
 
     /**

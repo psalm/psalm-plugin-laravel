@@ -383,7 +383,6 @@ final class BladeBootstrapper
             // Parsed once for the prelude, the contract and the includes: parsing is most of what a
             // template costs. The shadow adds only docblocks and comments, no statement they read.
             $parsed = ParsedTemplate::parse($compiled);
-            $shadow = $compiler->shadow($source, $parsed, $propTypes);
 
             try {
                 // Built AFTER compile so the read set comes off compiled output.
@@ -399,6 +398,16 @@ final class BladeBootstrapper
 
                 continue;
             }
+
+            // Psalm would let the shadow's class replace a project class of the same name (#2126).
+            if ($parsed->declaresNamedClass()) {
+                $failures[$template] = 'it declares a named class, interface, trait or enum; move it to a PHP file';
+                $this->registerContract($template, $roots, $contract, $dataIncludes);
+
+                continue;
+            }
+
+            $shadow = $compiler->shadow($source, $parsed, $propTypes);
 
             try {
                 $shadowPath = $manifest->store($template, $source, $compiledHash, $shadow, $contract, $dataIncludes);

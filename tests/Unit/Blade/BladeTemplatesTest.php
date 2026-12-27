@@ -494,6 +494,14 @@ final class BladeTemplatesTest extends TestCase
         );
     }
 
+    /** Issue #2126: a shadow declaring the class would replace the project's, silencing the file and naming the shadow. */
+    #[Test]
+    public function a_template_declaring_a_named_class_does_not_replace_the_project_class(): void
+    {
+        $this->assertContains('InvalidReturnStatement', $this->typesIn('Clash.php'), \var_export($this->in('Clash.php'), true));
+        $this->assertNotContains('DuplicateClass', \array_column($this->issues(), 'type'), \var_export($this->issues(), true));
+    }
+
     /** Psalm silently clamps `--threads` to 1 on Windows or without pcntl, so the proof would fail there instead of proving anything. */
     #[Test]
     public function the_run_forked_so_the_injection_reached_workers(): void
