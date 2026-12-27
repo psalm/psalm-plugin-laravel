@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798394079458,
+  "lastUpdate": 1798396487805,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23895,6 +23895,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 33.93,
             "range": "± 0.61",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c5ed7131c9d4b30dc7d9eae74482acec31052430",
+          "message": "fix(dead-code): stop reporting a scope that an interface declares and a model implements (#2675)\n\nfix(dead-code): count an interface method as used when a model implements it as a scope\n\n- A scope or other model hook that an interface declares and a model implements was reported as PossiblyUnusedMethod on the interface.\n- The convention edge now also covers the interface declarations of the hook. A concrete parent method that the hook overrides stays reported.\n\nFixes #2665",
+          "timestamp": "2026-12-27T19:27:08+01:00",
+          "tree_id": "76fd3ebde0554a98fe14acf54f9f469f115e893b",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/c5ed7131c9d4b30dc7d9eae74482acec31052430"
+        },
+        "date": 1798396485912,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.18,
+            "range": "± 0.02",
             "unit": "s"
           },
           {
