@@ -159,6 +159,22 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         ShouldBroadcast::class => [
             'hooks' => ['broadcastAs', 'broadcastWith', 'broadcastQueue', 'broadcastWhen', 'broadcastConnections', 'shouldBroadcastNow'],
         ],
+        // First-party packages, not dependencies of the plugin, hence strings. The Fortify and Jetstream contracts
+        // declare these by `@method` only; the app binds its action and the container builds it.
+        'Laravel\\Fortify\\Contracts\\CreatesNewUsers' => ['hooks' => ['create'], 'container' => true],
+        'Laravel\\Fortify\\Contracts\\ResetsUserPasswords' => ['hooks' => ['reset'], 'container' => true],
+        'Laravel\\Fortify\\Contracts\\UpdatesUserPasswords' => ['hooks' => ['update'], 'container' => true],
+        'Laravel\\Fortify\\Contracts\\UpdatesUserProfileInformation' => ['hooks' => ['update'], 'container' => true],
+        'Laravel\\Jetstream\\Contracts\\DeletesUsers' => ['hooks' => ['delete'], 'container' => true],
+        // Scout's engines, observer and jobs call these on the model.
+        'searchable' => ['hooks' => [
+            'toSearchableArray', 'searchableAs', 'shouldBeSearchable', 'getScoutKey', 'getScoutKeyName', 'getScoutKeyType',
+            'searchableUsing', 'makeSearchableUsing', 'wasSearchableBeforeUpdate', 'wasSearchableBeforeDelete', 'scoutMetadata',
+        ]],
+        // MCP: ServerContext builds the class, both methods go through `Container::call()`.
+        'Laravel\\Mcp\\Server\\Primitive' => ['entries' => ['handle' => [true, true], 'shouldregister' => [true, true]], 'container' => true],
+        // Laravel\Ai\Tools\ToolNameResolver reads name() through is_callable().
+        'Laravel\\Ai\\Contracts\\Tool' => ['hooks' => ['name']],
     ];
 
     #[\Override]
@@ -418,6 +434,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'busJob' => $dispatchableJob || isset($traits[\strtolower(BusQueueable::class)]),
             // An observer has no base class: the `make:observer` name is all that tells it apart.
             'observer' => \str_ends_with($storage->name, 'Observer'),
+            'searchable' => isset($traits[\strtolower('Laravel\\Scout\\Searchable')]),
         ];
         $shouldQueue = ClassLineage::isA($codebase, $storage->name, ShouldQueue::class);
         $active['shouldQueue'] = $shouldQueue;

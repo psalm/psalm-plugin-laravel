@@ -9,6 +9,9 @@
     <projectFiles>
         <directory name="app" />
     </projectFiles>
+    <extraFiles>
+        <directory name="packages" />
+    </extraFiles>
     <plugins>
         <pluginClass class="Psalm\LaravelPlugin\Plugin" />
     </plugins>

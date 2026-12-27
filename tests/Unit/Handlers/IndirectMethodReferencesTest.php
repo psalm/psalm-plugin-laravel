@@ -215,6 +215,33 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
+            'CreateNewUser::create',                   // Fortify action, resolved through its contract
+            'CreateNewUser::__construct',
+            'Conventions\InjectedIntoFortify',
+            'ResetUserPassword::reset',
+            'UpdateUserPassword::update',
+            'UpdateProfile::update',
+            'DeleteUser::delete',                      // Jetstream
+            'SearchableModel::toSearchableArray',
+            'SearchableModel::searchableAs',
+            'SearchableModel::shouldBeSearchable',
+            'SearchableModel::getScoutKey',
+            'SearchableModel::getScoutKeyName',
+            'SearchableModel::getScoutKeyType',
+            'SearchableModel::searchableUsing',
+            'SearchableModel::makeSearchableUsing',
+            'SearchableModel::wasSearchableBeforeUpdate',
+            'SearchableModel::wasSearchableBeforeDelete',
+            'SearchableModel::scoutMetadata',
+            'HookedMcpTool::handle',                   // MCP: Container::call()
+            'HookedMcpTool::shouldRegister',
+            'HookedMcpTool::__construct',
+            'Conventions\InjectedIntoMcpConstructor',
+            'Conventions\InjectedIntoMcpHandle',
+            'Conventions\InjectedIntoShouldRegister',
+            'HookedMcpResource::handle',
+            'HookedMcpPrompt::handle',
+            'NamedAiTool::name',                       // ToolNameResolver
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -258,6 +285,10 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedJob::broadcastOn',                            // an event hook
             'HookedRequest::unusedRequestHelper',
             'HookedModel::unusedModelHelper',
+            'CreateNewUser::unusedActionHelper',
+            'SearchableModel::unusedSearchHelper',
+            'UnindexedModel::toSearchableArray',             // no Searchable trait
+            'HookedMcpTool::unusedToolHelper',
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
