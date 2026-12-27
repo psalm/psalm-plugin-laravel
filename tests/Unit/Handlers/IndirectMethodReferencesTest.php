@@ -253,6 +253,33 @@ final class NestedIntoResolved
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
+            'CreateNewUser::create',                   // Fortify action, resolved through its contract
+            'CreateNewUser::__construct',
+            'Conventions\InjectedIntoFortify',
+            'ResetUserPassword::reset',
+            'UpdateUserPassword::update',
+            'UpdateProfile::update',
+            'DeleteUser::delete',                      // Jetstream
+            'SearchableModel::toSearchableArray',
+            'SearchableModel::searchableAs',
+            'SearchableModel::shouldBeSearchable',
+            'SearchableModel::getScoutKey',
+            'SearchableModel::getScoutKeyName',
+            'SearchableModel::getScoutKeyType',
+            'SearchableModel::searchableUsing',
+            'SearchableModel::makeSearchableUsing',
+            'SearchableModel::wasSearchableBeforeUpdate',
+            'SearchableModel::wasSearchableBeforeDelete',
+            'SearchableModel::scoutMetadata',
+            'HookedMcpTool::handle',                   // MCP: Container::call()
+            'HookedMcpTool::shouldRegister',
+            'HookedMcpTool::__construct',
+            'Conventions\InjectedIntoMcpConstructor',
+            'Conventions\InjectedIntoMcpHandle',
+            'Conventions\InjectedIntoShouldRegister',
+            'HookedMcpResource::handle',
+            'HookedMcpPrompt::handle',
+            'NamedAiTool::name',                       // ToolNameResolver
             'Conventions\NamedMigration is never used', // found by file name
             'NamedMigration::up',
             'Conventions\OnlyFromMigration',         // used by up() only
@@ -320,6 +347,10 @@ final class NestedIntoResolved
             'HookedJob::broadcastOn',                            // an event hook
             'HookedRequest::unusedRequestHelper',
             'HookedModel::unusedModelHelper',
+            'CreateNewUser::unusedActionHelper',
+            'SearchableModel::unusedSearchHelper',
+            'UnindexedModel::toSearchableArray',             // no Searchable trait
+            'HookedMcpTool::unusedToolHelper',
             'NamedMigration::unusedMigrationHelper',             // the class is used, so its members are checked
             'PostPolicy::unusedPolicyHelper',                    // private: the Gate cannot call it
             'ServerAccess::unusedAccessCheck',                   // in the `Policies` namespace, without the suffix
