@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798370589256,
+  "lastUpdate": 1798371693689,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23200,6 +23200,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 949,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4e06db12c26d12f9d2aba9f1d4db82493c1ca9d5",
+          "message": "build: require the `ctype` extension (#2634)\n\nbuild: require the ctype extension\n\nRefs #2633",
+          "timestamp": "2026-12-27T12:38:21+01:00",
+          "tree_id": "237038b40140af1bea024300618f293325b5dd2c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/4e06db12c26d12f9d2aba9f1d4db82493c1ca9d5"
+        },
+        "date": 1798371691180,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.24,
+            "range": "± 0.3",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
