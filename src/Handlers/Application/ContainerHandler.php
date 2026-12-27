@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Application;
 
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
+use Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceHandler;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
@@ -38,16 +39,23 @@ final class ContainerHandler implements FunctionReturnTypeProviderInterface, Met
         }
 
         $statements_source = $event->getStatementsSource();
+        $codebase = $statements_source->getCodebase();
 
-        return (
-            ContainerResolver::resolvePsalmTypeFromApplicationContainerViaArgs(
-                $statements_source->getNodeTypeProvider(),
-                $call_args,
-                // `app($abstract = null, $parameters)`, `resolve($name, $parameters)`
-                $event->getFunctionId() === 'resolve' ? 'name' : 'abstract',
-                $statements_source->getCodebase(),
-            ) ?? Type::getMixed()
+        $resolved = ContainerResolver::resolvePsalmTypeFromApplicationContainerViaArgs(
+            $statements_source->getNodeTypeProvider(),
+            $call_args,
+            // `app($abstract = null, $parameters)`, `resolve($name, $parameters)`
+            $event->getFunctionId() === 'resolve' ? 'name' : 'abstract',
+            $codebase,
         );
+
+        if (!$resolved instanceof Union) {
+            return Type::getMixed();
+        }
+
+        IndirectMethodReferenceHandler::recordContainerResolution($codebase, $event->getContext(), $statements_source->getFilePath(), $resolved);
+
+        return $resolved;
     }
 
     /** @inheritDoc */
@@ -108,6 +116,13 @@ final class ContainerHandler implements FunctionReturnTypeProviderInterface, Met
 
         $source = $event->getSource();
 
-        return ContainerResolver::resolvePsalmTypeFromApplicationContainerViaArgs($source->getNodeTypeProvider(), $event->getCallArgs(), $serviceParameter, $source->getCodebase());
+        $codebase = $source->getCodebase();
+        $resolved = ContainerResolver::resolvePsalmTypeFromApplicationContainerViaArgs($source->getNodeTypeProvider(), $event->getCallArgs(), $serviceParameter, $codebase);
+
+        if ($resolved instanceof Union) {
+            IndirectMethodReferenceHandler::recordContainerResolution($codebase, $event->getContext(), $source->getFilePath(), $resolved);
+        }
+
+        return $resolved;
     }
 }
