@@ -73,10 +73,15 @@ final class AuthConfigAnalyzer
             return \Illuminate\Auth\GenericUser::class;
         }
 
-        /** @var class-string<\Illuminate\Contracts\Auth\Authenticatable>|null $model */
         $model = $this->config->get("auth.providers.{$provider}.model");
+        if (!\is_string($model)) {
+            return null;
+        }
 
-        return \is_string($model) ? $model : null;
+        /** @var class-string<\Illuminate\Contracts\Auth\Authenticatable> $fqcn */
+        $fqcn = \ltrim($model, '\\'); // a hand-written '\App\User' is the same class
+
+        return $fqcn;
     }
 
     public function getDefaultGuard(): ?string

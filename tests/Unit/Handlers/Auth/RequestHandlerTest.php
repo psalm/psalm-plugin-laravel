@@ -69,6 +69,7 @@ final class RequestHandlerTest extends TestCase
 
         yield 'one guard' => [['web' => self::WEB], null, $user];
         yield 'guards sharing a model' => [['web' => self::WEB, 'api' => self::API], null, $user];
+        yield 'a model name with a leading backslash' => [['web' => ['driver' => 'session', 'provider' => 'backslash']], null, $user];
         yield 'guards with different models' => [['web' => self::WEB, 'admin' => self::ADMIN], null, $any];
         yield 'guards with different models, null argument' => [['web' => self::WEB, 'admin' => self::ADMIN], $null, $any];
         yield 'guards with different models, explicit guard' => [['web' => self::WEB, 'admin' => self::ADMIN], new String_('web'), $user];
@@ -99,6 +100,7 @@ final class RequestHandlerTest extends TestCase
             'providers' => [
                 'users' => ['driver' => 'eloquent', 'model' => User::class],
                 'admins' => ['driver' => 'database', 'table' => 'admins'],
+                'backslash' => ['driver' => 'eloquent', 'model' => '\\' . User::class],
                 'missing' => ['driver' => 'eloquent', 'model' => 'App\Models\Missing'],
             ],
         ]]));
