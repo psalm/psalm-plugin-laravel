@@ -15,7 +15,8 @@ use Psalm\Type\Union;
  * `PendingProcess::toSymfonyProcess()` runs a string through the shell, but an array as an argument list without one.
  * So a list with a literal program is no shell sink, unless it makes an interpreter run a non-literal element: the
  * policy of Psalm core for `proc_open()`. The stub sink stays, so every argument this cannot prove safe is reported.
- * Stricter than core: a list with spread, loop-added or conditional elements is reported, as its type can hide `sh -c`.
+ * Stricter than core: a list of unknown length or with optional elements, as spreads, loops and conditions often build,
+ * is still reported, as its type can hide `sh -c`.
  * Known gaps:
  * - a `PendingProcess` subclass whose override runs the array through a shell itself loses the taint too;
  * - branches pushing the same number of elements merge into plain `string`, which hides an `sh -c` in one of them.
