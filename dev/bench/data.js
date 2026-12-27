@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798373476823,
+  "lastUpdate": 1798373873260,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23305,6 +23305,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8c13a2712104f607c102c7ef6d81f79a25dab387",
+          "message": "fix(blade): accept the `Htmlable` and `View` contracts in `{!! !!}` echoes (#2635)\n\n* fix(blade): accept `Htmlable` and `View` contracts in raw echoes\n\n- `{!! $x !!}` typed as either bare contract no longer reports `InvalidArgument`; concrete classes and authored `echo` still do\n\n* style: auto-fix (rector + php-cs-fixer)\n\n---------\n\nCo-authored-by: GitHub Actions <actions@github.com>",
+          "timestamp": "2026-12-27T12:12:52Z",
+          "tree_id": "dba9409a0cbd57fd53fe134c826e3724819d61ab",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8c13a2712104f607c102c7ef6d81f79a25dab387"
+        },
+        "date": 1798373871160,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 28.81,
+            "range": "± 0.07",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
