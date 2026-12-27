@@ -70,7 +70,7 @@ final class DiagnoseCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $report = ($this->diagnostics ?? new Diagnostics())->collect();
-        $tips = (bool) $input->getOption('tips') ? ($this->tipsProvider ?? new TipsProvider())->collect() : [];
+        $tips = $input->getOption('tips') ? ($this->tipsProvider ?? new TipsProvider())->collect() : [];
         $io = new SymfonyStyle($input, $output);
 
         $this->renderReport($io, $report, $tips, $input->getOption('providers'));
