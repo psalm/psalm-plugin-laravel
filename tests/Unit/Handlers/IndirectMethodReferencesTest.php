@@ -147,6 +147,10 @@ final class NestedIntoResolved
                 $this->report($findings, self::DEAD_RETURNS),
                 'Expected the relationship return value to remain used after the model file changed.',
             );
+
+            // The caller and the builder share a file, the template keeps its cached edge.
+            $this->assertNotFalse(\file_put_contents($fixtureDir . '/app/Models/Remark.php', "\n// incremental change\n", \FILE_APPEND));
+            $this->assertBuilderCallsThroughRelation($this->runPsalm($fixtureDir));
         } finally {
             $this->removeDirectory($fixtureDir);
         }
@@ -480,6 +484,34 @@ final class NestedIntoResolved
         }
 
         $this->assertStringContainsString('@return self|Collection', $deadReturns, 'Expected a builder-or-collection union to stay reportable.');
+
+        $this->assertBuilderCallsThroughRelation($findings);
+    }
+
+    /**
+     * A custom builder method called through a relation (#2664).
+     *
+     * @param list<array{type: string, message: string, snippet: string}> $findings
+     */
+    private function assertBuilderCallsThroughRelation(array $findings): void
+    {
+        $deadCode = $this->report($findings, self::DEAD_CODE);
+        foreach ([
+            'RemarkBuilder::forwarded',                // every `forwarded*` method, one is called only from Blade
+            'RemarkBuilder::traitForwarded',
+            'RemarkBuilderBase::parentForwarded',
+        ] as $marker) {
+            $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced through the relation.");
+        }
+
+        // The relation declares addConstraints() itself, so Laravel never forwards that call.
+        foreach (['RemarkBuilder::neverForwarded', 'RemarkBuilder::addConstraints'] as $marker) {
+            $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
+        }
+
+        $deadReturns = $this->report($findings, self::DEAD_RETURNS);
+        $this->assertStringContainsString('function forwardedDiscarded(', $deadReturns, 'Expected a discarded forwarded return value to remain reportable.');
+        $this->assertStringNotContainsString('function forwardedCount(', $deadReturns, 'Expected a used forwarded return value to read as used.');
     }
 
     /**

@@ -13,4 +13,6 @@ $app = Application::create();
 $app->bind(BoundContract::class, BoundConcrete::class);
 $app->bind(FacadeBoundContract::class, FacadeBoundConcrete::class);
 
+$app->make('config')->set('view.paths', [\dirname(__DIR__) . '/resources/views']);
+
 return $app;
