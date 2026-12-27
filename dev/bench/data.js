@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798379531152,
+  "lastUpdate": 1798380363075,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23480,6 +23480,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8ae53aa715497a53b2a3a4a091af58206c9c74a7",
+          "message": "fix(dead-code): stop reporting classes used by a `Class@method` string or `Route::controller()` (#2641)\n\nfix(dead-code): read controller actions from `Class@method` strings and `Route::controller()` groups\n\n- an action named only by such a string no longer leaves the method or its class reported as unused\nRefs #1788",
+          "timestamp": "2026-12-27T15:02:01+01:00",
+          "tree_id": "6a3b2b165ab42a245181df553e8d21bd086cf640",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8ae53aa715497a53b2a3a4a091af58206c9c74a7"
+        },
+        "date": 1798380360396,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.63,
+            "range": "± 0.32",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
