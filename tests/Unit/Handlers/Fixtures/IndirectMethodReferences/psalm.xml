@@ -1,8 +1,10 @@
 <?xml version="1.0"?>
+<!-- No library plugins: that of PHPUnit marks every test case as used, which would hide a dead one that this plugin makes alive. -->
 <psalm
     errorLevel="1"
     findUnusedCode="false"
     autoloader="autoload.php"
+    loadLibraryPlugins="false"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns="https://getpsalm.org/schema/config"
 >
