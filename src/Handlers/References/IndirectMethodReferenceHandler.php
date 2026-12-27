@@ -17,19 +17,24 @@ use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
 use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Queue\Queueable as FoundationQueueable;
+use Illuminate\Foundation\Support\Providers\EventServiceProvider;
 use Illuminate\Foundation\Testing\TestCase as LaravelTestCase;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use PhpParser\Node;
 use PhpParser\NodeFinder;
+use PhpParser\NodeTraverser;
 use Psalm\Codebase;
 use Psalm\Context;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
+use Psalm\LaravelPlugin\Internal\Ast\BodyReturnCollectorVisitor;
+use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
@@ -61,18 +66,21 @@ use Psalm\Type\Union;
  *
  * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
- * registration, because doing so would broadly hide genuine dead-code findings. Two registrations Psalm cannot
- * see are read from the source of every analyzed file: a `Fully\Qualified\Class@method` string literal, and a
- * string naming a public method of `X` inside `->group()` after `controller(X::class)`. Every other
- * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
- * derived method name, so an unreferenced class stays dead. Migrations and seeders are the exception:
- * Laravel finds them by name (`db:seed --class` takes any seeder), so the file that declares them uses them.
+ * registration, because doing so would broadly hide genuine dead-code findings. Registrations Psalm cannot
+ * see are read from the source of every analyzed file: a `Fully\Qualified\Class@method` string literal, a
+ * string naming a public method of `X` inside `->group()` after `controller(X::class)`, and an event subscriber
+ * named by `Event::subscribe()` or by the `$subscribe` of an `EventServiceProvider`, with the handlers that its
+ * `subscribe()` registers. Every other convention is a class-conditional edge (alive class => hook) from
+ * {@see self::RULES} or from a derived method name, so an unreferenced class stays dead. Migrations and seeders are
+ * the exception: Laravel finds them by name (`db:seed --class` takes any seeder), so the file that declares them
+ * uses them.
  *
  * Do not declare the hooks in stubs of the framework parents instead: valid hooks with injected parameters
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
  * dead classes get rooted.
  *
- * Accepted gaps: the methods of an event subscriber registered only in `boot()` are reported, and so are a view
+ * Accepted gaps: the methods of an event subscriber that is registered on a dispatcher instance (`$app['events']`)
+ * or passed as an object (`new X()`, a variable) are reported, and so is a handler named by a dynamic string. So are a view
  * composer whose `compose()` parameter is not named `$view`, a policy found only through
  * `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not named `...\Policies\...Policy`, and
  * non-resource actions of a controller that does not extend Illuminate's base class when they are named only through
@@ -236,6 +244,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         self::recordRouteReferences($codebase, $event->getStmts(), $file->file_path);
+        self::recordSubscribers($codebase, $file->classlikes_in_file, $event->getStmts(), $file->file_path);
     }
 
     /**
@@ -311,12 +320,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 $argument = $call->args[0] ?? null;
                 $value = $argument instanceof Node\Arg ? $argument->value : null;
 
-                return $value instanceof Node\Expr\ClassConstFetch
-                    && $value->class instanceof Node\Name
-                    && $value->name instanceof Node\Identifier
-                    && $value->name->toLowerString() === 'class'
-                    ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString())
-                    : null;
+                return $value instanceof Node\Expr\ClassConstFetch ? self::className($value) : null;
             }
 
             $call = $call instanceof Node\Expr\MethodCall ? $call->var : null;
@@ -326,30 +330,180 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
     }
 
     /**
-     * The route file runs outside any class, so the edges are sourced at the file. An unknown class or a method
-     * that is not public records nothing: Laravel cannot dispatch it.
+     * The route file runs outside any class, so the edges are sourced at the file.
      */
     private static function recordRouteAction(Codebase $codebase, string $filePath, string $class, string $method): void
     {
+        $action = self::recordDispatchedMethod($codebase, $filePath, $class, $method);
+        if ($action instanceof MethodIdentifier) {
+            self::recordInjectedConstructors($codebase, $filePath, $codebase->methods->getStorage($action));
+        }
+    }
+
+    /**
+     * A method that Laravel calls on an object it gets from the container. An unknown class or a method that is
+     * not public records nothing: Laravel cannot dispatch it.
+     */
+    private static function recordDispatchedMethod(
+        Codebase $codebase,
+        string $filePath,
+        string $class,
+        string $method,
+    ): ?MethodIdentifier {
         $storage = ClassLineage::storage($codebase, $class);
         if (!$storage instanceof ClassLikeStorage) {
-            return;
+            return null;
         }
 
         $action = self::publicMethod($codebase, $storage, $method);
         if (!$action instanceof MethodIdentifier) {
-            return;
+            return null;
         }
 
         IndirectMethodReferenceRecorder::record($codebase, $filePath, $action, true);
         IndirectMethodReferenceRecorder::recordClass($codebase, $filePath, $storage->name);
 
-        self::recordInjectedConstructors($codebase, $filePath, $codebase->methods->getStorage($action));
-
         $constructor = self::publicMethod($codebase, $storage, '__construct');
         if ($constructor instanceof MethodIdentifier) {
             self::recordConstructorReference($codebase, $filePath, $constructor);
         }
+
+        return $action;
+    }
+
+    /**
+     * Event subscribers, which `Event::subscribe()` or the `$subscribe` of an event service provider registers.
+     *
+     * @param array<array-key, string> $classes the classes that the file declares
+     * @param array<array-key, Node\Stmt> $stmts
+     */
+    private static function recordSubscribers(Codebase $codebase, array $classes, array $stmts, string $filePath): void
+    {
+        if (\stripos($codebase->getFileContents($filePath), 'subscribe') === false) {
+            return;
+        }
+
+        $finder = new NodeFinder();
+        $subscribers = [];
+        foreach ($finder->findInstanceOf($stmts, Node\Expr\StaticCall::class) as $call) {
+            $argument = $call->args[0] ?? null;
+            // The global `\Event` alias is the facade too.
+            if ($call->name instanceof Node\Identifier
+                && $call->name->toLowerString() === 'subscribe'
+                && $argument instanceof Node\Arg
+                && $call->class instanceof Node\Name
+                && \strcasecmp(ClassLineage::canonicalName($codebase, (string) $call->class->getAttribute('resolvedName')), Event::class) === 0
+            ) {
+                $subscribers[] = self::className($argument->value);
+            }
+        }
+
+        foreach ($classes as $class) {
+            $storage = ClassLineage::storage($codebase, $class);
+            $property = $storage->properties['subscribe'] ?? null;
+            if ($property === null || !isset($storage->parent_classes[\strtolower(EventServiceProvider::class)])) {
+                continue;
+            }
+
+            // Psalm locates a property at its name.
+            $item = $finder->findFirst(
+                $stmts,
+                static fn(Node $node): bool => $node instanceof Node\PropertyItem
+                    && $node->name->getStartFilePos() === $property->location?->raw_file_start,
+            );
+            if ($item instanceof Node\PropertyItem && $item->default instanceof Node\Expr\Array_) {
+                foreach ($item->default->items as $listed) {
+                    $subscribers[] = self::className($listed->value);
+                }
+            }
+        }
+
+        foreach ($subscribers as $subscriber) {
+            if ($subscriber !== null) {
+                self::recordSubscriber($codebase, $filePath, $subscriber);
+            }
+        }
+    }
+
+    /**
+     * Dispatcher::subscribe() makes the class, calls `subscribe()` with a plain call (no injected parameters),
+     * and registers the handlers that it names or returns.
+     */
+    private static function recordSubscriber(Codebase $codebase, string $filePath, string $class): void
+    {
+        $storage = ClassLineage::storage($codebase, $class);
+        if (!$storage instanceof ClassLikeStorage || $storage->abstract || $storage->is_interface) {
+            return;
+        }
+
+        $subscribe = self::recordDispatchedMethod($codebase, $filePath, $storage->name, 'subscribe');
+        $appearing = $storage->appearing_method_ids['subscribe'] ?? null;
+        $source = $subscribe instanceof MethodIdentifier ? ClassMethodResolver::resolve($codebase, $subscribe) : null;
+        if ($appearing === null || $source === null) {
+            return;
+        }
+
+        $finder = new NodeFinder();
+        $body = $source['classMethod']->stmts ?? [];
+        // Psalm links `[self::class, 'x']` itself when `subscribe()` is alive, but neither `static::class` nor the
+        // constructor of another class.
+        foreach ($finder->findInstanceOf($body, Node\Expr\Array_::class) as $pair) {
+            [$target, $method] = $pair->items + [null, null];
+            $name = $method?->value;
+            if (\count($pair->items) !== 2 || $target === null || $target->key !== null || $method?->key !== null
+                || !$name instanceof Node\Scalar\String_
+            ) {
+                continue;
+            }
+
+            $handler = self::className($target->value);
+            $handler = match (\strtolower($handler ?? '')) {
+                'self' => $appearing->fq_class_name,
+                'static' => $storage->name,
+                default => $handler,
+            };
+            if ($handler !== null) {
+                self::recordDispatchedMethod($codebase, $filePath, $handler, $name->value);
+            }
+        }
+
+        // A returned `event => 'method'` map names methods of the subscriber itself.
+        $collector = new BodyReturnCollectorVisitor(bailOnBareReturn: false);
+        $traverser = new NodeTraverser();
+        $traverser->addVisitor($collector);
+        $traverser->traverse($body);
+
+        foreach ($collector->getReturnExpressions() as $returned) {
+            if (!$returned instanceof Node\Expr\Array_) {
+                continue;
+            }
+
+            foreach ($returned->items as $listener) {
+                $values = $listener->value instanceof Node\Expr\Array_ ? $listener->value->items : [$listener];
+                foreach ($values as $item) {
+                    if ($item->value instanceof Node\Scalar\String_) {
+                        self::recordDispatchedMethod($codebase, $filePath, $storage->name, $item->value->value);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * @return ?string the class that `X::class` or a class-name string names; `self` and `static` stay as written
+     */
+    private static function className(Node\Expr $expr): ?string
+    {
+        if ($expr instanceof Node\Scalar\String_) {
+            return \ltrim($expr->value, '\\');
+        }
+
+        return $expr instanceof Node\Expr\ClassConstFetch
+            && $expr->class instanceof Node\Name
+            && $expr->name instanceof Node\Identifier
+            && $expr->name->toLowerString() === 'class'
+            ? (string) ($expr->class->getAttribute('resolvedName') ?? $expr->class->toString())
+            : null;
     }
 
     private static function recordReferences(Codebase $codebase, ClassLikeStorage $storage, string $filePath): void
