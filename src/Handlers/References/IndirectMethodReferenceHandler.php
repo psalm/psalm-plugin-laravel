@@ -476,6 +476,13 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 || ($isPolicy && $isPublic)
             ) {
                 IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
+                // Psalm reports an interface declaration apart from the hook that implements it.
+                // Not an overridden parent method: Laravel runs only the override.
+                foreach ($storage->overridden_method_ids[$method['name']] ?? [] as $overridden) {
+                    if (isset($storage->class_implements[\strtolower($overridden->fq_class_name)])) {
+                        IndirectMethodReferenceRecorder::record($codebase, $class, $overridden, true);
+                    }
+                }
             }
 
             // Entry points must be public, static ones included: PHP calls them through an instance too.
