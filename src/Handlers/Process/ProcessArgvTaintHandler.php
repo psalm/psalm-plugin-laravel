@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Psalm\LaravelPlugin\Handlers\Process;
+
+use Psalm\Internal\Codebase\InterpreterArguments;
+use Psalm\Plugin\EventHandler\Event\AddRemoveCallTaintsEvent;
+use Psalm\Plugin\EventHandler\RemoveCallTaintsInterface;
+use Psalm\Type\Atomic\TKeyedArray;
+use Psalm\Type\TaintKind;
+use Psalm\Type\Union;
+
+/**
+ * `PendingProcess::toSymfonyProcess()` runs a string through the shell, but an array as an argument list without one.
+ * So a list with a literal program is no shell sink, unless it makes an interpreter run a non-literal element: the
+ * policy of Psalm core for `proc_open()`. The stub sink stays, so every argument this cannot prove safe is reported.
+ *
+ * @internal
+ */
+final class ProcessArgvTaintHandler implements RemoveCallTaintsInterface
+{
+    /** Lowercase ids. `Factory`, `Pool` and `Pipe` calls arrive as `PendingProcess`. */
+    private const COMMAND_METHODS = [
+        'illuminate\process\pendingprocess::command' => true,
+        'illuminate\process\pendingprocess::run' => true,
+        'illuminate\process\pendingprocess::start' => true,
+        'illuminate\support\facades\process::command' => true,
+        'illuminate\support\facades\process::run' => true,
+        'illuminate\support\facades\process::start' => true,
+    ];
+
+    /** @psalm-pure */
+    #[\Override]
+    public static function removeCallTaints(AddRemoveCallTaintsEvent $event): int
+    {
+        if (!isset(self::COMMAND_METHODS[\strtolower($event->getFunctionId())])) {
+            return 0;
+        }
+
+        $type = $event->getArgumentType();
+
+        return $type instanceof Union && self::isArgvWithFixedProgram($type) ? TaintKind::INPUT_SHELL : 0;
+    }
+
+    /** @psalm-pure */
+    private static function isArgvWithFixedProgram(Union $type): bool
+    {
+        foreach ($type->getAtomicTypes() as $atomic) {
+            if (!$atomic instanceof TKeyedArray || !$atomic->is_list) {
+                return false;
+            }
+
+            $program = $atomic->properties[0] ?? null;
+
+            if (!$program instanceof Union
+                || $program->possibly_undefined
+                || !$program->allStringLiterals()
+                || InterpreterArguments::getSinks($atomic) !== []
+            ) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}
