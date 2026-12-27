@@ -10,7 +10,7 @@ use IndirectMethodReferencesFixture\Models\User;
 /** Named nowhere: Laravel guesses it from the model. */
 final class PostPolicy
 {
-    public function __construct(ServerAccess $unreadConstructorAccess) {}
+    public function __construct(?ServerAccess $unreadConstructorAccess) {}
 
     public function view(User $user, Post $post): bool
     {
@@ -42,7 +42,7 @@ final class PostPolicy
         return $user->exists && $this->allowsAll($user);
     }
 
-    private function allowsAll(User $unreadPrivateUser): bool
+    private function allowsAll(?User $unreadPrivateUser): bool
     {
         return true;
     }

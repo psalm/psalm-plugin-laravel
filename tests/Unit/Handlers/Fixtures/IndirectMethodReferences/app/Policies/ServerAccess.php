@@ -16,5 +16,5 @@ final class ServerAccess
         $this->allowed = true;
     }
 
-    public function unusedAccessCheck(User $unreadNonPolicyUser): void {}
+    public function unusedAccessCheck(?User $unreadNonPolicyUser): void {}
 }

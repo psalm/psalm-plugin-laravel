@@ -539,7 +539,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             ) {
                 IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
                 // The Gate passes the user first, by position, and lets a guest in if that parameter accepts null (a null
-                // default too), so a sole non-null one stays reported: without it the Gate behaves the same.
+                // default too), so a sole non-null one stays reported: without it the Gate behaves the same. So does `mixed`.
                 $params = $method['storage']->params;
                 if ($isPolicy && $method['name'] !== '__construct' && (isset($params[1]) || ($params[0]->is_nullable ?? false))) {
                     IndirectMethodReferenceRecorder::recordFirstParamUse($codebase, $method['declaring'], $storage->name, $filePath);
