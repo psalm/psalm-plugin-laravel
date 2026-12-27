@@ -79,7 +79,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -113,6 +113,8 @@ final class NestedIntoResolved
                 $deadCode,
                 'Expected the class-sourced hook edges to be replayed after the mailable file changed.',
             );
+            $this->assertStringNotContainsString('HookedLaravelTest::setUpUsesRows', $deadCode, 'Expected the test hook edges to be replayed after the test file changed.');
+            $this->assertStringContainsString('HookedLaravelTest::neverCalledRows', $deadCode, 'Expected the changed test case to stay checked.');
             $this->assertStringNotContainsString(
                 'StringRoutedAction::$readByExport',
                 $deadCode,
@@ -313,6 +315,28 @@ final class NestedIntoResolved
             'Container\ResolvedAtTopLevel',
             'Container\ResolvedInTopLevelClosure',
             'Container\ResolvedAsStatic',             // app(static::class) in an abstract parent
+            // Test hooks (#2657): Laravel's test case calls these on $this, so a protected one works too.
+            'HookedLaravelTest::setUpUsesRows',
+            'HookedLaravelTest::tearDownUsesRows',
+            'HookedLaravelTest::prepareRows',         // #[SetUp]
+            'HookedLaravelTest::cleanUpRows',         // #[TearDown]
+            'HookedLaravelTest::prepareInLowerCase',
+            'HookedLaravelTest::prepareWithResult',
+            'HookedLaravelTest::overriddenRows',      // the override runs, without an attribute of its own
+            'HookedLaravelTest::promotedRows',        // private in the trait, `as protected` in the class
+            'HookedLaravelTest::setUpUsesNestedRows', // the trait of a trait
+            'HookedLaravelTest::cleanUpNestedRows',
+            'HookedLaravelTest::setUpUsesParentRows', // the trait of a parent
+            'Conventions\OnlyFromTestHook',
+            'HookedPackageTest::setUpUsesPackageRows', // Testbench
+            'HookedPackageTest::tearDownUsesPackageRows',
+            'HookedPackageTest::environmentOfParent', // an attribute of the parent class
+            'HookedPackageTest::databaseOfClass',
+            'HookedPackageTest::usesMySql',
+            'HookedPackageTest::createTables',        // named arguments
+            'HookedPackageTest::adminRoutes',
+            'HookedPackageTest::definedEnvironment',
+            'HookedPackageTest::definedRoutes',
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -374,6 +398,26 @@ final class NestedIntoResolved
             'Container\ResolvedInDeadClosure::__construct',      // so is the method around the closure
             'Container\PrivateConstructorService::__construct',  // the container cannot call it
             'Container\ProtectedConstructorService::__construct',
+            'HookedLaravelTest::neverCalledRows',
+            'HookedLaravelTest::privateRows',                    // the call from the framework's class is an Error
+            'HookedLaravelTest::setUpUsesPrivateRows',
+            'HookedLaravelTest::setUpGhostRows',                 // no trait of that name
+            'HookedLaravelTest::tearDownGhostRows',
+            'HookedLaravelTest::prepareOutsideTrait',            // #[SetUp] counts on a method of a trait only
+            'HookedLaravelTest::environmentOfLaravelTest',       // a Testbench attribute
+            'PlainUnitTest::setUpUsesUnitRows',                  // no test case of Laravel or Testbench
+            'PlainUnitTest::tearDownUsesUnitRows',
+            'PlainUnitTest::prepareUnitRows',
+            'PlainUnitTest::classEnvironmentOfUnitTest',
+            'PlainUnitTest::environmentOfUnitTest',
+            'PlainUnitTest::databaseOfUnitTest',
+            'PlainUnitTest::routesOfUnitTest',
+            'PlainUnitTest::definedOfUnitTest',
+            'HookedPackageTest::preparePackageRows',             // Testbench does not read #[SetUp]
+            'HookedPackageTest::invalidClassTarget',             // DefineDatabase does not target a class
+            'HookedPackageTest::definedUnknownGroup',
+            'HookedPackageTest::privateEnvironment',
+            'HookedPackageTest::neverDefined',
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -407,6 +451,8 @@ final class NestedIntoResolved
             'Fixture\Policies\CommentPolicy',     // Laravel finds `Policies\Blog\CommentPolicy` first
             'Policies\GhostPolicy',               // there is no such model
             'Container\NeverResolved',
+            'Conventions\UnreferencedLaravelTest',
+            'Conventions\OnlyFromDeadTestHook',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
         }
@@ -425,6 +471,7 @@ final class NestedIntoResolved
         $this->assertStringNotContainsString('function getImage(', $deadReturns, 'Expected the return value of a string route action to read as used.');
         $this->assertStringNotContainsString('function manageEnvironment(', $deadReturns, 'Expected the result of an ability to read as used.');
         $this->assertStringContainsString('function discarded(', $deadReturns, 'Expected a discarded return value to remain reportable.');
+        $this->assertStringContainsString('function prepareWithResult(', $deadReturns, 'Expected the discarded result of a test hook to remain reportable.');
 
         // A custom builder is mutable, so its builder-returning methods read as fluent (#1448).
         // Docblock-declared returns are reported at the annotation, so those markers match it.

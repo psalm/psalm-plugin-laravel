@@ -17,6 +17,7 @@ use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
 use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Queue\Queueable as FoundationQueueable;
+use Illuminate\Foundation\Testing\TestCase as LaravelTestCase;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
@@ -34,6 +35,7 @@ use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\AfterFileAnalysisEvent;
+use Psalm\Storage\AttributeStorage;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Storage\MethodStorage;
@@ -77,7 +79,8 @@ use Psalm\Type\Union;
  * `group(['controller' => X::class])`, `group('file.php')`, a route namespace prefix, or a dynamic string. So is the
  * constructor of a class that `App::make()` gets in a variable, or that the container gets as a template
  * `class-string<T>`, and a constructor that a child class overrides when the parent calls `app(static::class)`:
- * Psalm does not link it to that of the parent, for `new static()` neither.
+ * Psalm does not link it to that of the parent, for `new static()` neither. So is a method that a Testbench
+ * attribute (`#[DefineEnvironment]`) names by a constant.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -193,6 +196,11 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         // Laravel\Ai\Tools\ToolNameResolver reads name() through is_callable().
         'Laravel\\Ai\\Contracts\\Tool' => ['hooks' => ['name']],
     ];
+
+    /** A test case of Testbench does not extend Laravel's. */
+    private const TESTBENCH_TEST_CASE = 'orchestra\\testbench\\testcase';
+
+    private const TESTBENCH_ATTRIBUTES = 'orchestra\\testbench\\attributes\\';
 
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
@@ -478,6 +486,19 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             }
         }
 
+        $isTestbench = isset($ancestors[self::TESTBENCH_TEST_CASE]);
+        if ($isTestbench || isset($ancestors[\strtolower(LaravelTestCase::class)])) {
+            $hooks = self::traitTestHooks($codebase, $traits, !$isTestbench);
+            if ($isTestbench) {
+                $hooks += self::testbenchAttributeHooks($codebase, $storage, $methods);
+            }
+
+            // Called on $this by the framework's class, which discards the result.
+            foreach (\array_intersect_key($methods + $protected, $hooks) as $method) {
+                IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], false);
+            }
+        }
+
         $active = [
             'invokable' => isset($methods['__invoke']),
             'resourceController' => \str_ends_with($storage->name, 'Controller')
@@ -550,6 +571,112 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 self::recordConstructorReference($codebase, $class, $methods['__construct']['declaring']);
             }
         }
+    }
+
+    /**
+     * What `setUpTraits()` calls for each trait of a test case, also for a trait of a trait.
+     * Traits that Testbench skips (`setUpTheTestEnvironmentTraitToBeIgnored()`) and test cases with only `#[UnitTest]`
+     * tests count too.
+     *
+     * @param array<string, string> $traits
+     * @param bool $readAttributes Laravel reads `#[SetUp]` and `#[TearDown]`, Testbench does not
+     * @return array<string, true> lowercase method names
+     * @psalm-mutation-free
+     */
+    private static function traitTestHooks(Codebase $codebase, array $traits, bool $readAttributes): array
+    {
+        $hooks = [];
+        $seen = [];
+        while (($trait = \array_pop($traits)) !== null) {
+            $storage = ClassLineage::storage($codebase, $trait);
+            if (!$storage instanceof ClassLikeStorage || isset($seen[$storage->name])) {
+                continue;
+            }
+
+            $seen[$storage->name] = true;
+            \array_push($traits, ...\array_values($storage->used_traits));
+
+            $basename = \strtolower(\substr((string) \strrchr('\\' . $storage->name, '\\'), 1));
+            $hooks['setup' . $basename] = true;
+            $hooks['teardown' . $basename] = true;
+
+            foreach ($readAttributes ? self::declaredAndInheritedMethods($codebase, $storage) : [] as $method) {
+                foreach ($method['storage']->attributes as $attribute) {
+                    if (\preg_match('/^Illuminate\\\\Foundation\\\\Testing\\\\Attributes\\\\(?:SetUp|TearDown)$/Di', $attribute->fq_class_name) === 1) {
+                        $hooks[$method['name']] = true;
+                    }
+                }
+            }
+        }
+
+        return $hooks;
+    }
+
+    /**
+     * The methods that Testbench's `Define*` attributes name, on the test methods and on the class or its parents.
+     * An attribute on a public method that is no test counts too.
+     *
+     * @param array<string, array{storage: MethodStorage, ...}> $methods
+     * @return array<string, true> lowercase method names
+     * @psalm-mutation-free
+     */
+    private static function testbenchAttributeHooks(Codebase $codebase, ClassLikeStorage $storage, array $methods): array
+    {
+        $hooks = [];
+        foreach ([$storage->name, ...\array_values($storage->parent_classes)] as $class) {
+            foreach (ClassLineage::storage($codebase, $class)->attributes ?? [] as $attribute) {
+                // The two others do not target a class: Testbench skips them there.
+                $hooks[self::testbenchAttributeHook($attribute, ['defineenvironment'])] = true;
+            }
+        }
+
+        foreach ($methods as $method) {
+            foreach ($method['storage']->attributes as $attribute) {
+                $hooks[self::testbenchAttributeHook($attribute, ['defineenvironment', 'definedatabase', 'defineroute'])] = true;
+            }
+        }
+
+        return $hooks;
+    }
+
+    /**
+     * @param list<string> $names the attributes that apply, besides `Define`
+     * @return string empty when the attribute names no method
+     * @psalm-pure
+     */
+    private static function testbenchAttributeHook(AttributeStorage $attribute, array $names): string
+    {
+        $name = \strtolower($attribute->fq_class_name);
+        if ($name === self::TESTBENCH_ATTRIBUTES . 'define') {
+            return \in_array(self::literalArgument($attribute, 'group', 0), ['env', 'db', 'route'], true)
+                ? self::literalArgument($attribute, 'method', 1)
+                : '';
+        }
+
+        foreach ($names as $known) {
+            if ($name === self::TESTBENCH_ATTRIBUTES . $known) {
+                return self::literalArgument($attribute, 'method', 0);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @return string lowercase, empty when the argument is no string literal
+     * @psalm-pure
+     */
+    private static function literalArgument(AttributeStorage $attribute, string $name, int $position): string
+    {
+        foreach ($attribute->args as $index => $argument) {
+            if ($argument->name === $name || ($argument->name === null && $index === $position)) {
+                return $argument->type instanceof Union && $argument->type->isSingleStringLiteral()
+                    ? \strtolower($argument->type->getSingleStringLiteral()->value)
+                    : '';
+            }
+        }
+
+        return '';
     }
 
     /**
