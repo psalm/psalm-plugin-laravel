@@ -242,7 +242,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 // Its `$subscribe` and `$listen` may name a class by a string, which Psalm does not read.
                 if (isset($storage->parent_classes[\strtolower(EventServiceProvider::class)])) {
                     foreach ((new NodeFinder())->findInstanceOf($event->getStmts(), Node\Scalar\String_::class) as $string) {
-                        $named = \str_contains(\ltrim($string->value, '\\'), '\\') ? ClassLineage::storage($codebase, $string->value) : null;
+                        $named = ClassLineage::storage($codebase, $string->value);
                         if ($named instanceof ClassLikeStorage) {
                             IndirectMethodReferenceRecorder::recordClass($codebase, new Context($storage->name), $named->name);
                         }
@@ -492,6 +492,13 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 || ($isPolicy && $isPublic)
             ) {
                 IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
+                // Psalm reports an interface declaration apart from the hook that implements it.
+                // Not an overridden parent method: Laravel runs only the override.
+                foreach ($storage->overridden_method_ids[$method['name']] ?? [] as $overridden) {
+                    if (isset($storage->class_implements[\strtolower($overridden->fq_class_name)])) {
+                        IndirectMethodReferenceRecorder::record($codebase, $class, $overridden, true);
+                    }
+                }
             }
 
             // Entry points must be public, static ones included: PHP calls them through an instance too.
@@ -533,10 +540,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'observer' => \str_ends_with($storage->name, 'Observer'),
             // The `$view` parameter every composer is documented with tells it apart.
             'viewComposer' => ($methods['compose']['storage']->params[0]->name ?? null) === 'view',
-            // The dispatcher parameter, its documented name, or the class name for a `subscribe()` that takes none.
+            // The usual names of the dispatcher parameter, or the class name for a `subscribe()` that takes none.
             'subscriber' => isset($methods['subscribe']) && (\str_ends_with($storage->name, 'Subscriber')
-                || ($methods['subscribe']['storage']->params[0]->name ?? null) === 'events'
-                || self::isDispatcher($methods['subscribe']['storage']->params[0] ?? null)),
+                || \in_array($methods['subscribe']['storage']->params[0]->name ?? null, ['events', 'dispatcher'], true)),
             'searchable' => isset($traits[\strtolower('Laravel\\Scout\\Searchable')]),
             'policy' => $isPolicy,
         ];
@@ -753,14 +759,6 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 self::recordConstructorReference($codebase, $caller, $constructor);
             }
         }
-    }
-
-    /** @psalm-mutation-free */
-    private static function isDispatcher(?FunctionLikeParameter $parameter): bool
-    {
-        $type = $parameter?->signature_type;
-
-        return $type instanceof Union && \in_array($type->getId(), [\Illuminate\Events\Dispatcher::class, \Illuminate\Contracts\Events\Dispatcher::class], true);
     }
 
     /** @psalm-mutation-free */

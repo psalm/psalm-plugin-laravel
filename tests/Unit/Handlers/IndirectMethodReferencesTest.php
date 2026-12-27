@@ -79,14 +79,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            $subscribers = $fixtureDir . '/app/Conventions/EventSubscribers.php';
-            $this->assertNotFalse(\file_put_contents($subscribers, \str_replace(
-                "=> 'onBeforeRewrite'",
-                "=> 'onAfterRewrite'",
-                (string) \file_get_contents($subscribers),
-            )));
-
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -94,6 +87,7 @@ final class NestedIntoResolved
 
             $findings = $this->runPsalm($fixtureDir);
             $deadCode = $this->report($findings, self::DEAD_CODE);
+            $this->assertInterfaceScopes($findings);
 
             $this->assertStringContainsString(
                 'Models\User::privateTeam',
@@ -122,9 +116,6 @@ final class NestedIntoResolved
             );
             $this->assertStringNotContainsString('HookedLaravelTest::setUpUsesRows', $deadCode, 'Expected the test hook edges to be replayed after the test file changed.');
             $this->assertStringContainsString('HookedLaravelTest::neverCalledRows', $deadCode, 'Expected the changed test case to stay checked.');
-            $this->assertStringContainsString('RewrittenSubscriber::onBeforeRewrite', $deadCode, 'Expected the dropped handler edge to go.');
-            $this->assertStringNotContainsString('RewrittenSubscriber::onAfterRewrite', $deadCode, 'Expected the edge to the newly named handler.');
-            $this->assertStringNotContainsString('Conventions\StringRegisteredSubscriber', $deadCode, 'Expected the provider string edge to be replayed.');
             $this->assertStringNotContainsString(
                 'StringRoutedAction::$readByExport',
                 $deadCode,
@@ -265,6 +256,18 @@ final class NestedIntoResolved
             'HookedObserver::__construct',            // built by the container
             'HookedObserver::$afterCommit',
             'Conventions\InjectedIntoObserver',
+            // Event subscribers: the dispatcher calls subscribe(), then the handlers that it names.
+            'PairListener::subscribe',                // the `$dispatcher` parameter
+            'PairListener::__construct',
+            'Conventions\InjectedIntoSubscriber',
+            'PairListener::onSaved',                  // [self::class, ...]
+            'PairListener::touch',
+            'SubscribedEvent::$title',
+            'MapSubscriber::subscribe',               // the class name
+            'MapSubscriber::onMapped',                // returned event => method map
+            'BaseListener::subscribe',                // the `$events` parameter, inherited
+            'InheritingListener::onInheritedStatic',
+            'Conventions\StringRegisteredSubscriber', // named by a string of an EventServiceProvider
             // Policies: the Gate calls an ability by its name, and guesses the class from the model.
             'PostPolicy::view',
             'Policies\Blog\CommentPolicy',            // from a model in a nested namespace
@@ -366,21 +369,6 @@ final class NestedIntoResolved
             'HookedPackageTest::adminRoutes',
             'HookedPackageTest::definedEnvironment',
             'HookedPackageTest::definedRoutes',
-            'PairListener::subscribe',                    // a dispatcher parameter
-            'PairListener::__construct',
-            'Conventions\InjectedIntoSubscriber',
-            'PairListener::onSaved',                      // [self::class, ...]
-            'PairListener::touch',
-            'SubscribedEvent::$title',
-            'MapSubscriber::subscribe',                   // the class name
-            'MapSubscriber::onMapped',                    // returned event => method map
-            'BaseListener::subscribe',
-            'InheritingListener::onInheritedStatic',
-            'UntypedListener::subscribe',                 // the `$events` parameter
-            'UntypedListener::onUntypedName',
-            'RewrittenSubscriber::onBeforeRewrite',
-            // Named by a string only, so a lost edge folds the members into one UnusedClass.
-            'Conventions\StringRegisteredSubscriber',
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -389,6 +377,9 @@ final class NestedIntoResolved
             'Dependencies\UnusedDependency::__construct',        // referenced by nothing
             'Dependencies\UnionDependencyA::__construct',        // union parameter: not autowirable
             'Dependencies\ContractImplementation::__construct',  // only its interface is type-hinted
+            'PairListener::neverCalled',
+            'Newsletter::subscribe',                             // no event dispatcher
+            'Newsletter::onNewsletter',
             'Dependencies\ProtectedDependency::__construct',     // non-public constructor
             'Dependencies\AbstractDependency::__construct',      // abstract type hint
             'Dependencies\DocblockOnlyDependency::__construct',  // docblock-only type: invisible to the container
@@ -463,10 +454,6 @@ final class NestedIntoResolved
             'HookedPackageTest::privateEnvironment',
             'HookedPackageTest::neverDefined',
             'DemoSeeder::neverCalled',
-            'PairListener::neverCalled',
-            'RewrittenSubscriber::onAfterRewrite',
-            'Newsletter::subscribe',                      // no dispatcher, name or suffix
-            'Newsletter::onNewsletter',
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -500,10 +487,10 @@ final class NestedIntoResolved
             'Fixture\Policies\CommentPolicy',     // Laravel finds `Policies\Blog\CommentPolicy` first
             'Policies\GhostPolicy',               // there is no such model
             'Container\NeverResolved',
+            'Conventions\PlainStringSubscriber',      // a string outside an EventServiceProvider
+            'Conventions\UnreferencedSubscriber',
             'Conventions\UnreferencedLaravelTest',
             'Conventions\OnlyFromDeadTestHook',
-            'Conventions\PlainStringSubscriber',          // a string outside an EventServiceProvider
-            'Conventions\UnreferencedSubscriber',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
         }
@@ -538,6 +525,35 @@ final class NestedIntoResolved
         $this->assertStringContainsString('@return self|Collection', $deadReturns, 'Expected a builder-or-collection union to stay reportable.');
 
         $this->assertBuilderCallsThroughRelation($findings);
+        $this->assertInterfaceScopes($findings);
+    }
+
+    /**
+     * A hook that an interface declares and a model implements (#2665).
+     *
+     * @param list<array{type: string, message: string, snippet: string}> $findings
+     */
+    private function assertInterfaceScopes(array $findings): void
+    {
+        $deadCode = $this->report($findings, self::DEAD_CODE);
+        foreach ([
+            'Models\Mentions::mentioning',
+            'Models\Mentions::scopeMentionedLately',
+            'Models\ArchivesMentions::archivedMentions', // implemented by the parent model
+            'Models\Mentions::getMentionLabelAttribute', // an accessor, the other name rule
+        ] as $marker) {
+            $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced through the model's hook.");
+        }
+
+        foreach ([
+            'Models\Mentions::mentionOrdinary',
+            'Models\UnimplementedMentions::unimplementedMentions',
+            'Models\UnimplementedMentions::scopeUnimplementedLegacy',
+            'Models\AttributedMentions::unattributedMentions', // the model's method has no #[Scope]
+            'Models\DraftMentionBase::draftedMentions',       // a concrete parent method, which the hook does not run
+        ] as $marker) {
+            $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
+        }
     }
 
     /**

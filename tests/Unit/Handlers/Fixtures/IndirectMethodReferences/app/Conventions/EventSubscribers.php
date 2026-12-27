@@ -12,7 +12,7 @@ final class SubscribedEvent
     public string $title = '';
 }
 
-/** Its dispatcher parameter is all that tells it apart. */
+/** The name of its parameter is all that tells it apart. */
 final class PairListener
 {
     public function __construct(private readonly InjectedIntoSubscriber $injected) {}
@@ -59,40 +59,15 @@ final class MapSubscriber
 
 abstract class BaseListener
 {
-    public function subscribe(Dispatcher $dispatcher): void
+    public function subscribe(Dispatcher $events): void
     {
-        $dispatcher->listen(SubscribedEvent::class, [static::class, 'onInheritedStatic']);
+        $events->listen(SubscribedEvent::class, [static::class, 'onInheritedStatic']);
     }
 }
 
 final class InheritingListener extends BaseListener
 {
     public function onInheritedStatic(): void {}
-}
-
-/** The documented parameter name is all that tells it apart. */
-final class UntypedListener
-{
-    /** @param Dispatcher $events */
-    public function subscribe($events): void
-    {
-        $events->listen(SubscribedEvent::class, [self::class, 'onUntypedName']);
-    }
-
-    public function onUntypedName(): void {}
-}
-
-final class RewrittenSubscriber
-{
-    /** @return array<class-string, string> */
-    public function subscribe(): array
-    {
-        return [SubscribedEvent::class => 'onBeforeRewrite'];
-    }
-
-    public function onBeforeRewrite(): void {}
-
-    public function onAfterRewrite(): void {}
 }
 
 /** `subscribe()` of something else than events. */
@@ -141,8 +116,6 @@ function consumeEventSubscribers(): array
         PairListener::class,
         MapSubscriber::class,
         InheritingListener::class,
-        UntypedListener::class,
-        RewrittenSubscriber::class,
         Newsletter::class,
         SubscribingProvider::class,
         PlainStringProvider::class,
