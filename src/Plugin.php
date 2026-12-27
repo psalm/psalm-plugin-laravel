@@ -18,6 +18,7 @@ use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
 use Psalm\LaravelPlugin\Internal\MailAddressGuard;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
+use Psalm\LaravelPlugin\Issues\ImplicitQueryBuilderCall;
 use Psalm\LaravelPlugin\Issues\OctaneIncompatibleBinding;
 use Psalm\LaravelPlugin\Stubs\AliasStubProvider;
 use Psalm\LaravelPlugin\Stubs\CarbonStubProvider;
@@ -60,7 +61,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
     #[\Override]
     public function getFixableIssues(?\SimpleXMLElement $config = null): array
     {
-        return [OctaneIncompatibleBinding::class];
+        return [ImplicitQueryBuilderCall::class, OctaneIncompatibleBinding::class];
     }
 
     /** @inheritDoc */

@@ -42,6 +42,20 @@ $recent = User::query()->active()->latest()->get();
 
 Route the call through `Model::query()` (static) or `$model->newQuery()` (instance) before the builder or scope method.
 
+## Fixing with Psalter
+
+[Psalter](https://psalm.dev/docs/manipulating_code/fixing/) fixes this issue (`--issues=ImplicitQueryBuilderCall`) by rewriting a static call such as `User::where(...)` to `User::query()->where(...)`.
+
+These findings are left for manual fixing, because the rewrite could change behavior or cannot be applied:
+
+- instance calls (`$user->where(...)`) and calls through `self`, `static` or `parent`;
+- first-class callables (`User::where(...)` used as a closure);
+- models that override `__callStatic()`, `__call()`, `query()` or `forwardCallTo()`;
+- calls where `$this` may be the model: inside an instance method of the model, its subclasses or its parents, or inside a trait;
+- calls in Blade templates.
+
+One caveat: in a file with `declare(strict_types=1)`, the explicit call checks the scalar argument types of custom builder methods strictly, while the magic call went through a Laravel file that is not strict.
+
 ## Known limitation
 
 A `public` `#[Scope]` method is accessible from every call site, so its forwarded form cannot be distinguished from a legitimate direct call by visibility alone, and is therefore not flagged. Laravel's convention wants scopes `protected` (which this rule does flag when forwarded); a `public` `#[Scope]` is independently reported as [PublicModelScope](PublicModelScope.md).

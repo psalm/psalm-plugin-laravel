@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PsalterFixture\Cases;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+final class FixedPost extends Model
+{
+    public static function published(): void
+    {
+        FixedPost::where('published', true);
+
+        $closure = function (): void {
+            FixedPost::find(1);
+        };
+        $closure();
+    }
+
+    /** @param Builder<self> $query */
+    protected function scopeActive(Builder $query): void
+    {
+        $query->where('active', true);
+    }
+}
+
+final class FixedAuthor extends Model
+{
+    public function loadPosts(): void
+    {
+        FixedPost::where('author_id', 1);
+    }
+}
+
+function fixedCalls(): void
+{
+    FixedPost::where('title', 'a');
+    FixedPost::active();
+    FixedPost::create(['title' => 'a']);
+    FixedPost:: /* kept */ where('title', 'a')
+        ->orderBy('title')
+        ->get();
+    FixedPost::where('id', FixedPost::value('id'));
+}
