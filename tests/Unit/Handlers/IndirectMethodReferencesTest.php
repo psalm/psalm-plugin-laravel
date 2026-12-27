@@ -79,7 +79,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -145,6 +145,11 @@ final class NestedIntoResolved
             }
 
             $this->assertStringContainsString('DemoSeeder::neverCalled', $deadCode, 'Expected the changed seeder to stay checked.');
+            foreach (['PushChannel::send', 'PushChannel::__construct', 'InjectedIntoChannel::push'] as $marker) {
+                $this->assertStringNotContainsString($marker, $deadCode, "Expected the channel edge to {$marker} to be replayed.");
+            }
+
+            $this->assertStringContainsString('PushChannel::neverCalled', $deadCode, 'Expected the changed channel to stay checked.');
             $this->assertStringContainsString(
                 'HookedMail::$unusedMailProperty',
                 $deadCode,
@@ -377,6 +382,15 @@ final class NestedIntoResolved
             'Events\ArticleSaved',                    // docblocked property
             'Events\ArticleDeleted',                  // second event of the same map
             'Events\ListedByParent',                  // undocblocked property of an abstract parent
+            // Custom notification channels (#2663)
+            'PushChannel::send',
+            'PushChannel::__construct',
+            'Conventions\InjectedIntoChannel',
+            'InjectedIntoChannel::__construct',
+            'InjectedIntoChannel::push',
+            'LooseChannel::send',                      // untyped parameters, `via()` returns a string
+            'SmsChannel::send',                        // Notification::extend()
+            'RecipientNamedChannel::send',             // named outside via()
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -466,6 +480,8 @@ final class NestedIntoResolved
             'Events\NeverListed::__construct',            // `X::class` outside a model's map
             'Events\ListedByPlainClass::__construct',     // `$dispatchesEvents` of a class that is no model
             'Events\EventDependency',                     // the model is all Laravel passes
+            'PushChannel::neverCalled',
+            'MessageSender::send',                       // no parameter named $notification
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -503,6 +519,7 @@ final class NestedIntoResolved
             'Conventions\UnreferencedSubscriber',
             'Conventions\UnreferencedLaravelTest',
             'Conventions\OnlyFromDeadTestHook',
+            'Conventions\UnnamedChannel',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
         }
@@ -517,6 +534,7 @@ final class NestedIntoResolved
         // return of an ordinary public method.
         $deadReturns = $this->report($findings, self::DEAD_RETURNS);
         $this->assertStringNotContainsString('function team(', $deadReturns, 'Expected the relationship return value to read as used.');
+        $this->assertStringNotContainsString('function send(object $recipient', $deadReturns, 'Expected the channel response to read as used.');
         $this->assertStringNotContainsString('function show(', $deadReturns, 'Expected the controller action return value to read as used.');
         $this->assertStringNotContainsString('function __invoke(InvokeParamDependency', $deadReturns, 'Expected the invokable return value to read as used.');
         $this->assertStringNotContainsString('function handle(string $request, \Closure $next)', $deadReturns, 'Expected the middleware return value to read as used.');

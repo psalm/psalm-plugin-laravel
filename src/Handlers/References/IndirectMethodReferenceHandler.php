@@ -79,13 +79,16 @@ use Psalm\Type\Union;
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
  * dead classes get rooted.
  *
- * Accepted gaps: a subscriber that is alive but not registered is not reported, a class that only a string outside
- * an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other class in
- * `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. What only an unused Blade component
- * uses is not reported either: Psalm reaches every component through the abstract `Component::render()`. Also reported are a view
- * composer whose `compose()` parameter is not named `$view`, a policy found only through
- * `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not named `...\Policies\...Policy`, and
- * non-resource actions of a controller that does not extend Illuminate's base class when they are named only through
+ * Accepted gaps: a subscriber that is alive but not registered is not reported, neither are the `send()` and the
+ * constructor of an alive class that is no channel but has a second `send()` parameter `$notification`, a class that
+ * only a string outside an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other
+ * class in `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. What only an unused Blade
+ * component uses is not reported either: Psalm reaches every component through the abstract `Component::render()`.
+ * Also reported are a view composer whose `compose()` parameter is not named `$view`, a notification channel whose
+ * `send()` does not name its second parameter `$notification`, the `send()` that an interface of the application
+ * declares for its channels, a policy found only through `Gate::guessPolicyNamesUsing()`, the methods of a
+ * policy that is not named `...\Policies\...Policy`, and non-resource actions of a controller
+ * that does not extend Illuminate's base class when they are named only through
  * `group(['controller' => X::class])`, `group('file.php')`, a route namespace prefix, or a dynamic string. So is the
  * constructor of a class that `App::make()` gets in a variable, or that the container gets as a template
  * `class-string<T>`, and a constructor that a child class overrides when the parent calls `app(static::class)`:
@@ -160,6 +163,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         ],
         // View::composer(): ManagesEvents::buildClassEventCallback() builds the class and passes the view; returning false stops the event.
         'viewComposer' => ['entries' => ['compose' => [true, false]], 'container' => true],
+        // ChannelManager::createDriver() builds the class; NotificationSender::sendToNotifiable() passes what send() returns to NotificationSent.
+        'notificationChannel' => ['entries' => ['send' => [true, false]], 'container' => true],
         // Events\Dispatcher::subscribe() builds the class and calls it; the handlers: recordConventionReferences().
         'subscriber' => ['hooks' => ['subscribe'], 'container' => true],
         // Foundation\Exceptions\Handler: only report() goes through `Container::call()`.
@@ -580,6 +585,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'observer' => \str_ends_with($storage->name, 'Observer'),
             // The `$view` parameter every composer is documented with tells it apart.
             'viewComposer' => ($methods['compose']['storage']->params[0]->name ?? null) === 'view',
+            // No base class: the parameter name of the documented signature tells it apart.
+            'notificationChannel' => ($methods['send']['storage']->params[1]->name ?? null) === 'notification',
             // The usual names of the dispatcher parameter, or the class name for a `subscribe()` that takes none.
             'subscriber' => isset($methods['subscribe']) && (\str_ends_with($storage->name, 'Subscriber')
                 || \in_array($methods['subscribe']['storage']->params[0]->name ?? null, ['events', 'dispatcher'], true)),
