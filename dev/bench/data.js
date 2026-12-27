@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798406260562,
+  "lastUpdate": 1798409224222,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24075,6 +24075,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3fcf88d714e85d8561cfc591f536705ed0f4aa09",
+          "message": "fix(dead-code): stop reporting the required user parameter of a policy method (#2680)\n\n* fix(dead-code): stop reporting the user parameter of a policy method\n\n- The Gate always passes the user first to abilities and before(), so record that parameter as used.\n\n* fix(dead-code): keep reporting a sole policy parameter that does not accept null\n\n- Removing it changes nothing at runtime; only a parameter followed by another one, or one that accepts null, is recorded as used.\n\n* test(dead-code): make the policy parameter controls nullable\n\n- A sole non-null parameter stays reported anyway, so the private, non-policy and constructor controls could not fail.\n\n* docs(dead-code): clarify why a sole `mixed` policy parameter stays reported",
+          "timestamp": "2026-12-27T23:04:05+01:00",
+          "tree_id": "99636d138fe96af84beaf08acf6d47c47316b1b3",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/3fcf88d714e85d8561cfc591f536705ed0f4aa09"
+        },
+        "date": 1798409221933,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 26.94,
+            "range": "± 0.88",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
