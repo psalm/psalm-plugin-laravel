@@ -67,10 +67,11 @@ use Psalm\Type\Union;
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
  * dead classes get rooted.
  *
- * Accepted gaps: the methods of a policy, view composer or event subscriber registered only in `boot()` are
- * reported, and so are non-resource actions of a controller that does not extend Illuminate's base class when
- * they are named only through `group(['controller' => X::class])`, `group('file.php')`, a route namespace
- * prefix, or a dynamic string.
+ * Accepted gaps: the methods of a view composer or event subscriber registered only in `boot()` are reported,
+ * and so are a policy found only through `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not
+ * named `...\Policies\...Policy`, and non-resource actions of a controller that does not extend Illuminate's base
+ * class when they are named only through `group(['controller' => X::class])`, `group('file.php')`, a route
+ * namespace prefix, or a dynamic string.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -135,6 +136,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'properties' => ['afterCommit'],
             'container' => true,
         ],
+        // Gate::resolvePolicy(); the abilities have no fixed names, see recordConventionReferences().
+        'policy' => ['container' => true],
         // NotificationSender::queueNotification()
         'queuedNotification' => ['hooks' => ['viaConnections', 'viaQueues']],
 
@@ -370,6 +373,13 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         $ancestors = $storage->parent_classes + $storage->class_implements;
         $isModel = isset($ancestors[\strtolower(Model::class)]);
         $isNotification = isset($ancestors[\strtolower(Notification::class)]);
+        // A policy has no base class: the name that Laravel guesses is all that tells it apart.
+        $isPolicy = \preg_match('/(?:^|\\\\)Policies\\\\(?:.+\\\\)?\w*Policy$/D', $storage->name) === 1;
+
+        $policy = $isModel ? self::discoveredPolicy($codebase, $storage->name) : null;
+        if ($policy !== null) {
+            IndirectMethodReferenceRecorder::recordClass($codebase, $class, $policy);
+        }
 
         $traits = $storage->used_traits;
         foreach ($storage->parent_classes as $parent) {
@@ -386,10 +396,11 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
             $isPublic = $method['visibility'] === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
 
-            // Names Laravel derives (an attribute, a scope, a trait, a channel); RULES holds the fixed ones.
+            // Names Laravel derives (an attribute, a scope, a trait, a channel, an ability); RULES holds the fixed ones.
             if (($isModel && $method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PRIVATE
                     && EloquentModelMethods::isConventionHook($method['name'], $method['storage'], $method['appearing'], $method['declaring']))
                 || ($isNotification && $isPublic && \preg_match('/^to./', $method['name']) === 1)
+                || ($isPolicy && $isPublic)
             ) {
                 IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
             }
@@ -418,6 +429,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'busJob' => $dispatchableJob || isset($traits[\strtolower(BusQueueable::class)]),
             // An observer has no base class: the `make:observer` name is all that tells it apart.
             'observer' => \str_ends_with($storage->name, 'Observer'),
+            'policy' => $isPolicy,
         ];
         $shouldQueue = ClassLineage::isA($codebase, $storage->name, ShouldQueue::class);
         $active['shouldQueue'] = $shouldQueue;
@@ -471,6 +483,37 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 self::recordConstructorReference($codebase, $class, $methods['__construct']['declaring']);
             }
         }
+    }
+
+    /**
+     * The policy that Gate::guessPolicyName() finds for a model: the first class that exists.
+     *
+     * @psalm-mutation-free
+     */
+    private static function discoveredPolicy(Codebase $codebase, string $model): ?string
+    {
+        $segments = \explode('\\', $model);
+        $policy = '\\' . \array_pop($segments) . 'Policy';
+        $namespace = \implode('\\', $segments);
+
+        $candidates = [];
+        if (\str_contains($namespace, '\\Models\\')) {
+            $candidates[] = \str_replace('\\Models\\', '\\Models\\Policies\\', $namespace) . $policy;
+            $candidates[] = \str_replace('\\Models\\', '\\Policies\\', $namespace) . $policy;
+        }
+
+        for (; $segments !== []; \array_pop($segments)) {
+            $candidates[] = \implode('\\', $segments) . '\\Policies' . $policy;
+        }
+
+        foreach ($candidates as $candidate) {
+            $storage = ClassLineage::storage($codebase, $candidate);
+            if ($storage instanceof ClassLikeStorage && !$storage->is_interface && !$storage->is_trait) {
+                return $storage->name;
+            }
+        }
+
+        return null;
     }
 
     private static function recordInjectedConstructors(

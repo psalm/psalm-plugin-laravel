@@ -42,7 +42,7 @@ final class IndirectMethodReferencesTest extends TestCase
 
     /**
      * One cold and one warm run over a private fixture copy cover everything: the cold run asserts the
-     * dead-code report, the warm run (after touching five files) asserts the references replay from cache.
+     * dead-code report, the warm run (after touching some files) asserts the references replay from cache.
      *
      * The config sets `findUnusedCode="false"` and the run passes `--find-dead-code`: the flag turns
      * reference collection on after the config is parsed, so the plugin must gate handler registration on
@@ -59,7 +59,7 @@ final class IndirectMethodReferencesTest extends TestCase
         try {
             $this->assertColdReport($this->runPsalm($fixtureDir));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Controllers/PlainResourceController.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -104,6 +104,10 @@ final class IndirectMethodReferencesTest extends TestCase
             $this->assertStringNotContainsString('Controllers\GroupRouted', $unusedClasses, 'Expected the group controller to stay used.');
             $this->assertStringNotContainsString('GroupRouted::category', $deadCode, 'Expected the group action edge to be replayed.');
             $this->assertStringContainsString('GroupRouted::untouched', $deadCode, 'Expected the changed controller to stay checked.');
+            $this->assertStringNotContainsString('Policies\PostPolicy', $unusedClasses, 'Expected the edge of the unchanged model to survive a change of its policy.');
+            $this->assertStringNotContainsString('PostPolicy::view', $deadCode, 'Expected the ability edge to be replayed.');
+            $this->assertStringNotContainsString('Policies\Blog\CommentPolicy', $unusedClasses, 'Expected the policy edge to be replayed after the model changed.');
+            $this->assertStringContainsString('PostPolicy::unusedPolicyHelper', $deadCode, 'Expected the changed policy to stay checked.');
             $this->assertStringContainsString(
                 'HookedMail::$unusedMailProperty',
                 $deadCode,
@@ -212,6 +216,16 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedObserver::__construct',            // built by the container
             'HookedObserver::$afterCommit',
             'Conventions\InjectedIntoObserver',
+            // Policies: the Gate calls an ability by its name, and guesses the class from the model.
+            'PostPolicy::view',
+            'Policies\Blog\CommentPolicy',            // from a model in a nested namespace
+            'ServerPolicy::before',
+            'ServerPolicy::manageEnvironment',        // a custom ability
+            'ServerPolicy::$access',                  // read by the ability only
+            'ServerPolicy::__construct',              // built by the container
+            'ServerAccess::__construct',              // its constructor parameter
+            'ServerAccess::$allowed',
+            'BasePolicy::inheritedAbility',
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
@@ -258,6 +272,9 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedJob::broadcastOn',                            // an event hook
             'HookedRequest::unusedRequestHelper',
             'HookedModel::unusedModelHelper',
+            'PostPolicy::unusedPolicyHelper',                    // private: the Gate cannot call it
+            'ServerAccess::unusedAccessCheck',                   // in the `Policies` namespace, without the suffix
+            'RetentionPolicy::unusedRetention',                  // the suffix, outside a `Policies` namespace
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -289,6 +306,8 @@ final class IndirectMethodReferencesTest extends TestCase
             'Conventions\UnreferencedSeeder',
             'Conventions\UnregisteredListener',
             'Conventions\UnregisteredObserver',
+            'Fixture\Policies\CommentPolicy',     // Laravel finds `Policies\Blog\CommentPolicy` first
+            'Policies\GhostPolicy',               // there is no such model
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
         }
@@ -305,6 +324,7 @@ final class IndirectMethodReferencesTest extends TestCase
         $this->assertStringNotContainsString('function handle(ListenedEvent $event): bool', $deadReturns, 'Expected the listener return value to read as used.');
         $this->assertStringNotContainsString('function build(): static', $deadReturns, 'Expected the fluent return value of build() to read as used.');
         $this->assertStringNotContainsString('function getImage(', $deadReturns, 'Expected the return value of a string route action to read as used.');
+        $this->assertStringNotContainsString('function manageEnvironment(', $deadReturns, 'Expected the result of an ability to read as used.');
         $this->assertStringContainsString('function discarded(', $deadReturns, 'Expected a discarded return value to remain reportable.');
 
         // A custom builder is mutable, so its builder-returning methods read as fluent (#1448).
