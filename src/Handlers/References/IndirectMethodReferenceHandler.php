@@ -23,6 +23,7 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\ServiceProvider;
 use PhpParser\Node;
+use PhpParser\Node\PropertyItem;
 use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\Context;
@@ -80,7 +81,9 @@ use Psalm\Type\Union;
  * constructor of a class that `App::make()` gets in a variable, or that the container gets as a template
  * `class-string<T>`, and a constructor that a child class overrides when the parent calls `app(static::class)`:
  * Psalm does not link it to that of the parent, for `new static()` neither. So is a method that a Testbench
- * attribute (`#[DefineEnvironment]`) names by a constant.
+ * attribute (`#[DefineEnvironment]`) names by a constant, and the constructor of an event that a model lists in a
+ * `$dispatchesEvents` set by a trait or at runtime, or names by a constant or a string. A model that Psalm only
+ * scans records no event edge.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -232,6 +235,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             $storage = ClassLineage::storage($codebase, $className);
             if ($storage instanceof ClassLikeStorage) {
                 self::recordReferences($codebase, $storage, $file->file_path);
+                self::recordDispatchedEvents($codebase, $storage, $event->getStmts());
             }
         }
 
@@ -309,20 +313,61 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         while ($call instanceof Node\Expr\MethodCall || $call instanceof Node\Expr\StaticCall) {
             if ($call->name instanceof Node\Identifier && $call->name->toLowerString() === 'controller') {
                 $argument = $call->args[0] ?? null;
-                $value = $argument instanceof Node\Arg ? $argument->value : null;
 
-                return $value instanceof Node\Expr\ClassConstFetch
-                    && $value->class instanceof Node\Name
-                    && $value->name instanceof Node\Identifier
-                    && $value->name->toLowerString() === 'class'
-                    ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString())
-                    : null;
+                return self::classConstantName($argument instanceof Node\Arg ? $argument->value : null);
             }
 
             $call = $call instanceof Node\Expr\MethodCall ? $call->var : null;
         }
 
         return null;
+    }
+
+    /** The `X` of an `X::class` expression. */
+    private static function classConstantName(?Node\Expr $value): ?string
+    {
+        return $value instanceof Node\Expr\ClassConstFetch
+            && $value->class instanceof Node\Name
+            && $value->name instanceof Node\Identifier
+            && $value->name->toLowerString() === 'class'
+            ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString())
+            : null;
+    }
+
+    /**
+     * `HasEvents::fireCustomModelEvent()` runs `new $this->dispatchesEvents[$event]($this)`. The map is read from
+     * source, as Psalm infers no default for a docblocked property. Only the model's own declaration counts: a
+     * parent model records its own.
+     *
+     * @param array<array-key, Node\Stmt> $stmts
+     */
+    private static function recordDispatchedEvents(Codebase $codebase, ClassLikeStorage $storage, array $stmts): void
+    {
+        $location = isset($storage->parent_classes[\strtolower(Model::class)])
+            ? ($storage->properties['dispatchesEvents']->location ?? null)
+            : null;
+        if ($location === null) {
+            return;
+        }
+
+        $item = (new NodeFinder())->findFirst(
+            $stmts,
+            static fn(Node $node): bool => $node instanceof PropertyItem
+                && $node->name->getStartFilePos() === $location->raw_file_start,
+        );
+        if (!$item instanceof PropertyItem || !$item->default instanceof Node\Expr\Array_) {
+            return;
+        }
+
+        // Sourced at the class, as the other conventions are. Laravel passes the model only, so nothing is autowired.
+        $model = new Context($storage->name);
+        foreach ($item->default->items as $entry) {
+            $event = self::classConstantName($entry->value);
+            $constructor = $event === null ? null : self::containerConstructor($codebase, new TNamedObject($event));
+            if ($constructor instanceof MethodIdentifier) {
+                IndirectMethodReferenceRecorder::record($codebase, $model, $constructor, false);
+            }
+        }
     }
 
     /**
