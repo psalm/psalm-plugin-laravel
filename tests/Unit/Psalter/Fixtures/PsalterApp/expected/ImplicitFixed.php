@@ -34,6 +34,19 @@ final class FixedAuthor extends Model
     }
 }
 
+trait FindsFixedPosts
+{
+    public static function drafts(): void
+    {
+        FixedPost::query()->where('draft', true);
+    }
+}
+
+final class FixedTraitHost
+{
+    use FindsFixedPosts;
+}
+
 function fixedCalls(): void
 {
     FixedPost::query()->where('title', 'a');

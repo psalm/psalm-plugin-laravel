@@ -16,9 +16,10 @@ use Symfony\Component\Process\Process;
 use Tests\Psalm\LaravelPlugin\Unit\Concerns\CopiesFixtureDirectories;
 
 /**
- * End-to-end guard for the OctaneIncompatibleBinding and ImplicitQueryBuilderCall Psalter fixes: one real `vendor/bin/psalter` run over the
- * PsalterApp fixture, whose rewritten `cases/*.php` are compared with their `expected/*.php` copies (the input
- * itself for a case that must stay unchanged). A case is two files; the data provider discovers them.
+ * End-to-end guard for the OctaneIncompatibleBinding and ImplicitQueryBuilderCall Psalter fixes: one real
+ * `vendor/bin/psalter` run over the PsalterApp fixture, whose rewritten `cases/*.php` are compared with their
+ * `expected/*.php` copies (the input itself for a case that must stay unchanged). A case is two files; the data
+ * provider discovers them.
  */
 #[CoversClass(Plugin::class)]
 #[CoversClass(OctaneIncompatibleBindingHandler::class)]

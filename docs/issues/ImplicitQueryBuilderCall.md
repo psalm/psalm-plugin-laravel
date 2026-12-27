@@ -48,10 +48,10 @@ Route the call through `Model::query()` (static) or `$model->newQuery()` (instan
 
 These findings are left for manual fixing, because the rewrite could change behavior or cannot be applied:
 
-- instance calls (`$user->where(...)`) and calls through `self`, `static` or `parent`;
+- instance calls (`$user->where(...)`) and calls through `self` or `static`;
 - first-class callables (`User::where(...)` used as a closure);
 - models that override `__callStatic()`, `__call()`, `query()` or `forwardCallTo()`;
-- calls where `$this` may be the model: inside an instance method of the model, its subclasses or its parents, or inside a trait;
+- calls where `$this` may be the model: inside an instance method of the model, its subclasses, its parents, or a trait;
 - calls in Blade templates.
 
 One caveat: in a file with `declare(strict_types=1)`, the explicit call checks the scalar argument types of custom builder methods strictly, while the magic call went through a Laravel file that is not strict.

@@ -86,8 +86,8 @@ use Psalm\Type\Union;
  *  - instance calls, `self` / `static` / `parent`: the runtime class may be a subclass with its own `newQuery()`;
  *  - first-class callables: the rewrite would share one builder between invocations;
  *  - models overriding `__callStatic`, `__call`, `query()` or `forwardCallTo()`;
- *  - calls where `$this` may be the model (its class hierarchy, or a trait): PHP routes those to `$this->__call()`,
- *    which keeps the instance's connection.
+ *  - calls where `$this` may be the model (an instance method of its class hierarchy, or of a trait): PHP routes
+ *    those to `$this->__call()`, which keeps the instance's connection.
  *
  * ## Hook choice — AfterExpressionAnalysis
  *
