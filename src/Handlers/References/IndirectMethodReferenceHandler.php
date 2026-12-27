@@ -182,6 +182,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         ShouldBroadcast::class => [
             'hooks' => ['broadcastAs', 'broadcastWith', 'broadcastQueue', 'broadcastWhen', 'broadcastConnections', 'shouldBroadcastNow'],
         ],
+        // Illuminate\Filesystem\FilesystemAdapter finds these on the adapter with `method_exists()`.
+        \League\Flysystem\FilesystemAdapter::class => ['hooks' => ['getUrl', 'getTemporaryUrl', 'temporaryUploadUrl']],
         // First-party packages, not dependencies of the plugin, hence strings. Most Fortify and Jetstream contracts
         // declare the method by `@method` only; the app binds its action and the container builds it.
         'Laravel\\Fortify\\Contracts\\CreatesNewUsers' => ['hooks' => ['create'], 'container' => true],

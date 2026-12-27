@@ -306,6 +306,9 @@ final class NestedIntoResolved
             'HookedMcpResource::handle',
             'HookedMcpPrompt::handle',
             'NamedAiTool::name',                       // ToolNameResolver
+            'CdnAdapter::getUrl',                      // FilesystemAdapter::url()
+            'CdnAdapter::getTemporaryUrl',
+            'CdnAdapter::temporaryUploadUrl',
             'Conventions\NamedMigration is never used', // found by file name
             'NamedMigration::up',
             'Conventions\OnlyFromMigration',         // used by up() only
@@ -367,6 +370,7 @@ final class NestedIntoResolved
         }
 
         foreach ([
+            'CdnAdapter::neverCalled',
             'Dependencies\UnusedDependency::__construct',        // referenced by nothing
             'Dependencies\UnionDependencyA::__construct',        // union parameter: not autowirable
             'Dependencies\ContractImplementation::__construct',  // only its interface is type-hinted
