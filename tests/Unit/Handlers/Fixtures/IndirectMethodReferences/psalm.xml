@@ -15,6 +15,8 @@
         <directory name="packages" />
     </extraFiles>
     <plugins>
-        <pluginClass class="Psalm\LaravelPlugin\Plugin" />
+        <pluginClass class="Psalm\LaravelPlugin\Plugin">
+            <blade cacheDir=".cache/blade-shadows" />
+        </pluginClass>
     </plugins>
 </psalm>
