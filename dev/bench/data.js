@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798389742183,
+  "lastUpdate": 1798393189277,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23795,6 +23795,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "729c32d9d1e7ac0bdfa828c73a06481f2454ca61",
+          "message": "fix(dead-code): stop reporting custom builder methods that are called through a relation (#2669)\n\nfix(dead-code): count a custom builder method called through a relation\n\n- `$model->relation()->method()` is typed on the relation, so Psalm recorded no reference to the custom builder method and reported it as PossiblyUnusedMethod.\n- Look the method up on the related model's builder with the call's context, as Psalm does for a normal call, to record that reference.\n- A first-class callable `$relation->method(...)` still gets no reference: Psalm asks no return type provider there.\n\nFixes #2664",
+          "timestamp": "2026-12-27T17:36:38Z",
+          "tree_id": "9e0ffb84bee10932beb8d0fafbf2345f94d29026",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/729c32d9d1e7ac0bdfa828c73a06481f2454ca61"
+        },
+        "date": 1798393187375,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.09,
+            "range": "± 0.04",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
