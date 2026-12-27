@@ -165,6 +165,38 @@ class Collection extends BaseCollection implements QueueableCollection
     public function flatMap(callable $callback) {}
 
     /**
+     * `newInstance()` builds the outer collection, so it is an Eloquent collection. The outer class is spelled out
+     * because Psalm applies the arguments of Laravel's `static<int, static<...>>` by position: a subclass without
+     * templates (`@extends Collection<int, Post>`) would read its chunks as models. Same for `split()`, `splitIn()`
+     * and `chunkWhile()`, but not for `sliding()`, which returns a base collection.
+     *
+     * @todo-by https://github.com/vimeo/psalm/issues/13988 remove these four methods if Laravel's own types work for such a subclass
+     *
+     * @param  int  $size
+     * @param  bool  $preserveKeys
+     * @return \Illuminate\Database\Eloquent\Collection<int, static<($preserveKeys is true ? TKey : int), TModel>>
+     */
+    public function chunk($size, $preserveKeys = true) {}
+
+    /**
+     * @param  int  $numberOfGroups
+     * @return \Illuminate\Database\Eloquent\Collection<int, static<TKey, TModel>>
+     */
+    public function split($numberOfGroups) {}
+
+    /**
+     * @param  int  $numberOfGroups
+     * @return \Illuminate\Database\Eloquent\Collection<int, static<TKey, TModel>>
+     */
+    public function splitIn($numberOfGroups) {}
+
+    /**
+     * @param  callable(TModel, TKey, \Illuminate\Support\Collection<TKey, TModel>): bool  $callback
+     * @return \Illuminate\Database\Eloquent\Collection<int, static<TKey, TModel>>
+     */
+    public function chunkWhile(callable $callback) {}
+
+    /**
      * @template TMapIntoValue
      *
      * @param  class-string<TMapIntoValue>  $class

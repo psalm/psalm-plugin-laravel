@@ -435,10 +435,9 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * Chunk the collection into chunks of the given size.
      *
-     * Laravel's `static<int, static<...>>` puts the inner collection into the outer class's
-     * template: for an Eloquent collection (and any `@extends Eloquent\Collection<TKey, TModel of X>`
-     * subclass) that is `TModel of Model` receiving a collection, reported as InvalidTemplateParam
-     * (#1699). A `Support\Collection` outer avoids the bound.
+     * A subclass that fixes its value type to a model (`@extends Collection<int, Post>`) would read the chunks of
+     * Laravel's `static<int, static<...>>` as models, hence the base outer class for models. The Eloquent stub
+     * overrides `chunk()`, `split()`, `splitIn()` and `chunkWhile()`.
      *
      * @param  int  $size
      * @param  bool  $preserveKeys
