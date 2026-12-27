@@ -510,6 +510,16 @@ final class RelationCallbackParamsHandler implements
 
         [$model, $forwards] = $receiver;
         $codebase = $source->getCodebase();
+
+        // The slot names the bare model, so on a `Builder<static>` receiver the closure could not pass `$q` on as one.
+        $atomic = $call instanceof StaticCall ? null : self::receiverAtomic($source, $call);
+        $projected = $atomic instanceof TNamedObject
+            ? ClassLineage::projectedTemplate($codebase, $atomic, $forwards ? Relation::class : Builder::class, $forwards ? 'TRelatedModel' : 'TModel')
+            : null;
+        if ($projected?->hasStaticObject() === true) {
+            return null;
+        }
+
         $declaring = self::builderDeclaring($codebase, $dispatched, $method, $model, $forwards);
         // `orWhere()` hands the closure to `where()`.
         if (!$declaring instanceof MethodIdentifier

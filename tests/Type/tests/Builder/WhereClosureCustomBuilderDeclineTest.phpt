@@ -2,6 +2,8 @@
 <?php declare(strict_types=1);
 
 use App\Models\Customer;
+use App\Models\DocblockBuilderChild;
+use App\Models\InheritedBuilderModel;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -56,32 +58,23 @@ function test_model_without_custom_builder(): void
     });
 }
 
-/**
- * @template TModel of Model
- * @extends Builder<TModel>
- */
-final class DocblockOnlyBuilder extends Builder {}
-
-final class DocblockOnlyBuilderModel extends Model
-{
-    /**
-     * @param QueryBuilder $query
-     * @return DocblockOnlyBuilder<static>
-     */
-    #[\Override]
-    public function newEloquentBuilder($query)
-    {
-        /** @var DocblockOnlyBuilder<DocblockOnlyBuilderModel> */
-        return new DocblockOnlyBuilder($query);
-    }
-}
-
 /** The plugin does not register a builder that only a docblock names. */
 function test_unknown_builder(): void
 {
-    DocblockOnlyBuilderModel::query()->where(function ($q): void {
-        /** @psalm-check-type-exact $q = Builder<DocblockOnlyBuilderModel> */
+    DocblockBuilderChild::query()->where(function ($q): void {
+        /** @psalm-check-type-exact $q = Builder<DocblockBuilderChild> */
         $q->where('id', 1);
+    });
+}
+
+/** A `Builder<static>` receiver, also the usual scope docblock, keeps `static` in the closure. */
+function test_static_model(): void
+{
+    InheritedBuilderModel::whereNot(function ($q): void {
+        $q->where(function ($nested): void {
+            /** @psalm-check-type-exact $nested = Builder<InheritedBuilderModel&static> */
+            $nested->where('id', 1);
+        });
     });
 }
 
