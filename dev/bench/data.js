@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798393455079,
+  "lastUpdate": 1798394079458,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23865,6 +23865,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3b9f9375552bcb86abd3582fd6b2b789e0238eaa",
+          "message": "fix(dead-code): stop reporting seeders that only `db:seed --class` runs (#2672)\n\nfix(dead-code): stop reporting seeders that only the command line runs\n\n- `db:seed --class` takes any seeder, so its absence from the code proves nothing.\n- Laravel builds seeders with the container, so their constructor and its dependencies are used too.\n\nFixes #2668",
+          "timestamp": "2026-12-27T18:51:06+01:00",
+          "tree_id": "ffb30219ab2a32c1525bdb40d2f711b032b6e9c3",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/3b9f9375552bcb86abd3582fd6b2b789e0238eaa"
+        },
+        "date": 1798394077551,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 33.93,
+            "range": "± 0.61",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
