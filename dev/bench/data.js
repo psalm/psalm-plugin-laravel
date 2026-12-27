@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798374340616,
+  "lastUpdate": 1798377387269,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23370,6 +23370,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 29.91,
             "range": "± 0.03",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "522d4aa941c05518d6a4a6a8f37e835a128b4dd7",
+          "message": "fix(collections): stop reporting `InvalidTemplateParam` after `groupBy()` on an Eloquent collection (#2642)\n\n* fix(collections): return the base collection from `groupBy()` and `crossJoin()` on an Eloquent collection\n\nThe outer collection holds groups or arrays, not models, so the next call on it reported `InvalidTemplateParam`.\n\nFixes #1699\n\n* fix(collections): keep the outer collection of `groupBy()` an Eloquent collection\n\nA Support collection was rejected where `Eloquent\\Collection` is declared. The type stays what Laravel returns, and the bound issue for an Eloquent collection of Eloquent collections is dropped instead.\n\n* fix(collections): cover Eloquent collection subclasses without templates as groups\n\nAlso keeps the issue for a union whose first group is late static.",
+          "timestamp": "2026-12-27T14:10:56+01:00",
+          "tree_id": "e540dd44a66e884fba973d6141f4c62996895dc5",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/522d4aa941c05518d6a4a6a8f37e835a128b4dd7"
+        },
+        "date": 1798377385178,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 41.83,
+            "range": "± 0.41",
             "unit": "s"
           },
           {
