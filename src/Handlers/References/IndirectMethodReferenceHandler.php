@@ -52,8 +52,10 @@ use Psalm\Type\Union;
  *
  * The edges of a class are recorded when Psalm analyses its file: Psalm drops the edges of a file before that, and
  * merges the new ones from the analysis workers. A class that Psalm only scans (`<extraFiles>`, a run on some paths)
- * keeps the edges recorded before the analysis. It never boots or queries Laravel's container, and only writes
- * through Codebase's supported reference API ({@see Codebase::addReferenceToFunctionLike()}).
+ * keeps the edges recorded before the analysis. The constructor of a class that the code asks the container for
+ * (`app(X::class)`, `$app->make()`) is an edge from that call, see {@see self::recordContainerResolution()}. The handler
+ * never boots or queries Laravel's container, and only writes through Codebase's supported reference API
+ * ({@see Codebase::addReferenceToFunctionLike()}).
  *
  * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
@@ -71,7 +73,9 @@ use Psalm\Type\Union;
  * and so are a policy found only through `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not
  * named `...\Policies\...Policy`, and non-resource actions of a controller that does not extend Illuminate's base
  * class when they are named only through `group(['controller' => X::class])`, `group('file.php')`, a route
- * namespace prefix, or a dynamic string.
+ * namespace prefix, or a dynamic string. So is the constructor of a class that `App::make()` gets in a variable, or
+ * that the container gets as a template `class-string<T>`, and a constructor that a child class overrides when the
+ * parent calls `app(static::class)`: Psalm does not link it to that of the parent, for `new static()` neither.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -197,6 +201,31 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         self::recordRouteReferences($codebase, $event->getStmts(), $file->file_path);
+    }
+
+    /**
+     * `app(X::class)`, `$app->make(X::class)` and the like: the calling code constructs what the container resolves.
+     * Called by the return type providers of these calls, so Psalm runs it while it analyses the caller.
+     *
+     * @param Union $resolved the type of the resolved service
+     */
+    public static function recordContainerResolution(
+        Codebase $codebase,
+        Context $context,
+        string $filePath,
+        Union $resolved,
+    ): void {
+        if ($codebase->find_unused_code === null) {
+            return;
+        }
+
+        $isTopLevel = $context->calling_method_id === null && $context->calling_function_id === null && $context->self === null;
+        foreach ($resolved->getAtomicTypes() as $atomic) {
+            $constructor = $atomic instanceof TNamedObject ? self::containerConstructor($codebase, $atomic) : null;
+            if ($constructor instanceof MethodIdentifier) {
+                self::recordConstructorReference($codebase, $isTopLevel ? $filePath : $context, $constructor);
+            }
+        }
     }
 
     /**
@@ -591,17 +620,23 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             return null;
         }
 
-        try {
-            $target = $codebase->classlike_storage_provider->get($atomic->value);
-        } catch (\InvalidArgumentException) {
+        return self::containerConstructor($codebase, $atomic);
+    }
+
+    /**
+     * The constructor the container calls to build a class. `static` in an abstract class stands for a concrete
+     * child, which may inherit the constructor.
+     *
+     * @psalm-mutation-free
+     */
+    private static function containerConstructor(Codebase $codebase, TNamedObject $class): ?MethodIdentifier
+    {
+        $storage = ClassLineage::storage($codebase, $class->value);
+        if (!$storage instanceof ClassLikeStorage || $storage->is_interface || ($storage->abstract && !$class->is_static)) {
             return null;
         }
 
-        if ($target->is_interface || $target->abstract) {
-            return null;
-        }
-
-        return self::publicMethod($codebase, $target, '__construct');
+        return self::publicMethod($codebase, $storage, '__construct');
     }
 
     /** @psalm-mutation-free */

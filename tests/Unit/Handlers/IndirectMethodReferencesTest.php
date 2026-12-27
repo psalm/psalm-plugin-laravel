@@ -59,6 +59,26 @@ final class IndirectMethodReferencesTest extends TestCase
         try {
             $this->assertColdReport($this->runPsalm($fixtureDir));
 
+            // Only the file of the resolved classes changes, never that of the calls.
+            $services = $fixtureDir . '/app/Container/Services.php';
+            $this->assertNotFalse(\file_put_contents($services, \str_replace(
+                'final class NestedIntoResolved
+{
+    public function __construct()',
+                'final class AddedDependency
+{
+    public function __construct()
+    {
+        \assert(\class_exists(self::class));
+    }
+}
+
+final class NestedIntoResolved
+{
+    public function __construct(AddedDependency $_dependency)',
+                (string) \file_get_contents($services),
+            )));
+
             foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
@@ -98,6 +118,10 @@ final class IndirectMethodReferencesTest extends TestCase
                 $deadCode,
                 'Expected the route-string edges of the unchanged routes file to survive a change of the controller file.',
             );
+            foreach (['Container\ResolvedByApp', 'Container\ResolvedAtTopLevel', 'Container\AddedDependency'] as $marker) {
+                $this->assertStringNotContainsString($marker, $deadCode, "Expected the constructor edge to {$marker} to follow a change of the resolved class.");
+            }
+
             // A lost class edge folds every member into one UnusedClass finding, so the member marker above cannot fail for it.
             $unusedClasses = $this->report($findings, ['UnusedClass']);
             $this->assertStringNotContainsString('Controllers\StringRoutedAction', $unusedClasses, 'Expected the class edge to be replayed.');
@@ -229,6 +253,25 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
+            // The class of an `app()`, `resolve()` or `make()` call: the constructor is called by the container.
+            'Container\ResolvedByApp',                // app()
+            'Container\AutowiredIntoResolved',        // its constructor parameter
+            'Container\NestedIntoResolved',           // autowired recursively
+            'Container\ResolvedByResolve',            // resolve()
+            'Container\ResolvedByMake',               // $app->make()
+            'Container\ResolvedByMakeWith',
+            'Container\ResolvedByGet',
+            'Container\ResolvedByFacadeMake',         // App::make()
+            'Container\ResolvedByFacadeMakeWith',
+            'Container\ResolvedByFacadeGet',
+            'Container\BoundConcrete',                // app() on an interface that bootstrap/app.php binds
+            'Container\FacadeBoundConcrete',          // App::make() on one
+            'Container\ResolvedInClosure',
+            'Container\ResolvedInArrowFunction',
+            'Container\ResolvedInFunction',
+            'Container\ResolvedAtTopLevel',
+            'Container\ResolvedInTopLevelClosure',
+            'Container\ResolvedAsStatic',             // app(static::class) in an abstract parent
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -275,6 +318,12 @@ final class IndirectMethodReferencesTest extends TestCase
             'PostPolicy::unusedPolicyHelper',                    // private: the Gate cannot call it
             'ServerAccess::unusedAccessCheck',                   // in the `Policies` namespace, without the suffix
             'RetentionPolicy::unusedRetention',                  // the suffix, outside a `Policies` namespace
+            'Container\OnlyMentioned::__construct',              // `X::class` outside a resolving call
+            'Container\OnlyPassedToBound::__construct',          // bound() resolves nothing
+            'Container\ResolvedByDeadMethod::__construct',       // the calling method is dead
+            'Container\ResolvedInDeadClosure::__construct',      // so is the method around the closure
+            'Container\PrivateConstructorService::__construct',  // the container cannot call it
+            'Container\ProtectedConstructorService::__construct',
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -308,6 +357,7 @@ final class IndirectMethodReferencesTest extends TestCase
             'Conventions\UnregisteredObserver',
             'Fixture\Policies\CommentPolicy',     // Laravel finds `Policies\Blog\CommentPolicy` first
             'Policies\GhostPolicy',               // there is no such model
+            'Container\NeverResolved',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
         }
