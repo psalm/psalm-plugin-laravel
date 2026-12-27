@@ -79,7 +79,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Filesystem/Adapters.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -143,6 +143,11 @@ final class NestedIntoResolved
             }
 
             $this->assertStringContainsString('DemoSeeder::neverCalled', $deadCode, 'Expected the changed seeder to stay checked.');
+            foreach (['CdnAdapter::getUrl', 'CdnAdapter::getTemporaryUrl', 'CdnAdapter::temporaryUploadUrl'] as $marker) {
+                $this->assertStringNotContainsString($marker, $deadCode, "Expected the adapter hook edge to {$marker} to be replayed.");
+            }
+
+            $this->assertStringContainsString('CdnAdapter::neverCalled', $deadCode, 'Expected the changed adapter to stay checked.');
             $this->assertStringContainsString(
                 'HookedMail::$unusedMailProperty',
                 $deadCode,
@@ -356,6 +361,9 @@ final class NestedIntoResolved
             'HookedPackageTest::adminRoutes',
             'HookedPackageTest::definedEnvironment',
             'HookedPackageTest::definedRoutes',
+            'CdnAdapter::getUrl',                     // FilesystemAdapter::url()
+            'CdnAdapter::getTemporaryUrl',
+            'CdnAdapter::temporaryUploadUrl',
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -438,6 +446,9 @@ final class NestedIntoResolved
             'HookedPackageTest::privateEnvironment',
             'HookedPackageTest::neverDefined',
             'DemoSeeder::neverCalled',
+            'CdnAdapter::neverCalled',
+            'ProtectedUrlAdapter::getUrl',              // Laravel cannot call it from outside
+            'NotAnAdapter::getUrl',                     // no Flysystem adapter
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -473,6 +484,7 @@ final class NestedIntoResolved
             'Container\NeverResolved',
             'Conventions\UnreferencedLaravelTest',
             'Conventions\OnlyFromDeadTestHook',
+            'Filesystem\UnreferencedAdapter',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
         }
@@ -497,6 +509,9 @@ final class NestedIntoResolved
         $this->assertStringNotContainsString('function manageEnvironment(', $deadReturns, 'Expected the result of an ability to read as used.');
         $this->assertStringContainsString('function discarded(', $deadReturns, 'Expected a discarded return value to remain reportable.');
         $this->assertStringContainsString('function prepareWithResult(', $deadReturns, 'Expected the discarded result of a test hook to remain reportable.');
+        $this->assertStringNotContainsString('function getUrl(string $cdnPath)', $deadReturns, 'Expected the URL to read as used.');
+        $this->assertStringNotContainsString('function getTemporaryUrl(', $deadReturns, 'Expected the temporary URL to read as used.');
+        $this->assertStringNotContainsString('@return array{url: string, headers: array<string, string>}', $deadReturns, 'Expected the upload URL to read as used.');
 
         // A custom builder is mutable, so its builder-returning methods read as fluent (#1448).
         // Docblock-declared returns are reported at the annotation, so those markers match it.
