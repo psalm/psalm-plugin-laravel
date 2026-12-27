@@ -11,6 +11,8 @@ use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use Psalm\Codebase;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
+use Psalm\LaravelPlugin\Handlers\Application\ContainerResolver;
+use Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceHandler;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -90,7 +92,22 @@ final class AppFacadeMakeHandler implements MethodReturnTypeProviderInterface, M
             return null;
         }
 
-        return self::resolveFirstArgumentClass($event);
+        $class = self::resolveFirstArgumentClass($event);
+        $source = $event->getSource();
+        $codebase = $source->getCodebase();
+
+        if ($class instanceof TNamedObject && $codebase->find_unused_code !== null) {
+            // The type stays the named class, the constructor that runs is that of the class bound to it.
+            $concrete = $class->is_static ? null : ContainerResolver::resolveFromLiteralString($codebase, $class->value);
+            IndirectMethodReferenceHandler::recordContainerResolution(
+                $codebase,
+                $event->getContext(),
+                $source->getFilePath(),
+                $concrete ?? new Union([$class]),
+            );
+        }
+
+        return $class instanceof TNamedObject ? new Union([$class]) : null;
     }
 
     /** @inheritDoc */
@@ -115,7 +132,7 @@ final class AppFacadeMakeHandler implements MethodReturnTypeProviderInterface, M
         ];
     }
 
-    private static function resolveFirstArgumentClass(MethodReturnTypeProviderEvent $event): ?Union
+    private static function resolveFirstArgumentClass(MethodReturnTypeProviderEvent $event): ?TNamedObject
     {
         $paramName = $event->getMethodNameLowercase() === 'get' ? 'id' : 'abstract';
         $abstract = self::abstractArgument($event->getCallArgs(), $paramName);
@@ -141,7 +158,7 @@ final class AppFacadeMakeHandler implements MethodReturnTypeProviderInterface, M
             return null;
         }
 
-        return new Union([new TNamedObject($fqcn)]);
+        return new TNamedObject($fqcn);
     }
 
     /**
@@ -171,7 +188,7 @@ final class AppFacadeMakeHandler implements MethodReturnTypeProviderInterface, M
      * Resolve `self::class` / `static::class` against the calling class (`static` keeps late static
      * binding: `Foo&static`). `parent::class` is rare here and left to Laravel's `@method`.
      */
-    private static function resolveRelativeClassName(string $keyword, StatementsSource $source): ?Union
+    private static function resolveRelativeClassName(string $keyword, StatementsSource $source): ?TNamedObject
     {
         if ($keyword !== 'self' && $keyword !== 'static') {
             return null;
@@ -190,7 +207,7 @@ final class AppFacadeMakeHandler implements MethodReturnTypeProviderInterface, M
             return null;
         }
 
-        return new Union([new TNamedObject($callingClass, is_static: $keyword === 'static')]);
+        return new TNamedObject($callingClass, is_static: $keyword === 'static');
     }
 
     /** @psalm-mutation-free */
