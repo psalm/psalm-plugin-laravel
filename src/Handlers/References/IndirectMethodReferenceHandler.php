@@ -80,7 +80,9 @@ use Psalm\Type\Union;
  * constructor of a class that `App::make()` gets in a variable, or that the container gets as a template
  * `class-string<T>`, and a constructor that a child class overrides when the parent calls `app(static::class)`:
  * Psalm does not link it to that of the parent, for `new static()` neither. So is a method that a Testbench
- * attribute (`#[DefineEnvironment]`) names by a constant.
+ * attribute (`#[DefineEnvironment]`) names by a constant, and the constructor of an event that a model lists in a
+ * `$dispatchesEvents` set by a trait or at runtime, or names by a constant or a string. A model that Psalm only
+ * scans records no event edge.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -232,6 +234,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             $storage = ClassLineage::storage($codebase, $className);
             if ($storage instanceof ClassLikeStorage) {
                 self::recordReferences($codebase, $storage, $file->file_path);
+                self::recordDispatchedEvents($codebase, $storage, $event->getStmts());
             }
         }
 
@@ -323,6 +326,34 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         return null;
+    }
+
+    /**
+     * `HasEvents::fireCustomModelEvent()` runs `new $this->dispatchesEvents[$event]($this)`. The map is read from
+     * source, as Psalm infers no default for a docblocked property. Only the model's own declaration counts: a
+     * parent model records its own.
+     *
+     * @param array<array-key, Node\Stmt> $stmts
+     */
+    private static function recordDispatchedEvents(Codebase $codebase, ClassLikeStorage $storage, array $stmts): void
+    {
+        $property = $storage->properties['dispatchesEvents'] ?? null;
+        if ($property === null || !isset($storage->parent_classes[\strtolower(Model::class)])) {
+            return;
+        }
+
+        $finder = new NodeFinder();
+        $map = $finder->find($stmts, static fn(Node $node): bool => $node instanceof Node\PropertyItem
+            && $node->name->getStartFilePos() === $property->location?->raw_file_start);
+
+        // Laravel passes the model only, so nothing is autowired.
+        foreach ($finder->findInstanceOf($map, Node\Name::class) as $event) {
+            $class = (string) ($event->getAttribute('resolvedName') ?? $event->toString());
+            $constructor = self::containerConstructor($codebase, new TNamedObject($class));
+            if ($constructor instanceof MethodIdentifier) {
+                IndirectMethodReferenceRecorder::record($codebase, new Context($storage->name), $constructor, false);
+            }
+        }
     }
 
     /**
