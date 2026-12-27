@@ -253,6 +253,15 @@ final class NestedIntoResolved
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
+            'HookedException::render',                // called by the exception handler
+            'HookedException::report',                // through Container::call()
+            'HookedException::context',
+            'Conventions\InjectedIntoReport',
+            'HookedComposer::compose',                // View::composer()
+            'HookedComposer::__construct',            // built by the container
+            'Conventions\InjectedIntoComposer',
+            'BindingProvider::$bindings',             // read by Application::register()
+            'BindingProvider::$singletons',
             'CreateNewUser::create',                   // Fortify action, resolved through its contract
             'CreateNewUser::__construct',
             'Conventions\InjectedIntoFortify',
@@ -347,6 +356,10 @@ final class NestedIntoResolved
             'HookedJob::broadcastOn',                            // an event hook
             'HookedRequest::unusedRequestHelper',
             'HookedModel::unusedModelHelper',
+            'HookedException::unusedExceptionHelper',
+            'NotAnException::render',                            // no Throwable
+            'NotAComposer::compose',                             // no parameter named $view
+            'BindingProvider::$unusedProviderProperty',
             'CreateNewUser::unusedActionHelper',
             'SearchableModel::unusedSearchHelper',
             'UnindexedModel::toSearchableArray',             // no Searchable trait

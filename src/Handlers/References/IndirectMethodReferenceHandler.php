@@ -70,13 +70,14 @@ use Psalm\Type\Union;
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
  * dead classes get rooted.
  *
- * Accepted gaps: the methods of a view composer or event subscriber registered only in `boot()` are reported,
- * and so are a policy found only through `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not
- * named `...\Policies\...Policy`, and non-resource actions of a controller that does not extend Illuminate's base
- * class when they are named only through `group(['controller' => X::class])`, `group('file.php')`, a route
- * namespace prefix, or a dynamic string. So is the constructor of a class that `App::make()` gets in a variable, or
- * that the container gets as a template `class-string<T>`, and a constructor that a child class overrides when the
- * parent calls `app(static::class)`: Psalm does not link it to that of the parent, for `new static()` neither.
+ * Accepted gaps: the methods of an event subscriber registered only in `boot()` are reported, and so are a view
+ * composer whose `compose()` parameter is not named `$view`, a policy found only through
+ * `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not named `...\Policies\...Policy`, and
+ * non-resource actions of a controller that does not extend Illuminate's base class when they are named only through
+ * `group(['controller' => X::class])`, `group('file.php')`, a route namespace prefix, or a dynamic string. So is the
+ * constructor of a class that `App::make()` gets in a variable, or that the container gets as a template
+ * `class-string<T>`, and a constructor that a child class overrides when the parent calls `app(static::class)`:
+ * Psalm does not link it to that of the parent, for `new static()` neither.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -94,8 +95,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
      * constructor and autowired dependencies are alive. A `__construct` entry injects nothing: the `new`
      * sits in Laravel or in code Laravel calls unseen. Each name is verified against vendor: Pipeline::carry(),
      * CallQueuedHandler, Queue::createObjectPayload(), Bus\UniqueLock/DebounceLock,
-     * Events\Dispatcher, SqsQueue, ReadsClassAttributes::getAttributeValue(), Migrator::runMethod(),
-     * Seeder::__invoke(), Application::bootProvider(), FormRequest, Mailable and NotificationSender.
+     * Events\Dispatcher, Foundation\Exceptions\Handler, ManagesEvents, SqsQueue,
+     * ReadsClassAttributes::getAttributeValue(), Migrator::runMethod(), Seeder::__invoke(),
+     * Application::bootProvider(), Application::register(), FormRequest, Mailable and NotificationSender.
      */
     private const RULES = [
         'invokable' => ['entries' => ['__invoke' => [true, true]], 'container' => true],
@@ -141,6 +143,10 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'properties' => ['afterCommit'],
             'container' => true,
         ],
+        // View::composer(): ManagesEvents::buildClassEventCallback() builds the class and passes the view; returning false stops the event.
+        'viewComposer' => ['entries' => ['compose' => [true, false]], 'container' => true],
+        // Foundation\Exceptions\Handler: only report() goes through `Container::call()`.
+        \Throwable::class => ['entries' => ['render' => [true, false], 'report' => [true, true], 'context' => [true, false]]],
         // Gate::resolvePolicy(); the abilities have no fixed names, see recordConventionReferences().
         'policy' => ['container' => true],
         // NotificationSender::queueNotification()
@@ -150,7 +156,10 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         Command::class => ['entries' => ['__construct' => [false, false], 'handle' => [true, true]]],
         Migration::class => ['hooks' => ['up', 'down']],
         Seeder::class => ['entries' => ['run' => [true, true]]],
-        ServiceProvider::class => ['entries' => ['__construct' => [false, false], 'boot' => [true, true]]],
+        ServiceProvider::class => [
+            'entries' => ['__construct' => [false, false], 'boot' => [true, true]],
+            'properties' => ['bindings', 'singletons'],
+        ],
         FormRequest::class => [
             'entries' => ['authorize' => [true, true], 'rules' => [true, true], 'after' => [true, true], 'validator' => [true, true]],
             'selfHooks' => ['withValidator'],
@@ -484,6 +493,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'busJob' => $dispatchableJob || isset($traits[\strtolower(BusQueueable::class)]),
             // An observer has no base class: the `make:observer` name is all that tells it apart.
             'observer' => \str_ends_with($storage->name, 'Observer'),
+            // The `$view` parameter every composer is documented with tells it apart.
+            'viewComposer' => ($methods['compose']['storage']->params[0]->name ?? null) === 'view',
             'searchable' => isset($traits[\strtolower('Laravel\\Scout\\Searchable')]),
             'policy' => $isPolicy,
         ];
