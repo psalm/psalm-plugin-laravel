@@ -79,7 +79,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -87,6 +87,7 @@ final class NestedIntoResolved
 
             $findings = $this->runPsalm($fixtureDir);
             $deadCode = $this->report($findings, self::DEAD_CODE);
+            $this->assertInterfaceScopes($findings);
 
             $this->assertStringContainsString(
                 'Models\User::privateTeam',
@@ -507,6 +508,35 @@ final class NestedIntoResolved
         $this->assertStringContainsString('@return self|Collection', $deadReturns, 'Expected a builder-or-collection union to stay reportable.');
 
         $this->assertBuilderCallsThroughRelation($findings);
+        $this->assertInterfaceScopes($findings);
+    }
+
+    /**
+     * A hook that an interface declares and a model implements (#2665).
+     *
+     * @param list<array{type: string, message: string, snippet: string}> $findings
+     */
+    private function assertInterfaceScopes(array $findings): void
+    {
+        $deadCode = $this->report($findings, self::DEAD_CODE);
+        foreach ([
+            'Models\Mentions::mentioning',
+            'Models\Mentions::scopeMentionedLately',
+            'Models\ArchivesMentions::archivedMentions', // implemented by the parent model
+            'Models\Mentions::getMentionLabelAttribute', // an accessor, the other name rule
+        ] as $marker) {
+            $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced through the model's hook.");
+        }
+
+        foreach ([
+            'Models\Mentions::mentionOrdinary',
+            'Models\UnimplementedMentions::unimplementedMentions',
+            'Models\UnimplementedMentions::scopeUnimplementedLegacy',
+            'Models\AttributedMentions::unattributedMentions', // the model's method has no #[Scope]
+            'Models\DraftMentionBase::draftedMentions',       // a concrete parent method, which the hook does not run
+        ] as $marker) {
+            $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
+        }
     }
 
     /**
