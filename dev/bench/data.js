@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798293106766,
+  "lastUpdate": 1798370589256,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23165,6 +23165,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "42d45bd1962abdae2a132df328a5da830c12e419",
+          "message": "chore: adapt to `psalm/plugin-symfony` 5.20 and Laravel 13.x-dev (#2632)\n\n* chore: adapt to plugin-symfony 5.20\n\nRefs #2625, #2626\n\n* test: follow the containsStrict() type of Laravel 13.x-dev\n\nRefs #2625",
+          "timestamp": "2026-12-27T12:19:49+01:00",
+          "tree_id": "50c4d933fa12549ef18816ae936ea170a19b5c58",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/42d45bd1962abdae2a132df328a5da830c12e419"
+        },
+        "date": 1798370586500,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.99,
+            "range": "± 0.54",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 949,
             "unit": "MB"
           }
         ]
