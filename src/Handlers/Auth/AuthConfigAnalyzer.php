@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\Auth;
 
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Psalm\Codebase;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Bootstrap\ConfigRepositoryProvider;
 
@@ -147,16 +148,26 @@ final class AuthConfigAnalyzer
      * Null when the models differ and a guard has no known one: it may return any class. Apps with a
      * single model keep it, because Sanctum adds such a guard to every app that installs it.
      *
+     * A model class that does not exist does not count: Laravel merges its own `web` guard
+     * (`App\Models\User`) into the config of an app that has no guard of that name.
+     *
      * @return list<class-string<\Illuminate\Contracts\Auth\Authenticatable>>|null
      */
-    public function getRequestAuthenticatables(): ?array
+    public function getRequestAuthenticatables(Codebase $codebase): ?array
     {
         $authenticatables = $this->getAllAuthenticatables();
-        $distinct = \array_values(\array_unique($authenticatables));
+        $distinct = \array_values(\array_filter(
+            \array_unique($authenticatables),
+            static fn(string $fqcn): bool => $codebase->classExists($fqcn),
+        ));
 
         /** @var array<string, mixed> $guards */
         $guards = $this->config->get('auth.guards');
 
-        return \count($distinct) === 1 || \count($authenticatables) === \count($guards) ? $distinct : null;
+        if ($distinct === [] || \count($distinct) > 1 && \count($authenticatables) !== \count($guards)) {
+            return null;
+        }
+
+        return $distinct;
     }
 }

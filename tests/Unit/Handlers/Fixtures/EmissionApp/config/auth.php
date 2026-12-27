@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 return [
-    'defaults' => ['guard' => 'web', 'passwords' => 'admins'],
+    'defaults' => ['guard' => 'admin', 'passwords' => 'admins'],
 
     'guards' => [
-        'web' => ['driver' => 'session', 'provider' => 'admins'],
+        'admin' => ['driver' => 'session', 'provider' => 'admins'],
         'member' => ['driver' => 'session', 'provider' => 'members'],
     ],
 

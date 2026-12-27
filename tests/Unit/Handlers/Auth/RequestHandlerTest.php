@@ -18,8 +18,10 @@ use PhpParser\Node\Scalar\String_;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\Context;
+use Psalm\Internal\Codebase\ClassLikes;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Handlers\Auth\AuthConfigAnalyzer;
 use Psalm\LaravelPlugin\Handlers\Auth\RequestHandler;
@@ -35,6 +37,9 @@ final class RequestHandlerTest extends TestCase
     private const API = ['driver' => 'token', 'provider' => 'users'];
 
     private const ADMIN = ['driver' => 'session', 'provider' => 'admins'];
+
+    /** Laravel's own `web` guard, merged into an app that has neither the guard nor its model. */
+    private const FRAMEWORK_WEB = ['driver' => 'session', 'provider' => 'missing'];
 
     /** The guard Sanctum registers at boot. */
     private const SANCTUM = ['driver' => 'sanctum', 'provider' => null];
@@ -68,6 +73,13 @@ final class RequestHandlerTest extends TestCase
         yield 'guards with different models, null argument' => [['web' => self::WEB, 'admin' => self::ADMIN], $null, $any];
         yield 'guards with different models, explicit guard' => [['web' => self::WEB, 'admin' => self::ADMIN], new String_('web'), $user];
         yield 'one model beside a guard without a provider' => [['web' => self::WEB, 'sanctum' => self::SANCTUM], null, $user];
+        yield 'one model beside a guard with a missing model' => [['web' => self::WEB, 'framework' => self::FRAMEWORK_WEB], null, $user];
+        yield 'one model beside a guard with a missing model and a guard without a provider' => [
+            ['web' => self::WEB, 'framework' => self::FRAMEWORK_WEB, 'sanctum' => self::SANCTUM],
+            null,
+            $user,
+        ];
+        yield 'only a missing model' => [['web' => self::FRAMEWORK_WEB], null, null];
         yield 'different models beside a guard without a provider' => [['web' => self::WEB, 'admin' => self::ADMIN, 'sanctum' => self::SANCTUM], null, null];
         yield 'different models beside a guard without a provider, explicit guard' => [
             ['web' => self::WEB, 'admin' => self::ADMIN, 'sanctum' => self::SANCTUM],
@@ -87,11 +99,18 @@ final class RequestHandlerTest extends TestCase
             'providers' => [
                 'users' => ['driver' => 'eloquent', 'model' => User::class],
                 'admins' => ['driver' => 'database', 'table' => 'admins'],
+                'missing' => ['driver' => 'eloquent', 'model' => 'App\Models\Missing'],
             ],
         ]]));
         (new \ReflectionProperty(AuthConfigAnalyzer::class, 'instance'))->setValue(null, $analyzer);
 
+        $codebase = (new \ReflectionClass(Codebase::class))->newInstanceWithoutConstructor();
+        $codebase->classlikes = (new \ReflectionClass(ClassLikes::class))->newInstanceWithoutConstructor();
+        $codebase->classlikes->addFullyQualifiedClassName(User::class);
+        $codebase->classlikes->addFullyQualifiedClassName(GenericUser::class);
+
         $source = $this->createStub(StatementsSource::class);
+        $source->method('getCodebase')->willReturn($codebase);
         $source->method('getFilePath')->willReturn('/app/Http/Controllers/TestController.php');
         $source->method('getFileName')->willReturn('TestController.php');
 

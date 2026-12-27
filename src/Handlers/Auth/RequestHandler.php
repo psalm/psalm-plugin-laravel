@@ -129,7 +129,7 @@ final class RequestHandler implements MethodReturnTypeProviderInterface, AfterCo
         }
 
         $authenticatables = self::isDefaultGuardArgument($event->getStmt()->getArgs()[0]->value ?? null)
-            ? AuthConfigAnalyzer::instance()->getRequestAuthenticatables()
+            ? AuthConfigAnalyzer::instance()->getRequestAuthenticatables($event->getSource()->getCodebase())
             : [$authenticatable_fqcn];
         if ($authenticatables === null) {
             return null;
