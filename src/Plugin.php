@@ -821,6 +821,12 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
             $registration->registerHooksFromClass(Handlers\Rules\UnregisteredRouteNameHandler::class);
         }
 
+        // Flag View::share() in middleware and controller actions: under Octane the value outlives the request.
+        if ($pluginConfig->findSharedViewWriteDuringRequest) {
+            require_once __DIR__ . '/Handlers/Rules/SharedViewWriteDuringRequestHandler.php';
+            $registration->registerHooksFromClass(Handlers\Rules\SharedViewWriteDuringRequestHandler::class);
+        }
+
         // Tri-state gate for the OctaneIncompatibleBinding rule:
         //   findOctaneIncompatibleBinding === null  → auto-detect via class_exists()
         //   findOctaneIncompatibleBinding === true  → force enabled

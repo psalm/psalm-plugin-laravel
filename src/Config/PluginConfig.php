@@ -37,6 +37,7 @@ final readonly class PluginConfig
         public bool $findUnregisteredRouteNames,
         public bool $findSerializedQueuedModels,
         public bool $findArrKeyNotFound,
+        public bool $findSharedViewWriteDuringRequest,
         /**
          * Tri-state opt-in/out for the OctaneIncompatibleBinding rule.
          *
@@ -118,6 +119,7 @@ final readonly class PluginConfig
         $findUnregisteredRouteNames = self::xmlOptionalBoolAttr($config?->findUnregisteredRouteNames, 'findUnregisteredRouteNames');
         $reportImplicitQueryBuilderCalls = self::xmlBoolAttr($config?->reportImplicitQueryBuilderCalls, 'reportImplicitQueryBuilderCalls');
         $findOctaneIncompatibleBinding = self::xmlOptionalBoolAttr($config?->findOctaneIncompatibleBinding, 'findOctaneIncompatibleBinding');
+        $findSharedViewWriteDuringRequest = self::xmlBoolAttr($config?->findSharedViewWriteDuringRequest, 'findSharedViewWriteDuringRequest');
         $findPromptInjection = self::xmlPromptInjectionAttr($config);
         $resolveDynamicWhereClauses = self::xmlBoolAttr($config?->resolveDynamicWhereClauses, 'resolveDynamicWhereClauses', true);
         $resolveConfigReturnTypes = self::xmlOptionalBoolAttr($config?->resolveConfigReturnTypes, 'resolveConfigReturnTypes');
@@ -139,6 +141,7 @@ final readonly class PluginConfig
             findUnregisteredRouteNames: $overrides->bool('findUnregisteredRouteNames') ?? $findUnregisteredRouteNames ?? $experimental,
             findSerializedQueuedModels: $overrides->bool('findSerializedQueuedModels') ?? $findSerializedQueuedModels ?? true,
             findArrKeyNotFound: $overrides->bool('findArrKeyNotFound') ?? $findArrKeyNotFound ?? $experimental,
+            findSharedViewWriteDuringRequest: $overrides->bool('findSharedViewWriteDuringRequest') ?? $findSharedViewWriteDuringRequest,
             findOctaneIncompatibleBinding: $overrides->bool('findOctaneIncompatibleBinding') ?? $findOctaneIncompatibleBinding,
             findPromptInjection: $overrides->bool('findPromptInjection') ?? $findPromptInjection,
             cachePath: $cachePath,

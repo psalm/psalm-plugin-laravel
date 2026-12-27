@@ -28,6 +28,7 @@ Full config example:
         <findMissingViews value="false" />
         <findUnregisteredRouteNames value="true" />
         <findArrKeyNotFound value="true" />
+        <findSharedViewWriteDuringRequest value="true" />
         <findOctaneIncompatibleBinding value="true" />
         <findPromptInjection value="true" />
         <experimental value="true" />
@@ -259,6 +260,20 @@ See [SerializedQueuedModel](issues/SerializedQueuedModel.md) for details.
 
 ```xml
 <findSerializedQueuedModels value="false" />
+```
+
+## `findSharedViewWriteDuringRequest`
+
+**default**: `false`
+
+When enabled, the plugin reports `share()` on the view factory written directly in a middleware `handle()` / `terminate()` or a controller action. Under Octane the factory is reused across requests, so a shared value can reach a later request. [`experimental`](#experimental) does not turn this on, and neither does installing `laravel/octane`.
+
+See [SharedViewWriteDuringRequest](issues/SharedViewWriteDuringRequest.md) for details.
+
+### Example
+
+```xml
+<findSharedViewWriteDuringRequest value="true" />
 ```
 
 ## `findOctaneIncompatibleBinding`

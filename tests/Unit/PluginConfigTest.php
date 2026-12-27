@@ -49,6 +49,7 @@ final class PluginConfigTest extends TestCase
         $this->assertFalse($config->findUnregisteredRouteNames);
         $this->assertFalse($config->findArrKeyNotFound);
         $this->assertFalse($config->reportImplicitQueryBuilderCalls);
+        $this->assertFalse($config->findSharedViewWriteDuringRequest);
         $this->assertTrue($config->findSerializedQueuedModels);
         $this->assertFalse($config->experimental);
         // null = auto-detect via class_exists('Laravel\Octane\Octane') at runtime;
@@ -129,6 +130,7 @@ final class PluginConfigTest extends TestCase
             'findMissingViews',
             'findPromptInjection',
             'findOctaneIncompatibleBinding',
+            'findSharedViewWriteDuringRequest',
             'reportImplicitQueryBuilderCalls',
             'resolveDynamicWhereClauses',
             'resolveConfigReturnTypes',
@@ -266,6 +268,7 @@ final class PluginConfigTest extends TestCase
             'findSerializedQueuedModels=true',
             'findArrKeyNotFound=true',
             'findOctaneIncompatibleBinding=true',
+            'findSharedViewWriteDuringRequest=true',
             'findPromptInjection=false',
             'blade=true',
             'experimental=true',
@@ -283,6 +286,7 @@ final class PluginConfigTest extends TestCase
         $this->assertTrue($config->findSerializedQueuedModels);
         $this->assertTrue($config->findArrKeyNotFound);
         $this->assertTrue($config->findOctaneIncompatibleBinding);
+        $this->assertTrue($config->findSharedViewWriteDuringRequest);
         $this->assertFalse($config->findPromptInjection);
         $this->assertTrue($config->bladeEnabled);
         $this->assertTrue($config->experimental);

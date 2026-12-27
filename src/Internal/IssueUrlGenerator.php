@@ -94,6 +94,7 @@ final class IssueUrlGenerator
             '- findUnregisteredRouteNames: ' . self::formatBool($pluginConfig->findUnregisteredRouteNames),
             '- findSerializedQueuedModels: ' . self::formatBool($pluginConfig->findSerializedQueuedModels),
             '- findArrKeyNotFound: ' . self::formatBool($pluginConfig->findArrKeyNotFound),
+            '- findSharedViewWriteDuringRequest: ' . self::formatBool($pluginConfig->findSharedViewWriteDuringRequest),
             '- findOctaneIncompatibleBinding: ' . self::formatOctaneFlag($pluginConfig->findOctaneIncompatibleBinding),
             '- findPromptInjection: ' . self::formatNullableBool($pluginConfig->findPromptInjection),
             '- laravelAiIntegrationGate: ' . LaravelAiIntegration::diagnostic(),

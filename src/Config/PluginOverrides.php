@@ -39,6 +39,7 @@ final readonly class PluginOverrides
         'findUnregisteredRouteNames' => self::BOOL,
         'findSerializedQueuedModels' => self::BOOL,
         'findArrKeyNotFound' => self::BOOL,
+        'findSharedViewWriteDuringRequest' => self::BOOL,
         'findOctaneIncompatibleBinding' => self::BOOL,
         'findPromptInjection' => self::BOOL,
         'blade' => self::BOOL,
