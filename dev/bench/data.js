@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798397521157,
+  "lastUpdate": 1798399477412,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24005,6 +24005,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 950,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "aa90e32c1bed8d7dea7ec1522315e4d4757337f7",
+          "message": "fix(dead-code): stop reporting the constructor and the members that the view of a Blade component reads (#2677)\n\n* fix(dead-code): stop reporting the constructor and the members that a Blade component's view reads\n\n* refactor(dead-code): record what a Blade component view reads by convention\n\n* test(dead-code): drop a trait property that Psalm never reports",
+          "timestamp": "2026-12-27T19:20:27Z",
+          "tree_id": "d870e6dbad1df8ad5838bf61ea78729b1f61ecb3",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/aa90e32c1bed8d7dea7ec1522315e4d4757337f7"
+        },
+        "date": 1798399475587,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.64,
+            "range": "± 0.06",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
