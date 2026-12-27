@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798385428752,
+  "lastUpdate": 1798386029951,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23580,6 +23580,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 41.94,
             "range": "± 1.5",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "373ce574823349d49ee1bb1a13d3c26ea021058c",
+          "message": "fix(dead-code): stop reporting discovered policies and their ability methods (#2652)",
+          "timestamp": "2026-12-27T16:36:29+01:00",
+          "tree_id": "cf494431278992edfb1797f4bd3fd44a1ea3cd02",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/373ce574823349d49ee1bb1a13d3c26ea021058c"
+        },
+        "date": 1798386028669,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 40.69,
+            "range": "± 0.22",
             "unit": "s"
           },
           {
