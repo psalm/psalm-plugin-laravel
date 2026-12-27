@@ -289,7 +289,7 @@ function blank_narrows_nullable_string_to_non_null(?string $value): string
 }
 
 // `if (filled($x))` on `?string` narrows `$x` to `string` (not
-// `non-empty-string`) via the `!null` assertion alone. An earlier
+// `non-empty-string`) via the `!=null` assertion alone. An earlier
 // iteration added a `!=''` assertion to tighten this to `non-empty-string`,
 // but the loose-equality assertion was applied to every atomic of the
 // input type and broke `class-string<X>` and non-string inputs (see
@@ -304,7 +304,7 @@ function filled_narrows_nullable_string_to_string(?string $value): string
     return 'fallback';
 }
 
-// `mixed` must not be over-narrowed. `!null` is a no-op here because
+// `mixed` must not be over-narrowed. `!=null` is a no-op here because
 // `mixed` already covers every possibility, so `mixed` stays `mixed`
 // inside the true branch.
 function filled_does_not_over_narrow_mixed(mixed $value): mixed
@@ -345,6 +345,67 @@ function blank_narrows_nullable_string_to_string(?string $value): string
         return $value;
     }
     return 'fallback';
+}
+
+// Neither call is a null check: a non-nullable argument is not reported, and the
+// opposite branch keeps its type.
+// See https://github.com/psalm/psalm-plugin-laravel/issues/1849.
+function filled_and_blank_on_string_keep_string_in_the_opposite_branch(string $s): string
+{
+    if (filled($s)) {
+        $result = $s;
+    } else {
+        /** @psalm-check-type-exact $s = string */;
+        $result = $s . 'empty';
+    }
+
+    if (blank($s)) {
+        /** @psalm-check-type-exact $s = string */;
+        return $s;
+    }
+
+    return $result;
+}
+
+function blank_on_array_keeps_array(array $a): array
+{
+    if (blank($a)) {
+        /** @psalm-check-type-exact $a = array<array-key, mixed> */;
+        return $a;
+    }
+
+    return $a;
+}
+
+function filled_and_blank_on_nullable_string_keep_null_in_the_opposite_branch(?string $x): string
+{
+    if (filled($x)) {
+        $result = $x;
+    } else {
+        /** @psalm-check-type-exact $x = string|null */;
+        $result = $x ?? 'empty';
+    }
+
+    if (blank($x)) {
+        /** @psalm-check-type-exact $x = string|null */;
+        return $x ?? $result;
+    }
+
+    /** @psalm-check-type-exact $x = string */;
+    return $x;
+}
+
+/**
+ * @template U of string|null
+ * @param U $x
+ */
+function filled_narrows_nullable_template(?string $x): int
+{
+    if (filled($x)) {
+        return strlen($x);
+    }
+
+    return 0;
 }
 
 // Regression tests for https://github.com/psalm/psalm-plugin-laravel/issues/771.
