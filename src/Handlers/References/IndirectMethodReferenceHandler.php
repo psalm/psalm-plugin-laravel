@@ -23,7 +23,6 @@ use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\ServiceProvider;
 use PhpParser\Node;
-use PhpParser\Node\PropertyItem;
 use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\Context;
@@ -313,25 +312,20 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         while ($call instanceof Node\Expr\MethodCall || $call instanceof Node\Expr\StaticCall) {
             if ($call->name instanceof Node\Identifier && $call->name->toLowerString() === 'controller') {
                 $argument = $call->args[0] ?? null;
+                $value = $argument instanceof Node\Arg ? $argument->value : null;
 
-                return self::classConstantName($argument instanceof Node\Arg ? $argument->value : null);
+                return $value instanceof Node\Expr\ClassConstFetch
+                    && $value->class instanceof Node\Name
+                    && $value->name instanceof Node\Identifier
+                    && $value->name->toLowerString() === 'class'
+                    ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString())
+                    : null;
             }
 
             $call = $call instanceof Node\Expr\MethodCall ? $call->var : null;
         }
 
         return null;
-    }
-
-    /** The `X` of an `X::class` expression. */
-    private static function classConstantName(?Node\Expr $value): ?string
-    {
-        return $value instanceof Node\Expr\ClassConstFetch
-            && $value->class instanceof Node\Name
-            && $value->name instanceof Node\Identifier
-            && $value->name->toLowerString() === 'class'
-            ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString())
-            : null;
     }
 
     /**
@@ -349,12 +343,13 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         $finder = new NodeFinder();
-        $map = $finder->find($stmts, static fn(Node $node): bool => $node instanceof PropertyItem
+        $map = $finder->find($stmts, static fn(Node $node): bool => $node instanceof Node\PropertyItem
             && $node->name->getStartFilePos() === $property->location?->raw_file_start);
 
         // Laravel passes the model only, so nothing is autowired.
-        foreach ($finder->findInstanceOf($map, Node\Expr\ClassConstFetch::class) as $event) {
-            $constructor = self::containerConstructor($codebase, new TNamedObject(self::classConstantName($event) ?? ''));
+        foreach ($finder->findInstanceOf($map, Node\Name::class) as $event) {
+            $class = (string) ($event->getAttribute('resolvedName') ?? $event->toString());
+            $constructor = self::containerConstructor($codebase, new TNamedObject($class));
             if ($constructor instanceof MethodIdentifier) {
                 IndirectMethodReferenceRecorder::record($codebase, new Context($storage->name), $constructor, false);
             }
@@ -512,6 +507,13 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 || ($isPolicy && $isPublic)
             ) {
                 IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
+                // Psalm reports an interface declaration apart from the hook that implements it.
+                // Not an overridden parent method: Laravel runs only the override.
+                foreach ($storage->overridden_method_ids[$method['name']] ?? [] as $overridden) {
+                    if (isset($storage->class_implements[\strtolower($overridden->fq_class_name)])) {
+                        IndirectMethodReferenceRecorder::record($codebase, $class, $overridden, true);
+                    }
+                }
             }
 
             // Entry points must be public, static ones included: PHP calls them through an instance too.
