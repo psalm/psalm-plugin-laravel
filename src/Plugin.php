@@ -895,6 +895,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
 
+        require_once __DIR__ . '/Handlers/Collections/NestedEloquentCollectionBoundHandler.php';
+        $registration->registerHooksFromClass(Handlers\Collections\NestedEloquentCollectionBoundHandler::class);
+
         require_once __DIR__ . '/Handlers/Eloquent/ModelRelationMissingTypeArgumentsHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler::class);
 

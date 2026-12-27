@@ -77,19 +77,19 @@ function support_receiver(Collection $rules, bool $flag, callable $callable): vo
 /** @param EloquentCollection<int, CollectionGroupingModel> $models */
 function eloquent_receiver(EloquentCollection $models): void
 {
-    // Only the innermost groups hold models: every level above them is a Support collection.
+    // Eloquent's map() turns a collection of non-models into toBase(): only the two innermost levels stay Eloquent.
     $_two = $models->groupBy(['label', 'nullable_id']);
-    /** @psalm-check-type-exact $_two = Collection<array-key, Collection<array-key, EloquentCollection<int, CollectionGroupingModel>>> */
+    /** @psalm-check-type-exact $_two = Collection<array-key, EloquentCollection<array-key, EloquentCollection<int, CollectionGroupingModel>>> */
 
     $_three = $models->groupBy(['label', 'nullable_id', 'label']);
-    /** @psalm-check-type-exact $_three = Collection<array-key, Collection<array-key, Collection<array-key, EloquentCollection<int, CollectionGroupingModel>>>> */
+    /** @psalm-check-type-exact $_three = Collection<array-key, Collection<array-key, EloquentCollection<array-key, EloquentCollection<int, CollectionGroupingModel>>>> */
 
     // Each selector keys its level like groupBy('column') does.
     $_columns = $models->groupBy(['foreign_id', 'active']);
-    /** @psalm-check-type-exact $_columns = Collection<int, Collection<int, EloquentCollection<int, CollectionGroupingModel>>> */
+    /** @psalm-check-type-exact $_columns = Collection<int, EloquentCollection<int, EloquentCollection<int, CollectionGroupingModel>>> */
 
     $_single = $models->groupBy(['foreign_id']);
-    /** @psalm-check-type-exact $_single = Collection<int, EloquentCollection<int, CollectionGroupingModel>> */
+    /** @psalm-check-type-exact $_single = EloquentCollection<int, EloquentCollection<int, CollectionGroupingModel>> */
 }
 
 /**
@@ -102,7 +102,7 @@ function generic_subclasses(Rows $rows, ModelRows $modelRows): void
     /** @psalm-check-type-exact $_rows = Rows<array-key, Rows<array-key, Rows<int, Rule>>> */
 
     $_modelRows = $modelRows->groupBy(['label', 'nullable_id', 'label']);
-    /** @psalm-check-type-exact $_modelRows = Collection<array-key, Collection<array-key, Collection<array-key, ModelRows<int, CollectionGroupingModel>>>> */
+    /** @psalm-check-type-exact $_modelRows = Collection<array-key, Collection<array-key, ModelRows<array-key, ModelRows<int, CollectionGroupingModel>>>> */
 }
 ?>
 --EXPECTF--

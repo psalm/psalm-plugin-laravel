@@ -52,9 +52,11 @@ function key_by_on_eloquent_collection(EloquentCollection $items): void
 function group_by_on_eloquent_collection(): void
 {
     $_result = CollectionGroupingModel::all()->groupBy('foreign_id');
-    /** @psalm-check-type-exact $_result = Collection<int, EloquentCollection<int, CollectionGroupingModel>> */
+    /** @psalm-check-type-exact $_result = EloquentCollection<int, EloquentCollection<int, CollectionGroupingModel>> */
 
-    // The outer collection holds groups, so it is not bound to Model: the chained call reports nothing.
+    // EloquentCollection constrains TValue to Model even though groupBy() necessarily
+    // nests collections. The one InvalidTemplateParam below is Laravel's known contract
+    // conflict (#1229); this chained shape guards against accidentally emitting it twice.
     CollectionGroupingModel::with([])->get()->groupBy('foreign_id')->each(
         static function ($_group, $_foreignId): void {
             /** @psalm-check-type-exact $_group = EloquentCollection<int, CollectionGroupingModel> */

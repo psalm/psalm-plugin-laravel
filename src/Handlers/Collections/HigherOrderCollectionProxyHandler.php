@@ -784,7 +784,7 @@ final class HigherOrderCollectionProxyHandler implements
             // `groupBy('field')` form), inner is re-indexed (preserveKeys defaults to false).
             // LazyCollection groups through collect(), so its inner groups are base Collections.
             'groupby' => new Union([
-                new TGenericObject(self::toBaseClass($collectionClass, $codebase), [
+                new TGenericObject($collectionClass, [
                     self::groupKeyType($tValue, $proxied, $codebase),
                     new Union([GenericReceiver::rebuild(
                         self::reshapedFrom($collection, $codebase),

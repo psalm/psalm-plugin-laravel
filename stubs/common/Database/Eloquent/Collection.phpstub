@@ -173,35 +173,6 @@ class Collection extends BaseCollection implements QueueableCollection
     public function mapInto($class) {}
 
     /**
-     * The groups are not models, so `static` on the outer level fails the `TModel of Model` bound (#1699).
-     * At runtime it is an `Eloquent\Collection`, typed as its parent like in `chunk()`. Same for `crossJoin()`.
-     * Declared here because `TValue is Model` in the Support stub splits a `mixed` value into two collections.
-     *
-     * @template TGroupKey of array-key|\UnitEnum|\Stringable
-     *
-     * @param  (callable(TModel, TKey): TGroupKey)|array|string  $groupBy
-     * @param  bool  $preserveKeys
-     * @return ($groupBy is array
-     *  ? \Illuminate\Support\Collection<array-key, \Illuminate\Support\Collection<array-key, mixed>>
-     *  : \Illuminate\Support\Collection<
-     *      ($groupBy is string
-     *          ? array-key
-     *          : (TGroupKey is \UnitEnum ? array-key : (TGroupKey is \Stringable ? string : TGroupKey))),
-     *      static<($preserveKeys is true ? TKey : int), TModel>
-     *  >)
-     */
-    public function groupBy($groupBy, $preserveKeys = false) {}
-
-    /**
-     * @template TCrossJoinKey
-     * @template TCrossJoinValue
-     *
-     * @param  \Illuminate\Contracts\Support\Arrayable<TCrossJoinKey, TCrossJoinValue>|iterable<TCrossJoinKey, TCrossJoinValue>  ...$lists
-     * @return \Illuminate\Support\Collection<int, array<int, TModel|TCrossJoinValue>>
-     */
-    public function crossJoin(...$lists) {}
-
-    /**
      * Load a set of relationships onto the collection.
      *
      * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
