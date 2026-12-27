@@ -1,0 +1,1 @@
+<p>{{ $exposed }} {{ $readLater ?? "" }}</p>
