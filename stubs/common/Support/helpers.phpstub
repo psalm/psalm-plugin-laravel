@@ -116,10 +116,10 @@ function e($value, $doubleEncode = true) {}
  * non-nullable argument and types the opposite branch as null.
  *
  * Both assertions are needed, in this order: `=T` removes null from
- * `mixed|null`, which `!=null` leaves on Psalm <= 7.54; `!=null` removes it from
+ * `mixed|null`, which `!=null` leaves on Psalm <= 7.55; `!=null` removes it from
  * a caller template (`U of string|null`), which `=T` alone rebinds with its null.
  *
- * @todo-by https://github.com/vimeo/psalm/pull/18656 drop T and the =T assertion here and in blank() once the Psalm floor includes the fix
+ * @todo-by >v7.55.0 raise the Psalm floor to that release and drop T and the =T assertion here and in blank() (https://github.com/vimeo/psalm/pull/18656)
  *
  * A previous iteration (#762) added `@psalm-assert-if-true !='' $value` to tighten
  * the narrowing to `non-empty-string`, but Psalm applies that
