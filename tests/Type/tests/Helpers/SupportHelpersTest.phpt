@@ -408,6 +408,19 @@ function filled_narrows_nullable_template(?string $x): int
     return 0;
 }
 
+/**
+ * @template U of string|null
+ * @param U $x
+ */
+function blank_narrows_nullable_template(?string $x): int
+{
+    if (blank($x)) {
+        return 0;
+    }
+
+    return strlen($x);
+}
+
 // Regression tests for https://github.com/psalm/psalm-plugin-laravel/issues/771.
 // The previous `!=''` assertion on `filled()` collapsed `class-string<X>`
 // to `non-empty-string` (losing the template parameter) and raised
