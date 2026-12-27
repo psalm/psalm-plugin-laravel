@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798386647844,
+  "lastUpdate": 1798386978619,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23690,6 +23690,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0e6b40c818cdf549ab018ea070b815c05cc71248",
+          "message": "fix(dead-code): stop reporting `render()` and `report()` of exceptions and `compose()` of view composers (#2654)\n\n* fix(dead-code): stop reporting `render()` and `report()` of exceptions and `compose()` of view composers\n\nAlso covers `context()` of exceptions and the `bindings` and `singletons` of a service provider.\n\n* fix(dead-code): treat the result of `compose()` as used",
+          "timestamp": "2026-12-27T15:52:53Z",
+          "tree_id": "c47e576648d9f6101d5b0a1491e62bedddaeec94",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/0e6b40c818cdf549ab018ea070b815c05cc71248"
+        },
+        "date": 1798386977017,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.65,
+            "range": "± 0.01",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
