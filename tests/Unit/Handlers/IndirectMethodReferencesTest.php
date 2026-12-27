@@ -188,6 +188,15 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedNotification::__construct',
             'HookedQueuedNotification::viaQueues',
             'PrivateConstructorEvent::broadcastOn',
+            'BroadcastedEvent::broadcastAs',          // broadcasting hooks, read for ShouldBroadcast
+            'BroadcastedEvent::broadcastWith',
+            'BroadcastedEvent::$readByPayload',       // read by broadcastWith() only
+            'BroadcastedEvent::broadcastQueue',
+            'BroadcastedEvent::broadcastWhen',
+            'BroadcastedEvent::broadcastConnections',
+            'BroadcastedEvent::shouldBroadcastNow',
+            'ImmediateEvent::broadcastAs',            // ShouldBroadcastNow, without Dispatchable
+            'ImmediateEvent::broadcastWith',
             'HookedProvider::calledByBoot',           // boot()
             'HookedProvider::__construct',
             'HookedSeeder::calledByRun',              // run()
@@ -228,6 +237,8 @@ final class IndirectMethodReferencesTest extends TestCase
             'Conventions\NotAPipe::handle',                      // $next has no native Closure type: not a pipe
             'NotAPipe::$tries',                                  // hook-named property, but the class is not queued
             'PrivateConstructorEvent::handle',                   // an event is not a bus job: handle() is no entry point
+            'PrivateConstructorEvent::broadcastAs',              // read for ShouldBroadcast only
+            'NotAPipe::broadcastAs',                             // not an event
             'NonUniqueQueuedJob::uniqueId',                      // uniqueness hooks are read only for ShouldBeUnique
             'QueuedListenerEvent::__construct',                  // ShouldQueue-only handle() parameters are not injected
             'PlainListener::unusedListenerHelper',

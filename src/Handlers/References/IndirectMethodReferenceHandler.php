@@ -6,6 +6,7 @@ namespace Psalm\LaravelPlugin\Handlers\References;
 
 use Illuminate\Bus\Queueable as BusQueueable;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
@@ -153,6 +154,10 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         Notification::class => [
             'entries' => ['__construct' => [false, false]],
             'hooks' => ['via', 'shouldSend', 'broadcastAs', 'broadcastWith'],
+        ],
+        // BroadcastEvent, BroadcastManager::queue() and Events\Dispatcher::broadcastWhen().
+        ShouldBroadcast::class => [
+            'hooks' => ['broadcastAs', 'broadcastWith', 'broadcastQueue', 'broadcastWhen', 'broadcastConnections', 'shouldBroadcastNow'],
         ],
     ];
 
