@@ -9,6 +9,7 @@ use Illuminate\Console\Command;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Routing\UrlRoutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Migrations\Migration;
@@ -80,7 +81,14 @@ use Psalm\Type\Union;
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
  * dead classes get rooted.
  *
- * Accepted gaps: a subscriber that is alive but not registered is not reported, neither are the `send()` and the
+ * Laravel passes the route parameters of a controller action by position, so an unread one counts as used when a later
+ * one follows it, and an unread form request does too: resolving it validates and authorizes.
+ *
+ * Accepted gaps: a trailing unread model or enum parameter of an action stays reported, though its implicit binding
+ * answers 404. A parameter that a contextual attribute (`#[CurrentUser]`) or no route parameter fills counts as a
+ * route parameter. The actions of a controller that neither extends Illuminate's Controller nor is named
+ * `*Controller` are not covered.
+ * A subscriber that is alive but not registered is not reported, neither are the `send()` and the
  * constructor of an alive class that is no channel but has a second `send()` parameter `$notification`, a class that
  * only a string outside an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other
  * class in `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. What only an unused Blade
@@ -528,8 +536,16 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
 
         $methods = [];
         $protected = [];
+        $isIlluminateController = isset($storage->parent_classes[\strtolower(Controller::class)]);
+        $hasControllerSuffix = \str_ends_with($storage->name, 'Controller');
         foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
             $isPublic = $method['visibility'] === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+
+            if (($isIlluminateController || $hasControllerSuffix)
+                && self::isEntrypointMethod($method['name'], $method['storage'], 'controller', $method['visibility'])
+            ) {
+                self::recordActionParamUses($codebase, $method['declaring'], $method['storage'], $storage->name, $filePath);
+            }
 
             // Names Laravel derives (an attribute, a scope, a trait, a channel, an ability); RULES holds the fixed ones.
             if (($isModel && $method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PRIVATE
@@ -543,7 +559,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 // A sole `mixed` one stays reported too, although it lets guests in: Psalm does not mark it nullable.
                 $params = $method['storage']->params;
                 if ($isPolicy && $method['name'] !== '__construct' && (isset($params[1]) || ($params[0]->is_nullable ?? false))) {
-                    IndirectMethodReferenceRecorder::recordFirstParamUse($codebase, $method['declaring'], $storage->name, $filePath);
+                    IndirectMethodReferenceRecorder::recordParamUse($codebase, $method['declaring'], 0, $storage->name, $filePath);
                 }
 
                 // Psalm reports an interface declaration apart from the hook that implements it.
@@ -579,11 +595,11 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
 
         $active = [
             'invokable' => isset($methods['__invoke']),
-            'resourceController' => \str_ends_with($storage->name, 'Controller')
-                && !isset($storage->parent_classes[\strtolower(Controller::class)]),
+            'resourceController' => $hasControllerSuffix && !$isIlluminateController,
             // A native `Closure` on `$next` is all that tells a pipe from any other class with a
             // public handle(); a docblock does not count.
-            'pipe' => isset($methods['handle']) && self::isNativeClosure($methods['handle']['storage']->params[1] ?? null),
+            'pipe' => isset($methods['handle'])
+                && \strtolower(self::nativeClass($methods['handle']['storage']->params[1] ?? null) ?? '') === 'closure',
             // A listener has no base class: the parameter name in every `make:listener` stub tells it apart.
             'listener' => ($methods['handle']['storage']->params[0]->name ?? null) === 'event',
             // Both dispatch() traits run `new static()`, but an event has no job `handle()`.
@@ -826,17 +842,49 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
     }
 
-    /** @psalm-mutation-free */
-    private static function isNativeClosure(?FunctionLikeParameter $parameter): bool
+    /**
+     * The one class of a native parameter type, as `Reflector::getParameterClassName()` reads it: null for a
+     * builtin, union or missing type.
+     *
+     * @psalm-mutation-free
+     */
+    private static function nativeClass(?FunctionLikeParameter $parameter): ?string
     {
-        // A native `?Closure` is Closure|null; Laravel passes a Closure either way.
+        // A native `?X` is X|null.
         $atomics = \array_filter(
             $parameter?->signature_type?->getAtomicTypes() ?? [],
             static fn(\Psalm\Type\Atomic $atomic): bool => !$atomic instanceof TNull,
         );
         $atomic = \reset($atomics);
 
-        return \count($atomics) === 1 && $atomic instanceof TNamedObject && \strtolower($atomic->value) === 'closure';
+        return \count($atomics) === 1 && $atomic instanceof TNamedObject ? $atomic->value : null;
+    }
+
+    /**
+     * `ControllerDispatcher` calls the action with `array_values()` of the parameters, so removing a route parameter
+     * shifts the later ones. The container makes any other class, which takes no position of the URL.
+     */
+    private static function recordActionParamUses(
+        Codebase $codebase,
+        MethodIdentifier $method,
+        MethodStorage $methodStorage,
+        string $class,
+        string $filePath,
+    ): void {
+        $hasLaterRouteParam = false;
+        foreach (\array_reverse($methodStorage->params, true) as $offset => $parameter) {
+            $type = self::nativeClass($parameter);
+            $typeStorage = $type === null ? null : ClassLineage::storage($codebase, $type);
+            $isRouteParam = $type === null
+                || ($typeStorage->is_enum ?? false)
+                || ClassLineage::isA($codebase, $type, UrlRoutable::class);
+
+            if (($isRouteParam && $hasLaterRouteParam) || isset($typeStorage?->parent_classes[\strtolower(FormRequest::class)])) {
+                IndirectMethodReferenceRecorder::recordParamUse($codebase, $method, $offset, $class, $filePath);
+            }
+
+            $hasLaterRouteParam = $hasLaterRouteParam || $isRouteParam;
+        }
     }
 
     /**

@@ -47,13 +47,13 @@ final class IndirectMethodReferenceRecorder
     }
 
     /**
-     * Record that Laravel passes the first parameter of a method, so it counts as used.
+     * Record that Laravel passes a parameter of a method, so it counts as used.
      */
-    public static function recordFirstParamUse(Codebase $codebase, MethodIdentifier $method, string $class, string $filePath): void
+    public static function recordParamUse(Codebase $codebase, MethodIdentifier $method, int $offset, string $class, string $filePath): void
     {
         // Psalm keeps one file per [method][offset][referencing ID]: the ID names the class that has the method, so two
-        // policies inheriting one method do not overwrite each other.
-        $codebase->file_reference_provider->addMethodParamUse(\strtolower((string) $method), 0, \strtolower($class) . '::' . $method->method_name, $filePath);
+        // classes inheriting one method do not overwrite each other.
+        $codebase->file_reference_provider->addMethodParamUse(\strtolower((string) $method), $offset, \strtolower($class) . '::' . $method->method_name, $filePath);
     }
 
     /**
