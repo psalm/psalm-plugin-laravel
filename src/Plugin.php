@@ -18,6 +18,7 @@ use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
 use Psalm\LaravelPlugin\Internal\MailAddressGuard;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
+use Psalm\LaravelPlugin\Issues\ImplicitQueryBuilderCall;
 use Psalm\LaravelPlugin\Issues\OctaneIncompatibleBinding;
 use Psalm\LaravelPlugin\Stubs\AliasStubProvider;
 use Psalm\LaravelPlugin\Stubs\CarbonStubProvider;
@@ -60,7 +61,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
     #[\Override]
     public function getFixableIssues(?\SimpleXMLElement $config = null): array
     {
-        return [OctaneIncompatibleBinding::class];
+        return [ImplicitQueryBuilderCall::class, OctaneIncompatibleBinding::class];
     }
 
     /** @inheritDoc */
@@ -894,6 +895,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         // that returns a bool, so a drop here spares the remap the cost of rebuilding the issue.
         require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
+
+        require_once __DIR__ . '/Handlers/Collections/NestedEloquentCollectionBoundHandler.php';
+        $registration->registerHooksFromClass(Handlers\Collections\NestedEloquentCollectionBoundHandler::class);
 
         require_once __DIR__ . '/Handlers/Eloquent/ModelRelationMissingTypeArgumentsHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler::class);
