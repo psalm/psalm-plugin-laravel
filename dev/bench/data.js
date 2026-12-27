@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798380363075,
+  "lastUpdate": 1798381223331,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23510,6 +23510,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 39.63,
             "range": "± 0.32",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ea112184b2ffff7b153d27f57dd4b145eff5fe29",
+          "message": "fix(dead-code): stop reporting the broadcasting hooks of an event as unused (#2651)",
+          "timestamp": "2026-12-27T15:16:34+01:00",
+          "tree_id": "a962bf95e1fbe54b9c10dc03748a3f00b4c3cf5a",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/ea112184b2ffff7b153d27f57dd4b145eff5fe29"
+        },
+        "date": 1798381221486,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.69,
+            "range": "± 0.17",
             "unit": "s"
           },
           {
