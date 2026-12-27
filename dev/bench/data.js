@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798379012608,
+  "lastUpdate": 1798379531152,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23445,6 +23445,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "53d267c4db43bafd83ec535db74299c5395076a6",
+          "message": "fix(stubs): stop reporting `filled()` and `blank()` on non-nullable arguments (#2644)\n\n* fix(stubs): stop reporting `filled()` and `blank()` on non-nullable arguments\n\n- assert `!=null` instead of the two-way `!null`, so no redundant null check is reported and the opposite branch keeps its type (#1849)\n\n* fix(stubs): remove null from mixed values checked with filled() and blank()\n\n- add a templated `=T` assertion before `!=null`, which leaves null in a `mixed|null` union (vimeo/psalm#18656)",
+          "timestamp": "2026-12-27T13:48:59Z",
+          "tree_id": "b1be78a1e01914c370cc97dc33e0198340da9529",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/53d267c4db43bafd83ec535db74299c5395076a6"
+        },
+        "date": 1798379530069,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 26.56,
+            "range": "± 0.88",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
