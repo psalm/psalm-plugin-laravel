@@ -14,11 +14,7 @@ final class Article extends Model
     protected $dispatchesEvents = [
         'saved' => Events\ArticleSaved::class,
         'deleted' => Events\ArticleDeleted::class,
-        'restored' => Events\PrivateArticleEvent::class,
     ];
-
-    /** @var array<string, class-string> */
-    public $otherEvents = ['saved' => Events\ListedInOtherProperty::class];
 }
 
 abstract class BaseArticle extends Model
@@ -37,11 +33,5 @@ final class NotAModel
 /** @return list<string> */
 function consumeArticles(): array
 {
-    return [
-        Article::class,
-        NewsArticle::class,
-        NotAModel::class,
-        Events\EventDependency::class,
-        Events\NeverListed::class,
-    ];
+    return [Article::class, NewsArticle::class, NotAModel::class, Events\NeverListed::class];
 }

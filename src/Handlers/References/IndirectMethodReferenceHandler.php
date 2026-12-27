@@ -343,29 +343,20 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
      */
     private static function recordDispatchedEvents(Codebase $codebase, ClassLikeStorage $storage, array $stmts): void
     {
-        $location = isset($storage->parent_classes[\strtolower(Model::class)])
-            ? ($storage->properties['dispatchesEvents']->location ?? null)
-            : null;
-        if ($location === null) {
+        $property = $storage->properties['dispatchesEvents'] ?? null;
+        if ($property === null || !isset($storage->parent_classes[\strtolower(Model::class)])) {
             return;
         }
 
-        $item = (new NodeFinder())->findFirst(
-            $stmts,
-            static fn(Node $node): bool => $node instanceof PropertyItem
-                && $node->name->getStartFilePos() === $location->raw_file_start,
-        );
-        if (!$item instanceof PropertyItem || !$item->default instanceof Node\Expr\Array_) {
-            return;
-        }
+        $finder = new NodeFinder();
+        $map = $finder->find($stmts, static fn(Node $node): bool => $node instanceof PropertyItem
+            && $node->name->getStartFilePos() === $property->location?->raw_file_start);
 
-        // Sourced at the class, as the other conventions are. Laravel passes the model only, so nothing is autowired.
-        $model = new Context($storage->name);
-        foreach ($item->default->items as $entry) {
-            $event = self::classConstantName($entry->value);
-            $constructor = $event === null ? null : self::containerConstructor($codebase, new TNamedObject($event));
+        // Laravel passes the model only, so nothing is autowired.
+        foreach ($finder->findInstanceOf($map, Node\Expr\ClassConstFetch::class) as $event) {
+            $constructor = self::containerConstructor($codebase, new TNamedObject(self::classConstantName($event) ?? ''));
             if ($constructor instanceof MethodIdentifier) {
-                IndirectMethodReferenceRecorder::record($codebase, $model, $constructor, false);
+                IndirectMethodReferenceRecorder::record($codebase, new Context($storage->name), $constructor, false);
             }
         }
     }

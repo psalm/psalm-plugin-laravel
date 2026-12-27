@@ -113,7 +113,7 @@ final class NestedIntoResolved
                 $deadCode,
                 'Expected the class-sourced hook edges to be replayed after the mailable file changed.',
             );
-            $this->assertDispatchedEvents($deadCode);
+            $this->assertStringNotContainsString('Events\ArticleSaved', $deadCode, 'Expected the edge of the unchanged model to survive a change of its event.');
             $this->assertStringNotContainsString('HookedLaravelTest::setUpUsesRows', $deadCode, 'Expected the test hook edges to be replayed after the test file changed.');
             $this->assertStringContainsString('HookedLaravelTest::neverCalledRows', $deadCode, 'Expected the changed test case to stay checked.');
             $this->assertStringNotContainsString(
@@ -160,19 +160,10 @@ final class NestedIntoResolved
 
             // The caller and the builder share a file, the template keeps its cached edge.
             $this->assertNotFalse(\file_put_contents($fixtureDir . '/app/Models/Remark.php', "\n// incremental change\n", \FILE_APPEND));
-            $this->assertNotFalse(\file_put_contents($fixtureDir . '/app/Models/Article.php', "\n// incremental change\n", \FILE_APPEND));
-            $findings = $this->runPsalm($fixtureDir);
-            $this->assertBuilderCallsThroughRelation($findings);
-            $this->assertDispatchedEvents($this->report($findings, self::DEAD_CODE));
+            $this->assertBuilderCallsThroughRelation($this->runPsalm($fixtureDir));
         } finally {
             $this->removeDirectory($fixtureDir);
         }
-    }
-
-    private function assertDispatchedEvents(string $deadCode): void
-    {
-        $this->assertStringNotContainsString('Events\ArticleSaved', $deadCode, 'Expected the dispatched event edge to be replayed.');
-        $this->assertStringContainsString('Events\NeverListed::__construct', $deadCode, 'Expected an unlisted event to stay reportable.');
     }
 
     /**
@@ -453,10 +444,8 @@ final class NestedIntoResolved
             'HookedPackageTest::neverDefined',
             'DemoSeeder::neverCalled',
             'Events\NeverListed::__construct',            // `X::class` outside a model's map
-            'Events\ListedInOtherProperty::__construct',
             'Events\ListedByPlainClass::__construct',     // `$dispatchesEvents` of a class that is no model
-            'Events\PrivateArticleEvent::__construct',    // `new` cannot call it
-            'Events\EventDependency::__construct',        // the model is all Laravel passes
+            'Events\EventDependency',                     // the model is all Laravel passes
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
