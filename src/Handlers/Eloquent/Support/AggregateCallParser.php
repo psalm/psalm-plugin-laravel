@@ -12,7 +12,9 @@ use PhpParser\Node\Scalar\String_;
 
 /**
  * Literal-only parsing of Laravel's relation-aggregate calls (`withCount()`, `loadSum()`, ...).
- * Anything dynamic yields no entry: an entry is a PROOF that the aggregate attribute is loaded.
+ * A dynamic relation or alias yields no entry: an entry is a PROOF that the aggregate attribute is loaded.
+ * The exception is an explicit alias of a non-literal sum/avg column (`DB::raw()`): its entry, with an empty
+ * column, only declares the name and proves nothing.
  *
  * @internal
  */
@@ -94,14 +96,19 @@ final class AggregateCallParser
 
         $first = ($args[0] ?? null)?->value;
         $column = '*';
+        $needsAlias = false;
 
         if ($function !== 'count' && $function !== 'exists') {
             $columnNode = ($args[1] ?? null)?->value;
-            if (!$columnNode instanceof String_) {
+            if ($columnNode instanceof String_) {
+                $column = $columnNode->value;
+            } elseif ($columnNode !== null && ($function === 'sum' || $function === 'avg')) {
+                // The default name is built from the column; sum/avg are numeric whatever it is, min/max are not.
+                $column = '';
+                $needsAlias = true;
+            } else {
                 return [];
             }
-
-            $column = $columnNode->value;
         }
 
         $names = [];
@@ -138,7 +145,7 @@ final class AggregateCallParser
             [$relation, $alias] = self::splitAlias($name);
 
             // `rel:col1,col2` and dotted paths are not plain relation methods: no proof.
-            if ($relation === '' || \strpbrk($relation, ':.') !== false) {
+            if ($relation === '' || \strpbrk($relation, ':.') !== false || ($needsAlias && $alias === null)) {
                 continue;
             }
 

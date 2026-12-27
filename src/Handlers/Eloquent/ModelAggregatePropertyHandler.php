@@ -12,6 +12,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\RelationInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\AggregateCallParser;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\AggregateEntry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\PropertyExistenceProviderEvent;
@@ -53,6 +54,10 @@ use Psalm\Type\Union;
  * a model `$withCount` default (this class) or from a literal withXxx()/loadXxx() call that
  * {@see ModelAggregateLoadHandler} tracks. min/max/sum/avg stay nullable even when proven (SQL NULL
  * for an empty relation).
+ *
+ * An `as` alias matches by name: every literal `'relation as alias'` of the project makes `$model->alias`
+ * the unproven aggregate on any model that has a `relation` method ({@see AggregateAliasCollector}), so a
+ * model that never loads it but shares the relation name accepts the alias too. Conventional names match first.
  *
  * A real model attribute named like an aggregate (schema column, cast key, accessor) shadows it; precedence is
  * `@property`, column, cast, accessor, then aggregate. Proven loads still win through their own facts.
@@ -96,13 +101,13 @@ final class ModelAggregatePropertyHandler
     private static array $pseudoPropertyCache = [];
 
     /**
-     * @var array<string, array{'count'|'exists'|'sum'|'min'|'max'|'avg', string, string, bool}|null>
-     *     Cache for parseAggregateProperty(), keyed by "class::property" → [function, relation method,
-     *     column ('' for count/exists), proven by a `$withCount` default] or null
+     * @var array<string, array{non-empty-list<AggregateEntry>, bool}|null>
+     *     Cache for parseAggregateProperty(), keyed by "class::property" → [aggregates the name can
+     *     stand for, proven by a `$withCount` default] or null
      */
     private static array $matchCache = [];
 
-    /** @var array<string, array<string, string>> `$withCount` default alias → relation name */
+    /** @var array<string, array<string, non-empty-string>> `$withCount` default alias → relation name */
     private static array $defaultAliasCache = [];
 
     /**
@@ -126,6 +131,14 @@ final class ModelAggregatePropertyHandler
         self::$relationMethodCache = [];
     }
 
+    /** Cheap name-only pre-check: bail before any codebase lookups for properties like `email` or `name`. */
+    private static function mayBeAggregate(string $fqClasslikeName, string $propertyName): bool
+    {
+        return self::couldBeAggregate($propertyName)
+            || AggregateAliasCollector::entries($propertyName) !== []
+            || isset(self::defaultAliases($fqClasslikeName)[$propertyName]);
+    }
+
     public static function doesPropertyExist(PropertyExistenceProviderEvent $event): ?bool
     {
         if (!$event->isReadMode()) {
@@ -136,9 +149,7 @@ final class ModelAggregatePropertyHandler
 
         $fqClasslikeName = $event->getFqClasslikeName();
 
-        // Fast pre-check: bail before any codebase calls for the vast majority of
-        // property accesses that can't possibly match an aggregate pattern.
-        if (!self::couldBeAggregate($propertyName) && !isset(self::defaultAliases($fqClasslikeName)[$propertyName])) {
+        if (!self::mayBeAggregate($fqClasslikeName, $propertyName)) {
             return null;
         }
 
@@ -176,7 +187,7 @@ final class ModelAggregatePropertyHandler
             return self::$matchCache[$cacheKey] !== null ? true : null;
         }
 
-        if (!self::couldBeAggregate($propertyName) && !isset(self::defaultAliases($fqClasslikeName)[$propertyName])) {
+        if (!self::mayBeAggregate($fqClasslikeName, $propertyName)) {
             return null;
         }
 
@@ -210,7 +221,7 @@ final class ModelAggregatePropertyHandler
         // A cached match means doesPropertyExist()/isPropertyVisible() already ruled out a user @property.
         $cacheKey = $fqClasslikeName . '::' . $propertyName;
         if (!\array_key_exists($cacheKey, self::$matchCache)) {
-            if (!self::couldBeAggregate($propertyName) && !isset(self::defaultAliases($fqClasslikeName)[$propertyName])) {
+            if (!self::mayBeAggregate($fqClasslikeName, $propertyName)) {
                 return null;
             }
 
@@ -225,15 +236,21 @@ final class ModelAggregatePropertyHandler
             return null;
         }
 
-        [$function, $relation, $column, $proven] = $match;
+        [$entries, $proven] = $match;
 
-        return self::aggregateType($codebase, $function, $fqClasslikeName, $relation, $column, $proven);
+        $type = null;
+        foreach ($entries as $entry) {
+            $type = Type::combineUnionTypes(
+                self::aggregateType($codebase, $entry->function, $fqClasslikeName, $entry->relation, $entry->column, $proven),
+                $type,
+            );
+        }
+
+        return $type;
     }
 
     /**
-     * Fast pre-check: returns true if the property name contains a pattern that could
-     * match an aggregate accessor. This avoids any codebase lookups for properties
-     * like `email` or `name` that are clearly not aggregates.
+     * Whether the property name has the shape of a conventional aggregate alias.
      *
      * @psalm-pure
      */
@@ -268,10 +285,10 @@ final class ModelAggregatePropertyHandler
     }
 
     /**
-     * Parse an aggregate property name into [function, relation method, column, proven], or null
-     * when it does not correspond to an aggregate accessor on this model.
+     * Parse an aggregate property name into [aggregates, proven], or null when it does not
+     * correspond to an aggregate accessor on this model.
      *
-     * @return array{'count'|'exists'|'sum'|'min'|'max'|'avg', string, string, bool}|null
+     * @return array{non-empty-list<AggregateEntry>, bool}|null
      */
     private static function parseAggregateProperty(
         Codebase $codebase,
@@ -293,7 +310,7 @@ final class ModelAggregatePropertyHandler
     /**
      * Core matching logic for parseAggregateProperty().
      *
-     * Three matching strategies:
+     * Four matching strategies:
      *
      * 0. A `$withCount` default (`rel` or `rel as alias`) whose alias is this property: the count is
      *    loaded by every query on the model, so the match is `proven`. Alias names need no suffix.
@@ -307,7 +324,10 @@ final class ModelAggregatePropertyHandler
      *    is found (handles relation names that themselves contain the suffix word, and
      *    column names containing underscores, e.g. `contacts_min_unit_price`).
      *
-     * @return array{'count'|'exists'|'sum'|'min'|'max'|'avg', string, string, bool}|null
+     * 3. An `as` alias declared anywhere in the project, for the declarations whose relation the model has,
+     *    unless the class declares a property of that name.
+     *
+     * @return array{non-empty-list<AggregateEntry>, bool}|null
      */
     private static function doParseAggregateProperty(
         Codebase $codebase,
@@ -316,13 +336,13 @@ final class ModelAggregatePropertyHandler
     ): ?array {
         // A real attribute (column, cast key, accessor) is what the model returns for this name, and
         // it is not shadowed by an aggregate: after a load the alias wins only via the proof facts.
-        if (self::isRealAttribute($fqClasslikeName, $propertyName)) {
+        if ($propertyName === '' || self::isRealAttribute($fqClasslikeName, $propertyName)) {
             return null;
         }
 
         $defaultRelation = self::defaultAliases($fqClasslikeName)[$propertyName] ?? null;
         if ($defaultRelation !== null && self::isRelationMethod($codebase, $fqClasslikeName, $defaultRelation)) {
-            return ['count', $defaultRelation, '', true];
+            return [[new AggregateEntry('count', $defaultRelation, $propertyName, '*')], true];
         }
 
         // Strategy 1: withCount/withExists — alias is {relation}_{suffix}, no column in name.
@@ -334,7 +354,7 @@ final class ModelAggregatePropertyHandler
             $prefix = \substr($propertyName, 0, -\strlen($suffix) - 1);
             $relation = $prefix === '' ? null : self::resolveRelationPrefix($codebase, $fqClasslikeName, $prefix);
             if ($relation !== null) {
-                return [$suffix, $relation, '', false];
+                return [[new AggregateEntry($suffix, $relation, $propertyName, '*')], false];
             }
         }
 
@@ -353,12 +373,24 @@ final class ModelAggregatePropertyHandler
 
                 $relation = self::resolveRelationPrefix($codebase, $fqClasslikeName, \substr($propertyName, 0, $pos - 1));
                 if ($relation !== null) {
-                    return [$suffix, $relation, \substr($propertyName, $pos - 1 + \strlen($needle)), false];
+                    $column = \substr($propertyName, $pos - 1 + \strlen($needle));
+
+                    return [[new AggregateEntry($suffix, $relation, $propertyName, $column)], false];
                 }
             }
         }
 
-        return null;
+        $declared = [];
+        foreach (AggregateAliasCollector::entries($propertyName) as $entry) {
+            if (self::isRelationMethod($codebase, $fqClasslikeName, $entry->relation)) {
+                $declared[] = $entry;
+            }
+        }
+
+        // Providers run before native storage, so an alias must not take over a declared property (`Model::$exists`).
+        return $declared === [] || isset($codebase->classlike_storage_provider->get($fqClasslikeName)->declaring_property_ids[$propertyName])
+            ? null
+            : [$declared, false];
     }
 
     /**
@@ -385,7 +417,7 @@ final class ModelAggregatePropertyHandler
      * raw queries) still reads as loaded. Not cached before the registry entry exists, since
      * property providers may fire before warm-up.
      *
-     * @return array<string, string>
+     * @return array<string, non-empty-string>
      */
     private static function defaultAliases(string $fqClasslikeName): array
     {
@@ -404,6 +436,10 @@ final class ModelAggregatePropertyHandler
         if ($metadata->isComplete(ModelMetadata::SECTION_RUNTIME_CONFIGURATION)) {
             foreach ($metadata->withCount as $entry) {
                 [$relation, $alias] = AggregateCallParser::splitAlias($entry);
+                if ($relation === '') {
+                    continue;
+                }
+
                 $aliases[$alias ?? AggregateCallParser::defaultAlias($relation, 'count', '*')] = $relation;
             }
         }
@@ -416,6 +452,9 @@ final class ModelAggregatePropertyHandler
      *
      * Tries the prefix directly (for snake_case method names) and then its camelCase
      * equivalent (for typical camelCase methods like `workOrders`).
+     *
+     * @param non-empty-string $prefix
+     * @return non-empty-string|null
      */
     private static function resolveRelationPrefix(Codebase $codebase, string $fqClasslikeName, string $prefix): ?string
     {
@@ -425,7 +464,7 @@ final class ModelAggregatePropertyHandler
 
         $camelPrefix = self::snakeToCamelCase($prefix);
 
-        return $camelPrefix !== $prefix && self::isRelationMethod($codebase, $fqClasslikeName, $camelPrefix)
+        return $camelPrefix !== '' && $camelPrefix !== $prefix && self::isRelationMethod($codebase, $fqClasslikeName, $camelPrefix)
             ? $camelPrefix
             : null;
     }

@@ -264,6 +264,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         Handlers\Eloquent\CustomCollectionHandler::reset();
         Handlers\Eloquent\FactoryModelBindingHandler::reset();
         Handlers\Eloquent\Metadata\ModelMetadataRegistryBuilder::reset();
+        Handlers\Eloquent\AggregateAliasCollector::reset();
         Handlers\Eloquent\ModelAggregateLoadHandler::reset();
         Handlers\Eloquent\ModelAggregatePropertyHandler::reset();
         Handlers\Eloquent\ModelFactoryMethodTypeProvider::reset();
@@ -603,6 +604,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderAggregateHandler::class);
         require_once __DIR__ . '/Handlers/Eloquent/ModelAttributeTaintSourceHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelAttributeTaintSourceHandler::class);
+        require_once __DIR__ . '/Handlers/Eloquent/AggregateAliasCollector.php';
+        $registration->registerHooksFromClass(Handlers\Eloquent\AggregateAliasCollector::class);
         require_once __DIR__ . '/Handlers/Eloquent/ModelAggregateLoadHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelAggregateLoadHandler::class);
         $registration->registerHooksFromClass(Handlers\Eloquent\CustomCollectionHandler::class);

@@ -78,17 +78,22 @@ function test_refresh_keeps_the_type_of_a_real_model_property(Shop $shop): void
 
 function test_exists_then_count_alias_collision_declines(): mixed
 {
-    // withExists() installs a bool cast on the alias that outlives the later count: no fact.
+    // withExists() installs a bool cast on the alias that outlives the later count: no fact,
+    // the read stays the unproven union of the declared aggregates.
     $model = Shop::withExists('parts as total')->withCount('workOrders as total')->firstOrFail();
+    /** @psalm-check-type-exact $total = bool|int|null */
+    $total = $model->total;
 
-    return $model->total;
+    return $total;
 }
 
 function test_count_then_exists_alias_collision_declines(): mixed
 {
     $model = Shop::withCount('workOrders as total')->withExists('parts as total')->firstOrFail();
+    /** @psalm-check-type-exact $total = bool|int|null */
+    $total = $model->total;
 
-    return $model->total;
+    return $total;
 }
 
 final class NotEloquent
@@ -141,8 +146,10 @@ function test_refresh_drops_a_loaded_alias_fact(Shop $shop): mixed
 {
     $shop->loadCount('workOrders as order_total');
     $shop->refresh();
+    /** @psalm-check-type-exact $total = int|null */
+    $total = $shop->order_total;
 
-    return $shop->order_total;
+    return $total;
 }
 
 function test_first_or_new_terminal_is_not_proof(): void
@@ -197,8 +204,10 @@ function test_refresh_drops_an_aggregate_fact_recorded_on_a_loaded_relation(Cust
     $before = $customer->primary_vehicle->order_total;
     echo $before;
     $customer->refresh();
+    /** @psalm-check-type-exact $after = int|null */
+    $after = $customer->primary_vehicle->order_total;
 
-    return $customer->primary_vehicle->order_total;
+    return $after;
 }
 ?>
 --EXPECTF--
@@ -206,7 +215,3 @@ UndefinedMagicPropertyFetch on line %d: Magic instance property App\Models\Shop:
 UndefinedMagicPropertyFetch on line %d: Magic instance property App\Models\Shop::$vehicle_total is not defined
 PossiblyNullPropertyFetch on line %d: Cannot get property on possibly null variable $shop of type App\Models\Shop|null
 PossiblyNullPropertyFetch on line %d: Cannot get property on possibly null variable $shop of type App\Models\Shop|null
-UndefinedMagicPropertyFetch on line %d: Magic instance property App\Models\Shop::$total is not defined
-UndefinedMagicPropertyFetch on line %d: Magic instance property App\Models\Shop::$total is not defined
-UndefinedMagicPropertyFetch on line %d: Magic instance property App\Models\Shop::$order_total is not defined
-UndefinedMagicPropertyFetch on line %d: Magic instance property App\Models\Vehicle::$order_total is not defined

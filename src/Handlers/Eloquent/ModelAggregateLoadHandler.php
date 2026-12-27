@@ -35,12 +35,12 @@ use Psalm\Type\Union;
  * FINAL model class through the property handler's relation check:
  *
  * 1. `$m->loadCount('x')` on a variable: `vars_in_scope['$m->x_count']` is set. Psalm reads that
- *    entry before any property provider, so alias names (which fail the provider's existence
- *    check) work too. `$m->refresh()` drops only the facts this handler recorded (user narrowings stay);
+ *    entry before any property provider. `$m->refresh()` drops only the facts this handler recorded (user narrowings stay);
  *    reassigning `$m` is dropped by Psalm.
  * 2. `$m = M::withCount('x')->where(…)->firstOrFail();`: same facts for the assigned variable.
  * 3. `M::withCount('x')->firstOrFail()->x_count`, `$m->loadCount('x')->x_count`: the PropertyFetch
- *    node type is overridden (conventional names only; alias names fail existence earlier).
+ *    node type is overridden (conventional names only: an `as` alias read keeps the unproven type of the
+ *    property provider, which also knows whether a real attribute shadows it).
  *
  * Chains are walked from the terminal call inward. Past the first retrieval method (first, find, …)
  * only Builder/Relation-typed calls keep the query, and `select()`/`setQuery()` drop the aggregate columns,
@@ -320,6 +320,11 @@ final class ModelAggregateLoadHandler implements AfterExpressionAnalysisInterfac
     /** Relation check against the final model + user `@property` precedence; null declines. */
     private static function provenType(Codebase $codebase, string $model, AggregateEntry $entry): ?Union
     {
+        // A raw column only declares the alias: a fact would hide a real attribute of that name.
+        if ($entry->column === '') {
+            return null;
+        }
+
         try {
             if (
                 !ModelAggregatePropertyHandler::isRelationMethod($codebase, $model, $entry->relation)
