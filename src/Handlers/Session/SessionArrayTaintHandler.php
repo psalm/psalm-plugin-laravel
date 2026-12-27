@@ -10,6 +10,7 @@ use Psalm\CodeLocation;
 use Psalm\LaravelPlugin\Internal\Arg as ArgUtil;
 use Psalm\Plugin\EventHandler\AfterFunctionCallAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterFunctionCallAnalysisEvent;
+use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\Scalar;
 use Psalm\Type\Atomic\TKeyedArray;
 use Psalm\Type\Atomic\TNamedObject;
@@ -36,13 +37,7 @@ final class SessionArrayTaintHandler implements AfterFunctionCallAnalysisInterfa
             return;
         }
 
-        $call = $event->getExpr();
-
-        if ($call->isFirstClassCallable()) {
-            return;
-        }
-
-        $args = \array_values($call->getArgs());
+        $args = \array_values($event->getExpr()->getArgs());
         $first = $args[0] ?? null;
         $arg = $first?->unpack === true ? $first : ArgUtil::byNameOrPosition($args, 0, 'key');
 
@@ -54,6 +49,16 @@ final class SessionArrayTaintHandler implements AfterFunctionCallAnalysisInterfa
         $type = $source->getNodeTypeProvider()->getType($arg->value);
 
         if (!$type instanceof Union || $type->parent_nodes === []) {
+            return;
+        }
+
+        $arrays = \array_filter(
+            $type->getAtomicTypes(),
+            static fn(Atomic $atomic): bool => !$atomic instanceof Scalar && !$atomic instanceof TNull && !$atomic instanceof TNamedObject,
+        );
+
+        // Any other `$key` is a read.
+        if ($arrays === [] && !$arg->unpack) {
             return;
         }
 
@@ -74,11 +79,7 @@ final class SessionArrayTaintHandler implements AfterFunctionCallAnalysisInterfa
             return;
         }
 
-        foreach ($type->getAtomicTypes() as $atomic) {
-            if ($atomic instanceof Scalar || $atomic instanceof TNull || $atomic instanceof TNamedObject) {
-                continue;
-            }
-
+        foreach ($arrays as $atomic) {
             if (!$atomic instanceof TKeyedArray || $atomic->fallback_params !== null) {
                 $codebase->addTaintStoreWrite($source, self::STORE, self::ANY_KEY, $array, '=');
 

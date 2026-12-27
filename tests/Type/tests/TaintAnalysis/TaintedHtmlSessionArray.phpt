@@ -1,3 +1,5 @@
+--CONFLICTS--
+taint-TaintedHtmlSessionArray
 --ARGS--
 --no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis --threads=1
 --FILE--
@@ -6,6 +8,10 @@
 use Illuminate\Http\Request;
 use Illuminate\Session\Store;
 
+/**
+ * The unique CONFLICTS key runs this file in its own Psalm run: a write under any key in another fixture would reach
+ * these reads as well.
+ */
 function storeSessionArray(Request $request): void {
     session([
         'array_flat' => $request->input('q'),

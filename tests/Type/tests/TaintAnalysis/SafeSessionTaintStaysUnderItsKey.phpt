@@ -21,6 +21,13 @@ function readKeyNamedByInput(Request $request): mixed {
     return session("{$request->string('prefix')}_username");
 }
 
+function readNullableKeyNamedByInput(Request $request): mixed {
+    /** @var string|null $key */
+    $key = $request->query('k');
+
+    return session($key);
+}
+
 function readWithDefaults(Request $request, Store $session): void {
     $session->get('get_default', $request->input('q'));
     $session->pull('pull_default', $request->input('q'));
