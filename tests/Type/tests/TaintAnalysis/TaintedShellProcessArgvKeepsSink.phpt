@@ -24,6 +24,11 @@ function argvUnknownProgram(Request $request, PendingProcess $pending): void
     $pending->run(explode(' ', (string) $request->input('command')));
 }
 
+function argvUnpackedString(Request $request): void
+{
+    Process::run(...[(string) $request->input('command')]);
+}
+
 function argvStringKeys(Request $request): void
 {
     Process::run(['program' => 'git', 'path' => (string) $request->input('path')]);
@@ -42,6 +47,7 @@ function argvImplodedAfterSafeCall(Request $request): void
     $command = ['git', (string) $request->input('path')];
 
     Process::run($command);
+    /** @psalm-trace $command */
     Process::run(implode(' ', $command));
 }
 ?>
@@ -51,4 +57,6 @@ TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
 TaintedShell on line %d: Detected tainted shell code
+TaintedShell on line %d: Detected tainted shell code
+Trace on line %d: $command: list{'git', string}
 TaintedShell on line %d: Detected tainted shell code

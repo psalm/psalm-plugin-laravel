@@ -15,6 +15,7 @@ use Psalm\Type\Union;
  * `PendingProcess::toSymfonyProcess()` runs a string through the shell, but an array as an argument list without one.
  * So a list with a literal program is no shell sink, unless it makes an interpreter run a non-literal element: the
  * policy of Psalm core for `proc_open()`. The stub sink stays, so every argument this cannot prove safe is reported.
+ * Known gap: a `PendingProcess` subclass whose override runs the array through a shell itself loses the taint too.
  *
  * @internal
  */
@@ -34,7 +35,8 @@ final class ProcessArgvTaintHandler implements RemoveCallTaintsInterface
     #[\Override]
     public static function removeCallTaints(AddRemoveCallTaintsEvent $event): int
     {
-        if (!isset(self::COMMAND_METHODS[\strtolower($event->getFunctionId())])) {
+        // Only `$command`: a `[Foo::class, 'bar']` callable given as `$output` is a list of literals too.
+        if ($event->getArgumentOffset() !== 0 || !isset(self::COMMAND_METHODS[\strtolower($event->getFunctionId())])) {
             return 0;
         }
 
