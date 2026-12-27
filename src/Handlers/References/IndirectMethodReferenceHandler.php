@@ -136,8 +136,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'properties' => ['afterCommit'],
             'container' => true,
         ],
-        // View::composer(): ManagesEvents::buildClassEventCallback() builds the class and passes the view.
-        'viewComposer' => ['entries' => ['compose' => [false, false]], 'container' => true],
+        // View::composer(): ManagesEvents::buildClassEventCallback() builds the class and passes the view; returning false stops the event.
+        'viewComposer' => ['entries' => ['compose' => [true, false]], 'container' => true],
         // Foundation\Exceptions\Handler: only report() goes through `Container::call()`.
         \Throwable::class => ['entries' => ['render' => [true, false], 'report' => [true, true], 'context' => [true, false]]],
         // NotificationSender::queueNotification()
