@@ -96,6 +96,8 @@ paths:
   "stubs/integrations/*": ai
   "src/Handlers/References/*": --find-dead-code
   "src/Handlers/Diagnostics/SuppressHandler.php": --find-dead-code
+  # Other handlers record references too; every such change extends this fixture or its test.
+  "tests/*IndirectMethodReferences*": --find-dead-code
 
 apps:
   - name: monica
