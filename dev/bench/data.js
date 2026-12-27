@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798381223331,
+  "lastUpdate": 1798385428752,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23545,6 +23545,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 38.69,
             "range": "± 0.17",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b73e495956980362b78450121865ded2e07f33eb",
+          "message": "fix(dead-code): stop reporting the constructor of a class resolved by `app()` or `make()` (#2656)\n\n- `resolve()`, `makeWith()`, `get()` and the `App` facade forms count too, and so do the constructors the container autowires\n- a private or protected constructor, and one resolved only by a dead method, is still reported",
+          "timestamp": "2026-12-27T16:26:18+01:00",
+          "tree_id": "d64c951c4a85a4df408e03cdb7201361c9ed506e",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/b73e495956980362b78450121865ded2e07f33eb"
+        },
+        "date": 1798385426469,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 41.94,
+            "range": "± 1.5",
             "unit": "s"
           },
           {
