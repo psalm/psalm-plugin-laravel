@@ -1,6 +1,7 @@
 --FILE--
 <?php declare(strict_types=1);
 
+use App\Collections\CollectionGroupingCollection;
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -46,6 +47,13 @@ function next_call_on_groups_of_a_subclass(NestedGroupsCustomerCollection $custo
 
     $_column = $customers->groupBy('type')->sortKeys();
     /** @psalm-check-type-exact $_column = NestedGroupsCustomerCollection<array-key, NestedGroupsCustomerCollection<int, Customer>> */
+}
+
+function next_call_on_groups_of_a_subclass_without_templates(CollectionGroupingCollection $items): void
+{
+    $items->groupBy('foreign_id')->each(static function ($_group): void {
+        /** @psalm-check-type-exact $_group = CollectionGroupingCollection */
+    });
 }
 
 /** @param EloquentCollection<int, Customer> $customers */
@@ -117,6 +125,22 @@ function union_of_groups(EloquentCollection $mixedGroups): void
 {
     echo $mixedGroups->count();
 }
+
+/**
+ * The name sorts before `Illuminate`, so the late-static group comes first in the reported union.
+ *
+ * @template TKey of array-key
+ * @template TModel of Customer
+ * @extends EloquentCollection<TKey, TModel>
+ */
+class CustomerGroupsCollection extends EloquentCollection
+{
+    /** @param EloquentCollection<int, static<int, Customer>|Collection<int, Customer>> $mixedGroups */
+    public function unionWithLateStaticGroup(EloquentCollection $mixedGroups): int
+    {
+        return $mixedGroups->count();
+    }
+}
 ?>
 --EXPECTF--
 InvalidArgument on line %d: Argument 1 of takes_bare_collection expects Illuminate\Database\Eloquent\Collection<array-key, Illuminate\Database\Eloquent\Model>, but Illuminate\Database\Eloquent\Collection<array-key, Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>> provided
@@ -124,3 +148,4 @@ InvalidTemplateParam on line %d: Extended template param TModel of Illuminate\Da
 InvalidTemplateParam on line %d: Extended template param TModel of Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>> expects type Illuminate\Database\Eloquent\Model, type Illuminate\Database\Eloquent\Collection<int, App\Models\Customer> given
 InvalidTemplateParam on line %d: Extended template param TKey of Illuminate\Database\Eloquent\Collection<Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>, App\Models\Customer> expects type array-key, type Illuminate\Database\Eloquent\Collection<int, App\Models\Customer> given
 InvalidTemplateParam on line %d: Extended template param TModel of Illuminate\Database\Eloquent\Collection<int, Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>|Illuminate\Support\Collection<int, App\Models\Customer>> expects type Illuminate\Database\Eloquent\Model, type Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>|Illuminate\Support\Collection<int, App\Models\Customer> given
+InvalidTemplateParam on line %d: Extended template param TModel of Illuminate\Database\Eloquent\Collection<int, CustomerGroupsCollection<int, App\Models\Customer>&static|Illuminate\Support\Collection<int, App\Models\Customer>> expects type Illuminate\Database\Eloquent\Model, type CustomerGroupsCollection<int, App\Models\Customer>&static|Illuminate\Support\Collection<int, App\Models\Customer> given

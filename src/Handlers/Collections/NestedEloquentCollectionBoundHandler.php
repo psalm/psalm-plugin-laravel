@@ -35,7 +35,7 @@ final class NestedEloquentCollectionBoundHandler implements BeforeAddIssueInterf
         $issue = $event->getIssue();
         // A union as the given type does not match, and keeps the issue.
         if (!$issue instanceof InvalidTemplateParam || \preg_match(
-            '/^Extended template param \w+ of ([\w\\\\]+)<.+ expects type ([\w\\\\]+), type ([\w\\\\]+)<(?:(?!>\|).)+>(?:&static)? given$/s',
+            '/^Extended template param \w+ of ([\w\\\\]+)<.+ expects type ([\w\\\\]+), type ([\w\\\\]+)(?:<(?:(?!>(?:&static)?\|).)+>)?(?:&static)? given$/s',
             $issue->message,
             $match,
         ) !== 1) {
