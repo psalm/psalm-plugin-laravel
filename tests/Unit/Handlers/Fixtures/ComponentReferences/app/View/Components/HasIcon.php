@@ -6,8 +6,6 @@ namespace App\View\Components;
 
 trait HasIcon
 {
-    public string $iconUnread = '';
-
     public function iconMethod(): int
     {
         return 1;
