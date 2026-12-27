@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798373873260,
+  "lastUpdate": 1798374340616,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23335,6 +23335,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 28.81,
             "range": "± 0.07",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "46a04f1f76e495282485403a0c4adcc9022828d9",
+          "message": "fix(blade): skip `MissingViewData` when a Mailable adds view data outside the `view()` call chain (#2636)\n\nfix(blade): skip `MissingViewData` when a Mailable adds view data outside the call chain\n\n- A Mailable's chain is read from one expression, so data added by another `$this->with*()` call looked absent.\n- The key set is open when the binder receiver is not plain `$this` or the enclosing method has another `with*()` call; passed keys are still type-checked.",
+          "timestamp": "2026-12-27T13:21:57+01:00",
+          "tree_id": "6bfccfef8ffda6028953c82cb6219ac8aaea4365",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/46a04f1f76e495282485403a0c4adcc9022828d9"
+        },
+        "date": 1798374338628,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.91,
+            "range": "± 0.03",
             "unit": "s"
           },
           {
