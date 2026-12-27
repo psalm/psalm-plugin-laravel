@@ -46,6 +46,16 @@ final class IndirectMethodReferenceRecorder
     }
 
     /**
+     * Record that Laravel passes the first parameter of a method, so it counts as used.
+     */
+    public static function recordFirstParamUse(Codebase $codebase, MethodIdentifier $method, string $class, string $filePath): void
+    {
+        // The referencing ID names the class that has the method, not the declaring one: a change of a parent's body
+        // invalidates the parent's ID, and Psalm then drops the use without analysing this file again.
+        $codebase->file_reference_provider->addMethodParamUse(\strtolower((string) $method), 0, \strtolower($class) . '::' . $method->method_name, $filePath);
+    }
+
+    /**
      * Record that Laravel uses a class.
      *
      * @param Context|string $caller as in {@see self::record()}

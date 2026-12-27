@@ -40,6 +40,9 @@ final class IndirectMethodReferencesTest extends TestCase
     /** @var list<string> */
     private const DEAD_RETURNS = ['PossiblyUnusedReturnValue', 'UnusedReturnValue'];
 
+    /** @var list<string> */
+    private const DEAD_PARAMS = ['PossiblyUnusedParam', 'UnusedParam'];
+
     /**
      * One cold and one warm run over a private fixture copy cover everything: the cold run asserts the
      * dead-code report, the warm run (after touching some files) asserts the references replay from cache.
@@ -88,6 +91,10 @@ final class NestedIntoResolved
             $findings = $this->runPsalm($fixtureDir);
             $deadCode = $this->report($findings, self::DEAD_CODE);
             $this->assertInterfaceScopes($findings);
+
+            $params = $this->report($findings, self::DEAD_PARAMS);
+            $this->assertStringNotContainsString('$unreadFinalUser', $this->firstParams($params), 'Expected the user edge to be replayed after the policy file changed.');
+            $this->assertStringContainsString('$unreadLaterPost', $params, 'Expected the unread later parameter of the changed policy to stay reported.');
 
             $this->assertStringContainsString(
                 'Models\User::privateTeam',
@@ -556,6 +563,33 @@ final class NestedIntoResolved
 
         $this->assertBuilderCallsThroughRelation($findings);
         $this->assertInterfaceScopes($findings);
+        $this->assertPolicyParams($findings);
+    }
+
+    /**
+     * The Gate passes the user first whether an ability reads it or not (#2679).
+     *
+     * @param list<array{type: string, message: string, snippet: string}> $findings
+     */
+    private function assertPolicyParams(array $findings): void
+    {
+        $params = $this->report($findings, self::DEAD_PARAMS);
+        $first = $this->firstParams($params);
+        foreach (['$unreadFinalUser', '$unreadOnlyUser', '$unreadBeforeUser', '$unreadInheritedUser', '$unreadTraitUser'] as $marker) {
+            $this->assertStringNotContainsString($marker, $first, "Expected the user parameter {$marker} to be passed by the Gate.");
+        }
+
+        foreach (['$unreadPrivateUser', '$unreadConstructorAccess', '$unreadNonPolicyUser'] as $marker) {
+            $this->assertStringContainsString($marker, $params, "Expected {$marker} to remain reportable.");
+        }
+
+        $this->assertStringContainsString('$unreadLaterPost', $params, 'Expected an unread later parameter to remain reportable.');
+    }
+
+    /** Only the findings about a first parameter: a snippet is the whole line, later parameters included. */
+    private function firstParams(string $params): string
+    {
+        return \implode("\n", \preg_grep('/^Param #1 /', \explode("\n", $params)) ?: []);
     }
 
     /**

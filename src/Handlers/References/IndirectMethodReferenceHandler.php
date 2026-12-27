@@ -62,8 +62,9 @@ use Psalm\Type\Union;
  * merges the new ones from the analysis workers. A class that Psalm only scans (`<extraFiles>`, a run on some paths)
  * keeps the edges recorded before the analysis. The constructor of a class that the code asks the container for
  * (`app(X::class)`, `$app->make()`) is an edge from that call, see {@see self::recordContainerResolution()}. The handler
- * never boots or queries Laravel's container, and only writes through Codebase's supported reference API
- * ({@see Codebase::addReferenceToFunctionLike()}).
+ * never boots or queries Laravel's container. It writes through Codebase's reference API
+ * ({@see Codebase::addReferenceToFunctionLike()}), and through the file reference provider for the parameter
+ * uses, which that API lacks.
  *
  * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
@@ -434,7 +435,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             IndirectMethodReferenceRecorder::recordClass($codebase, $filePath, $storage->name);
         }
 
-        self::recordConventionReferences($codebase, $storage);
+        self::recordConventionReferences($codebase, $storage, $filePath);
         self::recordRelationReferences($codebase, $storage, $filePath);
     }
 
@@ -501,7 +502,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
      * Not a suppression, which adds no edge and leaves the method's private dependencies reported, and
      * not `MethodStorage::$public_api`, which also roots the methods of dead classes.
      */
-    private static function recordConventionReferences(Codebase $codebase, ClassLikeStorage $storage): void
+    private static function recordConventionReferences(Codebase $codebase, ClassLikeStorage $storage, string $filePath): void
     {
         $class = new Context($storage->name);
         $ancestors = $storage->parent_classes + $storage->class_implements;
@@ -537,6 +538,12 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 || ($isPolicy && $isPublic)
             ) {
                 IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
+                // Gate::callPolicyMethod() and callPolicyBefore() always pass the user first;
+                // methodAllowsGuests() reads its type.
+                if ($isPolicy && $method['name'] !== '__construct') {
+                    IndirectMethodReferenceRecorder::recordFirstParamUse($codebase, $method['declaring'], $storage->name, $filePath);
+                }
+
                 // Psalm reports an interface declaration apart from the hook that implements it.
                 // Not an overridden parent method: Laravel runs only the override.
                 foreach ($storage->overridden_method_ids[$method['name']] ?? [] as $overridden) {
