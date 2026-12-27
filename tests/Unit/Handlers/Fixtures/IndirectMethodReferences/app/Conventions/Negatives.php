@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IndirectMethodReferencesFixture\Conventions;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Support\ServiceProvider;
 
 /** Nothing builds or dispatches this job, and a class-conditional edge from a dead class never fires. */
 final class DeadJob implements ShouldQueue
@@ -78,4 +79,11 @@ final class NonUniqueQueuedJob implements ShouldQueue
     {
         \assert(true);
     }
+}
+
+/** A class-name string means nothing to Psalm in this provider. */
+final class PlainStringProvider extends ServiceProvider
+{
+    /** @var list<string> */
+    protected array $subscribe = ['IndirectMethodReferencesFixture\\Conventions\\PlainStringSubscriber'];
 }

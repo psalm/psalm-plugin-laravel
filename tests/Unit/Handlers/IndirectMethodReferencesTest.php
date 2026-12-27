@@ -79,7 +79,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -114,6 +114,7 @@ final class NestedIntoResolved
                 $deadCode,
                 'Expected the class-sourced hook edges to be replayed after the mailable file changed.',
             );
+            $this->assertStringNotContainsString('Events\ArticleSaved', $deadCode, 'Expected the edge of the unchanged model to survive a change of its event.');
             $this->assertStringNotContainsString('HookedLaravelTest::setUpUsesRows', $deadCode, 'Expected the test hook edges to be replayed after the test file changed.');
             $this->assertStringContainsString('HookedLaravelTest::neverCalledRows', $deadCode, 'Expected the changed test case to stay checked.');
             $this->assertStringNotContainsString(
@@ -256,6 +257,18 @@ final class NestedIntoResolved
             'HookedObserver::__construct',            // built by the container
             'HookedObserver::$afterCommit',
             'Conventions\InjectedIntoObserver',
+            // Event subscribers: the dispatcher calls subscribe(), then the handlers that it names.
+            'PairListener::subscribe',                // the `$dispatcher` parameter
+            'PairListener::__construct',
+            'Conventions\InjectedIntoSubscriber',
+            'PairListener::onSaved',                  // [self::class, ...]
+            'PairListener::touch',
+            'SubscribedEvent::$title',
+            'MapSubscriber::subscribe',               // the class name
+            'MapSubscriber::onMapped',                // returned event => method map
+            'BaseListener::subscribe',                // the `$events` parameter, inherited
+            'InheritingListener::onInheritedStatic',
+            'Conventions\StringRegisteredSubscriber', // named by a string of an EventServiceProvider
             // Policies: the Gate calls an ability by its name, and guesses the class from the model.
             'PostPolicy::view',
             'Policies\Blog\CommentPolicy',            // from a model in a nested namespace
@@ -305,6 +318,9 @@ final class NestedIntoResolved
             'HookedMcpResource::handle',
             'HookedMcpPrompt::handle',
             'NamedAiTool::name',                       // ToolNameResolver
+            'CdnAdapter::getUrl',                      // FilesystemAdapter::url()
+            'CdnAdapter::getTemporaryUrl',
+            'CdnAdapter::temporaryUploadUrl',
             'Conventions\NamedMigration is never used', // found by file name
             'NamedMigration::up',
             'Conventions\OnlyFromMigration',         // used by up() only
@@ -357,14 +373,22 @@ final class NestedIntoResolved
             'HookedPackageTest::adminRoutes',
             'HookedPackageTest::definedEnvironment',
             'HookedPackageTest::definedRoutes',
+            // `$dispatchesEvents` of a model (#2662)
+            'Events\ArticleSaved',                    // docblocked property
+            'Events\ArticleDeleted',                  // second event of the same map
+            'Events\ListedByParent',                  // undocblocked property of an abstract parent
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
 
         foreach ([
+            'CdnAdapter::neverCalled',
             'Dependencies\UnusedDependency::__construct',        // referenced by nothing
             'Dependencies\UnionDependencyA::__construct',        // union parameter: not autowirable
             'Dependencies\ContractImplementation::__construct',  // only its interface is type-hinted
+            'PairListener::neverCalled',
+            'Newsletter::subscribe',                             // no event dispatcher
+            'Newsletter::onNewsletter',
             'Dependencies\ProtectedDependency::__construct',     // non-public constructor
             'Dependencies\AbstractDependency::__construct',      // abstract type hint
             'Dependencies\DocblockOnlyDependency::__construct',  // docblock-only type: invisible to the container
@@ -439,6 +463,9 @@ final class NestedIntoResolved
             'HookedPackageTest::privateEnvironment',
             'HookedPackageTest::neverDefined',
             'DemoSeeder::neverCalled',
+            'Events\NeverListed::__construct',            // `X::class` outside a model's map
+            'Events\ListedByPlainClass::__construct',     // `$dispatchesEvents` of a class that is no model
+            'Events\EventDependency',                     // the model is all Laravel passes
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -472,6 +499,8 @@ final class NestedIntoResolved
             'Fixture\Policies\CommentPolicy',     // Laravel finds `Policies\Blog\CommentPolicy` first
             'Policies\GhostPolicy',               // there is no such model
             'Container\NeverResolved',
+            'Conventions\PlainStringSubscriber',      // a string outside an EventServiceProvider
+            'Conventions\UnreferencedSubscriber',
             'Conventions\UnreferencedLaravelTest',
             'Conventions\OnlyFromDeadTestHook',
         ] as $marker) {
