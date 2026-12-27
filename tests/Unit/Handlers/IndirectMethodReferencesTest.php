@@ -124,8 +124,7 @@ final class NestedIntoResolved
             $this->assertStringContainsString('HookedLaravelTest::neverCalledRows', $deadCode, 'Expected the changed test case to stay checked.');
             $this->assertStringContainsString('RewrittenSubscriber::onBeforeRewrite', $deadCode, 'Expected the dropped handler edge to go.');
             $this->assertStringNotContainsString('RewrittenSubscriber::onAfterRewrite', $deadCode, 'Expected the edge to the newly named handler.');
-            $this->assertStringNotContainsString('PairSubscriber::onSaved', $deadCode, 'Expected the subscriber edges to be replayed.');
-            $this->assertStringNotContainsString('ListedSubscriber::onListed', $deadCode, 'Expected the provider edges to be replayed.');
+            $this->assertStringNotContainsString('Conventions\StringRegisteredSubscriber', $deadCode, 'Expected the provider string edge to be replayed.');
             $this->assertStringNotContainsString(
                 'StringRoutedAction::$readByExport',
                 $deadCode,
@@ -367,33 +366,21 @@ final class NestedIntoResolved
             'HookedPackageTest::adminRoutes',
             'HookedPackageTest::definedEnvironment',
             'HookedPackageTest::definedRoutes',
-            'PairSubscriber::subscribe',                  // Event::subscribe()
-            'PairSubscriber::__construct',
+            'PairListener::subscribe',                    // a dispatcher parameter
+            'PairListener::__construct',
             'Conventions\InjectedIntoSubscriber',
-            'PairSubscriber::onSaved',                    // [self::class, ...]
-            'PairSubscriber::onNamedByClass',
-            'PairSubscriber::touch',
+            'PairListener::onSaved',                      // [self::class, ...]
+            'PairListener::touch',
             'SubscribedEvent::$title',
-            'ElsewhereHandler::onElsewhere',
-            'ElsewhereHandler::__construct',
-            'MapSubscriber::subscribe',                   // returned event => method map
-            'MapSubscriber::onMapped',
-            'MapSubscriber::onFirstListed',
-            'MapSubscriber::onSecondListed',
-            'BaseSubscriber::subscribe',                  // inherited
-            'InheritingSubscriber::onInheritedStatic',
-            'BaseSubscriber::onParentSelf',
-            'StringRegisteredSubscriber::onStringRegistered',
-            'ListedSubscriber::onListed',                 // EventServiceProvider::$subscribe
-            'StringListedSubscriber::onStringListed',
+            'MapSubscriber::subscribe',                   // the class name
+            'MapSubscriber::onMapped',                    // returned event => method map
+            'BaseListener::subscribe',
+            'InheritingListener::onInheritedStatic',
+            'UntypedListener::subscribe',                 // the `$events` parameter
+            'UntypedListener::onUntypedName',
             'RewrittenSubscriber::onBeforeRewrite',
-            'GlobalAliasSubscriber::onGlobalAlias',       // \Event::subscribe()
-            'KeyedMapSubscriber::onKeyed',
-            // Named by no other code, so a lost edge folds the members into one UnusedClass.
+            // Named by a string only, so a lost edge folds the members into one UnusedClass.
             'Conventions\StringRegisteredSubscriber',
-            'Conventions\StringListedSubscriber',
-            'Conventions\ListedSubscriber',
-            'Conventions\ElsewhereHandler',
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -476,19 +463,10 @@ final class NestedIntoResolved
             'HookedPackageTest::privateEnvironment',
             'HookedPackageTest::neverDefined',
             'DemoSeeder::neverCalled',
-            'PairSubscriber::neverCalled',
-            'NotInjectedIntoSubscribe::__construct',      // subscribe() is a plain call
-            'MapSubscriber::privateMapped',
-            'MapSubscriber::namedInClosure',             // a closure's return is no listener map
-            'KeyedPairHandler::onKeyed',                 // keyed entries are no pair
-            'InheritingSubscriber::onlyOnChild',          // `self` is the parent
+            'PairListener::neverCalled',
             'RewrittenSubscriber::onAfterRewrite',
-            'UnregisteredSubscriber::subscribe',
-            'UnregisteredSubscriber::onUnregistered',
-            'OwnBusSubscriber::subscribe',                // not the Event facade
-            'OwnBusSubscriber::onOwnBus',
-            'ProviderlessSubscriber::subscribe',          // no EventServiceProvider
-            'ProviderlessSubscriber::onProviderless',
+            'Newsletter::subscribe',                      // no dispatcher, name or suffix
+            'Newsletter::onNewsletter',
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -524,6 +502,8 @@ final class NestedIntoResolved
             'Container\NeverResolved',
             'Conventions\UnreferencedLaravelTest',
             'Conventions\OnlyFromDeadTestHook',
+            'Conventions\PlainStringSubscriber',          // a string outside an EventServiceProvider
+            'Conventions\UnreferencedSubscriber',
         ] as $marker) {
             $this->assertStringContainsString($marker, $unusedClasses, "Expected {$marker} to remain an unused class.");
         }
@@ -546,7 +526,6 @@ final class NestedIntoResolved
         $this->assertStringNotContainsString('function build(): static', $deadReturns, 'Expected the fluent return value of build() to read as used.');
         $this->assertStringNotContainsString('function getImage(', $deadReturns, 'Expected the return value of a string route action to read as used.');
         $this->assertStringNotContainsString('function manageEnvironment(', $deadReturns, 'Expected the result of an ability to read as used.');
-        $this->assertStringNotContainsString('function onStopping(', $deadReturns, 'Expected the return value of an event handler to read as used.');
         $this->assertStringContainsString('function discarded(', $deadReturns, 'Expected a discarded return value to remain reportable.');
         $this->assertStringContainsString('function prepareWithResult(', $deadReturns, 'Expected the discarded result of a test hook to remain reportable.');
 

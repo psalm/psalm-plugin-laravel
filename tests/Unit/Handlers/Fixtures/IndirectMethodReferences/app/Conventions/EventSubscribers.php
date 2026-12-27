@@ -6,22 +6,20 @@ namespace IndirectMethodReferencesFixture\Conventions;
 
 use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider;
-use Illuminate\Support\ServiceProvider;
 
 final class SubscribedEvent
 {
     public string $title = '';
 }
 
-final class PairSubscriber
+/** Its dispatcher parameter is all that tells it apart. */
+final class PairListener
 {
     public function __construct(private readonly InjectedIntoSubscriber $injected) {}
 
-    public function subscribe(Dispatcher $dispatcher, NotInjectedIntoSubscribe $_notInjected): void
+    public function subscribe(Dispatcher $dispatcher): void
     {
         $dispatcher->listen(SubscribedEvent::class, [self::class, 'onSaved']);
-        $dispatcher->listen(SubscribedEvent::class, [PairSubscriber::class, 'onNamedByClass']);
-        $dispatcher->listen(SubscribedEvent::class, [ElsewhereHandler::class, 'onElsewhere']);
     }
 
     public function onSaved(SubscribedEvent $event): void
@@ -29,16 +27,11 @@ final class PairSubscriber
         $this->touch($event->title);
     }
 
-    public function onNamedByClass(): void
-    {
-        $this->injected->use();
-    }
-
     public function neverCalled(): void {}
 
     private function touch(string $title): void
     {
-        \assert($title !== '');
+        $this->injected->use($title);
     }
 }
 
@@ -46,103 +39,47 @@ final class InjectedIntoSubscriber
 {
     public function __construct() {}
 
-    public function use(): void {}
+    public function use(string $title): void
+    {
+        \assert($title !== '');
+    }
 }
 
-final class NotInjectedIntoSubscribe
-{
-    public function __construct() {}
-}
-
-final class ElsewhereHandler
-{
-    public function __construct() {}
-
-    public function onElsewhere(): void {}
-}
-
+/** No parameters: the name is all that tells it apart. */
 final class MapSubscriber
 {
-    /** @return array<class-string, string|list<string>> */
-    public function subscribe(Dispatcher $dispatcher): array
+    /** @return array<class-string, string> */
+    public function subscribe(): array
     {
-        $dispatcher->listen(SubscribedEvent::class, static function (): array {
-            return ['x' => 'namedInClosure'];
-        });
-
-        return [
-            SubscribedEvent::class => 'onMapped',
-            \stdClass::class => ['onFirstListed', 'onSecondListed', 'privateMapped'],
-            \Countable::class => 'onStopping',
-        ];
+        return [SubscribedEvent::class => 'onMapped'];
     }
 
-    public function onMapped(SubscribedEvent $_event): void {}
-
-    public function onFirstListed(): void {}
-
-    public function onSecondListed(): void {}
-
-    public function onStopping(): bool
-    {
-        return false;
-    }
-
-    public function namedInClosure(): void {}
-
-    private function privateMapped(): void {}
+    public function onMapped(): void {}
 }
 
-class BaseSubscriber
+abstract class BaseListener
 {
     public function subscribe(Dispatcher $dispatcher): void
     {
         $dispatcher->listen(SubscribedEvent::class, [static::class, 'onInheritedStatic']);
-        $dispatcher->listen(SubscribedEvent::class, [self::class, 'onParentSelf']);
-        $dispatcher->listen(SubscribedEvent::class, [self::class, 'onlyOnChild']);
     }
-
-    public function onParentSelf(): void {}
 }
 
-final class InheritingSubscriber extends BaseSubscriber
+final class InheritingListener extends BaseListener
 {
     public function onInheritedStatic(): void {}
-
-    public function onlyOnChild(): void {}
 }
 
-final class StringRegisteredSubscriber
+/** The documented parameter name is all that tells it apart. */
+final class UntypedListener
 {
-    /** @return array<class-string, string> */
-    public function subscribe(): array
+    /** @param Dispatcher $events */
+    public function subscribe($events): void
     {
-        return [SubscribedEvent::class => 'onStringRegistered'];
+        $events->listen(SubscribedEvent::class, [self::class, 'onUntypedName']);
     }
 
-    public function onStringRegistered(): void {}
-}
-
-final class ListedSubscriber
-{
-    /** @return array<class-string, string> */
-    public function subscribe(): array
-    {
-        return [SubscribedEvent::class => 'onListed'];
-    }
-
-    public function onListed(): void {}
-}
-
-final class StringListedSubscriber
-{
-    /** @return array<class-string, string> */
-    public function subscribe(): array
-    {
-        return [SubscribedEvent::class => 'onStringListed'];
-    }
-
-    public function onStringListed(): void {}
+    public function onUntypedName(): void {}
 }
 
 final class RewrittenSubscriber
@@ -158,96 +95,56 @@ final class RewrittenSubscriber
     public function onAfterRewrite(): void {}
 }
 
-final class GlobalAliasSubscriber
+/** `subscribe()` of something else than events. */
+final class Newsletter
+{
+    /** @return list<string> */
+    public function subscribe(int $id): array
+    {
+        return $id > 0 ? ['onNewsletter'] : [];
+    }
+
+    public function onNewsletter(): void {}
+}
+
+/** Named by the string of an event service provider only. */
+final class StringRegisteredSubscriber
 {
     /** @return array<class-string, string> */
     public function subscribe(): array
     {
-        return [SubscribedEvent::class => 'onGlobalAlias'];
+        return [SubscribedEvent::class => 'onStringRegistered'];
     }
 
-    public function onGlobalAlias(): void {}
+    public function onStringRegistered(): void {}
 }
 
-/** Two keyed entries are a map, not a `[class, method]` pair. */
-final class KeyedMapSubscriber
+final class PlainStringSubscriber
 {
-    /** @return array<class-string, string> */
-    public function subscribe(): array
-    {
-        return [SubscribedEvent::class => KeyedPairHandler::class, \Countable::class => 'onKeyed'];
-    }
-
-    public function onKeyed(): void {}
+    public function subscribe(): void {}
 }
 
-final class KeyedPairHandler
+final class UnreferencedSubscriber
 {
-    public function onKeyed(): void {}
-}
-
-final class UnregisteredSubscriber
-{
-    public function subscribe(Dispatcher $dispatcher): void
-    {
-        $dispatcher->listen(SubscribedEvent::class, [self::class, 'onUnregistered']);
-    }
-
-    public function onUnregistered(): void {}
-}
-
-final class OwnBusSubscriber
-{
-    /** @return array<class-string, string> */
-    public function subscribe(): array
-    {
-        return [SubscribedEvent::class => 'onOwnBus'];
-    }
-
-    public function onOwnBus(): void {}
-}
-
-final class ProviderlessSubscriber
-{
-    /** @return array<class-string, string> */
-    public function subscribe(): array
-    {
-        return [SubscribedEvent::class => 'onProviderless'];
-    }
-
-    public function onProviderless(): void {}
-}
-
-/** Its `subscribe()` is not the facade's. */
-final class OwnBus
-{
-    public static function subscribe(string $subscriber): void
-    {
-        \assert($subscriber !== '');
-    }
+    public function subscribe(): void {}
 }
 
 final class SubscribingProvider extends EventServiceProvider
 {
-    protected $subscribe = [
-        ListedSubscriber::class,
-        'IndirectMethodReferencesFixture\\Conventions\\StringListedSubscriber',
-    ];
-}
-
-/** `$subscribe` means nothing to this parent. */
-final class NotAnEventProvider extends ServiceProvider
-{
-    /** @var list<class-string> */
-    protected array $subscribe = [ProviderlessSubscriber::class];
+    protected $subscribe = ['IndirectMethodReferencesFixture\\Conventions\\StringRegisteredSubscriber'];
 }
 
 /** @return list<string> */
 function consumeEventSubscribers(): array
 {
     return [
+        PairListener::class,
+        MapSubscriber::class,
+        InheritingListener::class,
+        UntypedListener::class,
+        RewrittenSubscriber::class,
+        Newsletter::class,
         SubscribingProvider::class,
-        NotAnEventProvider::class,
-        UnregisteredSubscriber::class,
+        PlainStringProvider::class,
     ];
 }
