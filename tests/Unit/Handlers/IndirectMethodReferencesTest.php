@@ -253,6 +253,11 @@ final class NestedIntoResolved
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
+            'Conventions\NamedMigration is never used', // found by file name
+            'NamedMigration::up',
+            'Conventions\OnlyFromMigration',         // used by up() only
+            'Database\Seeders\DatabaseSeeder',       // the default class of `db:seed`
+            'Database\Seeders\CalledFromDatabaseSeeder',
             // The class of an `app()`, `resolve()` or `make()` call: the constructor is called by the container.
             'Container\ResolvedByApp',                // app()
             'Container\AutowiredIntoResolved',        // its constructor parameter
@@ -315,6 +320,7 @@ final class NestedIntoResolved
             'HookedJob::broadcastOn',                            // an event hook
             'HookedRequest::unusedRequestHelper',
             'HookedModel::unusedModelHelper',
+            'NamedMigration::unusedMigrationHelper',             // the class is used, so its members are checked
             'PostPolicy::unusedPolicyHelper',                    // private: the Gate cannot call it
             'ServerAccess::unusedAccessCheck',                   // in the `Policies` namespace, without the suffix
             'RetentionPolicy::unusedRetention',                  // the suffix, outside a `Policies` namespace
@@ -351,7 +357,6 @@ final class NestedIntoResolved
             'Conventions\DeadJob',                // an edge from a dead class never fires
             'Conventions\DemotedPipeDependency',  // `handle as protected` on the parent demotes the inherited pipe handle()
             'Conventions\UnreferencedMail',
-            'Conventions\NamedMigration',         // discovered by Laravel, but no edge roots a class
             'Conventions\UnreferencedSeeder',
             'Conventions\UnregisteredListener',
             'Conventions\UnregisteredObserver',

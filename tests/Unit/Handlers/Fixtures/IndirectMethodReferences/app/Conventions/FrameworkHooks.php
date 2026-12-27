@@ -276,10 +276,20 @@ final class HookedSeeder extends Seeder
     private function calledByRun(): void {}
 }
 
-/** Laravel runs it, but no edge roots a discovered class: it stays an unused class. */
+/** Migrator::resolvePath() finds the class by its file name, so no code names it. */
 final class NamedMigration extends Migration
 {
-    public function up(): void {}
+    public function up(): void
+    {
+        OnlyFromMigration::value();
+    }
+
+    private function unusedMigrationHelper(): void {}
+}
+
+final class OnlyFromMigration
+{
+    public static function value(): void {}
 }
 
 final class UnreferencedSeeder extends Seeder

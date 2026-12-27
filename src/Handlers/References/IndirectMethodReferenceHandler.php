@@ -63,7 +63,8 @@ use Psalm\Type\Union;
  * see are read from the source of every analyzed file: a `Fully\Qualified\Class@method` string literal, and a
  * string naming a public method of `X` inside `->group()` after `controller(X::class)`. Every other
  * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
- * derived method name, so an unreferenced class stays dead.
+ * derived method name, so an unreferenced class stays dead. Migrations and `DatabaseSeeder` are the exception:
+ * Laravel finds them by name, so the file that declares them uses them.
  *
  * Do not declare the hooks in stubs of the framework parents instead: valid hooks with injected parameters
  * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
@@ -327,6 +328,15 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         $framework = $storage->abstract ? null : self::entrypointFramework($storage);
         if ($framework !== null) {
             self::recordContainerReferences($codebase, $storage, $framework, $filePath);
+        }
+
+        // Laravel finds these by name (`Migrator::resolvePath()`, the `db:seed` default), so no code names them. An
+        // edge, not a suppression: what only up()/down()/run() uses stays alive with them.
+        if (!$storage->abstract
+            && (isset($storage->parent_classes[\strtolower(Migration::class)])
+                || $storage->name === 'Database\Seeders\DatabaseSeeder')
+        ) {
+            IndirectMethodReferenceRecorder::recordClass($codebase, $filePath, $storage->name);
         }
 
         self::recordConventionReferences($codebase, $storage);
