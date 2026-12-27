@@ -287,7 +287,7 @@ function overrides(
 
     // Eloquent's nested map() decides `toBase()` through contains(), and `toBase()` reads all().
     $_toBaseSingle = $toBase->groupBy('foreign_id');
-    /** @psalm-check-type-exact $_toBaseSingle = EloquentCollection<int, OwnToBase> */
+    /** @psalm-check-type-exact $_toBaseSingle = Collection<int, OwnToBase> */
 
     $_toBaseNested = $toBase->groupBy(['foreign_id', 'active']);
     /** @psalm-check-type-exact $_toBaseNested = Collection<array-key, Collection<array-key, mixed>> */

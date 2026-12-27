@@ -135,17 +135,18 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
         $innerKey = !($preserve instanceof Union) || $preserve->isFalse() ? Type::getInt()
             : ($preserve->isTrue() ? $innerKey : Type::combineUnionTypes($innerKey, Type::getInt()));
 
-        // Laravel builds the inner groups with `new static` as well, so they follow the outer flag.
-        return new Union([(new TGenericObject($class, [$key,
-            new Union([GenericReceiver::rebuild($receiver, $class, [$innerKey, $value])->setIsStatic($isStatic, $isStatic)]),
-        ], is_static: $isStatic))->setIsStatic($isStatic, $isStatic)]);
+        // Laravel builds the inner groups with `new static` as well, so they follow the receiver's flag.
+        $group = GenericReceiver::rebuild($receiver, $class, [$innerKey, $value])->setIsStatic($isStatic, $isStatic);
+        $outerClass = ClassLineage::isA($source->getCodebase(), $class, EloquentCollection::class) ? Collection::class : $class;
+
+        return new Union([self::level($outerClass, $key, new Union([$group]), $isStatic && $outerClass === $class)]);
     }
 
     /**
      * One level per selector, as Laravel builds them: `newInstance()` (`new static` before 13.x), then
-     * `$result->map->groupBy($rest)`. Eloquent's `map()` returns `toBase()` for a collection of non-models, so only
-     * its two innermost levels keep the receiver class. A subclass without templates cannot carry the nesting: its
-     * levels are the family base class, and only the innermost groups are the subclass.
+     * `$result->map->groupBy($rest)`. An Eloquent collection (its `TModel of Model` cannot hold groups, #1699) and a
+     * subclass without templates cannot carry the nesting: their levels are Support collections, and only the innermost
+     * groups are the receiver class.
      *
      * Probed dead ends: the intersection `Rules&Collection<array-key, Rules>` (Psalm intersects both TValue into
      * `never`), and a fake call of the base method (every argument issue is reported twice).
@@ -210,7 +211,6 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
 
         $isStatic = !LateStatic::isPlainReceiver($event, $class);
         $eloquent = ClassLineage::isA($codebase, $class, EloquentCollection::class);
-        $base = $eloquent ? EloquentCollection::class : Collection::class;
         if (!$templateLess) {
             $leaf = GenericReceiver::rebuild(GenericReceiver::of($event, $class), $class, [$leafKey, $value])
                 ->setIsStatic($isStatic, $isStatic);
@@ -218,18 +218,22 @@ final class CollectionGroupByKeyByHandler implements MethodReturnTypeProviderInt
             $leaf = (new TNamedObject($class))->setIsStatic($isStatic, $isStatic);
         } else {
             // Unless `preserveKeys` is `true`, the groups are renumbered, which the subclass's fixed TKey does not admit.
-            $leaf = new TGenericObject($base, [$leafKey, $value]);
+            $leaf = new TGenericObject($eloquent ? EloquentCollection::class : Collection::class, [$leafKey, $value]);
         }
 
         $result = new Union([$leaf]);
-        $innermost = $depth - 1;
-        foreach (\array_reverse($keys, true) as $level => $groupKey) {
-            $levelClass = $eloquent && $level < $innermost ? Collection::class : ($templateLess ? $base : $class);
-            $static = $isStatic && $levelClass === $class;
-            $result = new Union([(new TGenericObject($levelClass, [$groupKey, $result], is_static: $static))->setIsStatic($static, $static)]);
+        $levelClass = $eloquent || $templateLess ? Collection::class : $class;
+        foreach (\array_reverse($keys) as $groupKey) {
+            $result = new Union([self::level($levelClass, $groupKey, $result, $isStatic && $levelClass === $class)]);
         }
 
         return $result;
+    }
+
+    /** @psalm-pure */
+    private static function level(string $class, Union $key, Union $groups, bool $isStatic): TGenericObject
+    {
+        return (new TGenericObject($class, [$key, $groups], is_static: $isStatic))->setIsStatic($isStatic, $isStatic);
     }
 
     /**

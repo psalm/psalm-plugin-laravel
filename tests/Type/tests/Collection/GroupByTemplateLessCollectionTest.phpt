@@ -183,16 +183,20 @@ function preserve_keys(RuleCollection $rules, StringKeyedRules $keyed, bool $fla
 function eloquent_subclass(CollectionGroupingCollection $items, StringKeyedModels $keyed): void
 {
     $_renumbered = $keyed->groupBy('foreign_id');
-    /** @psalm-check-type-exact $_renumbered = EloquentCollection<int, EloquentCollection<int, CollectionGroupingModel>> */
+    /** @psalm-check-type-exact $_renumbered = Collection<int, EloquentCollection<int, CollectionGroupingModel>> */
 
     $_kept = $keyed->groupBy('foreign_id', true);
-    /** @psalm-check-type-exact $_kept = EloquentCollection<int, StringKeyedModels> */
+    /** @psalm-check-type-exact $_kept = Collection<int, StringKeyedModels> */
 
     $_column = $items->groupBy('foreign_id');
-    /** @psalm-check-type-exact $_column = EloquentCollection<int, CollectionGroupingCollection> */
+    /** @psalm-check-type-exact $_column = Collection<int, CollectionGroupingCollection> */
+
+    $items->groupBy('foreign_id')->each(static function ($_group): void {
+        /** @psalm-check-type-exact $_group = CollectionGroupingCollection */
+    });
 
     $_callback = $items->groupBy(static fn (CollectionGroupingModel $model): int => $model->foreign_id);
-    /** @psalm-check-type-exact $_callback = EloquentCollection<int, CollectionGroupingCollection> */
+    /** @psalm-check-type-exact $_callback = Collection<int, CollectionGroupingCollection> */
 }
 
 function nested_selectors(RuleCollection $rules, CollectionGroupingCollection $items): void
@@ -201,10 +205,10 @@ function nested_selectors(RuleCollection $rules, CollectionGroupingCollection $i
     /** @psalm-check-type-exact $_support = Collection<array-key, Collection<array-key, RuleCollection>> */
 
     $_eloquent = $items->groupBy(['label', 'nullable_id']);
-    /** @psalm-check-type-exact $_eloquent = Collection<array-key, EloquentCollection<array-key, CollectionGroupingCollection>> */
+    /** @psalm-check-type-exact $_eloquent = Collection<array-key, Collection<array-key, CollectionGroupingCollection>> */
 
     $_three = $items->groupBy(['foreign_id', 'label', 'active']);
-    /** @psalm-check-type-exact $_three = Collection<int, Collection<array-key, EloquentCollection<int, CollectionGroupingCollection>>> */
+    /** @psalm-check-type-exact $_three = Collection<int, Collection<array-key, Collection<int, CollectionGroupingCollection>>> */
 }
 ?>
 --EXPECTF--
