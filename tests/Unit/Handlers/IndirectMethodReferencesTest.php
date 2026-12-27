@@ -215,6 +215,11 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedJobBase::handle',                  // abstract hooks: Psalm links an overridden method to its override, not back
             'HookedRequestBase::rules',
             'HookedCommandBase::handle',
+            'Conventions\NamedMigration is never used', // found by file name
+            'NamedMigration::up',
+            'Conventions\OnlyFromMigration',         // used by up() only
+            'Database\Seeders\DatabaseSeeder',       // the default class of `db:seed`
+            'Database\Seeders\CalledFromDatabaseSeeder',
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced indirectly.");
         }
@@ -258,6 +263,7 @@ final class IndirectMethodReferencesTest extends TestCase
             'HookedJob::broadcastOn',                            // an event hook
             'HookedRequest::unusedRequestHelper',
             'HookedModel::unusedModelHelper',
+            'NamedMigration::unusedMigrationHelper',             // the class is used, so its members are checked
         ] as $marker) {
             $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
         }
@@ -285,7 +291,6 @@ final class IndirectMethodReferencesTest extends TestCase
             'Conventions\DeadJob',                // an edge from a dead class never fires
             'Conventions\DemotedPipeDependency',  // `handle as protected` on the parent demotes the inherited pipe handle()
             'Conventions\UnreferencedMail',
-            'Conventions\NamedMigration',         // discovered by Laravel, but no edge roots a class
             'Conventions\UnreferencedSeeder',
             'Conventions\UnregisteredListener',
             'Conventions\UnregisteredObserver',
