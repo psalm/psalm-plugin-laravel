@@ -22,6 +22,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Support\AggregateEntry;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
+use Psalm\Storage\ClassLikeStorage;
 use Psalm\Type;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
@@ -36,8 +37,8 @@ use Psalm\Type\Union;
  *
  * 1. `$m->loadCount('x')` on a variable: `vars_in_scope['$m->x_count']` is set. Psalm reads that
  *    entry before any property provider, so alias names (which fail the provider's existence
- *    check) work too. `$m->refresh()` drops only the facts this handler recorded (user narrowings stay);
- *    reassigning `$m` is dropped by Psalm.
+ *    check) work too. `$m->refresh()` drops the facts this handler recorded; user narrowings stay, but a
+ *    nullable property may be null again. Reassigning `$m` is dropped by Psalm.
  * 2. `$m = M::withCount('x')->where(…)->firstOrFail();`: same facts for the assigned variable.
  * 3. `M::withCount('x')->firstOrFail()->x_count`, `$m->loadCount('x')->x_count`: the PropertyFetch
  *    node type is overridden (conventional names only; alias names fail existence earlier).
@@ -53,6 +54,15 @@ use Psalm\Type\Union;
  * - One alias produced by different aggregate functions in ONE chain records no fact (`withExists` casts
  *   the alias to bool for good). Across in-place loads, separate or chained, the latest write wins, so
  *   `loadExists('a as t')` then `loadCount('b as t')` reads `int<0, max>` although the bool cast persists.
+ * - `refresh()` readmits only null, and only on direct properties: a known scalar literal or enum case
+ *   (`$m->status = 'a'`) and nested paths (`$m->owner->x`, `$m->json['k']`) keep their narrowing. Other
+ *   reloading methods (`fill()`, `update()`, …) and `fresh()` change nothing.
+ * - Psalm still reports that null when the value is unpacked or destructured, or becomes a type argument
+ *   (`new Box($m->title)` returned as `Box<string>`, `collect([$m->title])` as `Collection<int, string>`); also in
+ *   a truthiness check of a scalar (`if ($m->title)`, `?:`, `empty()`), an exhaustive `switch` on an enum, and a
+ *   call of a nullable closure attribute.
+ *
+ * `@psalm-self-out static` on a `refresh()` stub was probed and leaves the property narrowings in place.
  *
  * Carrying the fact in an intersection type (`M&object{x_count: int}`) was probed and rejected:
  * `Collection<int, M&object{...}>` is not assignable to `Collection<int, M>`, so `->get()` results would fail
@@ -106,7 +116,10 @@ final class ModelAggregateLoadHandler implements AfterExpressionAnalysisInterfac
             $described = $name === null ? null : AggregateCallParser::describe($name);
 
             if ($name === 'refresh') {
-                self::forgetLoadedAggregates($expr, $event);
+                // `$m->refresh(...)` only creates a closure.
+                if (!$expr->isFirstClassCallable()) {
+                    self::trackRefresh($expr, $event);
+                }
             } elseif ($described !== null && $described[1]) {
                 self::trackLoad($expr, $described[0], $event);
             }
@@ -121,17 +134,22 @@ final class ModelAggregateLoadHandler implements AfterExpressionAnalysisInterfac
 
     /**
      * `$m->refresh()` reloads the attributes and the loaded relations, so the aggregate facts recorded for
-     * `$m` and its `$m->…` descendants are dropped; user narrowings (`assert($m->owner instanceof X)`) stay,
-     * like after any other impure call. The state is per invocation, not per file (an included file shares
-     * the includer's Context), so an alias recorded for the same variable name anywhere in the run is
-     * dropped too: over-approximate, sound.
+     * `$m` and its `$m->…` descendants are dropped. User narrowings (`assert($m->owner instanceof X)`) stay,
+     * like after any other impure call, except that a nullable property may be null again ({@see readmitNull()}).
+     * The recorded state is per invocation, not per file (an included file shares the includer's Context), so an
+     * alias recorded for the same variable name anywhere in the run is dropped too: over-approximate, sound.
      * Only for a receiver that is exactly one Model: other objects with a `refresh()` keep their property facts.
      */
-    private static function forgetLoadedAggregates(MethodCall $call, AfterExpressionAnalysisEvent $event): void
+    private static function trackRefresh(MethodCall $call, AfterExpressionAnalysisEvent $event): void
     {
         $context = $event->getContext();
         $varId = self::varId(self::identityRoot($call->var));
-        if ($varId === null || self::singleModel($event->getCodebase(), $context->vars_in_scope[$varId] ?? null) === null) {
+        if ($varId === null) {
+            return;
+        }
+
+        $model = self::singleModel($event->getCodebase(), $context->vars_in_scope[$varId] ?? null);
+        if ($model === null) {
             return;
         }
 
@@ -146,6 +164,72 @@ final class ModelAggregateLoadHandler implements AfterExpressionAnalysisInterfac
                 unset($context->vars_in_scope[$recordedVarId . '->' . $alias]);
             }
         }
+
+        self::readmitNull($event, $model, $prefix);
+    }
+
+    /**
+     * Adds null back to what is known of the nullable magic properties directly under `$prefix`, and drops the
+     * clauses about them. The null carries `ignore_nullable_issues`, so an `assert($m->x !== null)` before
+     * `refresh()` still covers a method call, an argument or a return after it (#1641); the class docblock lists the
+     * uses Psalm reports anyway. A property known to be null falls back to its declared type.
+     *
+     * @param class-string<Model> $model
+     */
+    private static function readmitNull(AfterExpressionAnalysisEvent $event, string $model, string $prefix): void
+    {
+        $context = $event->getContext();
+        $prefixLength = \strlen($prefix);
+
+        // A compound condition (`$flag && $m->x === null`) leaves a clause but no narrowed type.
+        $known = $context->vars_in_scope;
+        foreach ($context->clauses as $clause) {
+            $known += $clause->possibilities;
+        }
+
+        foreach (\array_keys($known) as $id) {
+            if (!\str_starts_with($id, $prefix)) {
+                continue;
+            }
+
+            $property = \substr($id, $prefixLength);
+            if (\preg_match('/^\w+$/', $property) !== 1 || !self::isNullableMagicProperty($event, $model, $property)) {
+                continue;
+            }
+
+            $type = $context->vars_in_scope[$id] ?? null;
+            if ($type?->isNull() === true) {
+                $context->forgetAssignedProperty($id);
+                continue;
+            }
+
+            $context->removeVarFromConflictingClauses($id);
+            if ($type instanceof Union && !$type->isNullable() && !$type->isMixed()) {
+                $context->vars_in_scope[$id] = $type->getBuilder()->addType(new TNull())->freeze()
+                    ->setProperties(['ignore_nullable_issues' => true]);
+            }
+        }
+    }
+
+    /** @param class-string<Model> $model */
+    private static function isNullableMagicProperty(AfterExpressionAnalysisEvent $event, string $model, string $property): bool
+    {
+        $codebase = $event->getCodebase();
+        $storage = ClassLineage::storage($codebase, $model);
+        if (!$storage instanceof ClassLikeStorage || isset($storage->declaring_property_ids[$property])) {
+            return false;
+        }
+
+        $type = $storage->pseudo_property_get_types['$' . $property]
+            ?? $codebase->properties->property_type_provider->getPropertyType(
+                $storage->name,
+                $property,
+                true,
+                $event->getStatementsSource(),
+                $event->getContext(),
+            );
+
+        return $type?->isNullable() === true;
     }
 
     /**
