@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798393189277,
+  "lastUpdate": 1798393455079,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23830,6 +23830,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "09be6df2d910e9fc730539756aa3242788e7825b",
+          "message": "fix(eloquent): let a nullable attribute be null again after `refresh()` (#2671)\n\n- keep the narrowed type and add a null that plain uses do not report\n- fall back to the declared type when the attribute was known to be null",
+          "timestamp": "2026-12-27T18:40:21+01:00",
+          "tree_id": "6e0c9b704a2fb03c8677109b2c76bf21575b7955",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/09be6df2d910e9fc730539756aa3242788e7825b"
+        },
+        "date": 1798393453735,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 37.94,
+            "range": "± 0.76",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
