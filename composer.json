@@ -28,6 +28,7 @@
     },
     "require": {
         "php": "^8.2",
+        "ext-ctype": "*",
         "ext-libxml": "*",
         "ext-simplexml": "*",
         "ext-tokenizer": "*",

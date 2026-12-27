@@ -315,8 +315,12 @@ final class ValidationRuleAnalyzer
      *
      * @param list<string> $segments
      */
-    public static function resolveRuleSegments(array $segments): ResolvedRule
-    {
+    public static function resolveRuleSegments(
+        array $segments,
+        bool $returnedWhole = false,
+        bool $openMap = false,
+    ): ResolvedRule {
+        $arrayKeys = [];
         $type = null;
         $removedTaints = 0;
         $nullable = false;
@@ -374,6 +378,10 @@ final class ValidationRuleAnalyzer
             }
 
             [$ruleName, $ruleParam] = self::splitRule($segment);
+
+            if ($ruleName === 'array' && $ruleParam !== null) {
+                $arrayKeys[] = \explode(',', $ruleParam);
+            }
 
             // Modifiers
             if ($ruleName === 'nullable') {
@@ -460,7 +468,47 @@ final class ValidationRuleAnalyzer
             $excluded,
             $hasAcceptedRule,
             $hasDeclinedRule,
+            returnedWhole: $returnedWhole,
+            // An open rule map closes nothing
+            arrayKeys: $openMap ? [] : $arrayKeys,
         );
+    }
+
+    /**
+     * Laravel looks for the exact strings: `array:a,b` or `Array` don't limit the value to the listed children.
+     *
+     * @param list<string> $segments
+     *
+     * @psalm-pure
+     */
+    private static function keepsUnlisted(array $segments): bool
+    {
+        return !\in_array('array', $segments, true) && !\in_array('list', $segments, true);
+    }
+
+    /**
+     * Whether `$key` or a dotted ancestor of it has a rule that isn't a plain `array` / `list`, so Laravel returns the
+     * value at `$key` with its unlisted keys (`Validator::validated()`). A null entry is a rule that can't be read.
+     *
+     * @param array<string, list<string>|null> $rawRules
+     *
+     * @psalm-pure
+     */
+    private static function isReturnedWhole(array $rawRules, string $key): bool
+    {
+        while (true) {
+            if (\array_key_exists($key, $rawRules) && self::keepsUnlisted($rawRules[$key] ?? [])) {
+                return true;
+            }
+
+            $dot = \strrpos($key, '.');
+
+            if ($dot === false) {
+                return false;
+            }
+
+            $key = \substr($key, 0, $dot);
+        }
     }
 
     /**
@@ -994,11 +1042,12 @@ final class ValidationRuleAnalyzer
      *   'items.*' → wraps in list<T>
      *   'items.*.name' → builds list<array{name: T}>
      *
-     * An open rule map (see {@see extractRulePairsFromArrayNode()}) may validate
-     * child fields of a wildcard it doesn't list: the element shape stays open
-     * and the children's escapes are not the whole element's.
+     * The element shape stays open when a child gets no type of its own (`items.*.tags.*`,
+     * `items.*.owner.name`, an unreadable rule), in an open rule map (see
+     * {@see extractRulePairsFromArrayNode()}), which may validate children it doesn't list, and when Laravel returns
+     * the elements whole (see {@see isReturnedWhole()}).
      *
-     * @param array<string, list<string>> $rawRules field => rule segments
+     * @param array<string, list<string>|null> $rawRules field => rule segments, null for an unreadable parent rule
      * @return array<string, ResolvedRule>
      */
     private static function resolveRules(array $rawRules, bool $open): array
@@ -1008,10 +1057,21 @@ final class ValidationRuleAnalyzer
         // Keyed by parent field name → list of [childField, resolvedRule]
         /** @var array<string, array<string, ResolvedRule>> $wildcardChildren */
         $wildcardChildren = [];
+        /** @var array<string, true> $openElements */
+        $openElements = [];
         /** @var array<string, ResolvedRule> $wildcardDirect */
         $wildcardDirect = [];
 
         foreach ($rawRules as $field => $segments) {
+            // Not a rule of the result: it says nothing about presence, type or taint
+            if ($segments === null) {
+                if (!\str_ends_with($field, '.*')) {
+                    $topLevel[$field] = new ResolvedRule(Type::getMixed(), 0, false, false, returnedWhole: true, unreadable: true);
+                }
+
+                continue;
+            }
+
             // 'items.*.name' pattern
             if (\str_contains($field, '.*.')) {
                 $dotStarPos = \strpos($field, '.*.');
@@ -1019,8 +1079,9 @@ final class ValidationRuleAnalyzer
                 $parent = \substr($field, 0, $dotStarPos);
                 $child = \substr($field, $dotStarPos + 3);
 
-                // Skip deeper nesting for now (items.*.tags.*.name)
-                if (\str_contains($child, '.*')) {
+                if (!self::givesElementKeyType($field, $segments)) {
+                    $openElements[$parent] = true;
+
                     continue;
                 }
 
@@ -1038,7 +1099,7 @@ final class ValidationRuleAnalyzer
             }
 
             // Regular top-level field
-            $topLevel[$field] = self::resolveRuleSegments($segments);
+            $topLevel[$field] = self::resolveRuleSegments($segments, self::isReturnedWhole($rawRules, $field), $open);
         }
 
         // Build list types from wildcards
@@ -1061,6 +1122,7 @@ final class ValidationRuleAnalyzer
                 $parentRule->required ?? false,
                 false,
                 $parentRule->excluded ?? false,
+                returnedWhole: self::isReturnedWhole($rawRules, $parent),
             );
         }
 
@@ -1075,12 +1137,7 @@ final class ValidationRuleAnalyzer
             /** @var non-empty-array<string, Union> $properties */
             $properties = [];
 
-            // Aggregate child taint removal — if ALL children remove all taint,
-            // the list container is also safe. Otherwise keep tainted.
-            $aggregatedTaint = $open ? 0 : TaintKind::ALL_INPUT;
-
             foreach ($children as $childField => $childRule) {
-                $aggregatedTaint &= $childRule->removedTaints;
                 $childType = $childRule->type;
 
                 if (!$childRule->guaranteesPresence()) {
@@ -1090,27 +1147,53 @@ final class ValidationRuleAnalyzer
                 $properties[$childField] = $childType;
             }
 
-            $shape = TKeyedArray::make($properties, fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null);
-            $listType = new Union([
-                Type::getListAtomic(new Union([$shape])),
-            ]);
-
-            if ($parentRule?->nullable) {
-                $listType = Type::combineUnionTypes($listType, Type::getNull());
-            }
+            $nullable = $parentRule->nullable ?? false;
+            $openList = self::elementList($properties, true, $nullable);
+            $openElement = $open || isset($openElements[$parent])
+                || self::isReturnedWhole($rawRules, $parent . '.*')
+                && !(($wildcardDirect[$parent] ?? null)?->allowsOnly($properties) ?? false);
 
             $topLevel[$parent] = new ResolvedRule(
-                $listType,
-                $aggregatedTaint,
-                $parentRule->nullable ?? false,
+                $openElement ? $openList : self::elementList($properties, false, $nullable),
+                // The rules of the children say nothing about the other keys of an element, nor about the client's keys
+                0,
+                $nullable,
                 $parentRule->sometimes ?? false,
                 $parentRule->required ?? false,
                 false,
                 $parentRule->excluded ?? false,
+                rawType: $openList,
+                returnedWhole: self::isReturnedWhole($rawRules, $parent),
             );
         }
 
         return $topLevel;
+    }
+
+    /**
+     * @param non-empty-array<string, Union> $properties
+     *
+     * @psalm-capabilities read-props|write-this-props|write-refs
+     */
+    private static function elementList(array $properties, bool $open, bool $nullable): Union
+    {
+        $element = TKeyedArray::make($properties, fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null);
+        $list = new Union([Type::getListAtomic(new Union([$element]))]);
+
+        return $nullable ? Type::combineUnionTypes($list, Type::getNull()) : $list;
+    }
+
+    /**
+     * Whether the rule of a wildcard child (`items.*.name`) types a key of the element. Not when it couldn't be read,
+     * nor when the child is nested itself (`items.*.owner.name`, `items.*.tags.*`).
+     *
+     * @param list<string> $segments
+     *
+     * @psalm-pure
+     */
+    private static function givesElementKeyType(string $field, array $segments): bool
+    {
+        return $segments !== [] && \preg_match('/\.\*\..*[.*]/', $field) !== 1;
     }
 
     /**
@@ -1119,7 +1202,7 @@ final class ValidationRuleAnalyzer
      *
      * @param class-string $formRequestClass
      * @param-out bool $open
-     * @return array<string, list<string>>|null  field => rule segments
+     * @return array<string, list<string>|null>|null  field => rule segments, null for a parent rule that can't be read
      */
     private static function extractRulesFromClass(string $formRequestClass, ?bool &$open): ?array
     {
@@ -1275,13 +1358,14 @@ final class ValidationRuleAnalyzer
      * reads `resolvedName` attributes via PhpParser's impure `getAttribute()`.
      *
      * @param-out bool $open
-     * @return array<string, list<string>>|null
+     * @return array<string, list<string>|null>|null null for a parent rule that can't be read
      */
     private static function extractRulePairsFromArrayNode(Node\Expr\Array_ $array, ?string $selfClass, ?bool &$open): ?array
     {
         $rules = [];
         $open = false;
         $roots = [];
+        $declared = [];
 
         foreach ($array->items as $item) {
             // An implicit key (`[..., 'x']`) is above every integer key, so it replaces no field
@@ -1294,6 +1378,7 @@ final class ValidationRuleAnalyzer
             if ($fieldName === null) {
                 $rules = [];
                 $roots = [];
+                $declared = [];
                 $open = true;
 
                 continue;
@@ -1306,6 +1391,12 @@ final class ValidationRuleAnalyzer
                 $open = true;
             } elseif (!\str_contains($fieldName, '\\')) {
                 $roots[\explode('.', $fieldName, 2)[0]] = true;
+                $declared[$fieldName] = true;
+
+                // Kept without segments until its rule is read: the element has a key that can't be typed
+                if (\str_contains($fieldName, '.*.')) {
+                    $rules[$fieldName] = [];
+                }
             }
 
             // Value: string literal → pipe-delimited rules
@@ -1405,15 +1496,25 @@ final class ValidationRuleAnalyzer
         }
 
         // A key with no rule that gives it a type is still validated: without segments it is optional and mixed
-        foreach (\array_keys($rules) as $fieldName) {
-            // resolveRules() skips deeper nesting (items.*.tags.*)
-            if (\preg_match('/\.\*\..*\.\*/', $fieldName) !== 1) {
+        foreach ($rules as $fieldName => $segments) {
+            if (!\str_contains($fieldName, '.*.') || self::givesElementKeyType($fieldName, $segments)) {
                 unset($roots[\explode('.', $fieldName, 2)[0]]);
             }
         }
 
         foreach (\array_keys($roots) as $root) {
             $rules[$root] = [];
+        }
+
+        // A parent whose rule can't be read may be returned whole: record it as null
+        foreach (\array_keys($rules) as $key) {
+            while (($dot = \strrpos($key, '.')) !== false) {
+                $key = \substr($key, 0, $dot);
+
+                if (isset($declared[$key]) && !\array_key_exists($key, $rules)) {
+                    $rules[$key] = null;
+                }
+            }
         }
 
         return $rules !== [] ? $rules : null;

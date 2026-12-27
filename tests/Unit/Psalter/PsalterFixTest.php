@@ -9,18 +9,21 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psalm\LaravelPlugin\Handlers\Rules\ImplicitQueryBuilderCallHandler;
 use Psalm\LaravelPlugin\Handlers\Rules\OctaneIncompatibleBindingHandler;
 use Psalm\LaravelPlugin\Plugin;
 use Symfony\Component\Process\Process;
 use Tests\Psalm\LaravelPlugin\Unit\Concerns\CopiesFixtureDirectories;
 
 /**
- * End-to-end guard for the OctaneIncompatibleBinding Psalter fix: one real `vendor/bin/psalter` run over the
- * PsalterApp fixture, whose rewritten `cases/*.php` are compared with their `expected/*.php` copies (the input
- * itself for a case that must stay unchanged). A case is two files; the data provider discovers them.
+ * End-to-end guard for the OctaneIncompatibleBinding and ImplicitQueryBuilderCall Psalter fixes: one real
+ * `vendor/bin/psalter` run over the PsalterApp fixture, whose rewritten `cases/*.php` are compared with their
+ * `expected/*.php` copies (the input itself for a case that must stay unchanged). A case is two files; the data
+ * provider discovers them.
  */
 #[CoversClass(Plugin::class)]
 #[CoversClass(OctaneIncompatibleBindingHandler::class)]
+#[CoversClass(ImplicitQueryBuilderCallHandler::class)]
 #[Group('subprocess')]
 final class PsalterFixTest extends TestCase
 {
@@ -69,6 +72,8 @@ final class PsalterFixTest extends TestCase
         foreach ($run['shadows'] as $shadow) {
             $this->assertStringContainsString('->singleton(', $shadow);
             $this->assertStringNotContainsString('->scoped(', $shadow);
+            $this->assertStringContainsString('FixedPost::where(', $shadow);
+            $this->assertStringNotContainsString('query()->', $shadow);
         }
     }
 
@@ -88,7 +93,7 @@ final class PsalterFixTest extends TestCase
 
         try {
             $process = new Process(
-                [\PHP_BINARY, $psalter, '--config=psalm.xml', '--no-cache', '--threads=1', '--no-progress', '--issues=OctaneIncompatibleBinding'],
+                [\PHP_BINARY, $psalter, '--config=psalm.xml', '--no-cache', '--threads=1', '--no-progress', '--issues=OctaneIncompatibleBinding,ImplicitQueryBuilderCall'],
                 $project,
                 ['XDG_CACHE_HOME' => $project . '/.cache', 'TMPDIR' => $project . '/'],
             );
