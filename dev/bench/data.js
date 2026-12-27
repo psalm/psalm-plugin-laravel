@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798386029951,
+  "lastUpdate": 1798386354561,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23620,6 +23620,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "97d96c8567f6207b7b1f5692d13513ba810aed93",
+          "message": "fix(dead-code): stop reporting migration classes and `DatabaseSeeder` as unused (#2653)",
+          "timestamp": "2026-12-27T16:41:46+01:00",
+          "tree_id": "c7cfb13567a87ca5fd99d9675f7e5672fd3cd6d2",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/97d96c8567f6207b7b1f5692d13513ba810aed93"
+        },
+        "date": 1798386352648,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.03,
+            "range": "± 0.05",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 951,
             "unit": "MB"
           }
         ]
