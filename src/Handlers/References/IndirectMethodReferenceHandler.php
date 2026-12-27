@@ -66,7 +66,7 @@ use Psalm\Type\Union;
  * registration, because doing so would broadly hide genuine dead-code findings. Registrations Psalm cannot see
  * are read from the source: in every analyzed file a `Fully\Qualified\Class@method` string literal and a string
  * naming a public method of `X` inside `->group()` after `controller(X::class)`, and in the file of an
- * `EventServiceProvider` the class-name strings. Every other
+ * `EventServiceProvider` the class-name strings (edges from that provider). Every other
  * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
  * derived method name, so an unreferenced class stays dead. Migrations and seeders are the exception:
  * Laravel finds them by name (`db:seed --class` takes any seeder), so the file that declares them uses them.
@@ -77,7 +77,7 @@ use Psalm\Type\Union;
  *
  * Accepted gaps: a subscriber that is alive but not registered is not reported, a class that only a string outside
  * an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other class in
- * `[Other::class, 'x']` stays reported. So are a view
+ * `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. Also reported are a view
  * composer whose `compose()` parameter is not named `$view`, a policy found only through
  * `Gate::guessPolicyNamesUsing()`, the methods of a policy that is not named `...\Policies\...Policy`, and
  * non-resource actions of a controller that does not extend Illuminate's base class when they are named only through
@@ -242,9 +242,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 // Its `$subscribe` and `$listen` may name a class by a string, which Psalm does not read.
                 if (isset($storage->parent_classes[\strtolower(EventServiceProvider::class)])) {
                     foreach ((new NodeFinder())->findInstanceOf($event->getStmts(), Node\Scalar\String_::class) as $string) {
-                        $named = \ltrim($string->value, '\\');
-                        if (\str_contains($named, '\\') && ClassLineage::storage($codebase, $named) instanceof ClassLikeStorage) {
-                            IndirectMethodReferenceRecorder::recordClass($codebase, new Context($storage->name), $named);
+                        $named = \str_contains(\ltrim($string->value, '\\'), '\\') ? ClassLineage::storage($codebase, $string->value) : null;
+                        if ($named instanceof ClassLikeStorage) {
+                            IndirectMethodReferenceRecorder::recordClass($codebase, new Context($storage->name), $named->name);
                         }
                     }
                 }
