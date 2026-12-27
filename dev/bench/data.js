@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798372889847,
+  "lastUpdate": 1798373476823,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -23270,6 +23270,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "pawellwankiewicz@gmail.com",
+            "name": "Paweł Wankiewicz",
+            "username": "pawell67"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6f3c53a4203b494ffbc8e9f0f89afe013782f352",
+          "message": "fix(auth): type `$request->user()` as the user of any guard when guards have different models (#2631)\n\nFixes #1785",
+          "timestamp": "2026-12-27T13:06:47+01:00",
+          "tree_id": "9dc72fd1afab91f25d589a2fcb5fcbf430dc840b",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/6f3c53a4203b494ffbc8e9f0f89afe013782f352"
+        },
+        "date": 1798373474941,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.43,
+            "range": "± 0.22",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 950,
             "unit": "MB"
           }
         ]
