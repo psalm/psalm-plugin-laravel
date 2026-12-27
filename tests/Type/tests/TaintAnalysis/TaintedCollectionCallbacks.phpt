@@ -84,8 +84,8 @@ function reduceInitial(): void {
 }
 
 /** Callbacks that only test, group or compare items get them too: one method per name of the callback parameter. */
-function containsCallback(): void {
-    collect([userInput()])->contains(function (string $item): bool {
+function everyCallback(): void {
+    collect([userInput()])->every(function (string $item): bool {
         \exec($item);
 
         return true;

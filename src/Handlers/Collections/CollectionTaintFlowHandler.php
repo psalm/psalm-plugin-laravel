@@ -39,6 +39,9 @@ use Psalm\Storage\MethodStorage;
  *  - A key that is also the name of a function of the project (`sortBy('label')`) is read as that function.
  *  - One closure given to several collections shares its taint between them: Psalm has one node per closure.
  *  - An array of callbacks (`sortBy()`) and callbacks that get keys (`sortKeysUsing()`) have no flow.
+ *  - A `contains()` callback has no flow. `specialize_call` makes Psalm analyze a loop that calls the method on an outer
+ *    variable once more, and `contains()` is common there: 3 % of the analysis of Monica. The flow without
+ *    `specialize_call` would mix the items of all collections.
  *  - `pop()`, `shift()`, `random()` and `find()` have the path of the call that returns one item, not of the one that
  *    returns a collection.
  *  - `merge()`, `mergeRecursive()` and `pad()` renumber integer keys, so a later read of a literal integer key can be
@@ -178,7 +181,7 @@ final class CollectionTaintFlowHandler implements AfterCodebasePopulatedInterfac
         ],
         'groupBy' => ['groupby'],
         'key' => [
-            'chunkby', 'contains', 'containsstrict', 'doesntcontain', 'doesntcontainstrict', 'every', 'firstorfail',
+            'chunkby', 'containsstrict', 'doesntcontain', 'doesntcontainstrict', 'every', 'firstorfail',
             'firstwhere', 'hasmany', 'hassole', 'partition', 'sole', 'some', 'unique', 'uniquestrict', 'where',
         ],
         'keyBy' => ['keyby'],

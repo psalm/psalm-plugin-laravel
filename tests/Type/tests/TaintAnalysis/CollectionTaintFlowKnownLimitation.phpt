@@ -105,6 +105,15 @@ function writtenInPlace(): void {
     sinkMissed($items->first());
 }
 
+/** Missed: the callback of `contains()`, which would slow down the analysis of loops. */
+function containsCallback(): void {
+    collect([userInput()])->contains(function (string $item): bool {
+        sinkMissed($item);
+
+        return true;
+    });
+}
+
 /** Missed: `when()` and `unless()`. */
 function conditional(): void {
     sinkMissed(collect([userInput()])->when(true, fn (Collection $items): Collection => $items->filter())->first());

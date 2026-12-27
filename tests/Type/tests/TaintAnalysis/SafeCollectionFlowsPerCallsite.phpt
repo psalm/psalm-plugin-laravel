@@ -101,8 +101,8 @@ function callbackArgument(Request $request): void {
 
 /** A callback that only tests the items */
 function predicate(): void {
-    collect([userInput()])->contains(function (string $item): bool { sinkPredicateControl($item); return true; });
-    collect(['a'])->contains(function (string $item): bool { sinkPredicate($item); return true; });
+    collect([userInput()])->every(function (string $item): bool { sinkPredicateControl($item); return true; });
+    collect(['a'])->every(function (string $item): bool { sinkPredicate($item); return true; });
 }
 
 /** `($callback()) -> return` */
