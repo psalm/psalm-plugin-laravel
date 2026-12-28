@@ -34,11 +34,11 @@ use function Psalm\Testing\assertType;
  * cover a sibling shape: same chain shape but starting from `$workOrder->...`
  * rather than `$this->...`.
  *
- * Empty `--EXPECTF--` is the regression oracle for both shapes.
+ * The absence of `// error:` markers is the regression oracle for both shapes.
  */
 
 // --- Wrapper-on-$this shape: invoke the Shop fixtures so the docblock-vs-body
-//     match is actually exercised. The `@psalm-check-type-exact` pins the
+//     match is actually exercised. The `assertType()` call pins the
 //     handler-emitted Union (without `&static` on the outer) because the handler
 //     emits the relation type for the outermost call before `wherePivot()`/
 //     `where()` returns `$this` and adds the intersection.

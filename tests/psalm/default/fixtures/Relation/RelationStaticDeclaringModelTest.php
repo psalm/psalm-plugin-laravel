@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-// Dedicated sub-namespace: the psalm-tester batches every .phpt into one analysis, so the
+// Dedicated sub-namespace: all fixtures of the suite share one analysis, so the
 // fixture class names must not collide with the other Relation tests (Customer/Order/Book/etc.).
 namespace Tests\Psalm\LaravelPlugin\Sandbox\Relation913;
 

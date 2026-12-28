@@ -8,8 +8,8 @@
  * template's `as` bound — e.g. treated every `TTemplateParam` as a builder without checking its
  * bound — this test goes silent.
  *
- * Runs in the `--threads=1` ARGS group; `DB::unprepared` is a distinct sink from the where-family
- * ones the default taint group saturates (see TaintedSqlWhereNonBuilderReceiver.php). #1336
+ * `DB::unprepared` is a distinct sink from the where-family
+ * ones that the other fixtures of the suite saturate (see TaintedSqlWhereWholeArrayInput.php). #1336
  */
 final class TemplateNonBuilderReportQuery {
     /** @param array{f: string} $parts */

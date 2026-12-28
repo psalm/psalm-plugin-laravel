@@ -20,9 +20,6 @@ use Illuminate\Http\Request;
  * TaintedSSRF still fires: a validated email's domain may resolve to an
  * internal host. TaintedHeader must not — that is the entire point of
  * the rule's escape.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 /**
  * @psalm-suppress MixedAssignment

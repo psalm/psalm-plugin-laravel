@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
  * URL strings, not file operations, so a tainted path must NOT fire `TaintedFile`
  * even though `Storage::disk()` now returns the concrete `FilesystemAdapter`.
  *
- * The empty `--EXPECTF--` makes this load-bearing: ANY finding fails the match
+ * Having no `// error:` marker makes this load-bearing: ANY finding fails the run
  * (unlike the exact-pinned positive sinks in `TaintedFileStorageFacade.php`).
  * The sibling `SafeStorageUrlNoTaint.php`
  * proves the same on a directly-typed adapter; this proves it through the facade

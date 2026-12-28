@@ -17,9 +17,6 @@ use Illuminate\Validation\Rule;
  * The simpler form mirrors the existing non-variable test exactly and
  * exercises the same code path; the chain case is a separate, broader
  * improvement.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 function renderStringAndStrViaVariable(Request $request): void {
     $request->validate([

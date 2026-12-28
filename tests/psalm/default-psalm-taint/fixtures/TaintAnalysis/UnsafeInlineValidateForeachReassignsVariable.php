@@ -16,9 +16,6 @@ use Illuminate\Http\Request;
  * TaintedHeader must fire for the redirect — that
  * proves the loop-variable cache was correctly evicted before
  * `AssignmentAnalyzer` dispatched the LHS taint event for the binding.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 /**
  * @psalm-suppress MixedAssignment

@@ -21,7 +21,7 @@ use function Psalm\Testing\assertType;
  * registration handler picks it up. Inline-defined models bypass the
  * `class_exists`-gated registration path and would not exercise this handler.
  *
- * Empty `--EXPECTF--` is the regression oracle.
+ * The absence of `// error:` markers is the regression oracle.
  */
 
 function issue882_helper_delegation_resolves_relation(Shop $shop): HasMany

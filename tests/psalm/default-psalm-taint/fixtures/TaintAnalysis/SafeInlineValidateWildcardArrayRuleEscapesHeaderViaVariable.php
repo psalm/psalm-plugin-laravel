@@ -19,9 +19,6 @@ use Illuminate\Validation\Rule;
  *
  * TaintedSSRF still fires (DNS resolution of a valid email domain can
  * still hit an internal host). TaintedHeader must not.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why the via-variable tests pin to a single Psalm thread.
  */
 /**
  * @psalm-suppress MixedAssignment

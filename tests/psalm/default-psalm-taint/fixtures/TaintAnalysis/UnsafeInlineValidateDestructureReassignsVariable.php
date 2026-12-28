@@ -18,9 +18,6 @@ use Illuminate\Http\Request;
  *
  * TaintedHeader must fire for the redirect, proving
  * the destructured slot was evicted before the LHS taint event ran.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 /**
  * @psalm-suppress MixedAssignment

@@ -14,13 +14,6 @@ use Illuminate\Http\Request;
  * before the sink read. TaintedSSRF still fires (DNS resolution of a
  * valid domain can still hit an internal host); TaintedHeader must not.
  *
- * The --threads=1 in --ARGS-- is a deliberate workaround. PsalmTester
- * runs all .phpt files in one Psalm invocation; with the default thread
- * pool, the parallel-worker graph merge appears to drop the rule's
- * removed_taints on the variable-indirection edge, even though isolated
- * Psalm runs report the correct flow. Pinning to one thread keeps the
- * test deterministic. The plugin code itself is unaffected.
- *
  * @psalm-taint-escape header
  * @psalm-taint-escape redirect
  * @psalm-taint-escape url_component

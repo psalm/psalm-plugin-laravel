@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 /**
  * UndefinedModelRelation must stay silent for valid relations (every syntax) and defer
  * whenever the model or the name cannot be resolved with confidence.
- * Empty EXPECTF asserts that nothing is reported.
+ * No `// error:` marker asserts that nothing is reported.
  * See https://github.com/psalm/psalm-plugin-laravel/issues/643
  */
 

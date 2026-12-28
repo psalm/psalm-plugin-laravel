@@ -16,9 +16,6 @@ use Illuminate\Http\Request;
  * the cached escape is gone before the LHS edge is built. Without that
  * eviction ordering, a redirect-style sink would miss the
  * TaintedHeader on the raw bytes — a real security regression.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 /**
  * @psalm-suppress MixedAssignment

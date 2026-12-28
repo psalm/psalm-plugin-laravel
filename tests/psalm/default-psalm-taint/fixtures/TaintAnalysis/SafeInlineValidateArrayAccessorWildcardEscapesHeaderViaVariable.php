@@ -13,9 +13,6 @@ use Illuminate\Http\Request;
  * (`SafeInlineValidateArrayAccessorWildcardEscapesHeader`) covers the
  * direct-call iteration shape; this test exercises the variable-bound
  * shape without iteration so the new path doesn't conflate the two.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 function storeArrayAccessorWildcardViaVariable(Request $request): \Illuminate\Http\RedirectResponse {
     $request->validate(['email.*' => 'email']);

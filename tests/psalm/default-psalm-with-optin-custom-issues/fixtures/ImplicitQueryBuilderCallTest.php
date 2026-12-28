@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
  * The opt-in ImplicitQueryBuilderCall rule flags query builder, custom builder, and local
  * scope methods called directly on a model (forwarded by Laravel through __callStatic/__call)
  * and asks for the explicit Model::query()->... form instead. Only registered under the opt-in
- * config used by this test (see --ARGS-- above).
+ * config of this suite.
  */
 
 /**

@@ -7,7 +7,7 @@ use App\Models\Customer;
 /**
  * UnknownModelAttribute (#699) fires only when a model's column schema is known. The type-test
  * harness boots Testbench with no migrations, so every app model has an empty schema() and the gate
- * suppresses the rule; this file must analyse clean. The empty --EXPECTF-- is thus a gate-regression
+ * suppresses the rule; this file must analyse clean. Having no `// error:` marker is thus a gate-regression
  * guard (removing the skip would make these typos fire). The verdict is unit-tested in
  * UnknownModelAttributeHandlerTest::unknownKeys(); no committed test asserts a positive typo against
  * a populated schema, because no app model here carries migration columns.

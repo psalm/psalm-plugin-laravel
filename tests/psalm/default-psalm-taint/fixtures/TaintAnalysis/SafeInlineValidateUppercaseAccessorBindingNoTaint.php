@@ -16,8 +16,6 @@ use Illuminate\Validation\Rule;
  * only the inline binding decouples the escape from the source.
  *
  * Uppercase counterpart of SafeInlineValidateStringAccessorEscapesHeaderViaVariable.
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable for
- * why the via-variable binding tests pin to a single Psalm thread.
  */
 function renderViaUppercaseStringBinding(Request $request): void {
     $request->validate([

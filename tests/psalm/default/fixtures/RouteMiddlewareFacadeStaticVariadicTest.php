@@ -51,7 +51,7 @@ function test_route_facade_middleware_array(): RouteRegistrar
 // Chain past middleware: ->prefix(...)->name(...) must type-check on the
 // RouteRegistrar chain (the same shape as routes/contact.php). Without an
 // intermediate assertion, a future regression where ->prefix() collapses to
-// mixed could silently keep this test passing on the EXPECTF-listed errors.
+// mixed could silently keep this test passing on the expected errors.
 function test_route_facade_middleware_chain_intermediate(): void
 {
     $_chain = RouteFacade::middleware('contact_db', 'api_secret_check')

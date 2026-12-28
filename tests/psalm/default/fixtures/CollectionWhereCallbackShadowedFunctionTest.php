@@ -48,8 +48,8 @@ namespace CollectionWhereCallbackShadowedFunctionTest {
             \Psalm\Testing\assertType('Collection<int, int|string>', $_result);
         }
 
-        // The two-argument is_a() on a string is deprecated since PHP 8.6 (reported as DeprecatedFunction,
-        // see --EXPECTF--); the call stays because the narrowing of the unshadowed builtin is what is tested.
+        // The two-argument is_a() on a string is deprecated since PHP 8.6 (reported as DeprecatedFunction
+        // below); the call stays because the narrowing of the unshadowed builtin is what is tested.
         /** @param Collection<int, string|\stdClass> $items */
         public function fullyQualifiedBuiltinNarrows(Collection $items): void
         {

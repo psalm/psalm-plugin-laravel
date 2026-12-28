@@ -8,7 +8,7 @@ use function Psalm\Testing\assertType;
  * filter()/where()/reject() call the callback for every element, and a class-typed first
  * parameter throws TypeError for any non-instance, so every surviving element is an instance
  * of that class. Only the return type is narrowed: argument checking still reports the
- * coercion (pinned in the expected output below).
+ * coercion (pinned by the markers below).
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1912
  */
@@ -76,8 +76,8 @@ final class CollectionFilterCallbackParamTest extends CfcpAnimal
         assertType('Collection<int, CfcpDog>', $_result);
     }
 
-    // The implicit nullable (`CfcpDog $_d = null`) is deprecated since PHP 8.4 (reported as DeprecatedSyntax, see
-    // --EXPECTF--); it is still the shape being tested, since the closure param keeps `null` through its default.
+    // The implicit nullable (`CfcpDog $_d = null`) is deprecated since PHP 8.4 (reported as DeprecatedSyntax
+    // below); it is still the shape being tested, since the closure param keeps `null` through its default.
     /** @param Collection<int, CfcpDog|null> $dogs */
     public function defaultNullParamKeepsNull(Collection $dogs): void
     {

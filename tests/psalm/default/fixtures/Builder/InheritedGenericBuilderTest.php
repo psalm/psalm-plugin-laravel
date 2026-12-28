@@ -9,7 +9,7 @@ use function Psalm\Testing\assertType;
  * `newEloquentBuilder()`. Scope and SoftDeletes return types must come from the receiver's model,
  * not from whichever model registered last.
  *
- * Fixtures live in tests/Application/app: inline phpt models are never autoloadable, so they never
+ * Fixtures live in tests/Application/app: models declared in a fixture are never autoloadable, so they never
  * get custom-builder registration.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1620

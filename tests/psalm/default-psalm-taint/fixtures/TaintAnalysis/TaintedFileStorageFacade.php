@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Storage;
  * strip the taint.)
  *
  * The safe counterpart — `url()` must NOT taint through the same facade path —
- * lives in `SafeStorageFacadeUrlNoTaint.php`, which uses an empty `--EXPECTF--`
+ * lives in `SafeStorageFacadeUrlNoTaint.php`, which has no `// error:` marker,
  * so any spurious finding fails.
  */
 

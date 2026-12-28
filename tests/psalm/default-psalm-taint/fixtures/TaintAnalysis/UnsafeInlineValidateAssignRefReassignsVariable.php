@@ -15,9 +15,6 @@ use Illuminate\Http\Request;
  *
  * TaintedHeader must fire for the redirect — that
  * proves the rebound slot was evicted before the read-side dispatch.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 /**
  * @psalm-suppress MixedAssignment

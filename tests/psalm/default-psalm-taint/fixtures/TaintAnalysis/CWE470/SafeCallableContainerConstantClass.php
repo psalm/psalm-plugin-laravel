@@ -4,7 +4,7 @@
 // resolving it through the container must NOT raise TaintedCallable. Guards the
 // container sinks (see TaintedCallableContainerResolution.php) against false
 // positives on the ubiquitous, safe app(Foo::class) / make(Foo::class) form.
-// Empty --EXPECTF-- asserts zero findings, so a regression that wrongly tainted
+// No `// error:` marker asserts zero findings, so a regression that wrongly tainted
 // a constant would surface here.
 final class TrustedService {}
 

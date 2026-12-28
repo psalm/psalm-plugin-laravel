@@ -16,8 +16,7 @@ use Illuminate\Support\Collection;
 /**
  * The SerializedQueuedModel rule flags a queued class holding an Eloquent model without
  * reaching Illuminate\Queue\SerializesModels, which would serialize the whole model into
- * the payload instead of a ModelIdentifier. Registered by the config this test runs under
- * (see --ARGS-- above).
+ * the payload instead of a ModelIdentifier. Registered by the config of this suite.
  *
  * The negative cases matter as much as the positives: the trait is nearly always inherited,
  * so a direct-`use` check would report every one of them.

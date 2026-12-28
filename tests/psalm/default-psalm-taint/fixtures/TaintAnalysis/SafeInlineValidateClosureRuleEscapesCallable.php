@@ -14,10 +14,6 @@ use Illuminate\Http\Request;
  * make this test pass vacuously. No `(string)` cast either — a cast currently
  * drops the escape for Rule classes too, which would also hide the feature.
  *
- * The --threads=1 in --ARGS-- mirrors
- * SafeInlineValidateCustomRuleEscapesHeaderViaVariable: parallel-worker graph
- * merges can drop removed_taints on the variable-indirection edge.
- *
  * @psalm-suppress MixedAssignment
  * @psalm-suppress MixedMethodCall
  */

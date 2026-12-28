@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * is per-relation: BelongsToMany => Pivot, MorphToMany => MorphPivot. The
  * accessor default is 'pivot'.
  *
- * The chain-consumer tests below are the regression oracle: empty `--EXPECTF--`
+ * The chain-consumer tests below are the regression oracle: having no marker
  * asserts that `wherePivot()->count()` (the user's reported shape) does not
  * trip MissingTemplateParam. The typed-return tests pin the expected emission
  * shape; they don't catch a 2-of-4 regression on their own (Psalm normalises
@@ -61,7 +61,7 @@ function test_belongsToMany_handler_overrides_two_template_docblock(): BelongsTo
 
 // Chain-consumer scenarios from the issue's reproducer. The chain
 // `wherePivot()->count()` trips MissingTemplateParam under a 2-of-4
-// emission, so the empty `--EXPECTF--` block below is the regression oracle.
+// emission, so the absence of markers below is the regression oracle.
 
 function test_belongsToMany_no_chain_consumer_chain_resolves(): int
 {

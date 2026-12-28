@@ -19,9 +19,6 @@ use Illuminate\Http\Request;
  * `foreach` shape, which works because raw arrays use `arrayvalue-fetch`
  * for element extraction and the loop-variable cache populated in
  * `beforeStatementAnalysis` keeps the escape attached.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 function storeCollectAccessorWildcard(Request $request, CookieJar $cookies): void {
     $request->validate(['email.*' => 'email']);

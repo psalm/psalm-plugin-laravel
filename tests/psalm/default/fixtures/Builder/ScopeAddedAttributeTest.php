@@ -11,7 +11,7 @@ use App\Models\WorkOrder;
  * scope/builder methods, so every such read is a false-positive UndefinedMagicPropertyFetch
  * (psalm/218).
  *
- * This test currently documents the buggy behavior (the false positive in --EXPECTF--).
+ * This test currently documents the buggy behavior (the false positive in the `// error:` marker).
  * When the underlying feature lands, the UndefinedMagicPropertyFetch line for $favorite must
  * be removed and the property read asserted clean (and ideally typed).
  *

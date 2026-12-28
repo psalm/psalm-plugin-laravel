@@ -10,11 +10,6 @@
  * Found in review of #1300; Psalm reports the colliding float key as InvalidArrayOffset, but the
  * issue says nothing of the taint flow, so it is suppressed to keep the TaintedSql the test asserts.
  *
- * Runs in the separate `--threads=1` ARGS group: the default taint group already holds five
- * keep-taint tests competing for the same where/whereNot/orWhereNot sink nodes, and the upstream
- * batch artifact (see TaintedSqlWhereWholeArrayInput.php) swallows one of the two findings below
- * once they join it. Both flag reliably in a process that is not saturated. #1300
- *
  * @psalm-suppress TooFewArguments, InvalidArrayOffset
  */
 function unsafeNestedConditionCollidingFloatKey(\Illuminate\Http\Request $request): void {

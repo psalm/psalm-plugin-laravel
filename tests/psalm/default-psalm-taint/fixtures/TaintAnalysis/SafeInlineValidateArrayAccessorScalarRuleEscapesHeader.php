@@ -12,9 +12,6 @@ use Illuminate\Http\Request;
  * The rule lookup uses the literal key `'email'`; the rules cache stores
  * `'email' => emailRule` directly (no wildcard expansion needed), and
  * `lookupRuleByKey` finds it on the first try.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 /**
  * @psalm-suppress MixedAssignment

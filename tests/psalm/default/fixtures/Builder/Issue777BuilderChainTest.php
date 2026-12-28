@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
  * closure parameter is typed `Builder` without a template) drops `TModel`.
  *
  * Each function below carries a function-level `@return Builder<Customer>` (or
- * `Builder<Vehicle>`) — combined with the empty `--EXPECTF--` block, that is the
+ * `Builder<Vehicle>`) — combined with the absence of `// error:` markers, that is the
  * regression oracle. A regression that drops `TModel` mid-chain trips
  * `LessSpecificReturnStatement` / `InvalidReturnStatement` against the function
  * signature and the test fails.

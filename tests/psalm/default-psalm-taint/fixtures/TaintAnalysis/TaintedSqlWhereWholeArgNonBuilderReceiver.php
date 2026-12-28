@@ -8,8 +8,8 @@
  * an array literal), so `recordBoundValuePositions` never runs and only the whole-argument path
  * is exercised.
  *
- * Runs in the `--threads=1` ARGS group; `DB::unprepared` is a distinct sink from the where-family
- * ones the default taint group saturates (see TaintedSqlWhereNonBuilderReceiver.php). #1306
+ * `DB::unprepared` is a distinct sink from the where-family
+ * ones that the other fixtures of the suite saturate (see TaintedSqlWhereWholeArrayInput.php). #1306
  */
 final class NonBuilderWholeArgQuery {
     /** @param array{name: string} $conditions */

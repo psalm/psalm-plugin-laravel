@@ -57,7 +57,7 @@ use Psalm\Type\Union;
  *
  * Caveat: called on a relation, a scope named like a protected `Eloquent\Builder` or `Query\Builder` method
  * (`enforceOrderBy()`) is typed `Builder` or `mixed`, not the relation: Psalm switches to the mixin before it
- * checks visibility (RelationScopeNamedLikeProtectedMethodKnownLimitation.phpt).
+ * checks visibility (RelationScopeNamedLikeProtectedMethodKnownLimitation.php).
  *
  * Also types Relation, Eloquent Builder and Query\Builder macros called on relation chains, at the
  * positions Laravel looks for them (see resolveMacroOnRelation()).

@@ -12,9 +12,9 @@
  * path (all routing through __toString -> SplFileInfo::getPathname()) must
  * reach the file/SSRF sink untainted.
  *
- * Empty EXPECTF asserts zero Psalm output. Before the fix each line below
+ * No `// error:` marker asserts zero Psalm output. Before the fix each line below
  * flagged TaintedFile + TaintedSSRF (the coercions carry the object's source
- * taint), so the empty block is a real regression guard, not a vacuous pass.
+ * taint), so their absence is a real regression guard, not a vacuous pass.
  *
  * Concatenation ($file . '') is intentionally omitted: it is the same taint
  * path but Psalm adds an orthogonal ImplicitToStringCast for object-in-concat,

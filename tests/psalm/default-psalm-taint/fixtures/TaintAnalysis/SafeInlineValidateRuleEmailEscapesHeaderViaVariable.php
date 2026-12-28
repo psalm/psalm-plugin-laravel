@@ -11,9 +11,6 @@ use Illuminate\Validation\Rule;
  * string rule. Binding the input read to a local variable before the
  * sink call must preserve the escape (#834). TaintedSSRF is still
  * reported: a valid email's domain may still resolve to an internal host.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 /**
  * @psalm-suppress MixedAssignment

@@ -1,6 +1,6 @@
 <?php declare(strict_types=1);
 
-// Dedicated sub-namespace: psalm-tester batches every .phpt into one analysis, so the
+// Dedicated sub-namespace: all fixtures of the suite share one analysis, so the
 // fixture class names must not collide with the other Relation tests.
 namespace Tests\Psalm\LaravelPlugin\Sandbox\PivotInBody;
 
@@ -24,8 +24,8 @@ use function Psalm\Testing\assertType;
  * Fix (stubs only): the factory returns name `<TRelated, static>` and the `BelongsToMany` /
  * `MorphToMany` template defaults fill the pivot slots (Pivot/MorphPivot + 'pivot'),
  * and `->using()` / `->as()` re-narrow TPivotModel / TAccessor via `@return static<...>`
- * so custom-pivot/accessor methods stay sound (no InvalidReturnStatement). The empty
- * `--EXPECTF--` block is the oracle: every relation method below must analyse clean.
+ * so custom-pivot/accessor methods stay sound (no InvalidReturnStatement). The absence
+ * of `// error:` markers is the oracle: every relation method below must analyse clean.
  */
 class Tag extends Model
 {

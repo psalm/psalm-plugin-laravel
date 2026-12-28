@@ -21,9 +21,6 @@ use Illuminate\Validation\Rule;
  * `rules()` method. Direct pass to a sink that accepts the whole
  * array/Collection is the well-supported FormRequest shape and is what
  * this test locks in.
- *
- * --threads=1: see SafeInlineValidateCustomRuleEscapesHeaderViaVariable
- * for why these tests pin to a single Psalm thread.
  */
 final class WildcardEmailArrayRequest extends FormRequest
 {

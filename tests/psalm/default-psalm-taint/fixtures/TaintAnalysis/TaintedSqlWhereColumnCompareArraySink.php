@@ -5,15 +5,9 @@
  * two sources below sit exactly on the positions the where()-family element-wise strip (#1302)
  * removes — the nested-condition VALUE ordinal (`[$column, $operator, $value]` ordinal 2) and a
  * static-string-key map's value (`['col' => $value]`) — so if `wherecolumn` were ever added to that
- * list, both would be stripped and this file goes red (the `--EXPECTF--` below expects two
+ * list, both would be stripped and this file goes red (it expects two
  * `TaintedSql` hits that would no longer fire). `whereColumn`'s own grammar never binds anything (see
- * the stub docblock), so both shapes must keep flagging as-is.
- *
- * Runs in the separate `--threads=1` ARGS group: the default taint group already holds four direct
- * (non-array) sources reaching `whereColumn`'s `$first` sink node (this file's siblings plus the
- * Eloquent-chain test), and the nested-array source below is silently swallowed once it joins them —
- * same upstream batch-visitation artifact as `TaintedSqlWhereNestedConditionKeyedElement.php`. Both
- * shapes flag reliably in a process that is not saturated. #1303
+ * the stub docblock), so both shapes must keep flagging as-is. #1303
  *
  * @psalm-suppress TooFewArguments
  */

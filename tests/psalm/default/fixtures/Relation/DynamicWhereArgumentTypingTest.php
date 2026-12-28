@@ -9,7 +9,7 @@ use App\Models\WorkOrder;
  * A dynamic where{Column}() argument is `mixed`, as with where(): Laravel forwards it to
  * Query\Builder::where(), which takes null (whereNull), arrays, Expressions, BackedEnums,
  * DateTimeInterface and Closure/Builder subqueries, so no @property column type is imposed.
- * An empty --EXPECTF-- therefore also proves the dynamic where is recognised (an unknown
+ * Having no `// error:` marker therefore also proves the dynamic where is recognised (an unknown
  * column would raise UndefinedMagicMethod on the model forms).
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/2067

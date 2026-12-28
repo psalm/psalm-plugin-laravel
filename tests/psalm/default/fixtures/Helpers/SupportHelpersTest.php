@@ -205,7 +205,7 @@ function non_empty_string_is_unknown_filled_or_not(): bool
 // Regression tests for https://github.com/psalm/psalm-plugin-laravel/issues/751.
 // Conditional return types must not collapse to literal `true`/`false` for
 // wider input types that only partially overlap with the narrow clauses.
-// These use @psalm-check-type-exact so a regression to the old stub (which
+// These use assertType() so a regression to the old stub (which
 // returned literal `false`/`true` here) fails the test. A plain `: bool`
 // return would silently accept the literal subtype.
 function nullable_string_is_unknown_filled_or_not(?string $value): bool
@@ -320,7 +320,7 @@ function filled_does_not_over_narrow_mixed(mixed $value): mixed
  * Mixed union: `null` drops out, `int`, `string`, and `array` survive
  * (`string` is not narrowed to `non-empty-string` after the #771 revert).
  * The return type matches Psalm's normalized form (`array<array-key, mixed>`)
- * so that the check-type-exact assertion and the declared return type are
+ * so that the assertType() call and the declared return type are
  * consistent.
  *
  * @param  array|int|string|null  $value
@@ -455,8 +455,8 @@ function filled_guard_allows_static_method_on_class_string(callable $fetch): \Da
 
 /**
  * `filled()` on a non-string atomic must not emit `RedundantCondition`.
- * The EXPECTF block for this test file is empty, so any Psalm issue raised
- * by the call site below would fail the test.
+ * The function has no `// error:` marker, so any Psalm issue raised by the
+ * call site below would fail the test.
  *
  * @param  array<string, mixed>  $value
  */

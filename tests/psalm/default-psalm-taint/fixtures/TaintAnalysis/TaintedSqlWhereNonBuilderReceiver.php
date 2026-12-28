@@ -6,8 +6,8 @@
  * `where(array $parts)` that interpolates an element into raw SQL must keep the sink — the method
  * name alone means nothing.
  *
- * Runs in the `--threads=1` ARGS group; `DB::unprepared` is a distinct sink from the where-family
- * ones the default taint group saturates. #1300
+ * `DB::unprepared` is a distinct sink from the where-family
+ * ones that the other fixtures of the suite saturate (see TaintedSqlWhereWholeArrayInput.php). #1300
  */
 final class NonBuilderReportQuery {
     /** @param array<array-key, string> $parts */

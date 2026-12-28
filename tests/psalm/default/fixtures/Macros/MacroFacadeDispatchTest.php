@@ -174,7 +174,7 @@ function test_router_macro_resolves_via_global_alias(): string
     return $_;
 }
 
-// The EXPECTF lines below render method names in lowercase
+// The `// error:` markers below render method names in lowercase
 // (`testrouterfacademacro`, `testauthsessionguardmacro`) intentionally. Psalm
 // keys pseudo-methods by lowercased name and that lowercased key is what
 // `InvalidArgument` echoes back in the static-call path. Do NOT "fix" them to
