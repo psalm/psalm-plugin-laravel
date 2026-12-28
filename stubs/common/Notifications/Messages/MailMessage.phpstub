@@ -160,7 +160,7 @@ class MailMessage extends SimpleMessage implements Renderable
     /**
      * Set the greeting of the notification.
      *
-     * @param  string  $greeting
+     * @param  string|\Illuminate\Contracts\Support\Htmlable  $greeting
      * @return $this
      *
      * @psalm-taint-sink ($greeting is \Illuminate\Contracts\Support\Htmlable ? 'html' : null) $greeting
@@ -170,7 +170,7 @@ class MailMessage extends SimpleMessage implements Renderable
     /**
      * Set the salutation of the notification.
      *
-     * @param  string  $salutation
+     * @param  string|\Illuminate\Contracts\Support\Htmlable  $salutation
      * @return $this
      *
      * @psalm-taint-sink ($salutation is \Illuminate\Contracts\Support\Htmlable ? 'html' : null) $salutation
@@ -190,16 +190,18 @@ class MailMessage extends SimpleMessage implements Renderable
     /**
      * Configure the "call to action" button.
      *
-     * Escaping $url does not stop a `javascript:` URL (Filament GHSA-3fc8-8hp6-6jr4): `url_scheme` covers
-     * request data, `html_url` the application's own sources (docs/contributing/taint-analysis.md).
-     * $text stays an `html` sink: before Laravel 12.78 / 13.49 the subcopy prints it unescaped through `@lang()`.
+     * Both parameters stay `html` sinks although the current template escapes them. $text: before Laravel
+     * 12.78 / 13.49 the subcopy prints it unescaped through `@lang()`. $url: request data does not carry
+     * `html_url`, so the `html` sink is what reports a request-controlled `javascript:` URL (Filament
+     * GHSA-3fc8-8hp6-6jr4); and with `Markdown::withSecuredEncoding()` before Laravel 12.74 / 13.44 a quote
+     * in the URL ends the `href` attribute. `html_url`: docs/contributing/taint-analysis.md.
      *
      * @param  string  $text
      * @param  string  $url
      * @return $this
      *
      * @psalm-taint-sink html $text
-     * @psalm-taint-sink url_scheme $url
+     * @psalm-taint-sink html $url
      * @psalm-taint-sink html_url $url
      */
     public function action($text, $url) {}

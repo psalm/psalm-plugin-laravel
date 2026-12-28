@@ -115,7 +115,6 @@ $types->setType($expr, $sourced);
 - `e()` does not remove `html_url`, and a URL sanitizer does not remove `html`. They are not interchangeable.
 - The sink is `MailMessage::action($url)`.
 - `html_url` is **not** part of `input`. Request data does not carry it, so an application marks its own boundary with `@psalm-taint-source html_url`.
-- `action($url)` also sinks Psalm's `url_scheme`, which request data does carry, so `action('View', $request->input('url'))` is reported as `TaintedUrlScheme`.
 
 An application sanitizer declares the escape together with the flow:
 
