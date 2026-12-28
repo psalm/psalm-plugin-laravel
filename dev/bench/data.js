@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798480299892,
+  "lastUpdate": 1798481164039,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24600,6 +24600,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "63a70661a303198c5fdcebacdd4dfad221c466e9",
+          "message": "fix(dead-code): stop reporting the factory of a model that uses `HasFactory` (#2722)\n\n* fix(dead-code): stop reporting the factory of a model that uses `HasFactory`\n\n- A class that names such a model uses its factory, which Laravel finds by name (#2683).\n- A `guessFactoryNamesUsing()` resolver that returns null no longer crashes Psalm.\n\n* fix(dead-code): count a factory as used only where its model is used\n\n- A method that nothing calls, or a property type, no longer keeps the factory alive.\n- A model named only in a file without a class now counts too.\n\n* refactor(dead-code): drop the node file check of the factory edges\n\nAn edge from a node to the factory holds whichever file adds it.\n\n* fix(dead-code): count a free function for a factory only in its own file\n\nA function that uses a model of an inferred type counted when its file was analysed first.\n\n* docs(dead-code): correct two comments about factory edges\n\n* refactor(dead-code): record one edge from a model to its factory\n\nAs for its policy: the factory of a model that nothing uses is not reported.\n\n* docs(dead-code): soften the factory gap wording",
+          "timestamp": "2026-12-28T19:02:53+01:00",
+          "tree_id": "a853410b195b6e5be3667eedbf79d8b5a147b200",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/63a70661a303198c5fdcebacdd4dfad221c466e9"
+        },
+        "date": 1798481161731,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.59,
+            "range": "± 1.1",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
