@@ -7,21 +7,19 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Process;
 
 /**
- * Accepted false negative of ProcessArgvTaintHandler (see its docblock): both branches push two
- * elements, so their types merge into `string` and hide `sh -c`.
+ * Accepted false negative of ProcessArgvTaintHandler (see its docblock): the type of a list built in a loop
+ * does not show the elements pushed after it, `sh -c` included.
+ *
+ * @param list<string> $volumes
  */
-function argvEqualLengthBranches(Request $request, bool $inShell, string $program, string $option): void
+function argvShellPushedAfterLoop(Request $request, array $volumes): void
 {
-    $command = ['sudo'];
-    if ($inShell) {
-        $command[] = 'sh';
-        $command[] = '-c';
-    } else {
-        $command[] = $program;
-        $command[] = $option;
+    $command = ['docker', 'run'];
+    foreach ($volumes as $volume) {
+        $command[] = $volume;
     }
 
-    $command[] = (string) $request->input('script');
+    array_push($command, 'sh', '-c', (string) $request->input('script'));
 
     Process::run($command);
 }

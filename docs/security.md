@@ -34,7 +34,7 @@ Recommendations:
 | Vulnerability   | OWASP    | Examples                                                      |
 |-----------------|----------|---------------------------------------------------------------|
 | SQL Injection   | A03:2021 | `DB::statement()`, `DB::unprepared()`, raw query methods      |
-| Shell Injection | A03:2021 | `run()`, `start()` and `command()` on the `Process` facade, on an injected `Process\Factory` and on `PendingProcess`. An argument list with a fixed program (`['git', 'log', $input]`) is not reported, unless it runs a shell or interpreter (`['sh', '-c', $input]`). A list of unknown length or with optional elements, as spreads, loops and conditions often build, is still reported |
+| Shell Injection | A03:2021 | `run()`, `start()` and `command()` on the `Process` facade, on an injected `Process\Factory` and on `PendingProcess`. An argument list with a fixed program (`['git', 'log', $input]`) is reported only when it visibly runs a shell or interpreter (`['sh', '-c', $input]`) |
 | XSS             | A03:2021 | `Response::make()` with unescaped content                     |
 | XSS (Blade templates) | A03:2021 | Opt-in with `<blade />`: unescaped `{!! $userInput !!}` output, view data and class component properties. [`<plainTextView>`](blade.md#plain-text-templates) exempts only the designated template's text output, not explicit HTML sinks. See [Blade coverage](blade.md#security-coverage) |
 | Unsafe reflection (CWE-470) | A03:2021 | Request input used as an Eloquent relation name (`with()`, `load()`, `loadMissing()`, `whereHas()`, `withCount()`, ...) or as a container class (`app()`, `make()`), reported as `TaintedCallable`. See [Relation names](#relation-names-cwe-470) |

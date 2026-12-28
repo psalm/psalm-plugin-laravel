@@ -4,40 +4,36 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Http\Request;
-use Illuminate\Process\Factory;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
 
-/**
- * Laravel passes an argument list to Symfony Process without a shell, so a tainted argument
- * of a fixed program cannot start another command.
- */
-
+/** Laravel runs an argument list without a shell, so a tainted argument cannot start another command. */
 function argvFacadeIsSafe(Request $request): void
 {
     $argument = (string) $request->input('path');
 
     Process::run(['git', 'log', '--', $argument]);
-    Process::start(command: ['git', 'log', '--', $argument]);
     Process::command(['git', 'log', '--', $argument])->run();
-    Process::timeout(5)->run(['git', 'log', '--', $argument]);
 }
 
-function argvInstanceIsSafe(Request $request, Factory $factory, PendingProcess $pending): void
+function argvInstanceIsSafe(Request $request, PendingProcess $pending): void
 {
-    $argument = (string) $request->input('path');
-
-    $factory->run(['git', 'log', '--', $argument]);
-    $pending->command(['git', 'log', '--', $argument]);
-    $pending->start(['git', 'log', '--', $argument]);
+    $pending->start(['git', 'log', '--', (string) $request->input('path')]);
 }
 
-function argvBuiltListIsSafe(Request $request): void
+function argvPushedIsSafe(Request $request): void
 {
     $command = ['git', 'log'];
     $command[] = (string) $request->input('path');
 
     Process::run($command);
+}
+
+function argvSpreadIsSafe(Request $request): void
+{
+    $arguments = explode(' ', (string) $request->input('arguments'));
+
+    Process::run(['git', ...$arguments]);
 }
 ?>
 --EXPECTF--

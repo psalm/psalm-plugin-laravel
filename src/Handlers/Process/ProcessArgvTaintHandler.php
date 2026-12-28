@@ -12,14 +12,10 @@ use Psalm\Type\TaintKind;
 use Psalm\Type\Union;
 
 /**
- * `PendingProcess::toSymfonyProcess()` runs a string through the shell, but an array as an argument list without one.
- * So a list with a literal program is no shell sink, unless it makes an interpreter run a non-literal element: the
- * policy of Psalm core for `proc_open()`. The stub sink stays, so every argument this cannot prove safe is reported.
- * Stricter than core: a list of unknown length or with optional elements, as spreads, loops and conditions often build,
- * is still reported, as its type can hide `sh -c`.
- * Known gaps:
- * - a `PendingProcess` subclass whose override runs the array through a shell itself loses the taint too;
- * - branches pushing the same number of elements merge into plain `string`, which hides an `sh -c` in one of them.
+ * Laravel runs a string command through the shell, but an array as an argument list without one, so a list with a
+ * literal program is no shell sink unless it makes an interpreter run an element. This is the policy of Psalm core for
+ * `proc_open()` (`ShellCommandTaints`, which has no entry point for other functions).
+ * Accepted gap: an `sh -c` the list type does not show, such as one pushed after a loop, is not reported.
  *
  * @internal
  */
@@ -45,34 +41,26 @@ final class ProcessArgvTaintHandler implements RemoveCallTaintsInterface
         }
 
         $type = $event->getArgumentType();
+        if (!$type instanceof Union) {
+            return 0;
+        }
 
-        return $type instanceof Union && self::isVisibleListWithFixedProgram($type) ? TaintKind::INPUT_SHELL : 0;
-    }
-
-    /** @psalm-pure */
-    private static function isVisibleListWithFixedProgram(Union $type): bool
-    {
         foreach ($type->getAtomicTypes() as $atomic) {
-            if (!$atomic instanceof TKeyedArray || !$atomic->is_list || $atomic->fallback_params !== null) {
-                return false;
-            }
-
-            foreach ($atomic->properties as $element) {
-                if ($element->possibly_undefined) {
-                    return false;
-                }
+            if (!$atomic instanceof TKeyedArray || !$atomic->is_list) {
+                return 0;
             }
 
             $program = $atomic->properties[0] ?? null;
 
             if (!$program instanceof Union
+                || $program->possibly_undefined
                 || !$program->allStringLiterals()
                 || InterpreterArguments::getSinks($atomic) !== []
             ) {
-                return false;
+                return 0;
             }
         }
 
-        return true;
+        return TaintKind::INPUT_SHELL;
     }
 }
