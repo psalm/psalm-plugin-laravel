@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\Fluent;
 use Illuminate\Support\LazyCollection;
+use function Psalm\Testing\assertType;
 
 /** Laravel 14 replaces `Arrayable<TKey, TValue>` with `Arrayable<TReturn of array>` (laravel/framework#60776). */
 
@@ -44,11 +45,11 @@ function make_generic(Arrayable $x): Collection
 function factories(Arrayable $x, NamesDto $dto): void
 {
     $_collect = collect($x);
-    /** @psalm-check-type-exact $_collect = Collection<int, string> */
+    assertType('Collection<int, string>', $_collect);
     $_dto = collect($dto);
-    /** @psalm-check-type-exact $_dto = Collection<int, string> */
+    assertType('Collection<int, string>', $_dto);
     $_lazy = LazyCollection::make($x);
-    /** @psalm-check-type-exact $_lazy = LazyCollection<int, string> */
+    assertType('LazyCollection<int, string>', $_lazy);
 }
 
 /** @param Arrayable<array<int, string>> $_x */
@@ -91,41 +92,41 @@ function implementations(Collection $c, LazyCollection $l, Enumerable $e, Pagina
 function inputs(Collection $c, LazyCollection $l, Enumerable $e, EloquentCollection $customers, Arrayable $x, Arrayable $names): void
 {
     $_merge = $c->merge($x);
-    /** @psalm-check-type-exact $_merge = Collection<int|string, int|string> */
+    assertType('Collection<int|string, int|string>', $_merge);
     $_combine = $c->combine($x);
-    /** @psalm-check-type-exact $_combine = Collection<array-key, int> */
+    assertType('Collection<array-key, int>', $_combine);
     $_zip = $c->zip($x);
-    /** @psalm-check-type-exact $_zip = Collection<int, Collection<int, int|string|null>> */
+    assertType('Collection<int, Collection<int, int|string|null>>', $_zip);
     $_lazyZip = $l->zip($x);
-    /** @psalm-check-type-exact $_lazyZip = LazyCollection<int, LazyCollection<int, int|string|null>> */
+    assertType('LazyCollection<int, LazyCollection<int, int|string|null>>', $_lazyZip);
     $_eloquentZip = $customers->zip($x);
-    /** @psalm-check-type-exact $_eloquentZip = Collection<int, Collection<int, Customer|int|null>> */
+    assertType('Collection<int, Collection<int, Customer|int|null>>', $_eloquentZip);
 
     $_diff = $c->diff($x);
-    /** @psalm-check-type-exact $_diff = Collection<int, string> */
+    assertType('Collection<int, string>', $_diff);
     $_intersect = $c->intersect($names);
-    /** @psalm-check-type-exact $_intersect = Collection<int, string> */
+    assertType('Collection<int, string>', $_intersect);
     $_lazyDiff = $l->diff($x);
-    /** @psalm-check-type-exact $_lazyDiff = LazyCollection<int, string> */
+    assertType('LazyCollection<int, string>', $_lazyDiff);
     $_lazyIntersect = $l->intersect($names);
-    /** @psalm-check-type-exact $_lazyIntersect = LazyCollection<int, string> */
+    assertType('LazyCollection<int, string>', $_lazyIntersect);
     $_enumerableDiff = $e->diff($x);
-    /** @psalm-check-type-exact $_enumerableDiff = Enumerable<int, string> */
+    assertType('Enumerable<int, string>', $_enumerableDiff);
     $_enumerableIntersect = $e->intersect($names);
-    /** @psalm-check-type-exact $_enumerableIntersect = Enumerable<int, string> */
+    assertType('Enumerable<int, string>', $_enumerableIntersect);
 
     $_union = $c->union($x);
-    /** @psalm-check-type-exact $_union = Collection<int|string, int|string> */
+    assertType('Collection<int|string, int|string>', $_union);
     $_unionKept = $c->union($names);
-    /** @psalm-check-type-exact $_unionKept = Collection<int, string> */
+    assertType('Collection<int, string>', $_unionKept);
     $_replace = $c->replace($x);
-    /** @psalm-check-type-exact $_replace = Collection<int|string, int|string> */
+    assertType('Collection<int|string, int|string>', $_replace);
     $_lazyUnion = $l->union($x);
-    /** @psalm-check-type-exact $_lazyUnion = LazyCollection<int|string, int|string> */
+    assertType('LazyCollection<int|string, int|string>', $_lazyUnion);
     $_lazyReplace = $l->replace($x);
-    /** @psalm-check-type-exact $_lazyReplace = LazyCollection<int|string, int|string> */
+    assertType('LazyCollection<int|string, int|string>', $_lazyReplace);
     $_enumerableUnion = $e->union($x);
-    /** @psalm-check-type-exact $_enumerableUnion = Enumerable<int|string, int|string> */
+    assertType('Enumerable<int|string, int|string>', $_enumerableUnion);
     $_enumerableReplace = $e->replace($x);
-    /** @psalm-check-type-exact $_enumerableReplace = Enumerable<int|string, int|string> */
+    assertType('Enumerable<int|string, int|string>', $_enumerableReplace);
 }

@@ -33,11 +33,11 @@ function test_nullable_constraint(?string $maybe): void
 
 function test_object_item_still_rejected(): void
 {
-    Arr::toCssClasses([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Arr::toCssClasses expects"
+    Arr::toCssClasses([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Arr::toCssClasses expects array<array-key, bool|int|null|string>|string, but list{stdClass} provided"
 }
 
 function test_array_item_still_rejected(): void
 {
-    Arr::toCssClasses(['a' => ['nested']]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Arr::toCssClasses expects"
+    Arr::toCssClasses(['a' => ['nested']]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Arr::toCssClasses expects array<array-key, bool|int|null|string>|string, but array{a: list{'nested'}} provided"
 }
 ?>

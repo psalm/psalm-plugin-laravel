@@ -48,7 +48,7 @@ function test_explicit_concrete_param_passes(): void
  */
 function test_wrong_param_type_errors(): void
 {
-    Tool::addGlobalScope(static function (string $query): void { // error: InvalidArgument "Argument 1 of App\Models\Tool::addGlobalScope expects"
+    Tool::addGlobalScope(static function (string $query): void { // error: InvalidArgument "Argument 1 of App\Models\Tool::addGlobalScope expects Closure[impure](Illuminate\Database\Eloquent\Builder<App\Models\Tool>):mixed|Illuminate\Database\Eloquent\Scope<Illuminate\Database\Eloquent\Model>|string, but Closure[io](string):void provided"
         echo $query;
     });
 }

@@ -103,7 +103,7 @@ function test_load_count_accepts_string(Shop $shop): Shop
  */
 function test_load_count_wrong_param_type_errors(Shop $shop): Shop
 {
-    return $shop->loadCount([ // error: InvalidArgument "Argument 1 of App\Models\Shop::loadCount expects"
+    return $shop->loadCount([ // error: InvalidArgument "Argument 1 of App\Models\Shop::loadCount expects array{workOrders?: Closure[impure](App\Builders\WorkOrderBuilder<App\Models\WorkOrder>):mixed, ...<array-key, array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>):mixed|string>}, but array{workOrders: Closure[pure](string):string} provided"
         'workOrders' => static fn (string $query): string => $query,
     ]);
 }

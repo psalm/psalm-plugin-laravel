@@ -120,12 +120,12 @@ function test_trait_fluent_methods_are_model_aware(): void {
 }
 
 function test_custom_builder_params_reject_wrong_type(): void {
-    (new Customer())->vehicles()->whereByMake(123); // error: InvalidArgument "::wherebymake expects string, but 123 provided"
+    (new Customer())->vehicles()->whereByMake(123); // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Relations\HasMany::wherebymake expects string, but 123 provided"
 }
 
 function test_custom_builder_params_reject_wrong_arity(): void {
-    (new Customer())->vehicles()->whereByMake(); // error: TooFewArguments "::wherebymake - expecting make to be passed"
-    (new Customer())->vehicles()->whereByMake('Toyota', 'Honda'); // error: TooManyArguments "::wherebymake - expecting 1 but saw 2"
+    (new Customer())->vehicles()->whereByMake(); // error: TooFewArguments "Too few arguments for Illuminate\Database\Eloquent\Relations\HasMany::wherebymake - expecting make to be passed"
+    (new Customer())->vehicles()->whereByMake('Toyota', 'Honda'); // error: TooManyArguments "Too many arguments for Illuminate\Database\Eloquent\Relations\HasMany::wherebymake - expecting 1 but saw 2"
 }
 
 function test_custom_builder_param_handoff_is_consumed_once(): void {

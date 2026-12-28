@@ -66,8 +66,8 @@ function pipeline_pipe_accepts_every_pipe_shape(Pipeline $pipeline): void
 /** Widening to `object` must not degrade to `mixed`: a scalar is neither callable nor a container key. */
 function pipeline_rejects_a_non_pipe_scalar(Pipeline $pipeline): void
 {
-    $pipeline->through(42); // error: InvalidArgument "Argument 1 of Illuminate\Pipeline\Pipeline::through expects"
-    $pipeline->pipe([42]); // error: InvalidArgument "Argument 1 of Illuminate\Pipeline\Pipeline::pipe expects"
+    $pipeline->through(42); // error: InvalidArgument "Argument 1 of Illuminate\Pipeline\Pipeline::through expects array<array-key, callable[impure]|object|string>|callable[impure]|object|string, but 42 provided"
+    $pipeline->pipe([42]); // error: InvalidArgument "Argument 1 of Illuminate\Pipeline\Pipeline::pipe expects array<array-key, callable[impure]|object|string>|callable[impure]|object|string, but list{42} provided"
 }
 
 /**

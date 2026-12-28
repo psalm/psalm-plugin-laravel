@@ -9,25 +9,26 @@ use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Pagination\LengthAwarePaginator;
+use function Psalm\Testing\assertType;
 
 function where_key(): void
 {
     $_or = Customer::query()->whereKey(1)->whereKey([2, 3], 'or');
-    /** @psalm-check-type-exact $_or = Builder<Customer> */
+    assertType('Builder<Customer>', $_or);
     $_not = Customer::query()->whereKey(1, not: true);
-    /** @psalm-check-type-exact $_not = Builder<Customer> */
+    assertType('Builder<Customer>', $_not);
     $_orNot = Customer::query()->whereKeyNot(1, 'or');
-    /** @psalm-check-type-exact $_orNot = Builder<Customer> */
+    assertType('Builder<Customer>', $_orNot);
     $_subquery = Customer::query()->whereKey(WorkOrder::query()->select('customer_id'));
-    /** @psalm-check-type-exact $_subquery = Builder<Customer> */
+    assertType('Builder<Customer>', $_subquery);
 }
 
 function relation_total(Customer $customer, Mechanic $mechanic): void
 {
     $_through = $customer->workOrders()->paginate(total: 100);
-    /** @psalm-check-type-exact $_through = LengthAwarePaginator<int, WorkOrder> */
+    assertType('LengthAwarePaginator<int, WorkOrder>', $_through);
     $_oneThrough = $mechanic->vehicleOwner()->paginate(total: static fn (): int => 100);
-    /** @psalm-check-type-exact $_oneThrough = LengthAwarePaginator<int, Customer> */
+    assertType('LengthAwarePaginator<int, Customer>', $_oneThrough);
     $_pivot = $mechanic->specializations()->paginate(total: 100);
-    /** @psalm-check-type-exact $_pivot = LengthAwarePaginator<int, MechanicSpecialization&object{pivot: Pivot}> */
+    assertType('LengthAwarePaginator<int, MechanicSpecialization&object{pivot: Pivot}>', $_pivot);
 }

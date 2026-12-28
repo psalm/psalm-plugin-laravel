@@ -10,15 +10,16 @@ declare(strict_types=1);
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Builder;
+use function Psalm\Testing\assertType;
 
 function test_order_by_uppercase(): void {
     $_asc = Customer::query()->orderBy('name', 'asc');
-    /** @psalm-check-type-exact $_asc = Builder<Customer> */
+    assertType('Builder<Customer>', $_asc);
 
     $_ASC = Customer::query()->orderBy('name', 'ASC');
-    /** @psalm-check-type-exact $_ASC = Builder<Customer> */
+    assertType('Builder<Customer>', $_ASC);
 
     $_DESC = Customer::query()->orderBy('name', 'DESC');
-    /** @psalm-check-type-exact $_DESC = Builder<Customer> */
+    assertType('Builder<Customer>', $_DESC);
 }
 ?>

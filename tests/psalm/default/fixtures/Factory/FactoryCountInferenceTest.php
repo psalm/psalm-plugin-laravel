@@ -138,7 +138,7 @@ assertType('Collection<int, User>', $_three); ;
 // Laravel counts a numeric string at runtime (`is_numeric($count)`), and the plugin infers the plural result for it,
 // but HasFactory::factory() documents `$count` as `int|array|callable|null`. Psalm 7.10 reports the documented
 // contract violation (InvalidArgument below); the inference is pinned regardless.
-$_numericString = User::factory('3')->create(); // error: InvalidArgument "Argument 1 of App\Sandbox\CountInference\User::factory expects"
+$_numericString = User::factory('3')->create(); // error: InvalidArgument "Argument 1 of App\Sandbox\CountInference\User::factory expects array<string, mixed>|callable[impure](array<string, mixed>, App\Sandbox\CountInference\User|null):array<string, mixed>|int|null, but '3' provided"
 assertType('Collection<int, User>', $_numericString); ;
 
 $_countNamed = User::factory(count: 3)->create();

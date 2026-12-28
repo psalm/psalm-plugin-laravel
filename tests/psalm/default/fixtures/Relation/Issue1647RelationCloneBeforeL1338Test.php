@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Shop;
+use function Psalm\Testing\assertType;
 
 /**
  * Before Laravel 13.38 `Relation` has no `clone()`, so the call forwards to `Eloquent\Builder::clone()`,
@@ -14,7 +15,7 @@ function issue1647_new_instance_clone_declines(Shop $shop): mixed
 {
     /** @psalm-suppress MixedAssignment */
     $result = $shop->untypedClonedLastWorkOrder();
-    /** @psalm-check-type-exact $result = mixed */
+    assertType('mixed', $result);
     return $result;
 }
 ?>

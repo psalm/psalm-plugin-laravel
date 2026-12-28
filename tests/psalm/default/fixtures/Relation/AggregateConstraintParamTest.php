@@ -172,7 +172,7 @@ function test_declared_types(Customer $customer): void
     $customer->loadCount(['vehicles' => function (VehicleBuilder $q): void {
         $q->whereElectric();
     }]);
-    Customer::query()->withCount(['vehicles' => function (Relation $q): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::withCount expects array{vehicles?: Closure[impure](App\Builders\VehicleBuilder<App\Models\Vehicle>):mixed, ...<array-key, mixed>}, but array{vehicles: Closure["
+    Customer::query()->withCount(['vehicles' => function (Relation $q): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::withCount expects array{vehicles?: Closure[impure](App\Builders\VehicleBuilder<App\Models\Vehicle>):mixed, ...<array-key, mixed>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\Relation):void} provided"
         $q->where('year', 2020);
     }]);
 }

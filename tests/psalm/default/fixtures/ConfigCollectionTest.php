@@ -52,7 +52,7 @@ function facade_collection_rejects_scalar_default(): void
     // The synthesized facade params tighten $default to \Closure|array|null, so a
     // scalar default is rejected exactly as on the concrete Repository — it would
     // throw InvalidArgumentException at runtime when the key is absent.
-    Config::collection('auth.defaults', 'fallback'); // error: InvalidArgument "Argument 2 of Illuminate\Support\Facades\Config::collection expects"
+    Config::collection('auth.defaults', 'fallback'); // error: InvalidArgument "Argument 2 of Illuminate\Support\Facades\Config::collection expects Closure[impure]():(array<array-key, mixed>|null)|array<array-key, mixed>|null, but 'fallback' provided"
 }
 
 function facade_collection_rejects_scalar_returning_closure(): void
@@ -61,6 +61,6 @@ function facade_collection_rejects_scalar_returning_closure(): void
     // concrete stub. A closure returning a scalar is rejected on the facade just as
     // it is on the Repository — Laravel throws when the resolved default is not an
     // array. A bare Closure default would wrongly accept this.
-    Config::collection('auth.defaults', fn (): string => 'fallback'); // error: InvalidArgument "Argument 2 of Illuminate\Support\Facades\Config::collection expects"
+    Config::collection('auth.defaults', fn (): string => 'fallback'); // error: InvalidArgument "Argument 2 of Illuminate\Support\Facades\Config::collection expects Closure[impure]():(array<array-key, mixed>|null)|array<array-key, mixed>|null, but Closure[pure]():'fallback' provided"
 }
 ?>

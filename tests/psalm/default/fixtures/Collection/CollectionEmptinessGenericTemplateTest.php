@@ -23,7 +23,7 @@ final class CollectionEmptinessGenericTemplateTest
             return 0;
         }
 
-        return $items->first()->type; // error: NullableReturnStatement "The declared return type 'int' for CollectionEmptinessGenericTemplateTest::nullableBoundStaysNullable is not nullable, but the function returns 'int|null'", PossiblyNullPropertyFetch "Cannot get property on possibly null variable $items->first() of type (T:fn-"
+        return $items->first()->type; // error: NullableReturnStatement "The declared return type 'int' for CollectionEmptinessGenericTemplateTest::nullableBoundStaysNullable is not nullable, but the function returns 'int|null'", PossiblyNullPropertyFetch "Cannot get property on possibly null variable $items->first() of type (T:fn-collectionemptinessgenerictemplatetest::nullableboundstaysnullable as GenericEmptinessBadge|null)|null"
     }
 
     /**

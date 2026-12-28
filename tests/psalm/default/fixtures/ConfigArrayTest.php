@@ -79,6 +79,6 @@ function array_dynamic_key_defers_to_stub(Repository $config, string $key): void
 function facade_array_rejects_scalar_default(): void
 {
     // The synthesized facade params keep the stub's `\Closure|array|null` default.
-    Config::array('auth.defaults', 'fallback'); // error: InvalidArgument "Argument 2 of Illuminate\Support\Facades\Config::array expects"
+    Config::array('auth.defaults', 'fallback'); // error: InvalidArgument "Argument 2 of Illuminate\Support\Facades\Config::array expects Closure[impure]():(array<array-key, mixed>|null)|array<array-key, mixed>|null, but 'fallback' provided"
 }
 ?>

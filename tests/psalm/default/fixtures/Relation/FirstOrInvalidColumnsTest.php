@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
  */
 function test_belongsToMany_firstOr_rejects_string_columns(BelongsToMany $relation): void
 {
-    $relation->firstOr('id', static function (): never { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Relations\BelongsToMany::firstOr expects"
+    $relation->firstOr('id', static function (): never { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Relations\BelongsToMany::firstOr expects Closure[impure]():never|list<Illuminate\Contracts\Database\Query\Expression|non-empty-string>, but 'id' provided"
         throw new \RuntimeException('Missing specialization');
     });
 }
@@ -30,7 +30,7 @@ function test_belongsToMany_firstOr_rejects_string_columns(BelongsToMany $relati
  */
 function test_hasManyThrough_firstOr_rejects_string_columns(HasManyThrough $relation): void
 {
-    $relation->firstOr('id', static function (): never { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Relations\HasManyThrough::firstOr expects"
+    $relation->firstOr('id', static function (): never { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Relations\HasManyThrough::firstOr expects Closure[impure]():never|list<Illuminate\Contracts\Database\Query\Expression|non-empty-string>, but 'id' provided"
         throw new \RuntimeException('Missing invoice');
     });
 }

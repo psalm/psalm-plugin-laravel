@@ -83,16 +83,16 @@ function make(): void
 class Items extends Collection
 {
     /** @param self<TKey, TValue|null> $other */
-    public function filledOf(self $other): static // error: MoreSpecificReturnType "The declared return type 'App\Sandbox\HandlerStaticStaysBound\Items&static' for App\Sandbox\HandlerStaticStaysBound\Items::filledOf is more specific than the inferred return type '"
+    public function filledOf(self $other): static // error: MoreSpecificReturnType "The declared return type 'App\Sandbox\HandlerStaticStaysBound\Items&static' for App\Sandbox\HandlerStaticStaysBound\Items::filledOf is more specific than the inferred return type 'App\Sandbox\HandlerStaticStaysBound\Items<TKey:App\Sandbox\HandlerStaticStaysBound\Items as array-key, TValue:App\Sandbox\HandlerStaticStaysBound\Items as mixed>'"
     {
         // `$other` may be another subclass than `static`, so its plain answer is not this `static`.
-        return $other->filter(); // error: LessSpecificReturnStatement "' is more general than the declared return type 'App\Sandbox\HandlerStaticStaysBound\Items&static' for App\Sandbox\HandlerStaticStaysBound\Items::filledOf"
+        return $other->filter(); // error: LessSpecificReturnStatement "The type 'App\Sandbox\HandlerStaticStaysBound\Items<TKey:App\Sandbox\HandlerStaticStaysBound\Items as array-key, TValue:App\Sandbox\HandlerStaticStaysBound\Items as mixed>' is more general than the declared return type 'App\Sandbox\HandlerStaticStaysBound\Items&static' for App\Sandbox\HandlerStaticStaysBound\Items::filledOf"
     }
 
     /** @param self<TKey, TValue> $other */
-    public function whenOf(self $other): static|int // error: MoreSpecificReturnType "' for App\Sandbox\HandlerStaticStaysBound\Items::whenOf is more specific than the inferred return type '"
+    public function whenOf(self $other): static|int // error: MoreSpecificReturnType "The declared return type 'App\Sandbox\HandlerStaticStaysBound\Items&static|int' for App\Sandbox\HandlerStaticStaysBound\Items::whenOf is more specific than the inferred return type '1|(App\Sandbox\HandlerStaticStaysBound\Items<TKey:App\Sandbox\HandlerStaticStaysBound\Items as array-key, TValue:App\Sandbox\HandlerStaticStaysBound\Items as mixed>)'"
     {
-        return $other->when(true, fn (): int => 1); // error: LessSpecificReturnStatement "' for App\Sandbox\HandlerStaticStaysBound\Items::whenOf"
+        return $other->when(true, fn (): int => 1); // error: LessSpecificReturnStatement "The type '1|(App\Sandbox\HandlerStaticStaysBound\Items<TKey:App\Sandbox\HandlerStaticStaysBound\Items as array-key, TValue:App\Sandbox\HandlerStaticStaysBound\Items as mixed>)' is more general than the declared return type 'App\Sandbox\HandlerStaticStaysBound\Items&static|int' for App\Sandbox\HandlerStaticStaysBound\Items::whenOf"
     }
 
     // Only a receiver proven plain gets the plain class. Everything else is not proven, so it keeps `&static`:
