@@ -12,6 +12,9 @@ use Illuminate\Notifications\Messages\MailMessage;
  * of the nine address setters is a sink. `htmlControl()` is the positive control: the same tainted source
  * still reaches a sink in this file, and it reports a different issue type (TaintedHtml), so a TaintedHeader
  * from a mail setter is an unexpected issue and fails the test instead of standing in for the control.
+ *
+ * One patched package is enough. This fixture is the framework half of `MailAddressGuard`, and
+ * SafeMailAddressGuardedByMime.php the other one: `requires` lines cannot say "or".
  */
 
 function mailableFrom(Request $request): void

@@ -1,5 +1,5 @@
 <?php
-// psalm-tester: requires laravel/framework <12.60 || >=13 <13.10
+// psalm-tester: requires laravel/framework <12.60 || >=13 <13.10 || >=14
 // psalm-tester: requires symfony/mime <6.4.40 || >=7 <7.4.12 || >=8 <8.0.12
 declare(strict_types=1);
 
