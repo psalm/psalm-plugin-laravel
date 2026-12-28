@@ -1,4 +1,3 @@
---FILE--
 <?php declare(strict_types=1);
 
 use App\Models\Customer;
@@ -7,23 +6,25 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
+use function Psalm\Testing\assertType;
+
 /** @param Builder<Customer> $query */
 function test_nested(Builder $query, Vehicle $vehicle): void
 {
     $query->orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = Builder<Customer> */
+        assertType('Builder<Customer>', $q);
         $q->whereNull('id');
     });
     $query->orWhere(function (Builder $q): void {
-        /** @psalm-check-type-exact $q = Builder<Customer> */
+        assertType('Builder<Customer>', $q);
         $q->whereNull('id');
     });
     Customer::orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = Builder<Customer&static> */
+        assertType('Builder<Customer&static>', $q);
         $q->whereNull('id');
     });
     $vehicle->customer()->orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = Builder<Customer> */
+        assertType('Builder<Customer>', $q);
         $q->whereNull('id');
     });
 }
@@ -35,7 +36,7 @@ function test_nested(Builder $query, Vehicle $vehicle): void
 function test_generic(Builder $query): void
 {
     $query->orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = Builder<T> */
+        assertType('Builder<T>', $q);
         $q->whereNull('id');
     });
 }
@@ -64,5 +65,3 @@ function test_subquery(Builder $query, ?string $operator, array $rest): void
         select_id($qs[0]);
     }, 'Pro');
 }
-?>
---EXPECTF--

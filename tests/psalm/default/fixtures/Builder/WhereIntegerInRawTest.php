@@ -1,4 +1,3 @@
---FILE--
 <?php declare(strict_types=1);
 
 use Illuminate\Database\Query\Builder;
@@ -15,5 +14,3 @@ function test_collection_of_ids(Builder $query, Collection $ids): Builder
         ->orWhereIntegerNotInRaw('id', $ids)
         ->whereIntegerInRaw(DB::raw('lower(id)'), [1, 2]);
 }
-?>
---EXPECTF--
