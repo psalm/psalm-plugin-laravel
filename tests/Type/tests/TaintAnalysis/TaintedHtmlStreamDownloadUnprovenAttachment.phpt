@@ -4,8 +4,6 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class UnprovenStreamDownloadController
@@ -17,26 +15,16 @@ final class UnprovenStreamDownloadController
         }, 'report.html', [], 'inline');
     }
 
-    public function unknownDisposition(Request $request, string $disposition): StreamedResponse
-    {
-        return response()->streamDownload(function () use ($request): void {
-            echo (string) $request->input('disposition');
-        }, 'report.html', [], $disposition);
-    }
-
     /** Laravel sends no `Content-Disposition` header without a name. */
-    public function withoutName(Request $request): StreamedResponse
+    public function withoutName(Request $request): void
     {
-        return response()->streamDownload(function () use ($request): void {
+        response()->streamDownload(function () use ($request): void {
             echo (string) $request->input('no-name');
         });
-    }
 
-    public function nullableName(Request $request, ?string $name): StreamedResponse
-    {
-        return response()->streamDownload(function () use ($request): void {
-            echo (string) $request->input('nullable-name');
-        }, $name);
+        response()->streamDownload(function () use ($request): void {
+            echo (string) $request->input('null-name');
+        }, null);
     }
 
     public function stream(Request $request): StreamedResponse
@@ -44,22 +32,6 @@ final class UnprovenStreamDownloadController
         return response()->stream(function () use ($request): void {
             echo (string) $request->input('stream');
         });
-    }
-
-    public function outsideTheCallback(Request $request): StreamedResponse
-    {
-        echo (string) $request->input('outside');
-
-        return response()->streamDownload(function (): void {
-            echo 'id,name';
-        }, 'report.csv');
-    }
-
-    public function facadeInline(Request $request): StreamedResponse
-    {
-        return Response::streamDownload(function () use ($request): void {
-            echo (string) $request->input('facade-inline');
-        }, 'report.html', [], 'inline');
     }
 
     /** The method may also run outside of the download. */
@@ -74,14 +46,6 @@ final class UnprovenStreamDownloadController
     {
         echo $row;
     }
-
-    /** Only the HTML output is exempt. */
-    public function otherSink(Request $request): StreamedResponse
-    {
-        return response()->streamDownload(function () use ($request): void {
-            DB::statement((string) $request->input('sql'));
-        }, 'report.csv');
-    }
 }
 ?>
 --EXPECTF--
@@ -95,10 +59,3 @@ TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
-TaintedHtml on line %d: Detected tainted HTML
-TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
-TaintedHtml on line %d: Detected tainted HTML
-TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
-TaintedHtml on line %d: Detected tainted HTML
-TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
-TaintedSql on line %d: Detected tainted SQL

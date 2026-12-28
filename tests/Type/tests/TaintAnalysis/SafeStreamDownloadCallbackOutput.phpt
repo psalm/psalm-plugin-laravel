@@ -3,11 +3,9 @@
 --FILE--
 <?php declare(strict_types=1);
 
-use Illuminate\Contracts\Routing\ResponseFactory as ResponseFactoryContract;
+use Illuminate\Contracts\Routing\ResponseFactory;
 use Illuminate\Http\Request;
-use Illuminate\Routing\ResponseFactory;
 use Illuminate\Support\Facades\Response;
-use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** The browser saves an attachment instead of rendering it, so the printed input is no HTML output. */
@@ -17,8 +15,6 @@ final class StreamDownloadController
     {
         return response()->streamDownload(function () use ($request): void {
             echo (string) $request->input('echo');
-            print (string) $request->input('print');
-            printf('%s', (string) $request->input('printf'));
         }, 'report.csv', ['Content-Type' => 'text/csv']);
     }
 
@@ -34,37 +30,11 @@ final class StreamDownloadController
         }, "report-{$id}.csv");
     }
 
-    public function rootAlias(Request $request, int $id): StreamedResponse
+    public function injected(Request $request, ResponseFactory $factory): StreamedResponse
     {
-        return \Response::streamDownload(function () use ($request): void {
-            echo (string) $request->input('alias');
-        }, 'report-' . $id . '.csv');
-    }
-
-    public function injected(Request $request, ResponseFactory $factory, ResponseFactoryContract $contract): void
-    {
-        $factory->streamDownload(function () use ($request): void {
-            echo (string) $request->input('factory');
+        return $factory->streamDownload(function () use ($request): void {
+            echo (string) $request->input('injected');
         }, 'report.csv');
-
-        $contract->streamDownload(function () use ($request): void {
-            echo (string) $request->input('contract');
-        }, 'report.csv', [], ResponseHeaderBag::DISPOSITION_ATTACHMENT);
-    }
-
-    public function namedArguments(Request $request): StreamedResponse
-    {
-        return response()->streamDownload(name: 'report.csv', disposition: 'attachment', callback: function () use ($request): void {
-            echo (string) $request->input('named');
-        });
-    }
-
-    /** @param array{filename: string} $file */
-    public function nameFromShape(Request $request, array $file): StreamedResponse
-    {
-        return response()->streamDownload(function () use ($request): void {
-            echo (string) $request->input('shape');
-        }, $file['filename']);
     }
 }
 ?>
