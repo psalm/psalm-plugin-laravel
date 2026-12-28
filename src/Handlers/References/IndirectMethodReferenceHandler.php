@@ -30,6 +30,7 @@ use PhpParser\NodeFinder;
 use Psalm\Codebase;
 use Psalm\Context;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\Codebase\CodeUseGraph;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Blade\ComponentViewRegistry;
 use Psalm\LaravelPlugin\Blade\ReadSetResolver;
@@ -45,6 +46,7 @@ use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\AfterFileAnalysisEvent;
 use Psalm\Storage\AttributeStorage;
 use Psalm\Storage\ClassLikeStorage;
+use Psalm\Storage\FileStorage;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Storage\MethodStorage;
 use Psalm\Type\Atomic\TNamedObject;
@@ -65,8 +67,8 @@ use Psalm\Type\Union;
  * keeps the edges recorded before the analysis. The constructor of a class that the code asks the container for
  * (`app(X::class)`, `$app->make()`) is an edge from that call, see {@see self::recordContainerResolution()}. The handler
  * never boots Laravel's container, and queries it only through `Factory::resolveFactoryName()`, for the factory of a
- * model. It writes through Codebase's reference API ({@see Codebase::addReferenceToFunctionLike()}), and through the
- * file reference provider for the parameter uses, which that API lacks.
+ * model. It writes through Codebase's reference API ({@see Codebase::addReferenceToFunctionLike()}), and, for what
+ * that API lacks, through the file reference provider (parameter uses) and the code-use graph (factory edges).
  *
  * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
@@ -104,9 +106,12 @@ use Psalm\Type\Union;
  * Psalm does not link it to that of the parent, for `new static()` neither. So is a method that a Testbench
  * attribute (`#[DefineEnvironment]`) names by a constant, and the constructor of an event that a model lists in a
  * `$dispatchesEvents` set by a trait or at runtime, or names by a constant or a string. A model that Psalm only
- * scans records no event edge. The factory of a model that only a trait, an interface or a file without a class
- * references stays reported. One that only an unused model or factory names is not reported: Psalm reaches those
- * through vendor code.
+ * scans records no event edge.
+ *
+ * A factory counts as used where Psalm records a use of its model. So it stays reported when only a property type,
+ * a trait in another file, or top-level code of a file that declares a class names the model. It is not reported when
+ * an unused model or factory names the model in a constant, a relation or `definition()`: Psalm reaches those through
+ * vendor code.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -282,6 +287,41 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         self::recordRouteReferences($codebase, $event->getStmts(), $file->file_path);
+        self::recordFactoryReferences($codebase, $file);
+    }
+
+    /**
+     * `Model::factory()` finds the factory by name, so whatever Psalm records as a use of a model in this file also
+     * uses its factory. Not model => factory: Psalm reaches every model through vendor trait code, which would hide the
+     * factory of an unused one.
+     */
+    private static function recordFactoryReferences(Codebase $codebase, FileStorage $file): void
+    {
+        $graph = $codebase->code_use_graph;
+        $fileNode = CodeUseGraph::fileNode($file->file_path);
+        foreach ($file->referenced_classlikes as $key => $name) {
+            $model = ClassLineage::storage($codebase, $name);
+            $factory = $model instanceof ClassLikeStorage ? ModelFactoryMethodTypeProvider::factoryOf($codebase, $model) : null;
+            if ($factory === null) {
+                continue;
+            }
+
+            $factoryKey = \strtolower($factory);
+            foreach ($graph->getReferencingNodes(CodeUseGraph::classNode($key), CodeUseGraph::EDGE_USE) as $node => $_) {
+                $owner = CodeUseGraph::getOwnerClass($node);
+                $counts = $owner === null
+                    // Psalm records a property type at the file, which is always alive: only a file without classes counts it.
+                    ? $node !== $fileNode || $file->classlikes_in_file === []
+                    // A model and its factory name each other. A class that this file does not declare is here through a
+                    // trait: Psalm records its code under the using class, which may be analysed later, so it never counts.
+                    : $owner !== $key && $owner !== $factoryKey && isset($file->classlikes_in_file[$owner]);
+                // Psalm knows no file for a node without a located edge (`class_exists(X::class)`): it is that of its class.
+                $nodeFile = $graph->getNodeFile($node) ?? ($owner === null ? null : $file->file_path);
+                if ($counts && $nodeFile === $file->file_path) {
+                    IndirectMethodReferenceRecorder::recordClassFromNode($codebase, $node, $factory);
+                }
+            }
+        }
     }
 
     /**
@@ -526,18 +566,6 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         $policy = $isModel ? self::discoveredPolicy($codebase, $storage->name) : null;
         if ($policy !== null) {
             IndirectMethodReferenceRecorder::recordClass($codebase, $class, $policy);
-        }
-
-        // `Model::factory()` finds the factory by name, so the class that names a model uses it. Not model => factory:
-        // Psalm reaches every model through vendor trait code, which would hide the factory of an unused one.
-        $file = $codebase->file_storage_provider->get($filePath);
-        foreach ($file->referenced_classlikes as $key => $name) {
-            $model = isset($file->classlikes_in_file[$key]) ? null : ClassLineage::storage($codebase, $name);
-            $factory = $model instanceof ClassLikeStorage ? ModelFactoryMethodTypeProvider::factoryOf($codebase, $model) : null;
-            // A factory names its own model.
-            if ($factory !== null && \strcasecmp($factory, $storage->name) !== 0) {
-                IndirectMethodReferenceRecorder::recordClass($codebase, $class, $factory);
-            }
         }
 
         $traits = $storage->used_traits;

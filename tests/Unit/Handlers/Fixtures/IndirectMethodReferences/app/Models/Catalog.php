@@ -20,6 +20,12 @@ abstract class BaseVariant extends Model
 
 final class Variant extends BaseVariant {}
 
+/** Only a route file names it, at its top level. */
+final class Invoice extends Model
+{
+    use HasFactory;
+}
+
 /** Nothing uses it, so its factory stays dead too. */
 final class Orphan extends Model
 {
