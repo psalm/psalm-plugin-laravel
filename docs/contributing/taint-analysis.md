@@ -60,11 +60,10 @@ Without it, a stub with `@psalm-flow` shares one return node between all its cal
 
 ## Flows of collections
 
-The flows of `Collection`, `LazyCollection`, `Eloquent\Collection` and `Enumerable` are in the tables of `CollectionTaintFlowHandler`, not in stubs. A stub would declare more than a hundred methods again, with copies of the Laravel types.
+The flows of `Collection`, `LazyCollection`, `Eloquent\Collection` and `Enumerable` are in the tables of `CollectionTaintFlowHandler`, not in stubs, which would copy the Laravel types.
 
-- A new Laravel method that returns items goes into a table under its path. A path says what happens to the array of items: `=` keeps the keys, `arrayvalue-fetch` takes one item out, `arrayvalue-fetch+arrayvalue-assignment` gives the items other keys.
-- A method that returns only what its callback returns (`map()`) gets no `($this) -> return` flow. Otherwise a callback that escapes its argument is still reported.
-- A specialized call of a vendor method clears the taint of the variable it is called on, because Psalm does not analyze the body ([vimeo/psalm#18448](https://github.com/vimeo/psalm/issues/18448)). A stub method is not affected. The handler adds the taint back after each call. Do not set `MethodStorage::$stubbed` for this: Psalm then stops reporting some `InvalidTemplateParam` issues.
+- Add a method only when applications use it on tainted data. A path says what happens to the array of items: `=` keeps the keys, `arrayvalue-fetch` takes one item out.
+- A method that returns only what its callback returns (`map()`) gets no flow from the items. Otherwise a callback that escapes its argument is still reported.
 
 ## SQL: bound values versus identifiers
 

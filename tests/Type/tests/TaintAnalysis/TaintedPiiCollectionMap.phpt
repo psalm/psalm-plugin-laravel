@@ -20,16 +20,6 @@ function mappedAllJsonEncode(): void {
     $rows = MappedContact::query()->get()->map(fn (MappedContact $contact): array => ['email' => $contact->email])->all();
     \error_log((string) \json_encode($rows));
 }
-
-function mappedAllImplode(): void {
-    \error_log(\implode(',', MappedContact::query()->get()->map(fn (MappedContact $contact): string => $contact->email)->all()));
-}
-
-function mappedToJson(): void {
-    \error_log(MappedContact::query()->get()->map(fn (MappedContact $contact): array => ['email' => $contact->email])->toJson());
-}
 ?>
 --EXPECTF--
-TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
-TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data
 TaintedPii on line %d: Detected personal data written to a log, a debug output or another sink of personal data

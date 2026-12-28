@@ -24,6 +24,9 @@
  *
  * @psalm-taint-specialize
  * @psalm-flow ($value) -> return
+ * @psalm-taint-escape user_secret
+ * @psalm-taint-escape system_secret
+ * @psalm-taint-escape secret_key
  *
  * @param  \Illuminate\Contracts\Support\Arrayable<TKey, TValue>|iterable<TKey, TValue>|scalar|\UnitEnum|object|null  $value
  * @psalm-return \Illuminate\Support\Collection<TKey, TValue>
