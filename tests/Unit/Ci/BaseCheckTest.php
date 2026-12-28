@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Ci;
 
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -23,13 +24,25 @@ final class BaseCheckTest extends TestCase
         file_put_contents($log, "<testsuites><testcase class='FooTest' name='foo'>{$verdict}</testcase></testsuites>");
         PHP;
 
-    /** The JSON report of one fixture, which fails like the fake PHPUnit's test, or which Psalm crashes on. */
+    /**
+     * The JSON report of one suite. A fixture fails like the fake PHPUnit's test, or Psalm crashes on it. One with
+     * "problem: <kind>" gives its suite that problem, which leaves the verdicts of the files as they are.
+     */
     private const FAKE_PSALM_TESTER = <<<'PHP'
         <?php
-        $fixture = end($argv);
-        $red = str_contains((string) file_get_contents($fixture), 'needs the fix') && !is_file('src/Added.php');
-        $verdict = $red ? (str_contains((string) file_get_contents($fixture), 'crash') ? 'unchecked' : 'fail') : 'pass';
-        echo json_encode(['suites' => [['files' => [['file' => $fixture, 'verdict' => $verdict]]]]]);
+        $files = $problems = [];
+        foreach (array_slice($argv, array_search('--whole-suite', $argv, true) + 1) as $fixture) {
+            $contents = (string) file_get_contents($fixture);
+            $red = str_contains($contents, 'needs the fix') && !is_file('src/Added.php');
+            $files[] = [
+                'file' => $fixture,
+                'verdict' => $red ? (str_contains($contents, 'crash') ? 'unchecked' : 'fail') : 'pass',
+            ];
+            if (preg_match('/problem: (\w+)/', $contents, $match) === 1) {
+                $problems[] = ['kind' => $match[1], 'verdict' => 'unchecked'];
+            }
+        }
+        echo json_encode(['suites' => [['problems' => $problems, 'files' => $files]]]);
         PHP;
 
     private string $repository;
@@ -106,6 +119,36 @@ final class BaseCheckTest extends TestCase
 
         $this->assertStringContainsString('::warning title=Base check::Inconclusive', $output);
         $this->assertStringNotContainsString('Base check: passed', $output);
+    }
+
+    #[Test]
+    #[TestWith(['no_evidence'])]
+    #[TestWith(['changed'])]
+    #[TestWith(['plugin_not_loaded'])]
+    public function a_failure_in_an_invalid_run_of_the_suite_proves_nothing(string $problem): void
+    {
+        $this->write('src/Added.php', 'fix');
+        $this->write('tests/psalm/default/fixtures/Foo.php', 'needs the fix');
+        $this->write('tests/psalm/default/fixtures/Other.php', "problem: {$problem}");
+
+        $output = $this->check('fix: handle foo');
+
+        $this->assertStringContainsString('::warning title=Base check::Inconclusive', $output);
+        $this->assertStringNotContainsString('Base check: passed', $output);
+    }
+
+    #[Test]
+    public function a_failure_counts_although_another_fixture_could_not_be_checked(): void
+    {
+        $this->write('src/Added.php', 'fix');
+        $this->write('tests/psalm/default/fixtures/Foo.php', 'needs the fix');
+        $this->write('tests/psalm/default/fixtures/Other.php', 'needs the fix, crash, problem: unchecked_outside');
+
+        $output = $this->check('fix: handle foo');
+
+        $this->assertStringContainsString('1 of 2 tests', $output);
+        $this->assertStringContainsString('1 type tests could not be checked', $output);
+        $this->assertStringNotContainsString('::warning', $output);
     }
 
     #[Test]

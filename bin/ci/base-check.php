@@ -12,7 +12,8 @@ declare(strict_types=1);
  * One failing test is enough, because a test that asserts "no issue" for the shapes a handler declines passes on both
  * sides by design. Tests the pull request leaves alone pass on the base branch, so a failure comes from its change. A
  * crash of a unit test counts as a failure too: it may use a class that only the pull request has. A type test that
- * psalm-tester could not check proves nothing: Psalm may have crashed for another reason.
+ * psalm-tester could not check proves nothing: Psalm may have crashed for another reason. The same goes for every type
+ * test of a suite whose run is not about this plugin and these files.
  *
  * Advisory: reports to $GITHUB_STEP_SUMMARY (stdout without it) and as a warning annotation. Restores `src/` and
  * `stubs/` afterwards. Exit codes: 0 = checked or nothing to check, 2 = usage error or a failed git command.
@@ -20,6 +21,12 @@ declare(strict_types=1);
 
 const SOURCE_PATHS = ['src', 'stubs'];
 const SUITE_FIXTURE = '~^tests/psalm/[^/]+/fixtures/.+\.php$~';
+
+/**
+ * The problems of a suite that make the verdicts of all its files worthless, although psalm-tester keeps them. The other
+ * kinds are about a single file or a missing expectation, and leave a failure of another file real.
+ */
+const INVALIDATING_PROBLEMS = ['no_evidence', 'changed', 'plugin_not_loaded'];
 
 /** @param list<string> $arguments */
 function git(array $arguments): string
@@ -87,12 +94,14 @@ function runSuites(array $fixtures): array
 
     $results = [];
     foreach (json_decode($output, true)['suites'] ?? [] as $suite) {
+        $isInvalid = array_intersect(array_column($suite['problems'], 'kind'), INVALIDATING_PROBLEMS) !== [];
         foreach ($suite['files'] as $file) {
             if (in_array($file['file'], $fixtures, true)) {
-                $results[$file['file']] = match ($file['verdict']) {
-                    'pass' => 'passed',
-                    'fail' => 'failed',
-                    'skipped' => 'skipped',
+                $results[$file['file']] = match (true) {
+                    $file['verdict'] === 'skipped' => 'skipped',
+                    $isInvalid => 'unchecked',
+                    $file['verdict'] === 'pass' => 'passed',
+                    $file['verdict'] === 'fail' => 'failed',
                     default => 'unchecked',
                 };
             }
