@@ -73,6 +73,11 @@ final class SearchableModel extends Model
         return true;
     }
 
+    public function searchIndexShouldBeUpdated(): bool
+    {
+        return true;
+    }
+
     public function getScoutKey(): int
     {
         return 1;
@@ -110,6 +115,30 @@ final class SearchableModel extends Model
 
     /** @return array<string, string> */
     public function scoutMetadata(): array
+    {
+        return [];
+    }
+
+    public function unusedSearchHelper(): void {}
+}
+
+/** Scout's trait through a trait of the application. */
+trait IndexedInSearch
+{
+    use Searchable;
+
+    public function shouldBeSearchable(): bool
+    {
+        return true;
+    }
+}
+
+final class ModelSearchableThroughTrait extends Model
+{
+    use IndexedInSearch;
+
+    /** @return array<string, string> */
+    public function toSearchableArray(): array
     {
         return [];
     }
@@ -194,6 +223,7 @@ function consumeFirstPartyPackages(): array
         UpdateProfile::class,
         DeleteUser::class,
         SearchableModel::class,
+        ModelSearchableThroughTrait::class,
         UnindexedModel::class,
         HookedMcpTool::class,
         HookedMcpResource::class,
