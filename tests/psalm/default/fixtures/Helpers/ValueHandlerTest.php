@@ -113,3 +113,39 @@ function value_keeps_ignored_null(): int
 {
     return \strlen(value(maybe()));
 }
+
+/**
+ * The handler sees direct calls only: the callable form keeps the possibly mixed result of the stub.
+ *
+ * @param string|(\Closure(): int) $union
+ */
+function value_as_a_callable(string|\Closure $union): void
+{
+    $value = value(...);
+    assertType('int|mixed', $value($union));
+}
+
+function value_reads_the_parameter_named_value(): void
+{
+    assertType("'x'", value(VALUE: 1, value: 'x'));
+}
+
+/** Its open type variables are closed as `never` on the argument, so the handler declines. */
+function value_of_a_new_generic_object_is_mixed(): void
+{
+    $object = new \ArrayObject();
+    $object[] = 'hello';
+    assertType('mixed', value($object));
+}
+
+function &reference(): string
+{
+    $string = 'a';
+
+    return $string;
+}
+
+function value_returns_no_reference(): void
+{
+    $_reference = &value(reference()); // error: UnsupportedReferenceUsage
+}

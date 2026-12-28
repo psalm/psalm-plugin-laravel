@@ -10,14 +10,18 @@ use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
 use Psalm\Type;
 use Psalm\Type\Atomic\TClosure;
+use Psalm\Type\Atomic\TGenericObject;
+use Psalm\Type\Atomic\TTemplateIndexedAccess;
+use Psalm\Type\Atomic\TTemplateValueOf;
 use Psalm\Type\Union;
 
 /**
  * `value($x)` returns `$x`, or the result of `$x` when it is a `\Closure`.
  *
  * Declines when any part of the argument may hide a closure of unknown return type (`\Closure`, `callable`, `object`),
- * so the stub gives `mixed`. A conditional return type cannot do this: Psalm decides it per union member, so
+ * and the stub answers as before. A conditional return type cannot do this: Psalm decides it per union member, so
  * `string|\Closure` becomes `mixed|string` and its `string` half is reported on its own.
+ * `value('trim')` and `value(new Invokable())` stay `mixed`: Psalm types these nodes as a callable first.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/2730
  */
@@ -37,7 +41,8 @@ final class ValueHandler implements FunctionReturnTypeProviderInterface
     public static function getFunctionReturnType(FunctionReturnTypeProviderEvent $event): ?Union
     {
         $source = $event->getStatementsSource();
-        $type = Arg::typeOf($event->getCallArgs(), $source, 0, 'value');
+        $arg = Arg::boundTo($event->getCallArgs(), 'value', 0);
+        $type = $arg?->unpack === false ? $source->getNodeTypeProvider()->getType($arg->value) : null;
 
         if (!$type instanceof Union || $type->hasMixed()) {
             return null;
@@ -47,7 +52,12 @@ final class ValueHandler implements FunctionReturnTypeProviderInterface
         $results = null;
 
         foreach ($values as $key => $atomic) {
-            if (PossibleClosure::atomic($atomic)) {
+            // Psalm closes the open type variables of a `new` object as `never` on the argument node
+            if ($atomic instanceof TGenericObject && \array_filter($atomic->type_params, static fn(Union $param): bool => $param->isNever()) !== []) {
+                return null;
+            }
+
+            if (PossibleClosure::atomic($atomic) || $atomic instanceof TTemplateIndexedAccess || $atomic instanceof TTemplateValueOf) {
                 // what a generic closure returns depends on `...$args`
                 $result = $atomic instanceof TClosure && $atomic->templates === null ? $atomic->return_type : null;
 
@@ -60,12 +70,12 @@ final class ValueHandler implements FunctionReturnTypeProviderInterface
             }
         }
 
-        // the argument's own union keeps its flags, such as the one of `@psalm-ignore-nullable-return`
+        // the argument's own union keeps its flags, such as the one of `@psalm-ignore-nullable-return`, but is no reference
         if (!$results instanceof Union) {
-            return $type;
+            return $type->setByRef(false);
         }
 
         // the stub types a lone closure
-        return $values === [] ? null : Type::combineUnionTypes($type->setTypes($values), $results, $source->getCodebase());
+        return $values === [] ? null : Type::combineUnionTypes($type->setTypes($values), $results, $source->getCodebase())->setByRef(false);
     }
 }

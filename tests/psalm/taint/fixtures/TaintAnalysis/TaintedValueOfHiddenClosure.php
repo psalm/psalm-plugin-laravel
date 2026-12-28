@@ -26,9 +26,22 @@ function render(object $factory): void
     }
 }
 
+/** @param string|(\Closure(): int) $union */
+function renderCallableForm(string|\Closure $union): void
+{
+    $value = value(...);
+    /** @psalm-suppress MixedAssignment the callable form may return anything */
+    $html = $value($union);
+
+    if (\is_string($html)) {
+        echo $html; // error: TaintedHtml
+    }
+}
+
 function reported(): void
 {
     render(static fn(): string => taintedHtml());
+    renderCallableForm(taintedHtml());
 
     $box = new Box();
     $box->html = taintedHtml();
