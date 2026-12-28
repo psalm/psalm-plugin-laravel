@@ -105,7 +105,7 @@ Not covered:
 
 Known blind spot: `json_encode()`'s own `"` delimiters can break out of a double-quoted attribute or quoted JavaScript string, even when HEX flags escape the payload characters, so `<div data-x="@json($value)">` is an unreported attribute breakout. Scalar test data can hide it: ints, bools and null encode bare and render fine. Single-quoted attributes (`data-x='@json($value)'`) and `<script>` blocks are safe with these flags. `@js($value)` / `Js::from($value)` is a complete JavaScript expression (never wrap it in quotes) that fits a script or a double-quoted attribute.
 
-## HTTP response exceptions: `ResponseFactory::make()` and `new Response()`
+## HTTP response exceptions: `ResponseFactory::make()`, `response()` and `new Response()`
 
 `ResponseFactory::make()`, the `response()` helper's direct 3-argument form,
 and the `Illuminate\Http\Response` constructor all report XSS for unescaped
@@ -116,13 +116,19 @@ filename), independent of the content sink below. The attachment/content-type
 exemption applies only to the `TaintedHtml` content finding and never
 suppresses a genuinely tainted header value.
 
+Laravel sends an array as JSON, so the XSS finding is dropped when the content
+argument is an array literal, in all three forms and whatever the headers say.
+An array held in a variable (`$data = [...]; response($data)`) is still
+reported: only the literal proves it. A subclass of `Response` keeps the finding
+too.
+
 For `ResponseFactory::make()` (in its direct, contract, and facade forms) and
 the `Illuminate\Http\Response` constructor, the XSS finding is dropped for a
 positional call whose headers array proves either that the browser downloads
 the response instead of rendering it, or that the declared content type is
 never sniffed as HTML. It is dropped as it is reported, so no other flow
 through the same code is affected. The `response()` helper's direct 3-argument
-form is not part of this exemption and always keeps its XSS finding.
+form is not part of this header exemption.
 
 The proof is deliberately syntactic, never control-flow aware. Two independent
 checks over the header entries; either alone is enough:
@@ -153,14 +159,6 @@ custom classes with a `make()` method keep the sink. A receiver typed as the
 factory or its contract is trusted to apply its headers argument; an
 implementation that silently discards it violates that contract and is out of
 scope.
-
-One accepted gap. All `make()` calls in a project meet at a single taint graph
-node (and, separately, all `new Response()` calls meet at their own), and
-Psalm walks each node once, so it already reports only the shortest flow
-reaching it and discards the rest. When that shortest flow is the exempt one,
-the call reports nothing at all instead of reporting one of its flows. The
-longer flows are discarded whether or not the exemption applies, so this costs
-no coverage relative to running without the plugin.
 
 ## Timing-safe comparisons (CWE-208)
 

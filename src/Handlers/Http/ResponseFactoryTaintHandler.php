@@ -34,9 +34,13 @@ use Psalm\Plugin\EventHandler\BeforeAddIssueInterface;
 use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
 
 /**
- * Suppresses the `TaintedHtml` finding on a `ResponseFactory::make()` or `Illuminate\Http\Response`
- * constructor call when the call's headers prove the browser downloads the response, or that the
- * declared content type is never sniffed as HTML, instead of rendering it.
+ * Suppresses the `TaintedHtml` finding on a `ResponseFactory::make()`, `response()` or
+ * `Illuminate\Http\Response` constructor call that cannot render its content as HTML:
+ *
+ * - The content is an array literal, which Laravel sends as `application/json`. Only the literal
+ *   proves it: types are gone when the issue is emitted, so an array in a variable keeps the finding.
+ * - Except on `response()`: the headers prove the browser downloads the response, or that the declared
+ *   content type is never sniffed as HTML.
  *
  * The exemption is applied when the issue is emitted and the taint graph is never edited, so no
  * decision made here can reach another flow. Nothing is carried over from the analysis phase
@@ -93,6 +97,7 @@ final class ResponseFactoryTaintHandler implements BeforeAddIssueInterface
         'call to ' . ResponseFactoryContract::class . '::make',
         'call to ' . Response::class . '::make',
         'call to ' . HttpResponse::class . '::__construct',
+        'call to response',
     ];
 
     /**
@@ -171,7 +176,17 @@ final class ResponseFactoryTaintHandler implements BeforeAddIssueInterface
 
         $call = self::findResponseCallWithContentAt($stmts, $content->getSelectionBounds());
 
-        return $call !== null && self::provesExemptResponse($stmts, $call) ? false : null;
+        if ($call === null) {
+            return null;
+        }
+
+        $argument = $call->getArgs()[0];
+
+        if ($argument->value instanceof Array_ && !$argument->unpack) {
+            return false;
+        }
+
+        return !$call instanceof FuncCall && self::provesExemptResponse($stmts, $call) ? false : null;
     }
 
     /**
@@ -191,7 +206,7 @@ final class ResponseFactoryTaintHandler implements BeforeAddIssueInterface
     }
 
     /**
-     * Locates the `make()` or `new Response()` call whose content argument spans exactly `$bounds`.
+     * Locates the `make()`, `new Response()`, or function call whose content argument spans exactly `$bounds`.
      *
      * The receiver and, for `New_`, the class name are deliberately not inspected: `parent::make()`,
      * `$this->make()`, `static::make()`, and any `New_` all reach the stubbed sink, and only Psalm's
@@ -201,15 +216,15 @@ final class ResponseFactoryTaintHandler implements BeforeAddIssueInterface
      * @param list<Node\Stmt> $stmts
      * @param array{0: int, 1: int} $bounds
      */
-    private static function findResponseCallWithContentAt(array $stmts, array $bounds): MethodCall|StaticCall|New_|null
+    private static function findResponseCallWithContentAt(array $stmts, array $bounds): MethodCall|StaticCall|New_|FuncCall|null
     {
-        /** @psalm-var list<MethodCall|StaticCall|New_> $calls */
+        /** @psalm-var list<MethodCall|StaticCall|New_|FuncCall> $calls */
         $calls = (new NodeFinder())->find($stmts, static function (Node $node) use ($bounds): bool {
-            if (!$node instanceof New_ && !$node instanceof MethodCall && !$node instanceof StaticCall) {
+            if (!$node instanceof New_ && !$node instanceof MethodCall && !$node instanceof StaticCall && !$node instanceof FuncCall) {
                 return false;
             }
 
-            if (!$node instanceof New_
+            if (($node instanceof MethodCall || $node instanceof StaticCall)
                 && (!$node->name instanceof Identifier || \strtolower($node->name->name) !== 'make')
             ) {
                 return false;
