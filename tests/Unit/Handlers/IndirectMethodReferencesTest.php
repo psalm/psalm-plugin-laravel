@@ -82,7 +82,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Policies/BasePolicy.php', '/app/Policies/ServerAbilities.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Policies/BasePolicy.php', '/app/Policies/ServerAbilities.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php', '/app/Controllers/ReviewController.php', '/app/Controllers/ActionTrait.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -93,6 +93,7 @@ final class NestedIntoResolved
             $this->assertInterfaceScopes($findings);
 
             $this->assertPolicyParams($findings);
+            $this->assertActionParams($findings);
 
             $this->assertStringContainsString(
                 'Models\User::privateTeam',
@@ -568,6 +569,33 @@ final class NestedIntoResolved
         $this->assertBuilderCallsThroughRelation($findings);
         $this->assertInterfaceScopes($findings);
         $this->assertPolicyParams($findings);
+        $this->assertActionParams($findings);
+    }
+
+    /**
+     * Laravel passes route parameters by position and validates a form request when it resolves it, so removing
+     * such an unread parameter of a controller action changes behaviour (#2682).
+     *
+     * @param list<array{type: string, message: string, snippet: string}> $findings
+     */
+    private function assertActionParams(array $findings): void
+    {
+        $params = $this->report($findings, self::DEAD_PARAMS);
+        foreach ([
+            '$unreadFormFirst', '$unreadUntyped', '$unreadEnum', '$unreadUnion', '$unreadModelFirst', '$unreadBeforeService',
+            '$unreadBeforeForm', '$unreadFormMiddle', '$unreadScalarFirst', '$unreadFormLast', '$unreadTraitFirst', '$unreadPlainFirst',
+        ] as $marker) {
+            $this->assertStringNotContainsString($marker, $params, "Expected the parameter {$marker} to read as used.");
+        }
+
+        foreach ([
+            '$unreadConstructorFirst', '$unreadService', '$unreadModelLast', '$unreadBeforeOnlyForm', '$unreadBeforeOnlyRequest',
+            '$unreadRequest', '$unreadStaticFirst', '$unreadHelperFirst', '$unreadHelperLast', '$unreadPresenterFirst',
+            '$unreadTraitLast', '$unreadPlainLast', '$unreadOptionalForm', '$unreadCurrentUserFirst', '$unreadBeforeOnlyCurrentUser',
+            '$unreadCurrentUserLast', '$unreadAttributeForm',
+        ] as $marker) {
+            $this->assertStringContainsString($marker, $params, "Expected {$marker} to remain reportable.");
+        }
     }
 
     /**
