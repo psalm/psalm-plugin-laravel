@@ -757,6 +757,11 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         require_once __DIR__ . '/Handlers/Http/ResponseFactoryTaintHandler.php';
         $registration->registerHooksFromClass(Handlers\Http\ResponseFactoryTaintHandler::class);
 
+        // What a `streamDownload()` callback prints is no HTML output. getClassLikeNames() reads
+        // FacadeMapProvider, so it relies on init() above.
+        require_once __DIR__ . '/Handlers/Http/StreamDownloadCallbackHandler.php';
+        $registration->registerHooksFromClass(Handlers\Http\StreamDownloadCallbackHandler::class);
+
         // CacheManager::store()/driver()/memo() narrowed to the concrete Repository, on
         // both the real-manager and `Cache` facade paths (#1230). getClassLikeNames()
         // reads FacadeMapProvider for the `\Cache` alias, so it relies on init() above.
