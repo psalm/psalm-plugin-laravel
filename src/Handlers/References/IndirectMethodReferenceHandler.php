@@ -105,7 +105,7 @@ use Psalm\Type\Union;
  * attribute (`#[DefineEnvironment]`) names by a constant, and the constructor of an event that a model lists in a
  * `$dispatchesEvents` set by a trait or at runtime, or names by a constant or a string. A model that Psalm only
  * scans records no event edge. The factory of a model that nothing uses is not reported, as its policy is not: Psalm
- * reaches every model that uses `HasFactory` through vendor traits.
+ * can reach such a model through vendor traits.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
