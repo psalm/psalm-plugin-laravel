@@ -135,6 +135,19 @@ function test_string_and_callback_form(): void
     }, relations: 'vehicles');
 }
 
+/**
+ * Typing the constraint closure narrows nothing else `Builder::with()` accepts, alone or beside one.
+ *
+ * @param array<array-key, mixed> $relations
+ */
+function test_other_arguments_stay_accepted(array $relations): void
+{
+    Customer::query()->with($relations);
+    Customer::query()->with(['vehicles' => function ($q): void {
+        $q->where('year', 2020);
+    }, 'unmirrored' => null]);
+}
+
 /** A compatible declared type is kept (a wider Relation or the exact one); no coercion is reported. */
 function test_typed_compatible_kept(Customer $customer): void
 {
