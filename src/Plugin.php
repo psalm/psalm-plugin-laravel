@@ -540,9 +540,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         $registration->registerHooksFromClass(Handlers\Http\JsonResourceCollectionHandler::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
-        // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
-        // CustomCollectionHandler — the handler returns null for non-Relation callers
-        // (fast O(1) check), so downstream handlers fire unaffected.
         require_once __DIR__ . '/Handlers/Eloquent/Support/DynamicWhereResolver.php';
         require_once __DIR__ . '/Handlers/Eloquent/Support/ResolvedForwardedMethod.php';
         require_once __DIR__ . '/Handlers/Eloquent/Support/RelatedBuilderMethodResolver.php';
@@ -579,7 +576,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
                 \Illuminate\Database\Eloquent\Relations\MorphTo::class,
                 \Illuminate\Database\Eloquent\Relations\MorphToMany::class,
             ],
-            interceptMixin: true,
         ));
         if ($pluginConfig->resolveDynamicWhereClauses) {
             Handlers\Eloquent\Support\DynamicWhereResolver::enable();
