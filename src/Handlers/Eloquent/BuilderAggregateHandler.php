@@ -191,6 +191,7 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
 
     /**
      * sum() upstream returns `$result ?: 0` so null is impossible. Pure int or pure float only.
+     * A float column also yields `int`: no rows sum to the int `0`, on the query and in `Collection::sum()`.
      *
      * @psalm-pure
      */
@@ -202,7 +203,7 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
         }
 
         if ($shape === 'float') {
-            return Type::getFloat();
+            return new Union([new TInt(), new TFloat()]);
         }
 
         return null;
