@@ -732,7 +732,9 @@ class Builder implements BuilderContract
      * such as `Model::load()`) have no parameter to carry a sink and are not checked
      * (TaintedCallableRelationNameVariadicKnownLimitation.phpt).
      *
-     * @param  mixed  $relations
+     * The array arm of `$relations` only types an untyped constraint closure; `|mixed` keeps any argument accepted.
+     *
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>|string|mixed  $relations
      * @param  \Closure|string|null  $callback
      * @return $this
      *
@@ -744,7 +746,7 @@ class Builder implements BuilderContract
     public function with($relations, $callback = null) {}
 
     /**
-     * @param  array<array-key, array|(\Closure(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>|string  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relations
