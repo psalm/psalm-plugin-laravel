@@ -13,14 +13,16 @@ The plugin ships a ready-to-commit workflow and a CLI command that installs it f
 ./vendor/bin/psalm-laravel add github
 ```
 
-This writes `.github/workflows/psalm.yml`, copied verbatim from the plugin's bundled template ([view on GitHub](https://github.com/psalm/psalm-plugin-laravel/blob/4.x/resources/ci/github-actions/psalm.yml)). Pass `--force` to overwrite an existing file.
+This writes `.github/workflows/psalm.yml` from the plugin's bundled template ([view on GitHub](https://github.com/psalm/psalm-plugin-laravel/blob/4.x/resources/ci/github-actions/psalm.yml)), with your default branch filled in. Pass `--force` to overwrite an existing file.
+
+**Private repositories work with the generated file.** Uploading results to Code Scanning needs [GitHub Code Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security) there. Without it, the workflow skips the upload with a notice, while findings still show as annotations and fail the job. Enabling Code Security turns the upload on, with no change to the file.
 
 ## What it generates
 
 A single Psalm job that, in one run, produces three outcomes:
 
 * **Inline annotations.** Psalm auto-selects the GitHub format on stdout when it detects Actions, so findings appear on the PR's Files changed tab.
-* **SARIF upload.** Results go to the Security tab (Code Scanning) via `github/codeql-action/upload-sarif`. The step is skipped on fork and Dependabot pull requests, where GitHub caps the `GITHUB_TOKEN` at read-only and the upload would fail. Those PRs are still gated by the annotations and the failing step below.
+* **SARIF upload.** Results go to the Security tab (Code Scanning) via `github/codeql-action/upload-sarif`. The step is skipped on fork and Dependabot pull requests, where GitHub caps the `GITHUB_TOKEN` at read-only and the upload would fail, and in private repositories without Code Security. Those runs are still gated by the annotations and the failing step below.
 * **Failing gate.** A final step reads the SARIF and fails the build on any error-level finding.
 
 The run is a plain `./vendor/bin/psalm`, no `--taint-analysis` flag. Psalm 7 enables taint analysis by default, so one run covers both type and taint analysis and reports both. On Psalm 6.x the flag is required (and switches Psalm to a taint-only mode), which is why a separate template targets that version.
@@ -32,10 +34,8 @@ The template also pins every action to a commit SHA and hardens the runner with 
 The generated file carries inline comments for each knob. The common edits:
 
 * **PHP version.** Set `PSALM_PHP_VERSION` in the `env:` block at the top (8.2+ is supported by the plugin). The `setup-php` step and the cache key both read it, so a bump starts a fresh cache instead of reusing entries serialized by another runtime.
-* **Default-branch baseline.** Add your release branches under `push:` so Code Scanning builds the baseline it diffs PRs against.
+* **Default-branch baseline.** `add github` sets `push:` to your default branch, taken from `origin/HEAD`, else your only local branch, else `main`. Add your release branches there so Code Scanning builds the baseline it diffs PRs against.
 * **Egress allowlist.** Extend `allowed-endpoints` if your build reaches other hosts (private Composer registry, VCS or path repos, extra Psalm plugins). A blocked call shows in the step log. Switch to `egress-policy: audit` to discover endpoints without failing the build.
-
-**Private repositories need [GitHub Advanced Security](https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security).** Code Scanning (the SARIF upload) is free for public repos but requires GHAS for private ones. Without it the upload step fails with `Code Security must be enabled for this repository`. If you do not have GHAS, drop the upload-sarif step and the `security-events: write` permission. The inline annotations still work for free.
 
 ### Performance
 
