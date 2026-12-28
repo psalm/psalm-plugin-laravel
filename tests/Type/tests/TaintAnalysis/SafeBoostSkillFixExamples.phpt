@@ -86,9 +86,8 @@ function escapeRedirect(Request $request): RedirectResponse
     return redirect()->to($redirectUrl);
 }
 
-function escapeShellArrayElement(Request $request): void
+function shellArgumentList(Request $request): void
 {
-    /** @psalm-taint-escape shell */
     $pattern = $request->string('pattern')->toString();
     Process::run(['grep', '--', $pattern, '/var/log/app.log']);
 }

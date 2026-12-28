@@ -31,9 +31,9 @@ function sqlColumn(Request $request): void
     Customer::query()->orderBy($request->string('col')->toString())->get();
 }
 
-function shellArrayElement(Request $request): void
+function shellRunByInterpreter(Request $request): void
 {
-    Process::run(['grep', '--', $request->string('pattern')->toString(), '/var/log/app.log']);
+    Process::run(['sh', '-c', $request->string('script')->toString()]);
 }
 
 function ssrfThroughFacade(Request $request): void

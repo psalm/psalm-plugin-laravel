@@ -247,7 +247,7 @@ final class ContainerResolver
         return null;
     }
 
-    private static function resolveFromLiteralString(Codebase $codebase, string $abstract): ?Union
+    public static function resolveFromLiteralString(Codebase $codebase, string $abstract): ?Union
     {
         $resolved = self::resolveFromApplicationContainer($abstract);
 
