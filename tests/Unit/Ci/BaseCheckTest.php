@@ -23,12 +23,13 @@ final class BaseCheckTest extends TestCase
         file_put_contents($log, "<testsuites><testcase class='FooTest' name='foo'>{$verdict}</testcase></testsuites>");
         PHP;
 
-    /** The JSON report of one fixture, which fails like the fake PHPUnit's test. */
+    /** The JSON report of one fixture, which fails like the fake PHPUnit's test, or which Psalm crashes on. */
     private const FAKE_PSALM_TESTER = <<<'PHP'
         <?php
         $fixture = end($argv);
         $red = str_contains((string) file_get_contents($fixture), 'needs the fix') && !is_file('src/Added.php');
-        echo json_encode(['suites' => [['files' => [['file' => $fixture, 'verdict' => $red ? 'fail' : 'pass']]]]]);
+        $verdict = $red ? (str_contains((string) file_get_contents($fixture), 'crash') ? 'unchecked' : 'fail') : 'pass';
+        echo json_encode(['suites' => [['files' => [['file' => $fixture, 'verdict' => $verdict]]]]]);
         PHP;
 
     private string $repository;
@@ -93,6 +94,18 @@ final class BaseCheckTest extends TestCase
         $this->write('tests/psalm/default/fixtures/Foo.php', 'asserts nothing about the fix');
 
         $this->assertStringContainsString('fails without this change', $this->check('fix: handle foo'));
+    }
+
+    #[Test]
+    public function a_suite_fixture_that_could_not_be_checked_proves_nothing(): void
+    {
+        $this->write('src/Added.php', 'fix');
+        $this->write('tests/psalm/default/fixtures/Foo.php', 'needs the fix, crash');
+
+        $output = $this->check('fix: handle foo');
+
+        $this->assertStringContainsString('::warning title=Base check::Inconclusive', $output);
+        $this->assertStringNotContainsString('Base check: passed', $output);
     }
 
     #[Test]

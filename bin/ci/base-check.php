@@ -11,7 +11,8 @@ declare(strict_types=1);
  *
  * One failing test is enough, because a test that asserts "no issue" for the shapes a handler declines passes on both
  * sides by design. Tests the pull request leaves alone pass on the base branch, so a failure comes from its change. A
- * crash counts as a failure too: a unit test may use a class that only the pull request has.
+ * crash of a unit test counts as a failure too: it may use a class that only the pull request has. A type test that
+ * psalm-tester could not check proves nothing: Psalm may have crashed for another reason.
  *
  * Advisory: reports to $GITHUB_STEP_SUMMARY (stdout without it) and as a warning annotation. Restores `src/` and
  * `stubs/` afterwards. Exit codes: 0 = checked or nothing to check, 2 = usage error or a failed git command.
@@ -67,7 +68,7 @@ function runPhpunit(array $arguments): array
  * suppression unchecked, which would count as a failure on any branch.
  *
  * @param list<string> $fixtures
- * @return array<string, 'passed'|'failed'|'skipped'> empty when psalm-tester gave no report
+ * @return array<string, 'passed'|'failed'|'skipped'|'unchecked'> empty when psalm-tester gave no report
  */
 function runSuites(array $fixtures): array
 {
@@ -90,9 +91,9 @@ function runSuites(array $fixtures): array
             if (in_array($file['file'], $fixtures, true)) {
                 $results[$file['file']] = match ($file['verdict']) {
                     'pass' => 'passed',
+                    'fail' => 'failed',
                     'skipped' => 'skipped',
-                    // An unchecked fixture is the crash case: the base branch cannot analyse it.
-                    default => 'failed',
+                    default => 'unchecked',
                 };
             }
         }
@@ -168,13 +169,22 @@ try {
 
 $failed = array_keys($results, 'failed', true);
 $passed = array_keys($results, 'passed', true);
+$unchecked = array_keys($results, 'unchecked', true);
 
 if ($failed !== []) {
     report(sprintf(
-        "### Base check: passed\n\n%d of %d tests in the changed test files fail without this change:\n\n%s\n",
+        "### Base check: passed\n\n%d of %d tests in the changed test files fail without this change:\n\n%s\n%s",
         count($failed),
-        count($failed) + count($passed),
+        count($failed) + count($passed) + count($unchecked),
         implode("\n", array_map(static fn(string $name): string => "- `{$name}`", array_slice($failed, 0, 20))),
+        $unchecked === [] ? '' : sprintf("\n%d type tests could not be checked there.\n", count($unchecked)),
+    ));
+} elseif ($unchecked !== []) {
+    warn(sprintf(
+        'Inconclusive: psalm-tester could not check %d of the changed type tests on the base branch (%d other tests passed),'
+            . ' so none proves this change to `src/` and `stubs/`. See the job log.',
+        count($unchecked),
+        count($passed),
     ));
 } elseif ($passed !== []) {
     warn(sprintf(
