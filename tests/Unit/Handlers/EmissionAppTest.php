@@ -34,8 +34,8 @@ use Symfony\Component\Process\Process;
  * from its own directory, so scenarios cannot interfere.
  *
  * Why not type tests: the psalm-tester harness boots the Testbench fallback (no migrations, routes, or
- * `config/filesystems.php` of the analysed project), passes the snippet as a file argument (Psalm only
- * runs whole-program dead-code detection over `<projectFiles>`), and never registers models for the
+ * `config/filesystems.php` of the analysed project), runs with `findUnusedCode` off (one fixture's dead
+ * code is not what another one tests), and never registers models for the
  * metadata warm-up (classes declared in a type test are not autoloadable, and `is_a(..., true)` must be able to
  * fire a class file to reproduce the autoload crashes). The fixture therefore has a real
  * `bootstrap/app.php`, migrations, a disk config, a route file, and a private-namespace autoloader.

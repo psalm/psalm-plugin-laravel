@@ -3,7 +3,7 @@
 use function Psalm\Testing\assertType;
 
 /**
- * `app.asset_url` is `env('ASSET_URL')` in the test app (pinned unset in PsalmTest), so it is a null leaf.
+ * `app.asset_url` is `env('ASSET_URL')` in the test app (pinned unset by the `psalm-tester` script of composer.json), so it is a null leaf.
  * Typing it `null` made guards on it contradictions (#1683).
  */
 function config_null_leaf_string_guard(): void

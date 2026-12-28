@@ -8,7 +8,7 @@ use function Psalm\Testing\assertType;
  * Foundation tests for issue #758 (Strategy B — runtime reflection).
  *
  * Macros are registered in tests/Type/macro-fixtures.php on `MacroFixtureBag`.
- * The fixture is loaded via the `autoloader` attribute in tests/Type/psalm.xml
+ * The fixture is loaded via the `autoloader` attribute in the suite's psalm.xml
  * so the registrations are visible by the time the plugin's
  * `AfterCodebasePopulated` handler reads `Macroable::$macros`.
  *
