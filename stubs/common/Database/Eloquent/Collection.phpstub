@@ -96,7 +96,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * Any model, like `contains()`, but `diff()` and `intersect()` match by primary key only, so two different
      * models with the same id match. Accepted gap: no stub form takes a plain `Tag` for
      * `Tag&object{pivot: Pivot}` items and rejects another model
-     * (`EloquentCollectionDiffOtherModelKnownLimitation.phpt`).
+     * (`EloquentCollectionDiffOtherModelKnownLimitation.php`).
      *
      * `merge()` keeps Laravel's `TModel`: it matches by primary key too and stores the argument, so another
      * model replaces items. Use `concat()` to combine collections (it keeps duplicates).

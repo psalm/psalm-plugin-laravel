@@ -1,0 +1,43 @@
+<?php
+// psalm-tester: requires laravel/ai >=1.0.0 <2.0.0
+// psalm-tester: requires trait Laravel\Ai\Promptable
+declare(strict_types=1);
+
+namespace App\StructuredArrayElement;
+
+/**
+ * Reading one element back out of an array-typed LLM source keeps the taint.
+ * Both entry points are sourced (the `toArray()` return by stub, the
+ * `$structured` property by LlmOutputTaintHandler) and the element read carries
+ * the edge to the sink.
+ *
+ * Per-file local sinks rather than `DB::select()`, and that is load-bearing.
+ * The BFS in `TaintFlowGraph::connectSinksAndSources()` prunes any node it has
+ * already visited with the same taint mask, so a sink another fixture in the
+ * batch already reached is unreachable for a second flow. Routed through
+ * `DB::select()` both functions below report nothing, which is how this fixture
+ * was first written: as a "known limitation" with an empty expectation. The
+ * limitation was the test setup, not Psalm. See "Testing-time pitfall: Psalm's
+ * per-sink-node taint de-duplication" in docs/contributing/taint-analysis.md.
+ */
+
+/** @psalm-taint-sink sql $sql */
+function structuredArrayQueryA(string $sql): int { return \strlen($sql); } // error: TaintedSql "Detected tainted SQL"
+
+/** @psalm-taint-sink sql $sql */
+function structuredArrayQueryB(string $sql): int { return \strlen($sql); } // error: TaintedSql "Detected tainted SQL"
+
+function readStructuredElement(\Laravel\Ai\Responses\StructuredAgentResponse $response): void {
+    $payload = $response->toArray();
+
+    if (isset($payload['body'])) {
+        structuredArrayQueryA('SELECT * FROM notes WHERE body = ' . (string) $payload['body']);
+    }
+}
+
+function readStructuredPropertyElement(\Laravel\Ai\Responses\StructuredAgentResponse $response): void {
+    if (isset($response->structured['body'])) {
+        structuredArrayQueryB('SELECT * FROM notes WHERE body = ' . (string) $response->structured['body']);
+    }
+}
+?>

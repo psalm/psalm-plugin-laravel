@@ -18,8 +18,8 @@ use Tests\Psalm\LaravelPlugin\Unit\Fixtures\Models\SectionFailureModel;
 
 /**
  * getKeyReturnType() is private; the bail branch exercised here (an incomplete
- * SECTION_PRIMARY_KEY) can't be reached through a normal booted-app phpt fixture, since a
- * genuinely broken warm-up there would spill into every other phpt sharing the same app boot.
+ * SECTION_PRIMARY_KEY) can't be reached through a normal booted-app type test, since a
+ * genuinely broken warm-up there would spill into every other fixture sharing the same app boot.
  */
 #[CoversClass(ModelMethodHandler::class)]
 final class ModelMethodHandlerGetKeyReturnTypeTest extends TestCase

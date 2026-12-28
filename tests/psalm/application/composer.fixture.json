@@ -1,0 +1,11 @@
+{
+    "name": "psalm/plugin-laravel-psalm-suite",
+    "description": "The composer.json Psalm sees for this suite (see tests/psalm/README.md)",
+    "require-dev": {
+        "ext-pdo": "*",
+        "laravel/framework": "*"
+    },
+    "config": {
+        "vendor-dir": "../../../vendor"
+    }
+}

@@ -32,7 +32,7 @@ use Psalm\Type\Union;
  * when the called class doesn't itself declare the method, so registering on
  * `Manager::class` alone covers every non-overriding subclass; an override of
  * `driver()` itself shadows this handler (accepted FN, see
- * ManagerDriverOverrideShadowKnownLimitation.phpt).
+ * ManagerDriverOverrideShadowKnownLimitation.php).
  *
  * When the name cannot be resolved statically (non-literal argument, config-driven
  * default), the result falls back to the union of every `create{X}Driver()` the
@@ -48,7 +48,7 @@ use Psalm\Type\Union;
  * subclass of a non-final receiver may declare extra creators the union does not see,
  * and a trait visibility adaptation (`use T { createXDriver as private; }`) is not
  * read: the creator keeps the trait method's original visibility
- * (see ManagerDriverTraitVisibilityAdaptationKnownLimitation.phpt).
+ * (see ManagerDriverTraitVisibilityAdaptationKnownLimitation.php).
  *
  * @internal
  */

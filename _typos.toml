@@ -34,9 +34,6 @@ extend-ignore-re = [
     # name) contributes no escape — i.e. the typo IS the example.
     "`heder`",
     "heder` instead",
-    # tests/Type/psalm-with-optin-custom-issues.xml — fixture filename
-    # ("opt-in" mashed into one word); renaming would churn many test refs.
-    "optin",
 ]
 
 [default.extend-identifiers]

@@ -11,9 +11,9 @@ use Stringable;
  * unknown name stays reported.
  *
  * Known limitation: a component method returning `$this` (`withName()`, `withAttributes()`) is typed
- * `TestComponent<TComponent>`, not the component (TestComponentFluentReturnKnownLimitation.phpt).
+ * `TestComponent<TComponent>`, not the component (TestComponentFluentReturnKnownLimitation.php).
  *
- * @todo-by https://github.com/vimeo/psalm/issues/14133 expect TComponent from `$this`-returning mixin calls and promote TestComponentFluentReturnKnownLimitation.phpt to positive coverage
+ * @todo-by https://github.com/vimeo/psalm/issues/14133 expect TComponent from `$this`-returning mixin calls and promote TestComponentFluentReturnKnownLimitation.php to positive coverage
  *
  * @template TComponent of \Illuminate\View\Component = \Illuminate\View\Component
  *

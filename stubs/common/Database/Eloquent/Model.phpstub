@@ -68,7 +68,7 @@ abstract class Model implements ArrayAccess, Arrayable, CanBeEscapedWhenCastToSt
      *
      * A closure may name the relation class it receives (`function (MorphTo $morphTo)`): `\Closure` accepts it,
      * `callable` types an untyped parameter (#2696). The cost: where the handler gives no exact relation, the
-     * parameter of a closure is not checked (EagerLoadNarrowRelationClosureKnownLimitation.phpt).
+     * parameter of a closure is not checked (EagerLoadNarrowRelationClosureKnownLimitation.php).
      *
      * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>|string  $relations
      * @return \Illuminate\Database\Eloquent\Builder<static>
@@ -294,7 +294,7 @@ abstract class Model implements ArrayAccess, Arrayable, CanBeEscapedWhenCastToSt
      * name when the model's own class or a trait declares it (not the Model base class, not the
      * query builder), so it carries the same sink as the nested relation names. The `$relations`
      * sink also takes the taint of its keys, which only look up a morph class: a request-chosen
-     * key is a false positive (TaintedCallableRelationNameMorphKeyKnownLimitation.phpt). The
+     * key is a false positive (TaintedCallableRelationNameMorphKeyKnownLimitation.php). The
      * `loadMorph*()` variants below and on Eloquent\Collection share both.
      *
      * @param  string  $relation

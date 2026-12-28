@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 /**
  * Serialization archetype: appended, accessor-backed attributes with no migration schema. The harness
  * runs no migrations, so the shape comes entirely from `$appends` (always serialized) — letting
- * ToArrayShapeTest.phpt assert a real, non-`mixed` shape end-to-end. Each append (see its method
+ * ToArrayShapeTest.php assert a real, non-`mixed` shape end-to-end. Each append (see its method
  * docblock) exercises one HasAttributes::mutateAttributeForArray() rule; the unit test instead drives
  * column shapes from a hand-built WorkOrder metadata.
  */

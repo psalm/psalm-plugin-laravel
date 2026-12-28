@@ -37,6 +37,7 @@ return Architecture::define()
     ->rule('classes.must_be_final', new MustBeFinalRule(Psr4Preset::SOURCE_LAYER))
     ->skip([
         '*/tests/Application',
+        '*/tests/psalm/*',
         '*/tests/Unit/*/Fixtures/*',
         '*/tests/Unit/Handlers/Eloquent/Schema/migrations/*',
 

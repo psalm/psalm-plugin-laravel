@@ -15,7 +15,7 @@ use Psalm\LaravelPlugin\Handlers\Magic\ReturnTypeResolver;
  *
  * The core resolve logic (self-return detection, type construction) depends on
  * Psalm's Codebase which is final and not feasible to mock. Those paths are
- * covered by the type tests in MagicForwardingHandlerTest.phpt.
+ * covered by the type tests in ForwardingHandlerTest.php.
  *
  * These tests verify the cache and null-guard behavior that can be tested
  * without a Codebase instance.

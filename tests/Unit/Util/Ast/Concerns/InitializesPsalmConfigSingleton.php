@@ -14,7 +14,7 @@ use Psalm\Internal\EventDispatcher;
  *
  * Used by the body-flow inference tests in {@see ClosureTypeFactoryTest} and
  * {@see CachedClosureTypeFactoryTest}. Heavier alternatives (loading
- * `tests/Type/psalm.xml` through `Config::loadFromXMLFile()`) pull in schema
+ * `tests/psalm/default/psalm.xml` through `Config::loadFromXMLFile()`) pull in schema
  * validation and composer-classmap warmups that aren't relevant here.
  *
  * `tearDownAfterClass` MUST null the singleton: otherwise sibling test

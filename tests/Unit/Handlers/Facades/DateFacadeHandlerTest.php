@@ -19,7 +19,7 @@ use Psalm\Type\Union;
  * Unit tests for the Carbon -> configured-class substitution.
  *
  * The full handler depends on Psalm's Codebase (booted app, pseudo-method storage),
- * which the type test {@see tests/Type/tests/Facades/DateFacadeStaticCallTest.phpt}
+ * which the type test {@see tests/psalm/default/fixtures/Facades/DateFacadeStaticCallTest.php}
  * exercises. The substitution is pure and is the part that varies with the configured
  * date class, so it is covered here against a swapped class (CarbonImmutable) — a case
  * the type test cannot trigger because the handler reads the booted app, not the

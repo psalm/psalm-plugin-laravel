@@ -146,13 +146,13 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
         // Assigned in UrlGenerator::__construct(). The plugin's UrlGenerator stub re-declares the
         // class, which hides that constructor body when a subclass calls parent::__construct()
         // (stub method bodies are not analyzed). Known gap: a subclass that skips
-        // parent::__construct() is not reported either (UrlGeneratorSkippedParentConstructorKnownLimitation.phpt).
+        // parent::__construct() is not reported either (UrlGeneratorSkippedParentConstructorKnownLimitation.php).
         'Illuminate\Routing\UrlGenerator' => [
             'request',
             'routes',
         ],
         // Assigned in Dispatcher::__construct(), hidden by the Events\Dispatcher stub the same way,
-        // with the same gap (DispatcherSkippedParentConstructorKnownLimitation.phpt).
+        // with the same gap (DispatcherSkippedParentConstructorKnownLimitation.php).
         // $queueResolver and $transactionManagerResolver are deliberately absent: only their
         // setters assign them, so the vendor declaration reports them too.
         'Illuminate\Events\Dispatcher' => [
@@ -165,7 +165,7 @@ final class SuppressHandler implements AfterClassLikeVisitInterface, AfterCodeba
         // Command/Symfony constructor chain for every command class (#2389). Symfony's private properties do
         // not appear on subclasses; `signals` is nullable docblock-only, which Psalm already skips.
         // Caveat: the three InteractsWithIO entries mark the trait, so a non-Command class composing it no
-        // longer gets PropertyNotSetInConstructor for them (InteractsWithIOOutsideCommandKnownLimitation.phpt).
+        // longer gets PropertyNotSetInConstructor for them (InteractsWithIOOutsideCommandKnownLimitation.php).
         'Illuminate\Console\Command' => [
             'laravel',
             'name',

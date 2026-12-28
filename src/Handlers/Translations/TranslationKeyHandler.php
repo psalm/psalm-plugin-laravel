@@ -60,7 +60,7 @@ use Psalm\Type\Union;
  * the declaring class of the resolved method (MethodCallReturnTypeFetcher::fetch()). A
  * contract-typed receiver (e.g. a type-hinted constructor param) resolves `get()` on the
  * contract itself, so it never reaches this provider and stays `mixed` per the vendor
- * contract docblock — see TransNarrowingBoundariesTest.phpt. A Translator subclass that
+ * contract docblock — see TransNarrowingBoundariesTest.php. A Translator subclass that
  * does not override `get()` still narrows (declaring-class fallback); one that does
  * override it does not, since the provider only covers the base class. It also never
  * emits MissingTranslation:
@@ -287,7 +287,7 @@ final class TranslationKeyHandler implements FunctionReturnTypeProviderInterface
      * a locale resolves to the key itself (a string). Declining instead turned the
      * common `trans('a.b', [], $locale)` into `string|array` and reported
      * `PossiblyInvalidOperand` / `InvalidReturnStatement` on real projects (#1501
-     * psalm-delta). Pinned by `TranslationLocaleArgumentKnownLimitation.phpt`.
+     * psalm-delta). Pinned by `TranslationLocaleArgumentKnownLimitation.php`.
      *
      * An unpack ANYWHERE in the argument list (not just a leading one) declines
      * entirely: `get('key', ...$rest)` has exactly two AST `Arg` nodes (the literal

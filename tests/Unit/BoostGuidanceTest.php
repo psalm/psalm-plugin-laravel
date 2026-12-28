@@ -12,7 +12,7 @@ use Psalm\Type\TaintKind;
 /**
  * Laravel Boost copies resources/boost into the coding agents of plugin users, so a name that Psalm
  * renamed or a wrong path becomes an instruction the agent follows. The behavioral claims are covered by
- * SafeBoostSkillFixExamples.phpt and TaintedBoostSkillBadExamples.phpt.
+ * SafeBoostSkillFixExamples.php and TaintedBoostSkillBadExamples.php.
  */
 #[CoversNothing]
 final class BoostGuidanceTest extends TestCase

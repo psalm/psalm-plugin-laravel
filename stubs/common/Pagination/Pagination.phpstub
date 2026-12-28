@@ -11,7 +11,7 @@ use Illuminate\Contracts\Support\CanBeEscapedWhenCastToString;
  *
  * TValue is covariant like Laravel's, so a helper typed on a wider TValue can mutate the caller's
  * narrower paginator in place (getCollection()/through()/setCollection()), pinned by
- * PaginatorCovarianceKnownLimitationTest.phpt. Do not copy this to Support\Collection, which is
+ * PaginatorCovarianceKnownLimitationTest.php. Do not copy this to Support\Collection, which is
  * routinely written through.
  *
  * @template TKey of array-key

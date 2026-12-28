@@ -12,6 +12,9 @@ composer.lock
 .phpunit.cache/
 phpunit.xml
 
+# psalm-tester: a run writes a copy of psalm.xml beside it, which an interrupted run can leave behind
+.psalm-tester-*.xml
+
 # App tests
 /tests-app/
 

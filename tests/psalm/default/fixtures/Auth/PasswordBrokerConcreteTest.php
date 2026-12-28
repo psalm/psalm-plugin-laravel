@@ -1,0 +1,42 @@
+<?php declare(strict_types=1);
+
+use function Psalm\Testing\assertType;
+
+// Password::broker() / PasswordBrokerManager::broker() are narrowed to the concrete
+// PasswordBroker, so concrete-only methods (createToken, deleteToken, tokenExists,
+// getRepository, getTimebox, getUser) resolve without errors.
+
+$_broker = \Illuminate\Support\Facades\Password::broker();
+
+// Root alias — a separate class from the canonical facade FQCN in Psalm's eyes.
+$_brokerAlias = \Password::broker();
+assertType('\\Illuminate\\Auth\\Passwords\\PasswordBroker', $_broker);
+
+function _diManager(\Illuminate\Auth\Passwords\PasswordBrokerManager $manager): void {
+    $_managerBroker = $manager->broker();
+
+    $_managerNamedBroker = $manager->broker('users');
+    assertType('\\Illuminate\\Auth\\Passwords\\PasswordBroker', $_managerBroker);
+    assertType('\\Illuminate\\Auth\\Passwords\\PasswordBroker', $_managerNamedBroker);
+}
+assertType('\\Illuminate\\Auth\\Passwords\\PasswordBroker', $_brokerAlias);
+
+function _concreteOnlyMethods(\Illuminate\Contracts\Auth\CanResetPassword $user): void {
+    $_token = \Illuminate\Support\Facades\Password::broker()->createToken($user);
+
+    \Illuminate\Support\Facades\Password::broker()->deleteToken($user);
+    assertType('string', $_token);
+
+    $_exists = \Illuminate\Support\Facades\Password::broker()->tokenExists($user, 'some-token');
+
+    $_repository = \Illuminate\Support\Facades\Password::broker()->getRepository();
+    assertType('bool', $_exists);
+
+    $_timebox = \Illuminate\Support\Facades\Password::broker()->getTimebox();
+    assertType('\\Illuminate\\Auth\\Passwords\\TokenRepositoryInterface', $_repository);
+
+    $_foundUser = \Illuminate\Support\Facades\Password::broker()->getUser([]);
+    assertType('\\Illuminate\\Support\\Timebox', $_timebox);
+    assertType('\\Illuminate\\Contracts\\Auth\\CanResetPassword|null', $_foundUser);
+}
+?>

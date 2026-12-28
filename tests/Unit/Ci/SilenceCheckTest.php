@@ -31,6 +31,7 @@ final class SilenceCheckTest extends TestCase
             'psalm-baseline.xml' => self::BASELINE,
             'src/A.php' => "<?php\n/** @psalm-suppress MixedAssignment */\n\$a = b();\n",
             'tests/Unit/ATest.php' => "<?php\n",
+            'tests/psalm/default/fixtures/Safe.php' => "<?php\necho 1;\n",
         ]);
     }
 
@@ -66,6 +67,7 @@ final class SilenceCheckTest extends TestCase
         yield 'taint escape' => [['stubs/a.phpstub' => "<?php\n/** @psalm-taint-escape html */\n"], 'taint escape', false];
         yield 'skipped test' => [['tests/Unit/ATest.php' => "<?php\n\$this->markTestSkipped('x');\n"], 'skipped test', false];
         yield 'deleted test' => [['tests/Unit/ATest.php' => null], 'deleted test', false];
+        yield 'deleted suite fixture' => [['tests/psalm/default/fixtures/Safe.php' => null], 'deleted test', false];
 
         $config = static fn(string $from, string $to): array => ['psalm.xml' => \str_replace($from, $to, self::CONFIG)];
 
@@ -109,7 +111,7 @@ final class SilenceCheckTest extends TestCase
         ]];
         yield 'mention in prose' => [['src/B.php' => "<?php\n// Reads the `@psalm-suppress Foo` tag.\n"]];
         yield 'mention in a string' => [['src/B.php' => "<?php\n\$tag = '/** @psalm-suppress ' . \$rule;\n"]];
-        yield 'fixture of a test' => [['tests/Type/tests/a.php' => "<?php\n/** @psalm-suppress MixedAssignment */\n"]];
+        yield 'fixture of a test' => [['tests/psalm/default/fixtures/a.php' => "<?php\n/** @psalm-suppress MixedAssignment */\n"]];
         yield 'renamed test' => [['tests/Unit/ATest.php' => null, 'tests/Unit/BTest.php' => "<?php\n"]];
         yield 'stricter config' => [['psalm.xml' => \str_replace('<directory name="vendor"/>', '', self::CONFIG)]];
         yield 'smaller baseline' => [['psalm-baseline.xml' => '<files/>']];

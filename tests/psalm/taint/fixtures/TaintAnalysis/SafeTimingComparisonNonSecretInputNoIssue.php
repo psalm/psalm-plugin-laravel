@@ -1,0 +1,11 @@
+<?php declare(strict_types=1);
+
+/**
+ * User input is no secret: comparing it with another runtime string leaks nothing.
+ */
+function compareUserInputWithRuntimeString(\Illuminate\Http\Request $request, string $expected): bool {
+    /** @var string $value */
+    $value = $request->input('name');
+    return $value === $expected;
+}
+?>

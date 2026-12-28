@@ -37,7 +37,7 @@ use Tests\Psalm\LaravelPlugin\Unit\Util\Ast\Concerns\InitializesPsalmConfigSingl
  * instead of a `@property`-only lookup, so a column known only from migration schema /
  * casts should narrow too.
  *
- * This can't be a `.phpt`: the type-test harness runs no migrations, so `App\Models\*`
+ * This can't be a type test: the type-test harness runs no migrations, so `App\Models\*`
  * fixtures always have empty schemas there (see the identical rationale on
  * {@see \Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent\ModelSerializationShapeBuilderTest},
  * #1167). Driven instead from a hand-built {@see ModelMetadata} via `overrideForTesting()`

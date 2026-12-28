@@ -7,7 +7,7 @@ declare(strict_types=1);
  * a file Psalm does NOT scan ahead of time.
  *
  * This file is intentionally NOT listed under `<projectFiles>`, the `autoloader`
- * attribute, or `<stubs>` in `tests/Type/psalm.xml`. It only reaches PHP at
+ * attribute, or `<stubs>` in `tests/psalm/default/psalm.xml`. It only reaches PHP at
  * runtime via `require_once` from `macro-fixtures.php` (the autoloader file),
  * which is enough for `Macroable::$macros` to be populated by the time
  * `AfterCodebasePopulated` runs — but not enough for Psalm's
@@ -96,7 +96,7 @@ MacroFixtureBag::macro('astBodyInferBailsOnComplex', static fn() => new \stdClas
 MacroFixtureBag::macro('astBodyInferConcatTest', static fn() => 'a' . 'b');
 
 // Eloquent Builder macros without a native return type, reached through a relation
-// (tests/Type/tests/Macros/RelationMacro*.phpt): one declares nothing, one only a docblock `@return`.
+// (tests/psalm/default/fixtures/Macros/RelationMacro*.php): one declares nothing, one only a docblock `@return`.
 \Illuminate\Database\Eloquent\Builder::macro('untypedBuilderMacro', function () {
     return $this;
 });

@@ -1,0 +1,30 @@
+<?php declare(strict_types=1);
+
+/**
+ * Regression pin: `WhereColumnTaintHandler::WHERE_MAP_METHODS` must NOT include `wherecolumn`. The
+ * two sources below sit exactly on the positions the where()-family element-wise strip (#1302)
+ * removes — the nested-condition VALUE ordinal (`[$column, $operator, $value]` ordinal 2) and a
+ * static-string-key map's value (`['col' => $value]`) — so if `wherecolumn` were ever added to that
+ * list, both would be stripped and this file goes red (it expects two
+ * `TaintedSql` hits that would no longer fire). `whereColumn`'s own grammar never binds anything (see
+ * the stub docblock), so both shapes must keep flagging as-is. #1303
+ *
+ * @psalm-suppress TooFewArguments
+ */
+function unsafeWhereColumnNestedArray(\Illuminate\Http\Request $request): void {
+    $builder = new \Illuminate\Database\Query\Builder();
+    $tainted = (string) $request->input('col');
+
+    $builder->whereColumn([['safe_col', '=', $tainted]]); // error: TaintedSql "Detected tainted SQL"
+}
+
+/**
+ * @psalm-suppress TooFewArguments
+ */
+function unsafeWhereColumnKeyedMap(\Illuminate\Http\Request $request): void {
+    $builder = new \Illuminate\Database\Query\Builder();
+    $tainted = (string) $request->input('col');
+
+    $builder->whereColumn(['safe_col' => $tainted]); // error: TaintedSql "Detected tainted SQL"
+}
+?>

@@ -896,7 +896,7 @@ final class ModelMethodHandler implements MethodReturnTypeProviderInterface
         // SECTION_CASTS gates two things at once: the cast guard below reads casts(), and —
         // load-bearing — an abstract receiver's metadata never sets this bit (its primary key
         // is read from declared-property defaults, so it misses a trait method override like
-        // HasUuids::getKeyType()). AbstractUuidKeyModel's phpt case is the tripwire if that
+        // HasUuids::getKeyType()). AbstractUuidKeyModel's type test is the tripwire if that
         // coupling is ever broken by a future change to abstract warm-up.
         if (
             !$metadata instanceof ModelMetadata

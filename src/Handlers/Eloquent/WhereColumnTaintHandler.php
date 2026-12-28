@@ -61,7 +61,7 @@ use Psalm\Type\Union;
  *
  * The strip happens at the argument node rather than via a stub `@psalm-taint-specialize` (which would
  * silently break `@psalm-flow` of non-SQL taint through the value positions — guarded by
- * TaintedShellWhereValueFlowPreserved.phpt), because {@see AddRemoveTaintsEvent} carries no method id
+ * TaintedShellWhereValueFlowPreserved.php), because {@see AddRemoveTaintsEvent} carries no method id
  * or argument offset, and Psalm dispatches {@see removeTaints} from ~17 analyzers (assignment, return,
  * fetches, …). An UNSCOPED strip of every sealed string-key map (superseded PR #1218) therefore caused
  * false NEGATIVES — a map whose value flowed out via `$map['k']` or a return lost its taint.
@@ -290,7 +290,7 @@ final class WhereColumnTaintHandler implements
         // sink stubs and vendor Laravel), so only record when the first arg is positional or `column:`.
         // A map passed as `value:` (written first) would otherwise be stripped on that VALUE edge — an
         // exotic false negative via `@psalm-flow ($operator, $value) -> return`; missing the FP fix on
-        // `where(boolean: 'and', column: $map)` is the safe direction. (Not phpt-covered: the corridor
+        // `where(boolean: 'and', column: $map)` is the safe direction. (Not covered by a type test: the corridor
         // flows through the shared, non-specialized `where` value->return node, so a keep-taint test
         // contaminates the batch, while a specialized `firstWhere` variant has its sql escaped and is
         // vacuous. The guard is by-construction and teeth-checked manually.)

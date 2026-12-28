@@ -22,7 +22,7 @@ use Tests\Psalm\LaravelPlugin\Unit\Util\Ast\Concerns\InitializesPsalmConfigSingl
  *
  * The memoizing wrapper has its own test ({@see CachedClosureTypeFactoryTest});
  * the namespace + `use`-alias resolution path is covered end-to-end by
- * `MacroAstScanVendorClosureTest.phpt` since it needs `ProjectAnalyzer::$instance`.
+ * `MacroAstScanVendorClosureTest.php` since it needs `ProjectAnalyzer::$instance`.
  */
 #[CoversClass(ClosureTypeFactory::class)]
 #[CoversClass(ClosureDocblockIndexVisitor::class)]

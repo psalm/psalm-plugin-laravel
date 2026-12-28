@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * Fixture for psalm/psalm-plugin-laravel#1034.
  *
- * The scope is public so a `.phpt` can perform a direct instance call that passes the
+ * The scope is public so a type test can perform a direct instance call that passes the
  * $query builder explicitly ($model->hasAnyName($query, ...)). Such a call invokes the
  * real method and must be checked against its full signature, whereas the magic-forwarded
  * forms (DirectScopeModel::hasAnyName(...) / $builder->hasAnyName(...)) strip the leading
@@ -39,7 +39,7 @@ final class DirectScopeModel extends Model
      * classifies this as a direct call from PHP dispatch alone — independent of argument shapes —
      * and the params/return providers decline, leaving the real (Builder $query, list<string>)
      * signature. Note: no suite analyzes this method body today (test:app builds a fresh app
-     * without these fixtures; PHPT suites analyze only the snippet file), so this documents the
+     * without these fixtures; type test suites analyze only their fixtures), so this documents the
      * pattern; it was verified against the issue's reproduction.
      *
      * @param  Builder<self>  $query

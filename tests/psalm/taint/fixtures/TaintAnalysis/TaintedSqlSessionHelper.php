@@ -1,0 +1,13 @@
+<?php declare(strict_types=1);
+
+function storeSearch(\Illuminate\Http\Request $request): void {
+    session(['search' => $request->input('search')]);
+}
+
+function unsafeSessionHelperQuery(): void {
+    $builder = new \Illuminate\Database\Query\Builder(); // error: TooFewArguments "Too few arguments for Illuminate\Database\Query\Builder::__construct - expecting connection to be passed"
+    $searchTerm = session('search'); // error: MixedAssignment "Unable to determine the type that $searchTerm is being assigned to"
+
+    $builder->raw($searchTerm); // error: TaintedSql "Detected tainted SQL"
+}
+?>

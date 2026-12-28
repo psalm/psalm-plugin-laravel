@@ -22,7 +22,7 @@ use JsonSerializable;
  * every child, over the child's own, so `@psalm-no-seal-methods` (or a post-populate `sealed_methods = false`)
  * would unseal `ColumnDefinition`, `IndexDefinition` and every `@method`-tagged user subclass. The price is
  * that a static `Fluent::undeclared()` is no longer reported: Psalm keeps one seal flag for `__call` and
- * `__callStatic` (FluentDynamicCallKnownLimitation.phpt).
+ * `__callStatic` (FluentDynamicCallKnownLimitation.php).
  *
  * Not a return-type + params provider pair, as RedirectResponse has: it freezes an inferred `Fluent<'a', 1>` after
  * `->b('x')`, so the next `->get('b')` is a false InvalidArgument, and it loses the TValue check.

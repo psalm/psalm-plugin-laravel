@@ -35,8 +35,8 @@ use Psalm\LaravelPlugin\Issues\UnusedViewData;
  * fixture. Severity under a bare `<blade />` versus `<experimental />` is pinned in-process by
  * `ExperimentalIssuePolicyTest`.
  *
- * phpt type tests cannot cover this: they analyze against Testbench's view root inside `vendor/`,
- * and no `tests/Type/psalm-*.xml` config enables Blade.
+ * Type tests cannot cover this: they analyze against Testbench's view root inside `vendor/`,
+ * and no suite of `tests/psalm/` enables Blade.
  */
 #[CoversClass(ViewContractHandler::class)]
 #[CoversClass(ViewCallChain::class)]

@@ -210,7 +210,7 @@ final class MissingViewHandlerTest extends TestCase
 
     // --- view() helper concrete narrowing (narrowedHelperReturn) ---
     //
-    // A phpt type test cannot cover the nonstandard-binding fallback (the plugin
+    // A type test cannot cover the nonstandard-binding fallback (the plugin
     // boots one shared Testbench app whose 'view' binding is always the standard
     // Factory) so the branch decision is unit-tested directly here instead.
 

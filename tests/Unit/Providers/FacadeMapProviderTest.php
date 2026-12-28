@@ -83,7 +83,7 @@ final class FacadeMapProviderTest extends TestCase
      * Each Macroable per-store concrete that a non-Macroable manager forwards `__call` to must resolve back to the
      * corresponding facade (issue #899 idea #4). Guards a `MULTI_TARGET_FACADES` typo directly instead of letting it
      * surface as a "macro not visible on facade" cascade through `MacroHandler`. Global-alias entries are
-     * environment-dependent and covered by `MacroFacadeDispatchTest.phpt`.
+     * environment-dependent and covered by `MacroFacadeDispatchTest.php`.
      */
     #[Test]
     public function init_seeds_multi_target_facade_edges(): void

@@ -57,7 +57,7 @@ use Psalm\Type\Union;
  *
  * Caveat: called on a relation, a scope named like a protected `Eloquent\Builder` or `Query\Builder` method
  * (`enforceOrderBy()`) is typed `Builder` or `mixed`, not the relation: Psalm switches to the mixin before it
- * checks visibility (RelationScopeNamedLikeProtectedMethodKnownLimitation.phpt).
+ * checks visibility (RelationScopeNamedLikeProtectedMethodKnownLimitation.php).
  *
  * Also types Relation, Eloquent Builder and Query\Builder macros called on relation chains, at the
  * positions Laravel looks for them (see resolveMacroOnRelation()).
@@ -351,7 +351,7 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * Caveat: static analysis cannot express object identity. A macro declared to return its host that returns
      * ANOTHER object of that class (`$this->getModel()->newQuery()`, `clone $this`) is typed as the relation too,
      * the approximation {@see decorateBuilderReturn()} makes for custom builder methods
-     * (RelationMacroNewBuilderKnownLimitation.phpt).
+     * (RelationMacroNewBuilderKnownLimitation.php).
      *
      * Caveat: the Builder macro lookup sits after the real Builder and Query\Builder methods and the model-trait
      * builder methods, so a Builder macro named like a fluent Builder or Query\Builder method keeps that method's

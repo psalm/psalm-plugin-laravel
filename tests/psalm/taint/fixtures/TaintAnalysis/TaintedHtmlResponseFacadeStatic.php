@@ -1,0 +1,16 @@
+<?php declare(strict_types=1);
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Response;
+
+/**
+ * `Response::make()` forwards to `Illuminate\Routing\ResponseFactory::make()`, whose
+ * `$content` is an html sink. The concrete-receiver form is covered by
+ * TaintedHtmlResponseFactory.php; this pins the facade static form.
+ */
+
+function facadeStaticMakeIsTainted(Request $request): void
+{
+    Response::make($request->input('body')); // error: TaintedHtml "Detected tainted HTML"
+}
+?>

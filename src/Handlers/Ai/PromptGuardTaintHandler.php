@@ -288,7 +288,7 @@ final class PromptGuardTaintHandler implements BeforeAddIssueInterface
      * (container-resolved entry) both end up in `handle()`, so the form is not tracked.
      *
      * Closure entries contribute nothing; pinned by
-     * `PromptGuardClosureMiddlewareKnownLimitation.phpt`.
+     * `PromptGuardClosureMiddlewareKnownLimitation.php`.
      *
      * @return list<string>
      *

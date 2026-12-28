@@ -35,7 +35,7 @@ use Psalm\Type\Union;
  * Not a `MethodExistenceProvider` (it gets the lowercased name and no call node) nor injected pseudo-methods (the names
  * are open-ended, and the keys are lowercase).
  *
- * Known gaps: RedirectResponseDynamicWithKnownLimitation.phpt. Also not seen: a subclass that overrides `with()`, and
+ * Known gaps: RedirectResponseDynamicWithKnownLimitation.php. Also not seen: a subclass that overrides `with()`, and
  * a descendant's own `with*` method or `__call` behind a parent-typed receiver.
  *
  * @internal

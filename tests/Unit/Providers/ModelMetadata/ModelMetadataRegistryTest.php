@@ -1258,7 +1258,7 @@ final class ModelMetadataRegistryTest extends TestCase
         // computeRelations short-circuits when Codebase::$methods is uninitialized (a unit-test
         // Codebase built via newInstanceWithoutConstructor), because RelationMethodParser reads
         // parsed file statements. So warmUp() yields an empty relation map here — the real parse is
-        // exercised by the tests/Type/ corpus. Pin the guard so dropping it surfaces loudly.
+        // exercised by the tests/psalm/ corpus. Pin the guard so dropping it surfaces loudly.
         $codebase = $this->makeCodebase();
         $this->registerStorage(Customer::class);
 

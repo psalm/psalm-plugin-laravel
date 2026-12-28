@@ -76,7 +76,7 @@ final class CollectionInputTypeResolver
         }
 
         // UnitEnum, including a bare `UnitEnum $x` param (identity, not classImplements(), since
-        // classImplements() is non-reflexive - see CollectInterfaceTypedInputsTest.phpt). Across the
+        // classImplements() is non-reflexive - see CollectInterfaceTypedInputsTest.php). Across the
         // supported Laravel range, getArrayableItems()'s dispatch - `is_null() ||
         // is_scalar() || $items instanceof UnitEnum ? Arr::wrap($items) : Arr::from($items)` -
         // checks UnitEnum unconditionally, no probe, no interface-deferral needed:
