@@ -443,7 +443,9 @@ final class ValidationRuleAnalyzer
                 $type = $ruleType;
             }
 
-            $removedTaints |= self::ruleToRemovedTaints($ruleName);
+            $removedTaints |= $ruleName === 'regex' && $ruleParam !== null
+                ? self::patternRemovedTaints($ruleParam)
+                : self::ruleToRemovedTaints($ruleName);
         }
 
         // Default: if no type rule matched, return mixed (don't narrow)
@@ -817,9 +819,24 @@ final class ValidationRuleAnalyzer
             // SQL, shell, or XPath payloads — those taints are preserved.
             'url', 'active_url' => TaintKind::INPUT_HEADER | TaintKind::INPUT_COOKIE,
             // file, image, mimes, mimetypes → keep taint (file names/paths/contents are user-controlled)
-            // string, json, regex, required, max, min, etc. → keep all taint
+            // string, json, required, max, min, etc. → keep all taint
             default => 0,
         };
+    }
+
+    /**
+     * What a `regex:` rule removes: its value is a string or a number that matched the pattern, every rule of the
+     * field must pass, and pipe strings are split as Laravel splits them, so Psalm judges the pattern that runs.
+     *
+     * @psalm-capabilities read-props
+     */
+    private static function patternRemovedTaints(string $pattern): int
+    {
+        try {
+            return ProjectAnalyzer::getInstance()->getCodebase()->getTaintsRemovedByPattern($pattern);
+        } catch (\RuntimeException|\Error) {
+            return 0;
+        }
     }
 
     /**
