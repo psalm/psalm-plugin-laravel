@@ -87,6 +87,29 @@ final class ModelFactoryMethodTypeProvider implements AfterCodebasePopulatedInte
     }
 
     /**
+     * The factory class that `Model::factory()` finds, null when the model has none or overrides `factory()`.
+     */
+    public static function factoryOf(Codebase $codebase, ClassLikeStorage $model): ?string
+    {
+        return self::runsTraitFactory($model) ? self::discoverFactoryClass($model->name, $model, $codebase) : null;
+    }
+
+    /**
+     * A Model subclass whose `factory()` is the one of HasFactory: a model-level override owns its return type and
+     * count semantics.
+     *
+     * @psalm-mutation-free
+     */
+    private static function runsTraitFactory(ClassLikeStorage $storage): bool
+    {
+        $declaringId = $storage->declaring_method_ids['factory'] ?? null;
+
+        return isset($storage->parent_classes[self::MODEL_FQCN_LOWERCASE])
+            && $declaringId !== null
+            && \strtolower($declaringId->fq_class_name) === \strtolower(HasFactory::class);
+    }
+
+    /**
      * @return list<string>
      * @psalm-pure
      */
@@ -114,14 +137,7 @@ final class ModelFactoryMethodTypeProvider implements AfterCodebasePopulatedInte
 
         $storage = $codebase->classlike_storage_provider->get($modelFqcn);
 
-        // Only fire for Model subclasses. Skip non-Model HasFactory hosts.
-        if (!isset($storage->parent_classes[self::MODEL_FQCN_LOWERCASE])) {
-            return null;
-        }
-
-        // A model-level `factory()` override owns its return type and count semantics.
-        $declaringId = $storage->declaring_method_ids['factory'] ?? null;
-        if ($declaringId === null || \strtolower($declaringId->fq_class_name) !== \strtolower(HasFactory::class)) {
+        if (!self::runsTraitFactory($storage)) {
             return null;
         }
 
@@ -259,11 +275,12 @@ final class ModelFactoryMethodTypeProvider implements AfterCodebasePopulatedInte
         /** @var class-string<Model> $modelFqcn */
         try {
             $resolved = Factory::resolveFactoryName($modelFqcn);
+
+            // A `guessFactoryNamesUsing()` resolver may return null, which `has()` rejects with a TypeError.
+            return $codebase->classlike_storage_provider->has($resolved) ? $resolved : null;
         } catch (\Throwable) {
             return null;
         }
-
-        return $codebase->classlike_storage_provider->has($resolved) ? $resolved : null;
     }
 
     /**
