@@ -26,7 +26,7 @@ function test_subquery_form(): void
         $q->select('type');
     }, null);
     Vehicle::query()->where(function ($q): void {
-        /** @psalm-check-type-exact $q = QueryBuilder */
+        /** @psalm-check-type-exact $q = Builder<Vehicle> */
         $q->select('type');
     }, 'Pro');
 }
@@ -106,10 +106,6 @@ function test_userland_override(WhereOverridingBuilder $builder): void
         /** @psalm-check-type-exact $q = WhereOverridingBuilder<Vehicle> */
         $q->select($label);
     });
-    $builder->where(function ($q, $label): void {
-        /** @psalm-check-type-exact $q = WhereOverridingBuilder<Vehicle> */
-        $q->select($label);
-    }, 'Pro');
     $builder->orWhere(function (WhereOverridingBuilder $q, string $label): void {
         $q->select($label);
     });

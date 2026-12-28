@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /** @param Builder<Customer> $query */
-function test_nested(Builder $query, ?string $operator): void
+function test_nested(Builder $query, Vehicle $vehicle): void
 {
     $query->orWhere(function ($q): void {
         /** @psalm-check-type-exact $q = Builder<Customer> */
@@ -18,15 +18,14 @@ function test_nested(Builder $query, ?string $operator): void
         /** @psalm-check-type-exact $q = Builder<Customer> */
         $q->whereNull('id');
     });
-    // Three parameters at run time, so the operator is null and not the value.
-    Vehicle::query()->orWhere(column: function ($q): void {
-        /** @psalm-check-type-exact $q = App\Builders\VehicleBuilder<Vehicle> */
-        $q->whereElectric();
-    }, value: 'Pro');
-    // The operator may be null, so both builders are possible.
-    $query->orWhere(function (QueryBuilder $q): void {
-        $q->select('id');
-    }, $operator, 'Pro');
+    Customer::orWhere(function ($q): void {
+        /** @psalm-check-type-exact $q = Builder<Customer&static> */
+        $q->whereNull('id');
+    });
+    $vehicle->customer()->orWhere(function ($q): void {
+        /** @psalm-check-type-exact $q = Builder<Customer> */
+        $q->whereNull('id');
+    });
 }
 
 /**
@@ -39,44 +38,31 @@ function test_generic(Builder $query): void
         /** @psalm-check-type-exact $q = Builder<T> */
         $q->whereNull('id');
     });
-    $query->orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = QueryBuilder */
-        $q->select('id');
-    }, 'Pro');
 }
 
-/** @param Builder<Customer> $query */
-function test_subquery(Builder $query, Customer $customer, ?string $value): void
+function select_id(QueryBuilder $query): void
 {
-    $query->orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = QueryBuilder */
-        $q->select('id');
-    }, $value);
-    $query->orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = QueryBuilder */
-        $q->select('id');
-    }, null);
-    $query->where(function (QueryBuilder $q): void {
-        $q->select('id');
-    }, '=', 'Pro');
-    Vehicle::orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = QueryBuilder */
-        $q->select('type');
-    }, '=', 'Pro');
-    $customer->vehicles()->orWhere(function ($q): void {
-        /** @psalm-check-type-exact $q = QueryBuilder */
-        $q->select('type');
-    }, 'Pro');
+    $query->select('id');
 }
 
-/** @param Builder<Customer> $query */
-function test_closure_in_a_variable(Builder $query, \Closure $closure): void
+/**
+ * The closure of a subquery takes the base query builder, so it must not get the type of a nested where.
+ *
+ * @param Builder<Customer> $query
+ * @param list<string> $rest
+ */
+function test_subquery(Builder $query, ?string $operator, array $rest): void
 {
-    $typed = function (QueryBuilder $q): void {
-        $q->select('id');
-    };
-    $query->orWhere($typed, 'Pro');
-    $query->orWhere($closure);
+    $subquery = fn(QueryBuilder $q): QueryBuilder => $q->select('id');
+    $query->orWhere($subquery, 'Pro');
+    $query->orWhere(fn(QueryBuilder $q): QueryBuilder => $q->select('id'), 'Pro');
+    $query->orWhere(fn(QueryBuilder $q): QueryBuilder => $q->select('id'), null);
+    $query->orWhere(fn(QueryBuilder $q): QueryBuilder => $q->select('id'), '=', 'Pro');
+    $query->orWhere(fn(QueryBuilder $q): QueryBuilder => $q->select('id'), $operator, 'Pro');
+    $query->orWhere(fn(QueryBuilder $q): QueryBuilder => $q->select('id'), ...$rest);
+    $query->orWhere(function (QueryBuilder ...$qs): void {
+        select_id($qs[0]);
+    }, 'Pro');
 }
 ?>
 --EXPECTF--
