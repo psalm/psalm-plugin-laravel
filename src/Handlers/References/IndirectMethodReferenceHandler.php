@@ -291,9 +291,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
     }
 
     /**
-     * `Model::factory()` finds the factory by name, so whatever Psalm records as a use of a model in this file also
-     * uses its factory. Not model => factory: Psalm reaches every model through vendor trait code, which would hide the
-     * factory of an unused one.
+     * `Model::factory()` finds the factory by name, so whatever Psalm records as a use of a model also uses its factory.
+     * Not model => factory: Psalm reaches every model through vendor trait code, which would hide the factory of an
+     * unused one.
      */
     private static function recordFactoryReferences(Codebase $codebase, FileStorage $file): void
     {
@@ -309,15 +309,13 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             $factoryKey = \strtolower($factory);
             foreach ($graph->getReferencingNodes(CodeUseGraph::classNode($key), CodeUseGraph::EDGE_USE) as $node => $_) {
                 $owner = CodeUseGraph::getOwnerClass($node);
-                $counts = $owner === null
+                $counts = $owner !== null
+                    // Psalm records a trait's code under the using class, which may be analysed after the trait's file:
+                    // only a class of this file counts, so the analysis order does not matter.
+                    ? $owner !== $key && $owner !== $factoryKey && isset($file->classlikes_in_file[$owner])
                     // Psalm records a property type at the file, which is always alive: only a file without classes counts it.
-                    ? $node !== $fileNode || $file->classlikes_in_file === []
-                    // A model and its factory name each other. A class that this file does not declare is here through a
-                    // trait: Psalm records its code under the using class, which may be analysed later, so it never counts.
-                    : $owner !== $key && $owner !== $factoryKey && isset($file->classlikes_in_file[$owner]);
-                // Psalm knows no file for a node without a located edge (`class_exists(X::class)`): it is that of its class.
-                $nodeFile = $graph->getNodeFile($node) ?? ($owner === null ? null : $file->file_path);
-                if ($counts && $nodeFile === $file->file_path) {
+                    : CodeUseGraph::getFunctionLikeId($node) !== null || ($node === $fileNode && $file->classlikes_in_file === []);
+                if ($counts) {
                     IndirectMethodReferenceRecorder::recordClassFromNode($codebase, $node, $factory);
                 }
             }
