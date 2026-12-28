@@ -8,6 +8,8 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Cli\AddCommand;
+use Psalm\LaravelPlugin\Cli\Integrations\Ci\CiPlan;
+use Psalm\LaravelPlugin\Cli\Integrations\Ci\CiTargetInterface;
 use Psalm\LaravelPlugin\Cli\Integrations\Ci\CiTargetRegistry;
 use Psalm\LaravelPlugin\Cli\Integrations\Ci\GitHubActionsTarget;
 use Symfony\Component\Console\Application;
@@ -49,6 +51,21 @@ final class AddCommandTest extends TestCase
         // Single-job workflow (#1132): one `psalm:` job, SARIF-driven Code Scanning.
         $this->assertStringContainsString('psalm:', $contents);
         $this->assertStringContainsString('security-events: write', $contents);
+    }
+
+    #[Test]
+    public function prints_the_note_of_the_plan(): void
+    {
+        $target = $this->createStub(CiTargetInterface::class);
+        $target->method('id')->willReturn('github');
+        $target->method('plan')->willReturn(
+            new CiPlan($this->workflowPath(), 'name: Psalm', false, 'Check the branch.'),
+        );
+        $tester = $this->makeTester(new CiTargetRegistry([$target]));
+
+        $tester->execute(['target' => 'github']);
+
+        $this->assertStringContainsString('Check the branch.', $tester->getDisplay());
     }
 
     #[Test]

@@ -281,6 +281,7 @@ final class InitCommand extends Command
 
         $io->writeln('');
         $io->writeln('Next step: run <info>vendor/bin/psalm-laravel analyze</info>');
+        $io->writeln('Then run <info>vendor/bin/psalm-laravel add github</info> to check every pull request in CI');
     }
 
     /**
