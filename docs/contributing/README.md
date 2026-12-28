@@ -25,7 +25,7 @@ COMPOSER_ROOT_VERSION=4.x-dev composer install
 
 ```bash
 composer test:unit   # PHPUnit unit tests
-composer test:type   # type tests (psalm-tester suites)
+composer test:type   # type tests (psalm/tester suites)
 composer psalm       # self-analysis of the plugin source
 composer test:app    # create a fresh Laravel app, install the plugin, run Psalm on it
 LARAVEL_INSTALLER_VERSION=12.12.2 composer test:app
@@ -33,6 +33,7 @@ LARAVEL_INSTALLER_VERSION=12.12.2 composer test:app
 # one test
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
 composer test:type -- tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
+composer test:type -- --filter=pivot   # by path or title
 ```
 
 The `Base check` workflow runs the changed test files of a `fix` or `feat` PR against `src/` and `stubs/` of the base branch, and warns when none of them fails there. It never blocks a merge. Locally, after a commit: `PR_TITLE='fix: x' php bin/ci/base-check.php origin/4.x`.
@@ -156,6 +157,7 @@ CI runs the type tests on the highest 12.x and 13.x, so a test for a `stubs/<ver
 ```
 
 - `requires laravel/framework <12.42.0` does the reverse, for behavior of older versions only.
+- Any Composer constraint works, also for PHP and other packages. See [Versions and optional packages](../../tests/psalm/README.md#versions-and-optional-packages).
 - Example: `tests/psalm/default/fixtures/Http/PendingRequestQueryTest.php`.
 
 ### The `laravel/ai` integration gate

@@ -48,7 +48,7 @@ Use these forms by default (verbose output only when debugging):
 
 ```bash
 composer test:unit -- --no-progress --colors=never --display-errors --display-warnings  # PHPUnit unit tests
-composer test:type                                                     # type tests (psalm-tester suites)
+composer test:type                                                     # type tests (psalm/tester suites)
 composer test:app                                                      # plugin on a fresh Laravel app
 composer psalm -- --no-progress --no-suggestions --output-format=compact  # self-analysis
 composer cs                                                            # auto-fix code style (quiet flags baked in)
@@ -58,6 +58,7 @@ vendor/bin/structarmed analyse --no-progress                           # archite
 # single test file, cheaper than the suite
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
 composer test:type -- tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
+composer test:type -- --filter=pivot                                   # fixtures by path or title
 ```
 
 Gotchas:

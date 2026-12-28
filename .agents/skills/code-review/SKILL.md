@@ -39,9 +39,9 @@ This branch is `4.x`: Psalm 7, Laravel 12 and 13 (exact constraints: `composer.j
 
 ## Type tests
 
-- `@psalm-check-type-exact` fires only as an inline statement-attached docblock. It is dead inside a method or class docblock.
+- Types are asserted with `assertType()`, not with `@psalm-check-type-exact`: the tag is ignored without a word inside a method or class docblock.
 - Every class named in an `assertType()` string must be imported in the fixture or fully qualified.
-- A type test expects exactly its `// error:` markers. A fixture without markers proves absence only next to a positive control or in the suite that enables the check.
+- A type test expects exactly its `// error:` markers. They match errors only, never an issue at `info` level. A fixture without markers proves absence only next to a positive control or in the suite that enables the check.
 - Reuse the model archetypes in `tests/Application/app/Models/` before declaring inline models; inline models break scope calls at `errorLevel=1`.
 
 ## Error handling

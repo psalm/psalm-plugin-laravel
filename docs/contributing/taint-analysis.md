@@ -102,7 +102,7 @@ $types->setType($expr, $sourced);
 
 `addTaintSource()` returns a new type. Without writing it back, the source is not connected.
 
-- **New source, sink or intermediate node (`getTaintNode()`):** a producer prefix plus a semantic key, as in `ModelAttributeTaintSourceHandler`. `TaintedPiiModelAttribute.phpt` covers a property that has a native `html` source and a `pii` mark.
+- **New source, sink or intermediate node (`getTaintNode()`):** a producer prefix plus a semantic key, as in `ModelAttributeTaintSourceHandler`. `TaintedPiiModelAttribute.php` covers a property that has a native `html` source and a `pii` mark.
 - **Several kinds from one producer:** one call, kinds combined with `|`.
 - **`AddTaintsInterface` handlers** return only the mask, as `LlmOutputTaintHandler` does. Psalm creates the node.
 - **Joining a flow Psalm already tracks:** reuse the exact native node. A prefixed copy has no edges. `ViewTaintBridge` links component data to the native constructor argument and reads the native property node on purpose.

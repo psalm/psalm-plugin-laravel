@@ -1,6 +1,6 @@
 # Support files of the type tests
 
-The type tests are the [psalm-tester suites](../psalm/README.md) in `tests/psalm/`. This directory holds what their
+The type tests are the [psalm/tester suites](../psalm/README.md) in `tests/psalm/`. This directory holds what their
 `psalm.xml` files load:
 
 - `macro-fixtures.php` registers the macros and morph map entries of the `default`, `default-psalm-taint` and `isolated`
