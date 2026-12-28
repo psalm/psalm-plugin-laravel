@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798418137578,
+  "lastUpdate": 1798418808238,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24145,6 +24145,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fa2bf6ac5566850d9e653e4a9baee32c3b6ffa66",
+          "message": "fix(auth): skip a guard model that is not `Authenticatable` in the type of `$request->user()` (#2686)\n\n- a guard cannot return such a model, so calls on the user reported PossiblyUndefinedMethod",
+          "timestamp": "2026-12-28T00:43:24Z",
+          "tree_id": "0953e4550f0d631c9c5f41f43b79c6bb220c8a7c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/fa2bf6ac5566850d9e653e4a9baee32c3b6ffa66"
+        },
+        "date": 1798418805767,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.74,
+            "range": "± 0.54",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
             "unit": "MB"
           }
         ]
