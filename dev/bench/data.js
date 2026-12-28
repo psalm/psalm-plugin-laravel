@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798481164039,
+  "lastUpdate": 1798486272412,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24635,6 +24635,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9a4ac8163f38c99421414da9246cb95bb4e2402d",
+          "message": "fix(eloquent): type the closure of `orWhere()` like the one of `where()` (#2736)\n\n* fix(eloquent): type the closure of `orWhere()` like the one of `where()`\n\n- compare form (`orWhere($closure, 'Pro')`) gets the base query builder, also with `where()`\n- Refs #2729\n\n* fix(stubs): accept a collection in `whereIntegerInRaw()` and its siblings\n\n* fix(stubs): accept an `Expression` column in `whereIntegerInRaw()` and its siblings\n\n* fix(eloquent): type only the nested closure of `orWhere()`\n\n- the subquery form, a non-literal operator, spread arguments and variadic closures keep the stub\n- Refs #2729",
+          "timestamp": "2026-12-28T19:27:14Z",
+          "tree_id": "d5a02a6813b3da0620555e7567aab9df8eb77caf",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/9a4ac8163f38c99421414da9246cb95bb4e2402d"
+        },
+        "date": 1798486270852,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 38.41,
+            "range": "± 0.19",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
             "unit": "MB"
           }
         ]
