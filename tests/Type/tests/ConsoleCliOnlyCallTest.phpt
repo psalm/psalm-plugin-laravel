@@ -66,13 +66,16 @@ class MarkedCommand extends Command
 
 final class MarkedChildCommand extends MarkedCommand {}
 
-class InitialSetup extends Seeder
+class SetupCommand extends Command
 {
     /** @psalm-cli-only */
-    public function __construct() {}
+    public function __construct()
+    {
+        parent::__construct();
+    }
 }
 
-final class TenantSetup extends InitialSetup {}
+final class TenantSetupCommand extends SetupCommand {}
 
 final class PackageProvider extends ServiceProvider
 {
@@ -98,8 +101,8 @@ function calls_of_user_marked_code(MarkedChildCommand $child): void
     new MarkedCommand();
     new MarkedChildCommand();
     $child->own();
-    new InitialSetup();
-    new TenantSetup();
+    new SetupCommand();
+    new TenantSetupCommand();
 }
 
 return new class extends Migration {
@@ -112,5 +115,5 @@ CliOnlyCall on line %d: The method SyncCommand::userMarkedMethod() only runs fro
 CliOnlyCall on line %d: The class MarkedCommand only runs from the command line%s
 CliOnlyCall on line %d: The class MarkedChildCommand only runs from the command line%s
 CliOnlyCall on line %d: The method MarkedChildCommand::own() only runs from the command line%s
-CliOnlyCall on line %d: The class InitialSetup only runs from the command line%s
-CliOnlyCall on line %d: The class TenantSetup only runs from the command line%s
+CliOnlyCall on line %d: The class SetupCommand only runs from the command line%s
+CliOnlyCall on line %d: The class TenantSetupCommand only runs from the command line%s
