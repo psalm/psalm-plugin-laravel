@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798467457103,
+  "lastUpdate": 1798480299892,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24560,6 +24560,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 40.22,
             "range": "± 0.15",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0f64572717d82456b612cd73eeedccacd940ae9f",
+          "message": "fix(taint): stop reporting escaped strings on `MailMessage` greeting, lines and salutation (#2721)\n\n* fix(taint): stop reporting escaped strings on `MailMessage` greeting, lines and salutation\n\n- report `greeting()`, `line()` and `salutation()` only for an `Htmlable`\n- report a request URL in `action()` as `TaintedUrlScheme` instead of `TaintedHtml`\n\nRefs #2705\n\n* fix(taint): keep the sinks of `MailMessage::action()` and see an `Htmlable` greeting or salutation\n\n- report a request string in `action()` as `TaintedHtml` again, on the text and on the URL\n- accept an `Htmlable` in `greeting()` and `salutation()`, so a declared `string|Htmlable` is reported\n\nRefs #2705",
+          "timestamp": "2026-12-28T18:47:58+01:00",
+          "tree_id": "c03525dcdaf088a1033e1c15036dbbe8dfe3f2c0",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/0f64572717d82456b612cd73eeedccacd940ae9f"
+        },
+        "date": 1798480297607,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.46,
+            "range": "± 0.11",
             "unit": "s"
           },
           {
