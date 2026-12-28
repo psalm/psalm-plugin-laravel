@@ -72,7 +72,7 @@ function if_first_value_arg_is_closure_then_closure_result_returned(): int
     );
 }
 
-function if_first_value_arg_is_not_closure_then_mixed_expected(): mixed
+function if_first_value_arg_is_not_closure_then_argument_returned(): int
 {
     return value(
       42,
