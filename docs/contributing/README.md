@@ -32,7 +32,7 @@ LARAVEL_INSTALLER_VERSION=12.12.2 composer test:app
 
 # one test
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
-composer test:type -- tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
+composer test:type -- tests/psalm/application/fixtures/Auth/AuthTest.php
 composer test:type -- --filter=pivot   # by path or title
 ```
 

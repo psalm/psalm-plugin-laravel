@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- The config of default-psalm-taint, for tests that the fixtures of that suite would hide or change (see README.md). -->
+<!-- The config of taint, for tests that the fixtures of that suite would hide or change (see README.md). -->
 <psalm xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="https://getpsalm.org/schema/config" autoloader="../../Type/macro-fixtures.php" disableSuppressAll="true" ensureArrayStringOffsetsExist="true" errorLevel="1" findUnusedBaselineEntry="true" findUnusedPsalmSuppress="true" findUnusedVariablesAndParams="true" memoizeMethodCallResults="true" reportMixedIssues="true" runTaintAnalysis="true" sealAllMethods="true" xsi:schemaLocation="https://getpsalm.org/schema/config ../../../vendor/vimeo/psalm/config.xsd" findUnusedCode="false" hideExternalErrors="true">
     <plugins>
         <pluginClass class="Psalm\LaravelPlugin\Plugin">
@@ -7,7 +7,7 @@
             <resolveDynamicWhereClauses value="true"/>
             <!-- Off by default on the Testbench fallback this suite boots; the Config* fixtures assert the types. -->
             <resolveConfigReturnTypes value="true"/>
-            <!-- On by default; fixtures name views that do not exist. Covered by the default-psalm-with-optin-custom-issues suite. -->
+            <!-- On by default; fixtures name views that do not exist. Covered by the opt-in suite. -->
             <findMissingViews value="false"/>
         </pluginClass>
     </plugins>

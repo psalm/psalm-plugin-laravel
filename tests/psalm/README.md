@@ -14,10 +14,10 @@ Each directory is a [suite](https://github.com/psalm/psalm-tester/blob/0.2.0/REA
 | Suite | For |
 |---|---|
 | `default` | inferred types and issues, on the Testbench fallback a package gets |
-| `default-psalm-taint` | everything about taint: the same config with `runTaintAnalysis="true"` |
-| `default-psalm-with-optin-custom-issues` | opt-in rules and other non-default plugin settings |
-| `isolated` | taint tests that the fixtures of `default-psalm-taint` would hide or change, and one test that needs a run without a `Collection` subclass |
-| `default-psalm` | what the plugin reads from the user's own application: boots the suite's `bootstrap/app.php` |
+| `taint` | everything about taint: the same config with `runTaintAnalysis="true"` |
+| `opt-in` | opt-in rules and other non-default plugin settings |
+| `isolated` | taint tests that the fixtures of `taint` would hide or change, and one test that needs a run without a `Collection` subclass |
+| `application` | what the plugin reads from the user's own application: boots the suite's `bootstrap/app.php` |
 
 Put a test in the suite that turns on what it tests. A `Safe*` taint fixture in `default` passes without checking
 anything. Add a setting to the opt-in suite rather than creating another suite, since each one boots Laravel again.

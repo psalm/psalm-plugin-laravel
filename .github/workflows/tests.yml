@@ -263,7 +263,7 @@ jobs:
         # Every PromptInjection fixture is skipped without laravel/ai (its `requires` lines), so a run where the package
         # failed to install, or where the checked class drifted, exits 0. A canary that goes silently green is worse
         # than no canary: psalm-tester exits 255 for a selection whose fixtures are all skipped.
-        run: composer test:type -- tests/psalm/default-psalm-taint/fixtures/PromptInjection
+        run: composer test:type -- tests/psalm/taint/fixtures/PromptInjection
 
   # This intentionally separate job is visible only on the scheduled/manual
   # workflow paths and never blocks a change when unreleased laravel/ai APIs
@@ -306,7 +306,7 @@ jobs:
         run: composer test:type
 
       - name: Verify the PromptInjection type tests actually ran
-        run: composer test:type -- tests/psalm/default-psalm-taint/fixtures/PromptInjection
+        run: composer test:type -- tests/psalm/taint/fixtures/PromptInjection
 
   # Psalm 7 requires this plugin, so the plugin's dependency floors are Psalm's: a project on Symfony Console 6.4
   # (Symfony 6.4 LTS apps) must still be able to install Psalm, and the CLI must run there.

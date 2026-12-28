@@ -57,7 +57,7 @@ vendor/bin/structarmed analyse --no-progress                           # archite
 
 # single test file, cheaper than the suite
 ./vendor/bin/phpunit tests/Unit/PluginConfigTest.php
-composer test:type -- tests/psalm/default-psalm/fixtures/Auth/AuthTest.php
+composer test:type -- tests/psalm/application/fixtures/Auth/AuthTest.php
 composer test:type -- --filter=pivot                                   # fixtures by path or title
 ```
 
@@ -168,7 +168,7 @@ Prefer Type over Unit when both fit (suite overview: `tests/README.md`). A test 
 
 Regression fixtures use minimal abstracted fixtures (house style), but reduce toward them FROM the reported shape while the test stays red: simplifying before the first honest failure can delete the trigger (a trait, a docblock, a magic `__get` is often load-bearing).
 
-- Taint, opt-in-rule and application-boot tests belong in the suite of `tests/psalm/README.md` that turns them on (`default-psalm-taint`, `default-psalm-with-optin-custom-issues`, or `default-psalm` for what the plugin reads from the user's own app), or they pass vacuously under plain defaults. Do not add a suite for one setting: each suite is its own Psalm boot.
+- Taint, opt-in-rule and application-boot tests belong in the suite of `tests/psalm/README.md` that turns them on (`taint`, `opt-in`, or `application` for what the plugin reads from the user's own app), or they pass vacuously under plain defaults. Do not add a suite for one setting: each suite is its own Psalm boot.
 - Unit tests gate version-dependent behavior on capability probes (`class_exists` + `markTestSkipped`), never version numbers; type tests use `requires` lines.
 - A deliberately accepted soundness gap gets a `*KnownLimitation.php` fixture pointing at the source caveat docblock.
 
