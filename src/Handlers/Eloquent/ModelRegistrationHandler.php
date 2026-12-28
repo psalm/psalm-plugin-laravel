@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Attributes\CollectedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Psalm\Codebase;
 use Psalm\Internal\MethodIdentifier;
@@ -15,6 +16,7 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\CustomTypeDetector;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistryBuilder;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
 use Psalm\LaravelPlugin\Internal\AnonymousClassNameDetector;
 use Psalm\LaravelPlugin\Internal\ClassImportClashDetector;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
@@ -143,6 +145,63 @@ final class ModelRegistrationHandler implements AfterCodebasePopulatedInterface
             // mutators() (populated by warmUp); relation-write keeps its own declared-return-type
             // detection. registerWriteTypesForColumns ran earlier, inside registerHandlersForModel.
             self::registerWriteTypesForMethods($codebase, $storage);
+        }
+
+        self::registerPivotMixins($codebase);
+    }
+
+    /**
+     * Declares `$pivot` on every model that a many-to-many relation yields, its subclasses included (#2727).
+     *
+     * - On the model, because most code gets it as a plain `Member` (a parameter, a closure argument, `$this`), where no
+     *   type says which relation loaded it. Accepted: `Member::find(1)->pivot`, null at runtime, is not reported.
+     * - `mixed`: a narrower type makes the guards of correct code redundant (`$member->pivot->role ?? null`).
+     * - By a mixin: Psalm asks it last, after the exact shape of a relation result (`Member&object{pivot: Pivot}`) and
+     *   what a provider or the user declares. A pseudo property would count as documented by the user.
+     * - Not for `->as('membership')`, which sets no `pivot`.
+     * - After the loop: a relation can delegate to one of a model that the loop registers later. A run on some paths
+     *   finds only the relations of the models these files reach.
+     */
+    private static function registerPivotMixins(Codebase $codebase): void
+    {
+        $mixin = new TNamedObject('Psalm\LaravelPlugin\Internal\HydratedPivot');
+        foreach (ModelMetadataRegistry::all() as $model => $_metadata) {
+            foreach (ClassLineage::storage($codebase, $model)->declaring_method_ids ?? [] as $name => $methodIdentifier) {
+                if (\str_starts_with($methodIdentifier->fq_class_name, 'Illuminate\\')) {
+                    continue;
+                }
+
+                $method = self::getMethodStorage($codebase, $methodIdentifier);
+                $name = $method->cased_name ?? $name;
+                // A method without a return type can be any relation, its body tells which.
+                $types = $method?->return_type?->getAtomicTypes() ?? [new TNamedObject(Relation::class)];
+                foreach ($types as $type) {
+                    if (!$type instanceof TNamedObject || !ClassLineage::isA($codebase, $type->value, Relation::class)) {
+                        continue;
+                    }
+
+                    $parsed = RelationMethodParser::parse($codebase, $model, $name);
+                    if (
+                        ($parsed['accessor'] ?? 'pivot') !== 'pivot'
+                        || !ClassLineage::isA($codebase, $parsed['relationClass'] ?? $type->value, BelongsToMany::class)
+                    ) {
+                        continue;
+                    }
+
+                    $related = RelationResolver::relatedModel($codebase, $model, $name);
+                    $storage = $related === null ? null : ClassLineage::storage($codebase, $related);
+                    if (!$storage instanceof ClassLikeStorage || \in_array($mixin, $storage->namedMixins, true)) {
+                        continue;
+                    }
+
+                    /** @psalm-var class-string $class */
+                    $class = $storage->name;
+                    // Not `Model` itself, which the registry does not hold: every model would inherit the mixin.
+                    if (ModelMetadataRegistry::for($class) instanceof ModelMetadata) {
+                        $storage->namedMixins[] = $mixin;
+                    }
+                }
+            }
         }
     }
 

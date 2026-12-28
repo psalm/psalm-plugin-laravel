@@ -1,0 +1,6 @@
+<?php
+
+namespace Psalm\LaravelPlugin\Internal;
+
+/** @property-read mixed $pivot See `ModelRegistrationHandler::registerPivotMixins()`. */
+final class HydratedPivot {}
