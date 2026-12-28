@@ -228,6 +228,9 @@ function str($string = null) {}
  * @param TValue $value
  * @param null|callable(TValue): void $callback
  * @return TValue
+ *
+ * @psalm-taint-specialize
+ * @psalm-flow ($value) -> return
  */
 function tap($value, $callback = null) {}
 
