@@ -18,7 +18,8 @@ class Str
     /**
      * Replace all occurrences of the search string with the replacement string.
      *
-     * When $subject is a plain string, the return type narrows to string.
+     * A string $subject gives `string`, because the replacement changes a literal or a narrower string type.
+     * An array subject keeps its type, so that lists and shapes keep their keys (its literal values stay too).
      * When $subject is a Traversable<TKey, string>, the return type narrows to array<TKey, string>.
      * Adapted from Larastan's stub; uses array-key (not scalar) for TKey to correctly model PHP array key types.
      *
@@ -29,7 +30,7 @@ class Str
      * @param  string|iterable<string>  $replace
      * @param  TSubject  $subject
      * @param  bool  $caseSensitive
-     * @return ($subject is \Traversable ? array<TKey, string> : TSubject)
+     * @return ($subject is string ? string : ($subject is \Traversable ? array<TKey, string> : TSubject))
      */
     public static function replace($search, $replace, $subject, $caseSensitive = true) {}
 

@@ -70,7 +70,7 @@ function test_non_variadic_too_many_args(): void
 
 // --- Relation instance calls (MethodForwardingHandler) ---
 
-/** select() has its own stub on Relation — exercises Path 1 (mixin interception). */
+/** select() has its own stub on Relation — MethodForwardingHandler leaves it to that stub. */
 /** @param HasOne<Invoice, WorkOrder> $r */
 function test_relation_select_variadic(HasOne $r): void
 {
@@ -78,7 +78,7 @@ function test_relation_select_variadic(HasOne $r): void
     /** @psalm-check-type-exact $_result = HasOne<Invoice, WorkOrder> */
 }
 
-/** addSelect/distinct go through Path 2 (MethodForwardingHandler __call). */
+/** addSelect/distinct go through MethodForwardingHandler. */
 /** @param HasOne<Invoice, WorkOrder> $r */
 function test_relation_addselect_variadic(HasOne $r): void
 {
