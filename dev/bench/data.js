@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798419665985,
+  "lastUpdate": 1798456678953,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24215,6 +24215,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fdbba4bf07f718428ef8a324995b4952a151fff1",
+          "message": "Merge pull request #2700 from psalm/alies-dev/stream-download\n\nfix(taint): do not report the output of a `streamDownload()` callback as HTML",
+          "timestamp": "2026-12-28T12:14:04+01:00",
+          "tree_id": "fb8da1d9d285ccb99afcf799a07b4389c7f0fa00",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/fdbba4bf07f718428ef8a324995b4952a151fff1"
+        },
+        "date": 1798456677399,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 36.93,
+            "range": "± 0.25",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
             "unit": "MB"
           }
         ]
