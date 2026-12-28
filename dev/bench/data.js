@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798461918612,
+  "lastUpdate": 1798463203412,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24385,6 +24385,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 30.34,
             "range": "± 0.18",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3821249711fee375f5538fbe077b4906b8db7dec",
+          "message": "fix(eloquent): keep the `Builder` when a fluent method is called on `Builder|HasMany` (#2710)\n\n* fix(relations): keep the builder of a `Builder|HasMany` receiver instead of typing it as the relation\n\nA call such as `$query->where()` on a union of a builder and a relation was typed as the relation alone,\nso a later `instanceof HasMany` check was reported as redundant. Each member now keeps its own type.\n\nThe forwarding handler no longer answers for `Eloquent\\Builder` or `Query\\Builder`: Psalm asks the\nprovider of the receiver class first, so for a lone relation that path never ran.\n\nFixes #2688\n\n* test(relations): record that a scope named like a protected builder method is not typed as the relation\n\nThrough a relation such a call is typed as `Builder` or `mixed`, while Laravel returns the relation.\n\nFixes #2688",
+          "timestamp": "2026-12-28T14:01:59+01:00",
+          "tree_id": "e48f558295904a86b07fac241fc32e026885efdc",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/3821249711fee375f5538fbe077b4906b8db7dec"
+        },
+        "date": 1798463201233,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 25.28,
+            "range": "± 0.22",
             "unit": "s"
           },
           {
