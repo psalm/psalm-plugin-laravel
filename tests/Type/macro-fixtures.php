@@ -340,6 +340,18 @@ Builder::macro('latestFirst', function (string $column): Builder {
     },
 );
 
+// Collection macros named like a query method: UndefinedCollectionMethodHandler must not report them.
+Collection::macro('simplePaginate', fn(int $perPage): Collection => $this->take($perPage));
+Collection::mixin(new class {
+    /** @return \Closure(int): Collection */
+    public function cursorPaginate(): \Closure
+    {
+        return fn(int $perPage): Collection => $this->take($perPage);
+    }
+});
+// Served by `Fluent::__call()`: no signature to reflect, so MacroHandler declares no pseudo-method for it.
+Collection::macro('reorder', [new \Illuminate\Support\Fluent(), 'run']);
+
 // A boot-time Fluent macro: Laravel's `Fluent::__call()` serves a macro first, so the macro keeps its own return
 // type on the class and on subclasses (Support/FluentDynamicCallTest.php).
 \Illuminate\Support\Fluent::macro(

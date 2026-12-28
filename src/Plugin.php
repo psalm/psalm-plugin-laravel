@@ -806,6 +806,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         require_once __DIR__ . '/Handlers/Rules/UndefinedModelRelationHandler.php';
         $registration->registerHooksFromClass(Handlers\Rules\UndefinedModelRelationHandler::class);
 
+        require_once __DIR__ . '/Handlers/Rules/UndefinedCollectionMethodHandler.php';
+        $registration->registerHooksFromClass(Handlers\Rules\UndefinedCollectionMethodHandler::class);
+
         // Opt-in: forbid Laravel's __callStatic/__call magic forwarding on models and require
         // the explicit Model::query()->... entry point. Off by default — the forwarding is
         // idiomatic Laravel, so this only registers when the user asks for it.
