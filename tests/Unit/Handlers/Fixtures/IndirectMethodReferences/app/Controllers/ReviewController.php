@@ -43,6 +43,18 @@ final class ReviewController extends Controller
         Request $unreadRequest,
     ): void {}
 
+    public function optionalForm(
+        ?StoreReview $unreadOptionalForm = null,
+    ): void {}
+
+    public function contextual(
+        #[CurrentUser]
+        ?User $unreadCurrentUserFirst,
+        string $unreadBeforeOnlyCurrentUser,
+        #[CurrentUser]
+        ?User $unreadCurrentUserLast,
+    ): void {}
+
     public static function staticReview(
         string $unreadStaticFirst,
         string $unreadStaticLast,
