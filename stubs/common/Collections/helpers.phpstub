@@ -98,8 +98,8 @@ function last($array) {}
 /**
  * Return the default value of the given value.
  *
- * The first Closure arm keeps a matched Closure, also one with arguments, out of TValue, so a wrapper
- * `@param T|(Closure(): T)` returning `value($d)` is still `T`. The second one types a bare Closure as mixed.
+ * Without the first Closure arm, `value($d)` in a wrapper with `@param T|(Closure(): T) $d` is `T|Closure`,
+ * not `T`. The second Closure arm types a bare Closure as mixed.
  *
  * @template TValue
  * @template TClosureReturn

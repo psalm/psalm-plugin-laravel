@@ -36,5 +36,11 @@ function value_of_bare_closure_is_mixed(\Closure $closure): void
     $_mixed = value($closure);
     /** @psalm-check-type-exact $_mixed = mixed */
 }
+
+/** @param (\Closure(): int)|null $c */
+function value_of_nullable_closure(?\Closure $c): int
+{
+    return value($c) ?? 5;
+}
 ?>
 --EXPECTF--
