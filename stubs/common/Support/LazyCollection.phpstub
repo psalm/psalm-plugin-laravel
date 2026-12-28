@@ -286,8 +286,8 @@ class LazyCollection implements CanBeEscapedWhenCastToString, Enumerable
     /**
      * The input is compared against only, never stored, so it is not bound to TKey/TValue.
      * Collection::diff()/intersect() (passthru) compare string representations, so a value
-     * outside TValue must be string-convertible. Method templates keep the invariant Arrayable
-     * input open to any key and value type that fits.
+     * outside TValue must be string-convertible. Method templates keep the input open to any key
+     * and value type that fits.
      *
      * @template TDiffKey of array-key
      * @template TDiffValue of TValue|scalar|null|\Stringable|resource
