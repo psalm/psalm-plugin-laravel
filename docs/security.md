@@ -117,10 +117,13 @@ exemption applies only to the `TaintedHtml` content finding and never
 suppresses a genuinely tainted header value.
 
 Laravel sends an array as JSON, so the XSS finding is dropped when the content
-argument is an array literal, in all three forms and whatever the headers say.
-An array held in a variable (`$data = [...]; response($data)`) is still
-reported: only the literal proves it. A subclass of `Response` keeps the finding
-too.
+is the first argument written and an array literal, in all three forms and
+whatever the `$headers` argument says. Still reported: an array in a variable
+(`$data = [...]; response($data)`), as only the literal proves it; a `content:`
+written after another named argument; and a subclass of `Response`. Accepted
+gap: a `Content-Type` changed later on the returned response
+(`response([...])->header('Content-Type', 'text/html')`) is not seen, as with
+`response()->json()`.
 
 For `ResponseFactory::make()` (in its direct, contract, and facade forms) and
 the `Illuminate\Http\Response` constructor, the XSS finding is dropped for a

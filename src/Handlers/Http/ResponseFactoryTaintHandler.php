@@ -37,8 +37,10 @@ use Psalm\Plugin\EventHandler\Event\BeforeAddIssueEvent;
  * Suppresses the `TaintedHtml` finding on a `ResponseFactory::make()`, `response()` or
  * `Illuminate\Http\Response` constructor call that cannot render its content as HTML:
  *
- * - The content is an array literal, which Laravel sends as `application/json`. Only the literal
- *   proves it: types are gone when the issue is emitted, so an array in a variable keeps the finding.
+ * - The content, written as the first argument, is an array literal, which Laravel sends as
+ *   `application/json`. Only the literal proves it: types are gone when the issue is emitted, so an
+ *   array in a variable keeps the finding. A later `->header('Content-Type', ...)` on the response is
+ *   not seen (no occurrence in the applications of `bin/ci/test-apps.yml`).
  * - Except on `response()`: the headers prove the browser downloads the response, or that the declared
  *   content type is never sniffed as HTML.
  *
