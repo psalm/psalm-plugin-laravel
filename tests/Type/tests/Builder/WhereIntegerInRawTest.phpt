@@ -3,6 +3,7 @@
 
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /** @param Collection<int, int> $ids */
 function test_collection_of_ids(Builder $query, Collection $ids): Builder
@@ -12,7 +13,7 @@ function test_collection_of_ids(Builder $query, Collection $ids): Builder
         ->orWhereIntegerInRaw('id', $ids)
         ->whereIntegerNotInRaw('id', $ids)
         ->orWhereIntegerNotInRaw('id', $ids)
-        ->whereIntegerInRaw('id', [1, 2]);
+        ->whereIntegerInRaw(DB::raw('lower(id)'), [1, 2]);
 }
 ?>
 --EXPECTF--
