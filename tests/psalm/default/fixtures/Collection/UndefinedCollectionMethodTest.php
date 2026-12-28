@@ -25,7 +25,7 @@ function query_result(): void
     $all->paginate(10); // error: UndefinedMagicMethod "::paginate does not exist"
     $all->filter(static fn(Customer $customer): bool => $customer->exists)->delete(); // error: UndefinedMagicMethod "::delete does not exist"
     $all->where('id', 1)->update([]); // error: UndefinedMagicMethod "::update does not exist"
-    $all->pluck('id')->exists(); // error: UndefinedMagicMethod "Illuminate\Support\Collection::exists does not exist"
+    $all->pluck('id')->exists(); // error: UndefinedMagicMethod "Illuminate\Support\Collection::exists does not exist, it is a method of Illuminate\Database\Query\Builder"
     $all->groupBy('id')->delete(); // error: UndefinedMagicMethod "::delete does not exist"
     Customer::onlyTrashed()->get()->restore(); // error: UndefinedMagicMethod "::restore does not exist, it is a method of Illuminate\Database\Eloquent\SoftDeletes"
 }

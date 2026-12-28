@@ -13,14 +13,12 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Identifier;
-use Psalm\Codebase;
 use Psalm\CodeLocation;
-use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\BinaryOp\GuardedClasses;
 use Psalm\Issue\UndefinedMagicMethod;
 use Psalm\IssueBuffer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
-use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\LaravelPlugin\Internal\MagicCallSlot;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\Storage\ClassLikeStorage;
@@ -77,18 +75,17 @@ final class UndefinedCollectionMethodHandler implements AfterExpressionAnalysisI
         }
 
         $method = $expr->name->toLowerString();
-        $storage = ClassLineage::storage($codebase, $collection);
+        $storage = MagicCallSlot::storage($codebase, $collection);
 
         // An explicit seal, also the one an `@method` in a project stub implies, leaves the report to Psalm.
         if (!$storage instanceof ClassLikeStorage
             || $storage->sealed_methods !== null
-            || isset($storage->declaring_method_ids[$method])
-            || isset($storage->pseudo_methods[$method])
+            || MagicCallSlot::owns($codebase, $storage, $method)
         ) {
             return null;
         }
 
-        $owner = self::querySideOwner($codebase, $method);
+        $owner = self::querySideOwner($method);
 
         // Asks the booted class: MacroHandler declares no pseudo-method for a macro whose callable has no signature.
         if ($owner === null || $collection::hasMacro($expr->name->name)) {
@@ -136,6 +133,7 @@ final class UndefinedCollectionMethodHandler implements AfterExpressionAnalysisI
                 return null;
             }
 
+            // By text on purpose: a type that only contains the words makes the rule quiet.
             $elements = $atomic->type_params[1]->getId();
             if (\str_contains($elements, 'mixed') || \str_contains($elements, Model::class)) {
                 return null;
@@ -148,18 +146,15 @@ final class UndefinedCollectionMethodHandler implements AfterExpressionAnalysisI
     }
 
     /**
+     * Asks PHP: the stubs declare forwarded methods on the class that forwards them, and protected ones as public.
+     *
      * @param lowercase-string $method
      * @return class-string|null
-     * @psalm-capabilities read-props
      */
-    private static function querySideOwner(Codebase $codebase, string $method): ?string
+    private static function querySideOwner(string $method): ?string
     {
         foreach (self::QUERY_SIDE as $owner) {
-            $declaringId = ClassLineage::storage($codebase, $owner)->declaring_method_ids[$method] ?? null;
-
-            if ($declaringId !== null
-                && $codebase->methods->getStorage($declaringId)->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC
-            ) {
+            if (\method_exists($owner, $method) && (new \ReflectionMethod($owner, $method))->isPublic()) {
                 return $owner;
             }
         }

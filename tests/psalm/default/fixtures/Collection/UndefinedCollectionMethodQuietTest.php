@@ -121,7 +121,7 @@ function suppressed(): void
 }
 
 /** Not covered on purpose: a name Laravel does not know may be a macro or a method of a package's collection. */
-function typo(): void
+function unknown_to_laravel(): void
 {
-    Customer::all()->svae();
+    Customer::all()->archive();
 }
