@@ -17,6 +17,7 @@ function _if(): void
     }
 
     $_after = auth('web')->user();
+    assertType('User|null', $_after);
 
     if (auth('web')->guest()) {
         $_guest = auth('web')->user();
@@ -25,7 +26,6 @@ function _if(): void
         $_authenticated = auth('web')->user();
         assertType('User', $_authenticated);
     }
-    assertType('User|null', $_after);
 
     if (!auth('web')->check()) {
         $_negated = auth('web')->user();
@@ -54,8 +54,8 @@ function _compiledBlade(): void
         assertType('User|null', $_guest);
     } else {
         $_viaGuard = auth()->guard('web')->user();
-        $_viaFacade = Auth::guard('web')->user();
         assertType('User', $_viaGuard);
+        $_viaFacade = Auth::guard('web')->user();
         assertType('User', $_viaFacade);
     }
 }
@@ -80,12 +80,12 @@ function _defaultGuard(): void
 {
     if (auth()->check()) {
         $_helper = auth()->user();
-        $_facade = Auth::user();
         assertType('User', $_helper);
-        $_guard = auth()->guard()->user();
+        $_facade = Auth::user();
         assertType('User', $_facade);
-        $_named = auth('web')->user();
+        $_guard = auth()->guard()->user();
         assertType('User', $_guard);
+        $_named = auth('web')->user();
         assertType('User|null', $_named);
     }
 
@@ -103,11 +103,63 @@ function _defaultGuard(): void
     }
 }
 
-/** Only `if` statements narrow. */
-function _expressions(): void
+/** Each branch or right operand runs only on one outcome of the condition before it. */
+function _ternary(): void
 {
-    $_ternary = auth('web')->check() ? auth('web')->user() : 'guest';
-    assertType('User|\'guest\'|null', $_ternary);
+    $_check = auth('web')->check() ? auth('web')->user() : 'guest';
+    assertType('User|\'guest\'', $_check);
+    $_checkElse = auth('web')->check() ? 'user' : auth('web')->user();
+    assertType('User|\'user\'|null', $_checkElse);
+    $_guest = auth('web')->guest() ? 'guest' : auth('web')->user();
+    assertType('User|\'guest\'', $_guest);
+    $_short = auth('web')->guest() ?: auth('web')->user();
+    assertType('User|true', $_short);
+    $_default = Auth::check() ? auth()->user() : 'guest';
+    assertType('User|\'guest\'', $_default);
+    $_nested = auth('web')->check() ? (auth('api')->guest() ? 'guest' : [auth('web')->user(), auth('api')->user()]) : 'guest';
+    assertType('\'guest\'|list{User, User}', $_nested);
+    $_otherGuard = auth('api')->check() ? auth('web')->user() : 'guest';
+    assertType('User|\'guest\'|null', $_otherGuard);
+    $_afterLogout = auth('web')->check() && $_check !== 'guest' ? [auth('web')->logout(), auth('web')->user()] : 'guest';
+    assertType('\'guest\'|list{void, User|null}', $_afterLogout);
+}
+
+/** @return list<bool> */
+function _operands(bool $flag): array
+{
+    auth('web')->check() && auth('web')->user()->save();
+
+    if (auth('web')->guest() || auth('web')->user()->getKey() === 1) {
+        return [];
+    }
+
+    foreach ([1, 2] as $_i) {
+        echo auth('web')->check() && auth('web')->user()->getKey() === 1;
+    }
+
+    return [
+        auth('web')->check() && auth('web')->user()->getKey() === 1,
+        auth('web')->guest() || auth('web')->user()->getKey() === 1,
+        (auth()->check() and auth()->user()->getKey() === 1),
+        (auth()->guest() or auth()->user()->getKey() === 1),
+        auth('web')->check() && $flag && auth('web')->user()->getKey() === 1,
+        !(!auth('web')->check() || auth('web')->user()->getKey() === 1),
+        (static fn(): bool => auth('web')->check() && auth('web')->user()->getKey() === 1)(),
+    ];
+}
+
+/** @return list<bool> */
+function _operandsNotProven(bool $flag): array
+{
+    return [
+        auth('web')->check() || auth('web')->user()->getAuthPassword() === '', // error: PossiblyNullReference "Cannot call method getAuthPassword on possibly null value"
+        auth('web')->guest() && auth('web')->user()->getAuthPassword() === '', // error: PossiblyNullReference "Cannot call method getAuthPassword on possibly null value"
+        ($flag || auth('web')->check()) && auth('web')->user()->getAuthPassword() === '', // error: PossiblyNullReference "Cannot call method getAuthPassword on possibly null value"
+        auth('api')->check() && auth('web')->user()->getAuthPassword() === '', // error: PossiblyNullReference "Cannot call method getAuthPassword on possibly null value"
+        auth('web')->check() && auth('web')->loginUsingId(1) !== false && auth('web')->user()->getAuthPassword() === '', // error: PossiblyNullReference "Cannot call method getAuthPassword on possibly null value"
+        auth('web')->guest() || (new Session())->logout() || auth('web')->user()->getAuthPassword() === '', // error: PossiblyNullReference "Cannot call method getAuthPassword on possibly null value"
+        auth()->check() && (new Session())->shouldUse('api') && auth()->user()->getAuthPassword() === '', // error: PossiblyNullReference "Cannot call method getAuthPassword on possibly null value"
+    ];
 }
 
 final class FeatureFlags
@@ -125,6 +177,11 @@ final class FeatureFlags
 
 final class Session
 {
+    public function shouldUse(string $_guard): bool
+    {
+        return true;
+    }
+
     public function logout(): bool
     {
         return true;
@@ -156,11 +213,20 @@ function _invalidated(): void
 
     if (auth('web')->check()) {
         $_before = auth('web')->user();
-        auth('web')->setUser(new User());
         assertType('User', $_before);
+        auth('web')->setUser(new User());
         $_afterSetUser = auth('web')->user();
         assertType('User|null', $_afterSetUser);
     }
+
+    if (auth('web')->check()) {
+        auth()->forgetGuards();
+        $_afterForgetGuards = auth('web')->user();
+        assertType('User|null', $_afterForgetGuards);
+    }
+
+    $_ternaryForgetGuards = auth('web')->check() ? [auth()->forgetGuards(), auth('web')->user()][1] : 'guest';
+    assertType('User|\'guest\'|null', $_ternaryForgetGuards);
 
     if (auth()->check()) {
         Auth::shouldUse('api');
@@ -176,8 +242,8 @@ function _invalidated(): void
     if (auth('web')->check()) {
         foreach ([1, 2] as $_i) {
             $_inLoop = auth('web')->user();
-            auth('web')->logout();
             assertType('User|null', $_inLoop);
+            auth('web')->logout();
         }
     }
 

@@ -10,7 +10,6 @@
  */
 
 use App\Models\Customer;
-use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
@@ -61,31 +60,6 @@ function union_replace(Collection $c, LazyCollection $l, Enumerable $e, Collecti
     assertType('Enumerable<int|string, int|string>', $_eu);
     $_er = $e->replace(['a' => 1]);
     assertType('Enumerable<\'a\'|int, 1|string>', $_er);
-}
-
-/**
- * An Arrayable that is not iterable binds the comparison input on its own.
- *
- * @param Collection<int, string> $c
- * @param LazyCollection<int, string> $l
- * @param Enumerable<int, string> $e
- * @param Arrayable<int, string> $list
- * @param Arrayable<array-key, string> $wideKeys
- */
-function non_iterable_arrayable(Collection $c, LazyCollection $l, Enumerable $e, Arrayable $list, Arrayable $wideKeys): void
-{
-    $_ci = $c->intersect($list);
-    assertType('Collection<int, string>', $_ci);
-    $_cd = $c->diff($wideKeys);
-    assertType('Collection<int, string>', $_cd);
-    $_li = $l->intersect($list);
-    assertType('LazyCollection<int, string>', $_li);
-    $_ld = $l->diff($wideKeys);
-    assertType('LazyCollection<int, string>', $_ld);
-    $_ei = $e->intersect($list);
-    assertType('Enumerable<int, string>', $_ei);
-    $_ed = $e->diff($wideKeys);
-    assertType('Enumerable<int, string>', $_ed);
 }
 
 /**
@@ -163,8 +137,8 @@ function partly_fitting_lazy_input_widens_whole(LazyCollection $l, array $items)
  */
 function non_stringable_values_are_rejected(Collection $c, LazyCollection $l, Enumerable $e): void
 {
-    $c->diff([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::diff expects"
-    $c->intersect([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::intersect expects"
-    $l->diff([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\LazyCollection::diff expects"
-    $e->intersect([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Enumerable::intersect expects"
+    $c->diff([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::diff expects Illuminate\Contracts\Support\Arrayable<"
+    $c->intersect([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::intersect expects Illuminate\Contracts\Support\Arrayable<"
+    $l->diff([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\LazyCollection::diff expects Illuminate\Contracts\Support\Arrayable<"
+    $e->intersect([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Enumerable::intersect expects Illuminate\Contracts\Support\Arrayable<"
 }

@@ -1,4 +1,3 @@
---FILE--
 <?php declare(strict_types=1);
 
 use App\Contracts\HasTitle;
@@ -8,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use function Psalm\Testing\assertType;
 
 /**
  * A fluent builder call on a `Model` or a `T of Model` returns the builder.
@@ -19,14 +19,14 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 function base_model(Model $model, ?Model $nullable, string $class): int
 {
     $_eloquent = $model->where('id', 1);
-    /** @psalm-check-type-exact $_eloquent = Builder<Model> */
+    assertType('Builder<Model>', $_eloquent);
     $_nullsafe = $nullable?->select('id');
-    /** @psalm-check-type-exact $_nullsafe = Builder<Model>|null */
+    assertType('Builder<Model>|null', $_nullsafe);
     $_static = $class::orderBy('id');
-    /** @psalm-check-type-exact $_static = Builder<Model> */
+    assertType('Builder<Model>', $_static);
 
     $model->whereIn('id', [1])->with(['parts' => function ($query) {
-        /** @psalm-check-type-exact $query = \Illuminate\Database\Eloquent\Relations\Relation */
+        assertType('\Illuminate\Database\Eloquent\Relations\Relation<Model, Model, mixed>', $query);
         return $query;
     }]);
 
@@ -71,20 +71,19 @@ function template_intersection(Model $model): Builder
 function unions(Model|Builder $builder, Model|HasMany $relation, Model|QueryBuilder $query): void
 {
     $_builder = $builder->orderBy('id');
-    /** @psalm-check-type-exact $_builder = Builder<Customer>|Builder<Model> */
+    assertType('Builder<Customer>|Builder<Model>', $_builder);
     $_relation = $relation->where('id', 1);
-    /** @psalm-check-type-exact $_relation = Builder<Model>|HasMany<Part, Customer> */
+    assertType('Builder<Model>|HasMany<Part, Customer>', $_relation);
     $_query = $query->orderBy('id');
-    /** @psalm-check-type-exact $_query = Builder<Model>|QueryBuilder */
+    assertType('Builder<Model>|QueryBuilder', $_query);
 }
 
 /** Declined: a method that is not fluent, and one that the model declares itself. */
 function declined(Model $model): void
 {
     $_count = $model->count();
-    /** @psalm-check-type-exact $_count = int<0, max> */
+    assertType('int<0, max>', $_count);
     $_loaded = $model->load('parts');
-    /** @psalm-check-type-exact $_loaded = Model */
+    assertType('Model', $_loaded);
 }
 ?>
---EXPECTF--

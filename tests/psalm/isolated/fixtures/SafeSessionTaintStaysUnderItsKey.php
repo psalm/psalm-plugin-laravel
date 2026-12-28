@@ -1,8 +1,3 @@
---CONFLICTS--
-taint-SafeSessionTaintStaysUnderItsKey
---ARGS--
---no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis --threads=1
---FILE--
 <?php declare(strict_types=1);
 
 use Illuminate\Http\Request;
@@ -10,8 +5,8 @@ use Illuminate\Session\Store;
 
 /**
  * Input stored under one session key, naming a key, or given as a default does not reach the read of another key.
- * The unique CONFLICTS key runs this file in its own Psalm run: the session store is shared by the whole program,
- * and another fixture may store input under a key Psalm does not know.
+ * In the `isolated` suite because the session store is shared by the whole program, and another fixture may store
+ * input under a key Psalm does not know.
  */
 function storeUnderLiteralKeys(Request $request): void {
     session(['tainted' => $request->input('q'), 'sibling' => 'home']);
@@ -46,4 +41,3 @@ function readOtherKeys(Store $session): void {
     render($session->remember('other', fn(): string => 'fallback'));
 }
 ?>
---EXPECTF--

@@ -1,4 +1,6 @@
-<?php declare(strict_types=1);
+<?php
+// psalm-tester: requires php >=8.3
+declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot;
 

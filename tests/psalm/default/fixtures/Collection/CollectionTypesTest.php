@@ -31,12 +31,12 @@ final class CustomerRepository
     }
 
     /**
-     * Eloquent\Collection::empty() gives the bare class, without the `<never, never>` of the base collection's stub.
+     * Eloquent\Collection::empty() resolves static<never, never> through inheritance.
      */
     public function emptyEloquentCollection(): \Illuminate\Database\Eloquent\Collection
     {
       $empty = \Illuminate\Database\Eloquent\Collection::empty();
-      assertType('\Illuminate\Database\Eloquent\Collection', $empty);
+      assertType('\Illuminate\Database\Eloquent\Collection<never, never>', $empty);
 
       return $empty;
     }

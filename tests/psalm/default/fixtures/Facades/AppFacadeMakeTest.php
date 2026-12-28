@@ -120,7 +120,6 @@ trait AppMakeInTrait
     {
         $resolved = App::make(self::class); // error: MixedAssignment "Unable to determine the type that $resolved is being assigned to"
         assertType('object|mixed', $resolved);
-        $resolved;
     }
 }
 
@@ -135,7 +134,6 @@ function make_plain_string_is_not_narrowed(): void
 {
     $service = App::make('config'); // error: MixedAssignment "Unable to determine the type that $service is being assigned to"
     assertType('object|mixed', $service);
-    $service;
 }
 
 // The params provider declares `abstract` as required, so a zero-argument call is reported

@@ -1,16 +1,10 @@
---CONFLICTS--
-taint-TaintedHtmlSessionArray
---ARGS--
---no-progress --no-diff --config=./tests/Type/psalm.xml --taint-analysis --threads=1
---FILE--
 <?php declare(strict_types=1);
 
 use Illuminate\Http\Request;
 use Illuminate\Session\Store;
 
 /**
- * The unique CONFLICTS key runs this file in its own Psalm run: a write under any key in another fixture would reach
- * these reads as well.
+ * In the `isolated` suite because an `html` write under any key in another fixture would reach these reads as well.
  */
 function storeSessionArray(Request $request): void {
     session([
@@ -21,7 +15,7 @@ function storeSessionArray(Request $request): void {
 }
 
 /** @psalm-taint-sink html $_value */
-function renderSessionValue(mixed $_value): void {}
+function renderSessionValue(mixed $_value): void {} // error: TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML"
 
 function readSessionArray(Store $session): void {
     renderSessionValue(session('array_flat'));
@@ -48,14 +42,3 @@ function readWithTheCallsOwnDefault(Request $request, Store $session): void {
     renderSessionValue(session('array_helper', $request->input('q')));
 }
 ?>
---EXPECTF--
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML
-TaintedHtml on line %d: Detected tainted HTML

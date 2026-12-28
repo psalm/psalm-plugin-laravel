@@ -79,7 +79,6 @@ final class TemplatedFactory
     {
         $r = app($class); // error: MixedAssignment "Unable to determine the type that $r is being assigned to"
         assertType('mixed', $r);
-        $r;
     }
 }
 

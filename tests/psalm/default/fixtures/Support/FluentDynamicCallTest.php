@@ -39,11 +39,11 @@ function argument_counts(Fluent $f): Fluent
     return $_;
 }
 
-/** An inferred literal instance widens like `set()`, so a later `get()` of the new key is accepted. The variable still prints as created. */
+/** An inferred literal instance widens like `set()`, so a later `get()` of the new key is accepted. */
 function widens_like_set(): mixed
 {
     $f = (new Fluent(['a' => 1]))->b('x');
-    assertType('Fluent<\'a\', 1>', $f);
+    assertType('Fluent<\'a\'|\'b\', \'x\'|1>', $f);
     $_ = $f->get('b');
     assertType('\'x\'|1|null', $_);
     return $_;

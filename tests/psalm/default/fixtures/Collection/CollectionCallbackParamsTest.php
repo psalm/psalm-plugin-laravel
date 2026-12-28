@@ -14,6 +14,8 @@ final class CallbackParamsSubclassList extends Collection {}
  * Collection chunk to chunkWhile(). Untyped closure params resolve to the receiver with its generics;
  * typed ones are checked against it. The whenEmpty() family returns the receiver unless a callback
  * returns non-null (`$callback(...) ?? $this`).
+ *
+ * `assertType()` cannot write `Collection<...>&static` here, `static` in it would be this class: those types are traced.
  */
 final class CollectionCallbackParamsTest
 {
@@ -21,7 +23,7 @@ final class CollectionCallbackParamsTest
     public function collection(Collection $customers): void
     {
         $customers->tap(function ($_c): void {
-            assertType('Collection<int, Customer>', $_c);
+            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Support\Collection<int, App\Models\Customer>&static"
         });
         $customers->tap(fn (Collection $c): int => $c->count());
 
@@ -34,8 +36,8 @@ final class CollectionCallbackParamsTest
         });
 
         $_n = $customers->whenEmpty(function ($_c, $_value): void {
-            assertType('Collection<int, Customer>', $_c);
             assertType('bool', $_value);
+            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Support\Collection<int, App\Models\Customer>&static"
         })->count();
         $_n = $customers->whenNotEmpty(fn ($_c) => null)->count();
         $_n = $customers->unlessEmpty(fn ($c) => $c->push(new Customer()))->count();
@@ -56,7 +58,7 @@ final class CollectionCallbackParamsTest
     public function eloquentCollection(EloquentCollection $customers): void
     {
         $customers->tap(function ($_c): void {
-            assertType('EloquentCollection<int, Customer>', $_c);
+            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>&static"
         });
         $customers->tap(fn (EloquentCollection $c): array => $c->modelKeys());
 
@@ -73,7 +75,7 @@ final class CollectionCallbackParamsTest
             assertType('array<int, array-key>', $keys);
         }
         $_n = $customers->whenNotEmpty(function ($_c): void {
-            assertType('EloquentCollection<int, Customer>', $_c);
+            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>&static"
         })->count();
         $_n = $customers->unlessEmpty(fn ($_c) => null)->count();
         $_n = $customers->unlessNotEmpty(fn ($_c) => null)->count();
@@ -83,14 +85,14 @@ final class CollectionCallbackParamsTest
     public function lazyCollection(LazyCollection $customers): void
     {
         $customers->tap(function ($_c): void {
-            assertType('LazyCollection<int, Customer>', $_c);
+            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Support\LazyCollection<int, App\Models\Customer>&static"
         });
 
         $_count = $customers->pipe(fn ($c) => $c->count());
         assertType('int', $_count);
 
         $_n = $customers->whenEmpty(function ($_c): void {
-            assertType('LazyCollection<int, Customer>', $_c);
+            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Support\LazyCollection<int, App\Models\Customer>&static"
         })->count();
         $_n = $customers->whenNotEmpty(fn ($_c) => null)->count();
         $_n = $customers->unlessEmpty(fn ($_c) => null)->count();
@@ -98,9 +100,8 @@ final class CollectionCallbackParamsTest
     }
 
     /**
-     * Laravel's `callable($this)` resolves `static` in the callee scope, so the callbacks of tap() and
-     * pipe() (since Psalm 7.3, vimeo/psalm#13494) and of the whenEmpty() family (since Psalm 7.13)
-     * reach a subclass without the stub. chunkWhile() is a Collection method, so its chunk is typed too.
+     * The callbacks receive the subclass, not the `Collection` its stub declares the methods on.
+     * chunkWhile() is a Collection method, so its chunk is typed too.
      */
     public function subclass(CallbackParamsSubclassList $customers): void
     {
@@ -165,9 +166,9 @@ final class CollectionCallbackParamsTest
     /** @param Collection<int, Customer> $customers */
     public function wrongShapesStayReported(Collection $customers): void
     {
-        $customers->tap(fn (Customer $_c): int => 1); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::tap expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>):mixed, but Closure[pure](App\Models\Customer):1 provided"
-        $customers->whenEmpty(fn ($_c, $_value, int $_extra) => 1); // error: InvalidScalarArgument "Argument 1 of Illuminate\Support\Collection::whenEmpty expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>):(1|null)|callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>, bool):(1|null), but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>, bool, int):1 provided"
-        $customers->whenEmpty(fn ($_c, array $value): int => \count($value)); // error: InvalidArgument ", but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>, array<array-key, mixed>):int<0, max> provided"
+        $customers->tap(fn (Customer $_c): int => 1); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::tap expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>&static):mixed, but Closure[pure](App\Models\Customer):1 provided"
+        $customers->whenEmpty(fn ($_c, $_value, int $_extra) => 1); // error: InvalidScalarArgument "Argument 1 of Illuminate\Support\Collection::whenEmpty expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>&static):(1|null)|callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>&static, bool):(1|null), but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>&static, bool, int):1 provided"
+        $customers->whenEmpty(fn ($_c, array $value): int => \count($value)); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::whenEmpty expects callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>&static):(int<0, max>|null)|callable[impure](Illuminate\Support\Collection<int, App\Models\Customer>&static, bool):(int<0, max>|null), but Closure[pure](Illuminate\Support\Collection<int, App\Models\Customer>&static, array<array-key, mixed>):int<0, max> provided"
     }
 }
 ?>

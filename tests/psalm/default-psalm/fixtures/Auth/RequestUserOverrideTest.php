@@ -37,7 +37,8 @@ final class AdminRequest extends FormRequest
 
 trait AdminUserAlias
 {
-    public function currentUser(?string $guard = null): ?Admin
+    /** @param string|null $guard */
+    public function currentUser($guard = null): ?Admin
     {
         return Admin::query()->first();
     }
@@ -51,14 +52,23 @@ final class AliasedAdminRequest extends FormRequest
     }
 }
 
-/**
- * The child's untyped alias replaces the parent's typed one. Psalm no longer documents it with the parent's
- * `?Admin` (it did up to 7.16), so the handler falls back to the guard's provider model.
- */
+trait DocAdminUserAlias
+{
+    /**
+     * @param string|null $guard
+     * @return Admin|null
+     */
+    public function documentedUser($guard = null)
+    {
+        return Admin::query()->first();
+    }
+}
+
+/** The parent's alias is typed in its docblock only, which documents the child's untyped alias. */
 class ParentAliasRequest extends FormRequest
 {
-    use AdminUserAlias {
-        currentUser as user;
+    use DocAdminUserAlias {
+        documentedUser as user;
     }
 }
 
@@ -148,40 +158,40 @@ function overrideWithExplicitGuard(
     MixedSignatureRequest $mixedSignature,
 ): void {
     $_web = $request->user('web');
+    assertType('\Illuminate\Foundation\Auth\User|null', $_web);
 
     $_identifierName = $request->user('web')?->getAuthIdentifierName();
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_web);
-
-    $_childApi = $child->user('api');
     assertType('string|null', $_identifierName);
 
+    $_childApi = $child->user('api');
+    assertType('\Illuminate\Foundation\Auth\User|null', $_childApi);
+
     $_traitWeb = $traitRequest->user('web');
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_childApi);
+    assertType('\Illuminate\Foundation\Auth\User|null', $_traitWeb);
 
     $_traitChildWeb = $traitChild->user('web');
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_traitWeb);
+    assertType('\Illuminate\Foundation\Auth\User|null', $_traitChildWeb);
 
     $_traitNoArg = $traitRequest->user();
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_traitChildWeb);
+    assertType('mixed', $_traitNoArg);
 
     $_mixedSignatureWeb = $mixedSignature->user('web');
-    assertType('mixed', $_traitNoArg);
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_mixedSignatureWeb);
+    assertType('\Illuminate\Foundation\Auth\User|null', $_mixedSignatureWeb);
 }
 
 /** The override may pick its own default guard (Nova reads `nova.guard`), so no-arg and null decline. */
 function overrideDeclines(NovaLikeRequest $request, string $dynamicGuard): void
 {
     $_noArg = $request->user();
-
-    $_null = $request->user(null);
     assertType('mixed', $_noArg);
 
-    $_dynamic = $request->user($dynamicGuard);
+    $_null = $request->user(null);
     assertType('mixed', $_null);
 
-    $_unknown = $request->user('nonexistent-guard');
+    $_dynamic = $request->user($dynamicGuard);
     assertType('mixed', $_dynamic);
+
+    $_unknown = $request->user('nonexistent-guard');
     assertType('mixed', $_unknown);
 }
 
@@ -193,33 +203,33 @@ function overrideWithDeclaredReturnType(
     MixedChildOfDocAdminRequest $mixedChild,
 ): void {
     $_admin = $request->user('web');
-
-    $_aliasedWeb = $aliased->user('web');
     assertType('Admin|null', $_admin);
 
-    $_childAliasWeb = $childAlias->user('web');
+    $_aliasedWeb = $aliased->user('web');
     assertType('Admin|null', $_aliasedWeb);
 
+    $_childAliasWeb = $childAlias->user('web');
+    assertType('Admin|null', $_childAliasWeb);
+
     $_docParentWeb = $docParent->user('web');
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_childAliasWeb);
+    assertType('Admin|null', $_docParentWeb);
 
     $_mixedChildWeb = $mixedChild->user('web');
-    assertType('Admin|null', $_docParentWeb);
     assertType('Admin|null', $_mixedChildWeb);
 }
 
 function requestWithoutOverride(Request $request, PlainFormRequest $formRequest): void
 {
     $_requestDefault = $request->user();
+    assertType('\Illuminate\Foundation\Auth\User|null', $_requestDefault);
 
     $_requestWeb = $request->user('web');
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_requestDefault);
+    assertType('\Illuminate\Foundation\Auth\User|null', $_requestWeb);
 
     $_formRequestDefault = $formRequest->user();
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_requestWeb);
+    assertType('\Illuminate\Foundation\Auth\User|null', $_formRequestDefault);
 
     $_formRequestWeb = $formRequest->user('web');
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_formRequestDefault);
-    assertType('\\Illuminate\\Foundation\\Auth\\User|null', $_formRequestWeb);
+    assertType('\Illuminate\Foundation\Auth\User|null', $_formRequestWeb);
 }
 ?>
