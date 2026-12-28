@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798457682024,
+  "lastUpdate": 1798458856976,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24285,6 +24285,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "677162b8674964d0f1a532b07fe4a2a3fb3b56df",
+          "message": "fix(stubs): accept several keys in `ValidatedInput::only()` and `except()` (#2702)\n\n- Both methods read `func_get_args()`, so their stubs need `@psalm-variadic`.",
+          "timestamp": "2026-12-28T12:51:15+01:00",
+          "tree_id": "8c8dbc829fa304905fff03ff4e312c5a4425512c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/677162b8674964d0f1a532b07fe4a2a3fb3b56df"
+        },
+        "date": 1798458854829,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 25.32,
+            "range": "± 0.52",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
             "unit": "MB"
           }
         ]
