@@ -746,6 +746,10 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         require_once __DIR__ . '/Handlers/Facades/FacadeTaintForwardingHandler.php';
         $registration->registerHooksFromClass(Handlers\Facades\FacadeTaintForwardingHandler::class);
 
+        // Drops the shell taint of a `Process` argument list with a fixed program, which runs without a shell (#2118).
+        require_once __DIR__ . '/Handlers/Process/ProcessArgvTaintHandler.php';
+        $registration->registerHooksFromClass(Handlers\Process\ProcessArgvTaintHandler::class);
+
         // Drops the TaintedHtml finding on `make($content, $status, $headers)` calls with literal
         // headers that prove the browser downloads the response instead of rendering it (#1345).
         // The ResponseFactory stubs retain their default sinks and the taint graph is never edited:
