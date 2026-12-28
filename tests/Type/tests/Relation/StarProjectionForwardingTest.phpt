@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 function takes_model_relation(HasMany $_relation): void {}
 
 /**
- * Path 1: `where()` reaches the relation through its `@mixin Builder`.
+ * `where()` reaches the relation through its `@mixin Builder`.
  *
  * @param HasMany<*, Customer> $relation
  */
@@ -36,7 +36,7 @@ function star_related_model_through_mixin(HasMany $relation): void
 }
 
 /**
- * Path 2: `limit()` reaches the relation through its `__call`.
+ * `limit()` reaches the relation through its `__call`.
  *
  * @param Relation<*, Customer, mixed> $relation
  */

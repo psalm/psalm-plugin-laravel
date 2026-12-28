@@ -27,7 +27,6 @@ use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\Internal\TypeVisitor\TypeVariableResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
-use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type;
@@ -162,7 +161,7 @@ final class CustomCollectionHandler implements MethodReturnTypeProviderInterface
         $templateUnion = $templateTypeParameters[0] ?? null;
         $codebase = $source->getCodebase();
         $modelClass = ModelPropertyResolver::extractModelFromUnion($templateUnion, $codebase);
-        if ($modelClass === null || self::hasMultipleModelTypes($templateUnion, $codebase)) {
+        if ($modelClass === null || ModelPropertyResolver::hasMultipleModels($templateUnion, $codebase)) {
             return null;
         }
 
@@ -201,7 +200,7 @@ final class CustomCollectionHandler implements MethodReturnTypeProviderInterface
         }
 
         $modelClass = ModelPropertyResolver::extractModelFromUnion($templateUnion, $source->getCodebase());
-        if ($modelClass === null || self::hasMultipleModelTypes($templateUnion, $source->getCodebase())) {
+        if ($modelClass === null || ModelPropertyResolver::hasMultipleModels($templateUnion, $source->getCodebase())) {
             return null;
         }
 
@@ -255,33 +254,6 @@ final class CustomCollectionHandler implements MethodReturnTypeProviderInterface
     public static function getCollectionClassForModel(string $modelClass): ?string
     {
         return self::$modelToCollectionMap[$modelClass] ?? null;
-    }
-
-    /**
-     * Check if a Union contains more than one Model subclass type.
-     *
-     * Used to skip narrowing for union types like MorphTo<Post|User> where each
-     * model may use a different custom collection.
-     *
-     * @psalm-mutation-free
-     */
-    private static function hasMultipleModelTypes(?Union $union, Codebase $codebase): bool
-    {
-        if (!$union instanceof Union) {
-            return false;
-        }
-
-        $count = 0;
-        foreach ($union->getAtomicTypes() as $atomic) {
-            if ($atomic instanceof TNamedObject && ClassLineage::isA($codebase, $atomic->value, Model::class)) {
-                $count++;
-                if ($count > 1) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     /**

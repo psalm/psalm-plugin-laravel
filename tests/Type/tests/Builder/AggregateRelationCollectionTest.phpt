@@ -21,11 +21,11 @@ use Illuminate\Support\Collection as SupportCollection;
 
 // --- Relation-level aggregate (issue case 1) ---
 
-/** HasMany sum → float. */
+/** HasMany sum → float|int. */
 function rel_sum(Supplier $s): void
 {
     $_r = $s->parts()->sum('unit_price');
-    /** @psalm-check-type-exact $_r = float */
+    /** @psalm-check-type-exact $_r = float|int */
 }
 
 /** HasMany avg → float|int|null (null on empty). */
@@ -64,14 +64,14 @@ function rel_max(Supplier $s): void
 function rel_belongs_to_many_picks_related(Shop $shop): void
 {
     $_r = $shop->suggestedParts()->sum('unit_price');
-    /** @psalm-check-type-exact $_r = float */
+    /** @psalm-check-type-exact $_r = float|int */
 }
 
 /** Aggregate after a chained where() (forwarding self-return path) still narrows. */
 function rel_chained(Supplier $s): void
 {
     $_r = $s->parts()->where('unit_price', '>', 1)->sum('unit_price');
-    /** @psalm-check-type-exact $_r = float */
+    /** @psalm-check-type-exact $_r = float|int */
 }
 
 /** Unknown column falls back to the Relation stub's declared return (not mixed). */
@@ -81,10 +81,23 @@ function rel_unknown_column(Supplier $s): void
     /** @psalm-check-type-exact $_r = float|int|numeric-string */
 }
 
-/** Issue's actual symptom: arithmetic on the narrowed result is no longer MixedOperand. */
+/**
+ * Issue's actual symptom: arithmetic on the narrowed result is no longer MixedOperand.
+ * Strict mode needs the cast on `float|int`, which must not be reported as RedundantCast.
+ */
 function rel_arithmetic_no_mixed_operand(Supplier $s): float
 {
-    return $s->parts()->sum('unit_price') / 100.0;
+    return (float) $s->parts()->sum('unit_price') / 100.0;
+}
+
+/**
+ * The sum of no rows is the int 0.
+ *
+ * @see https://github.com/psalm/psalm-plugin-laravel/issues/2692
+ */
+function rel_sum_can_be_int_zero(Supplier $s): bool
+{
+    return $s->parts()->sum('unit_price') === 0;
 }
 
 // --- In-memory collection aggregate (issue case 2) ---
@@ -95,12 +108,19 @@ function rel_arithmetic_no_mixed_operand(Supplier $s): float
 // stubs' `int|float`. The relation-level path above ($model->rel()->sum('col')) still
 // narrows those models.
 
-/** Eloquent\Collection<int, Part> sum → float. */
+/** Eloquent\Collection<int, Part> sum → float|int. */
 function mem_eloquent_collection_sum(EloquentCollection $parts): void
 {
     /** @var EloquentCollection<int, \App\Models\Part> $parts */
     $_r = $parts->sum('unit_price');
-    /** @psalm-check-type-exact $_r = float */
+    /** @psalm-check-type-exact $_r = float|int */
+}
+
+/** The sum of an empty collection is the int 0. */
+function mem_eloquent_collection_sum_can_be_int_zero(EloquentCollection $parts): bool
+{
+    /** @var EloquentCollection<int, \App\Models\Part> $parts */
+    return $parts->sum('unit_price') === 0;
 }
 
 /** $model->relation read backed by the default Eloquent\Collection narrows on min (string column). */

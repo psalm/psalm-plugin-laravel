@@ -158,14 +158,18 @@ final class BuilderScopeHandler implements MethodReturnTypeProviderInterface, Me
         }
 
         // Builder<TModel> — TModel is the first template param
-        $modelClass = ModelPropertyResolver::extractModelFromUnion($templateTypeParameters[0] ?? null, $codebase);
-        if ($modelClass === null) {
+        $modelType = $templateTypeParameters[0] ?? null;
+        $modelClass = ModelPropertyResolver::extractModelFromUnion($modelType, $codebase);
+        if ($modelType === null || $modelClass === null) {
             return null;
         }
 
+        // The first model of a union says whether the method exists, but the builder still queries every model.
         $builderReturn = new Union([
             new TGenericObject(Builder::class, [
-                new Union([new TNamedObject($modelClass)]),
+                ModelPropertyResolver::hasMultipleModels($modelType, $codebase)
+                    ? $modelType
+                    : new Union([new TNamedObject($modelClass)]),
             ]),
         ]);
 

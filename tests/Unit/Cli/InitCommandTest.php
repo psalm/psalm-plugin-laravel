@@ -95,6 +95,16 @@ final class InitCommandTest extends TestCase
     }
 
     #[Test]
+    public function closing_output_leads_to_the_ci_command(): void
+    {
+        $tester = $this->makeTester();
+
+        $tester->execute([]);
+
+        $this->assertStringContainsString('vendor/bin/psalm-laravel add github', $tester->getDisplay());
+    }
+
+    #[Test]
     public function generated_xml_is_well_formed(): void
     {
         $tester = $this->makeTester();

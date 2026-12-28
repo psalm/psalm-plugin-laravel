@@ -24,7 +24,7 @@ final readonly class CiPlan
     public string $path;
 
     /**
-     * Full file contents, copied from the adapter's bundled template.
+     * Full file contents, rendered from the adapter's bundled template.
      *
      * @var non-empty-string
      */
@@ -37,6 +37,9 @@ final readonly class CiPlan
      */
     public bool $targetExists;
 
+    /** Shown to the user after the file is written. */
+    public ?string $note;
+
     /**
      * @param non-empty-string $path
      *
@@ -45,7 +48,7 @@ final readonly class CiPlan
      * `$contents` would be written verbatim by AddCommand, producing a zero-byte
      * workflow file that breaks CI with a confusing "invalid workflow" error.
      */
-    public function __construct(string $path, string $contents, bool $targetExists)
+    public function __construct(string $path, string $contents, bool $targetExists, ?string $note = null)
     {
         if ($contents === '') {
             throw new \InvalidArgumentException(
@@ -56,5 +59,6 @@ final readonly class CiPlan
         $this->path = $path;
         $this->contents = $contents;
         $this->targetExists = $targetExists;
+        $this->note = $note;
     }
 }

@@ -487,11 +487,18 @@ final class EmissionAppTest extends TestCase
     #[Test]
     public function request_user_without_a_guard_may_be_the_model_of_any_guard(): void
     {
-        // Only the call with an explicit guard is limited to that guard's model, and the model of
-        // Laravel's merged `web` guard, which this app does not have, is not a candidate (UndefinedClass).
+        // Only the call with an explicit guard is limited to that guard's model. Not candidates: the model of
+        // Laravel's merged `web` guard, which this app does not have (UndefinedClass), and a model that is
+        // not Authenticatable (PossiblyUndefinedMethod).
         $this->assertSame(
             ['Cannot resolve types for $user - RequestUserFixture\\Admin|null does not contain RequestUserFixture\\Member'],
-            $this->messages($this->scenarioFindings('RequestUserMultiGuard', 'TypeDoesNotContainType', 'MixedAssignment', 'UndefinedClass')),
+            $this->messages($this->scenarioFindings(
+                'RequestUserMultiGuard',
+                'TypeDoesNotContainType',
+                'MixedAssignment',
+                'UndefinedClass',
+                'PossiblyUndefinedMethod',
+            )),
         );
     }
 

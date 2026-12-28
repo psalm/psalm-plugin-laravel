@@ -30,9 +30,9 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 
 /*
  * Eager-load constraint closures keep the stub's contract wherever the key or the receiver does not name exactly one
- * known Relation: `$q` is mixed under `Builder::with()` (`mixed $relations`), and the bare `Relation` Psalm infers
- * from the `callable(Relation)` element of the Model and Collection stubs. Each case would change if its own
- * decline gate were removed.
+ * known Relation: `$q` is the bare `Relation` Psalm infers from the `callable(Relation)` element of the Builder, Model
+ * and Collection stubs, and stays mixed where no stub types the closure. Each case would change if its own decline
+ * gate were removed.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1945
  */
@@ -43,19 +43,19 @@ function takes_mixed(mixed $_value): void {}
 function test_unresolvable_keys_decline(string $key): void
 {
     Customer::query()->with([$key => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     Customer::query()->with(['missingRelation' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     Customer::query()->with(['vehicles.missingRelation' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     Customer::query()->with(['vehicles..workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     Customer::query()->with(['vehicles' => ['missingRelation' => function ($q): void {
@@ -68,11 +68,11 @@ function test_unresolvable_keys_decline(string $key): void
 function test_morph_to_declines(): void
 {
     DamageReport::query()->with(['reportable.workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     DamageReport::query()->with(['reportable' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     DamageReport::query()->with(['reportable' => ['workOrders' => function ($q): void {
@@ -86,7 +86,7 @@ function test_union_receivers_decline(bool $flag, Customer|Supplier $either): vo
 {
     $builder = $flag ? Customer::query() : Supplier::query();
     $builder->with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     $either->load(['vehicles' => function ($q): void {
@@ -186,7 +186,7 @@ final class OverridingBuilder extends Builder
 function test_userland_overrides_decline(OverridingBuilder $builder, LoadOverridingModel $model): void
 {
     $builder->with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     $model->load(['vehicles' => function ($q): void {
@@ -204,7 +204,7 @@ function test_userland_overrides_decline(OverridingBuilder $builder, LoadOverrid
 function test_partially_dynamic_literal(array $extra, string $key): void
 {
     Customer::query()->with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }, ...$extra]);
     Customer::query()->with(['vehicles' => ['customer' => function ($q): void {
@@ -282,7 +282,7 @@ function test_delegated_overrides_decline(WrappedModel $model, Collection $model
 function test_builder_intersection_declines(Builder $builder): void
 {
     $builder->with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
 }
@@ -296,7 +296,7 @@ function test_colliding_flattened_paths_decline(): void
             takes_mixed($q);
         }],
         'vehicles.customer' => function ($q): void {
-            /** @psalm-check-type-exact $q = mixed */
+            /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
             takes_mixed($q);
         },
     ]);
@@ -319,7 +319,7 @@ function test_load_missing_nested_arrays_decline(Customer $customer): void
 function test_columns_on_closure_key_declines(): void
 {
     Customer::query()->with(['vehicles:id' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     Customer::query()->with('vehicles:id', function ($q): void {
@@ -347,7 +347,7 @@ function test_loop_widening_revokes_string_callback_inference(bool $flag): void
 function test_nested_constraint_on_overridden_related_builder_declines(): void
 {
     WrappedParent::query()->with(['wrapped.parts' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     WrappedParent::query()->with(['wrapped' => ['parts' => function ($q): void {
@@ -418,7 +418,7 @@ function test_unknown_builder_declines(DocblockBuilderChild $child, Collection $
         takes_mixed($q);
     }]);
     DocblockBuilderChild::query()->with(['grandchildren' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     $child->load(['grandchildren' => function ($q): void {
@@ -434,11 +434,11 @@ function test_unknown_builder_declines(DocblockBuilderChild $child, Collection $
         takes_mixed($q);
     }]);
     $owner->children()->with(['grandchildren' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     DocblockBuilderOwner::query()->with(['children.grandchildren' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     DocblockBuilderOwner::query()->with(['children' => ['grandchildren' => function ($q): void {
@@ -502,7 +502,7 @@ final class EagerTraitUnrelatedConsumer
 function test_generic_model_owner_declines(Builder $builder): void
 {
     $builder->with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     GenericEagerOwner::with(['vehicles' => function ($q): void {
@@ -515,7 +515,7 @@ function test_generic_model_owner_declines(Builder $builder): void
 function test_overridden_builder_delegate_declines(CombiningBuilder $builder, CombiningModel $model): void
 {
     $builder->with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     CombiningModel::with(['vehicles' => function ($q): void {
@@ -527,7 +527,7 @@ function test_overridden_builder_delegate_declines(CombiningBuilder $builder, Co
         takes_mixed($q);
     }]);
     CombiningOwner::query()->with(['children.vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
 }
@@ -575,7 +575,7 @@ final class ForwardingHasMany extends HasMany
 function test_overridden_relation_forwarding_declines(ForwardingHasMany $relation): void
 {
     $relation->with(['workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
 }
@@ -592,7 +592,7 @@ interface EagerMarker {}
 function test_model_intersections_decline(Builder $builder, Collection $customers): void
 {
     $builder->with(['vehicles' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     $customers->load(['vehicles' => function ($q): void {
@@ -615,7 +615,7 @@ function test_by_reference_param_declines(): void
         takes_mixed($q);
     }]);
     Customer::query()->with(['vehicles' => function (&$q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
 }
@@ -631,41 +631,16 @@ function test_overridden_model_static_forwarding_declines(): void
 function test_custom_relation_classes_on_the_path_decline(): void
 {
     CustomRelationOwner::query()->with(['vehicles.workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
     CustomRelationOwner::query()->with(['swapped.workOrders' => function ($q): void {
-        /** @psalm-check-type-exact $q = mixed */
+        /** @psalm-check-type-exact $q = Relation<Model, Model, mixed> */
         takes_mixed($q);
     }]);
 }
 ?>
 --EXPECTF--
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
-MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type
 MissingClosureParamType on line %d: Parameter $q has no provided type

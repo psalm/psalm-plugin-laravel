@@ -139,7 +139,8 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
      * Resolves the model whose column is being aggregated from the receiver's template
      * parameters: `Builder<TModel>` and `Relation<TRelated, ...>` carry it first, while
      * `Collection<TKey, TValue>` carries it second (the key is never a model). Scanning all
-     * params and taking the first that resolves to a Model handles every shape uniformly.
+     * params and taking the first that resolves to a Model handles every shape uniformly,
+     * except that a param holding several models declines.
      *
      * LHS fallback handles @mixin chains where event template params arrive
      * unsubstituted (mirrors {@see ModelPropertyResolver::resolvePluckReturnType}).
@@ -158,6 +159,11 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
         $codebase = $event->getSource()->getCodebase();
         $templateParams = $event->getTemplateTypeParameters();
         foreach ($templateParams ?? [] as $param) {
+            // Not the next param: `MorphTo<Post|Video, Comment>` does not aggregate over Comment.
+            if (ModelPropertyResolver::hasMultipleModels($param, $codebase)) {
+                return null;
+            }
+
             $modelClass = ModelPropertyResolver::extractModelFromUnion($param, $codebase);
             if ($modelClass !== null) {
                 return $modelClass;
@@ -180,7 +186,7 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
                 continue;
             }
 
-            $model = ModelPropertyResolver::extractModelFromUnion($atomic->type_params[0] ?? null, $codebase);
+            $model = ModelPropertyResolver::extractExactlyOneModelFromUnion($atomic->type_params[0] ?? null, $codebase);
             if ($model !== null) {
                 return $model;
             }
@@ -191,6 +197,7 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
 
     /**
      * sum() upstream returns `$result ?: 0` so null is impossible. Pure int or pure float only.
+     * A float column also yields `int`: no rows sum to the int `0`, on the query and in `Collection::sum()`.
      *
      * @psalm-pure
      */
@@ -202,7 +209,7 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
         }
 
         if ($shape === 'float') {
-            return Type::getFloat();
+            return new Union([new TInt(), new TFloat()]);
         }
 
         return null;

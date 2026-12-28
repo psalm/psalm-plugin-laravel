@@ -30,11 +30,21 @@ function test_sum_chain_strict_operand(): void
     /** @psalm-check-type-exact $_result = int */
 }
 
-/** Part has `@property float $unit_price` → sum narrows to float. */
+/** Part has `@property float $unit_price` → sum narrows to float|int. */
 function test_sum_on_float_column(): void
 {
     $_result = Part::query()->sum('unit_price');
-    /** @psalm-check-type-exact $_result = float */
+    /** @psalm-check-type-exact $_result = float|int */
+}
+
+/**
+ * The sum of no rows is the int 0.
+ *
+ * @see https://github.com/psalm/psalm-plugin-laravel/issues/2692
+ */
+function test_float_sum_can_be_int_zero(): bool
+{
+    return Part::query()->sum('unit_price') === 0;
 }
 
 /** Unknown column falls back to the stub's declared return. */

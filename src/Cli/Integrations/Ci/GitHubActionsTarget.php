@@ -7,11 +7,10 @@ namespace Psalm\LaravelPlugin\Cli\Integrations\Ci;
 /**
  * CI adapter for GitHub Actions.
  *
- * Copies the bundled `resources/ci/github-actions/psalm.yml` template verbatim
- * into `.github/workflows/psalm.yml` in the target project. The template is
- * shipped as a separate file (not an inlined heredoc) so contributors can edit
- * it with YAML tooling and so future adapters can reuse the same "copy one
- * file" shape without duplicating string literals.
+ * Writes the bundled `resources/ci/github-actions/psalm.yml` template into
+ * `.github/workflows/psalm.yml` in the target project, with the push branch set
+ * to the project's default branch. The template is shipped as a separate file
+ * (not an inlined heredoc) so contributors can edit it with YAML tooling.
  */
 final class GitHubActionsTarget implements CiTargetInterface
 {
@@ -26,6 +25,9 @@ final class GitHubActionsTarget implements CiTargetInterface
      * Matches the single-workflow-file shape described in issue #811.
      */
     private const WORKFLOW_RELATIVE_PATH = '.github/workflows/psalm.yml';
+
+    /** The line of the bundled template that receives the default branch. */
+    private const BRANCH_PLACEHOLDER = 'branches: [ main ]';
 
     /**
      * @psalm-mutation-free
@@ -96,9 +98,61 @@ final class GitHubActionsTarget implements CiTargetInterface
             throw new \RuntimeException(\sprintf('Bundled GitHub Actions template at %s is empty', $templatePath));
         }
 
-        $destination = $this->joinPath($projectRoot, self::WORKFLOW_RELATIVE_PATH);
+        if (!\str_contains($contents, self::BRANCH_PLACEHOLDER)) {
+            throw new \RuntimeException(\sprintf(
+                'Bundled GitHub Actions template at %s has no "%s" line',
+                $templatePath,
+                self::BRANCH_PLACEHOLDER,
+            ));
+        }
 
-        return new CiPlan($destination, $contents, \file_exists($destination));
+        $destination = $this->joinPath($projectRoot, self::WORKFLOW_RELATIVE_PATH);
+        $branch = $this->detectDefaultBranch($projectRoot);
+        $note = $branch === null
+            ? \sprintf(
+                'Could not detect the default branch, so the workflow runs on pushes to "main". If yours differs, edit "branches:" in %s.',
+                self::WORKFLOW_RELATIVE_PATH,
+            )
+            : \sprintf('The workflow runs on pushes to "%s" and on every pull request.', $branch);
+
+        return new CiPlan(
+            $destination,
+            \str_replace(self::BRANCH_PLACEHOLDER, \sprintf("branches: [ '%s' ]", $branch ?? 'main'), $contents),
+            \file_exists($destination),
+            $note,
+        );
+    }
+
+    /**
+     * `origin/HEAD`, else the only local branch, else null.
+     *
+     * @psalm-impure
+     */
+    private function detectDefaultBranch(string $projectRoot): ?string
+    {
+        // for-each-ref leaves out a dangling origin/HEAD, which symbolic-ref would still report.
+        $process = @\proc_open(
+            ['git', 'for-each-ref', '--format=%(refname) %(symref)', 'refs/remotes/origin/HEAD', 'refs/heads'],
+            [['null'], ['pipe', 'w'], ['null']],
+            $pipes,
+            $projectRoot,
+        );
+        if (!\is_resource($process)) {
+            return null;
+        }
+
+        $refs = (string) \stream_get_contents($pipes[1]);
+        \fclose($pipes[1]);
+        \proc_close($process);
+
+        $name = match (true) {
+            \preg_match('~^refs/remotes/origin/HEAD refs/remotes/origin/(\S+)$~m', $refs, $matches) === 1 => $matches[1],
+            \preg_match_all('~^refs/heads/(\S+) ~m', $refs, $matches) === 1 => $matches[1][0],
+            default => '',
+        };
+
+        // The name lands in the workflow: keep out Actions glob characters and YAML syntax.
+        return \preg_match('~\A[A-Za-z0-9_][A-Za-z0-9._/-]*\z~', $name) === 1 ? $name : null;
     }
 
     /**

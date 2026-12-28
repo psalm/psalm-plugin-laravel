@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
  * single array OR variadic string keys via func_get_args().
  *
  * Request::dump() lives on InteractsWithInput and also uses func_get_args().
+ *
+ * ValidatedInput re-declares only()/except(), so it needs its own coverage.
  */
 function request_only_variadic(Request $request): void
 {
@@ -34,6 +36,15 @@ function request_except_variadic(Request $request): void
 
     $_array = $request->except(['password', '_token']);
     /** @psalm-check-type-exact $_array = array */
+}
+
+function validated_input_variadic(\Illuminate\Support\ValidatedInput $input): void
+{
+    $_only = $input->only('name', 'email');
+    /** @psalm-check-type-exact $_only = array<string, mixed> */
+
+    $_except = $input->except('name', 'email');
+    /** @psalm-check-type-exact $_except = array<string, mixed> */
 }
 
 function request_dump_variadic(Request $request): void

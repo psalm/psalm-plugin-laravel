@@ -540,9 +540,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         $registration->registerHooksFromClass(Handlers\Http\JsonResourceCollectionHandler::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
-        // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
-        // CustomCollectionHandler — the handler returns null for non-Relation callers
-        // (fast O(1) check), so downstream handlers fire unaffected.
         require_once __DIR__ . '/Handlers/Eloquent/Support/DynamicWhereResolver.php';
         require_once __DIR__ . '/Handlers/Eloquent/Support/ResolvedForwardedMethod.php';
         require_once __DIR__ . '/Handlers/Eloquent/Support/RelatedBuilderMethodResolver.php';
@@ -579,7 +576,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
                 \Illuminate\Database\Eloquent\Relations\MorphTo::class,
                 \Illuminate\Database\Eloquent\Relations\MorphToMany::class,
             ],
-            interceptMixin: true,
         ));
         if ($pluginConfig->resolveDynamicWhereClauses) {
             Handlers\Eloquent\Support\DynamicWhereResolver::enable();
@@ -683,6 +679,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         $registration->registerHooksFromClass(Handlers\Helpers\PathHandler::class);
         require_once __DIR__ . '/Handlers/Helpers/LiteralHandler.php';
         $registration->registerHooksFromClass(Handlers\Helpers\LiteralHandler::class);
+        require_once __DIR__ . '/Handlers/Helpers/TapHandler.php';
+        $registration->registerHooksFromClass(Handlers\Helpers\TapHandler::class);
 
         // config() helper + Repository::get() narrowing — reflect runtime config
         // values from the booted Laravel app. See
@@ -746,12 +744,21 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         require_once __DIR__ . '/Handlers/Facades/FacadeTaintForwardingHandler.php';
         $registration->registerHooksFromClass(Handlers\Facades\FacadeTaintForwardingHandler::class);
 
+        // Drops the shell taint of a `Process` argument list with a fixed program, which runs without a shell (#2118).
+        require_once __DIR__ . '/Handlers/Process/ProcessArgvTaintHandler.php';
+        $registration->registerHooksFromClass(Handlers\Process\ProcessArgvTaintHandler::class);
+
         // Drops the TaintedHtml finding on `make($content, $status, $headers)` calls with literal
         // headers that prove the browser downloads the response instead of rendering it (#1345).
         // The ResponseFactory stubs retain their default sinks and the taint graph is never edited:
         // the exception is applied when the issue is emitted, so it cannot leak onto another flow.
         require_once __DIR__ . '/Handlers/Http/ResponseFactoryTaintHandler.php';
         $registration->registerHooksFromClass(Handlers\Http\ResponseFactoryTaintHandler::class);
+
+        // What a `streamDownload()` callback prints is no HTML output. getClassLikeNames() reads
+        // FacadeMapProvider, so it relies on init() above.
+        require_once __DIR__ . '/Handlers/Http/StreamDownloadCallbackHandler.php';
+        $registration->registerHooksFromClass(Handlers\Http\StreamDownloadCallbackHandler::class);
 
         // CacheManager::store()/driver()/memo() narrowed to the concrete Repository, on
         // both the real-manager and `Cache` facade paths (#1230). getClassLikeNames()

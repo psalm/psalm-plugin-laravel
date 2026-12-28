@@ -6,6 +6,7 @@ namespace Tests\Psalm\LaravelPlugin\Unit\Handlers\Auth;
 
 use Illuminate\Auth\GenericUser;
 use Illuminate\Config\Repository;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\Request;
 use PhpParser\Node\Arg;
@@ -22,6 +23,7 @@ use Psalm\Codebase;
 use Psalm\CodeLocation;
 use Psalm\Context;
 use Psalm\Internal\Codebase\ClassLikes;
+use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Handlers\Auth\AuthConfigAnalyzer;
 use Psalm\LaravelPlugin\Handlers\Auth\RequestHandler;
@@ -41,6 +43,8 @@ final class RequestHandlerTest extends TestCase
     /** Laravel's own `web` guard, merged into an app that has neither the guard nor its model. */
     private const FRAMEWORK_WEB = ['driver' => 'session', 'provider' => 'missing'];
 
+    private const NOT_AUTHENTICATABLE = ['driver' => 'session', 'provider' => 'not_authenticatable'];
+
     /** The guard Sanctum registers at boot. */
     private const SANCTUM = ['driver' => 'sanctum', 'provider' => null];
 
@@ -58,6 +62,7 @@ final class RequestHandlerTest extends TestCase
     {
         (new \ReflectionProperty(ApplicationProvider::class, 'bootMode'))->setValue(null, $this->bootMode);
         AuthConfigAnalyzer::reset();
+        ClassLikeStorageProvider::deleteAll();
     }
 
     /** @return \Iterator<string, array{array<string, array{driver: string, provider: string|null}>, Expr|null, string|null}> */
@@ -80,7 +85,13 @@ final class RequestHandlerTest extends TestCase
             null,
             $user,
         ];
+        yield 'one model beside a guard with a model that is not Authenticatable' => [
+            ['web' => self::WEB, 'legacy' => self::NOT_AUTHENTICATABLE],
+            null,
+            $user,
+        ];
         yield 'only a missing model' => [['web' => self::FRAMEWORK_WEB], null, null];
+        yield 'only a model that is not Authenticatable' => [['web' => self::NOT_AUTHENTICATABLE], null, null];
         yield 'different models beside a guard without a provider' => [['web' => self::WEB, 'admin' => self::ADMIN, 'sanctum' => self::SANCTUM], null, null];
         yield 'different models beside a guard without a provider, explicit guard' => [
             ['web' => self::WEB, 'admin' => self::ADMIN, 'sanctum' => self::SANCTUM],
@@ -102,14 +113,20 @@ final class RequestHandlerTest extends TestCase
                 'admins' => ['driver' => 'database', 'table' => 'admins'],
                 'backslash' => ['driver' => 'eloquent', 'model' => '\\' . User::class],
                 'missing' => ['driver' => 'eloquent', 'model' => 'App\Models\Missing'],
+                'not_authenticatable' => ['driver' => 'eloquent', 'model' => \stdClass::class],
             ],
         ]]));
         (new \ReflectionProperty(AuthConfigAnalyzer::class, 'instance'))->setValue(null, $analyzer);
 
+        $storageProvider = new ClassLikeStorageProvider();
+        $storageProvider->create(\stdClass::class);
+        foreach ([User::class, GenericUser::class] as $authenticatable) {
+            $storageProvider->create($authenticatable)->class_implements[\strtolower(Authenticatable::class)] = Authenticatable::class;
+        }
+
         $codebase = (new \ReflectionClass(Codebase::class))->newInstanceWithoutConstructor();
         $codebase->classlikes = (new \ReflectionClass(ClassLikes::class))->newInstanceWithoutConstructor();
-        $codebase->classlikes->addFullyQualifiedClassName(User::class);
-        $codebase->classlikes->addFullyQualifiedClassName(GenericUser::class);
+        (new \ReflectionProperty(ClassLikes::class, 'classlike_storage_provider'))->setValue($codebase->classlikes, $storageProvider);
 
         $source = $this->createStub(StatementsSource::class);
         $source->method('getCodebase')->willReturn($codebase);
