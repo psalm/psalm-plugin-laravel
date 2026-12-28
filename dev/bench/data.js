@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798464484110,
+  "lastUpdate": 1798465909458,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24455,6 +24455,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 29.48,
             "range": "± 0.18",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ff01dd1edf5366a8bd103e1bf82867c741774cb4",
+          "message": "fix(dead-code): stop reporting more Scout hooks and the constructor of a migration (#2719)\n\nfix(dead-code): recognize more Scout hooks and migration constructors\n\n- Scout's model observer calls searchIndexShouldBeUpdated()\n- Migrator::resolvePath() runs `new $class`, so the constructor of a\n  concrete migration is used\n- A trait of a trait now counts, as for class_uses_recursive(), so a\n  model that gets Searchable through its own trait keeps its hooks",
+          "timestamp": "2026-12-28T13:48:17Z",
+          "tree_id": "51ef7146c4f725574aaad5f61e0b317c2a1d4d4e",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/ff01dd1edf5366a8bd103e1bf82867c741774cb4"
+        },
+        "date": 1798465906852,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.5,
+            "range": "± 0.42",
             "unit": "s"
           },
           {
