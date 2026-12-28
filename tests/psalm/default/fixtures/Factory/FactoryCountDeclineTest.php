@@ -326,7 +326,7 @@ abstract class Entity extends Model
     public static function viaStatic(): void
     {
         $_factory = static::factory(3);
-        /** @psalm-trace $_factory */; // error: Trace "$_factory: Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\Entity, int<2, max>|null>"
+        assertType('Factory<Entity, int<2, max>|null>', $_factory);
     }
 }
 
@@ -337,19 +337,19 @@ final class Leaf extends Model
     public static function viaStatic(): void
     {
         $_factory = static::factory(3);
-        /** @psalm-trace $_factory */; // error: Trace "$_factory: Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\Leaf, int<2, max>|null>"
+        assertType('Factory<Leaf, int<2, max>|null>', $_factory);
     }
 }
 
 /** @var class-string<Entity> $entityClass */
 $entityClass = Entity::class;
 $_entityFactory = $entityClass::factory(3);
-/** @psalm-trace $_entityFactory */; // error: Trace "$_entityFactory: Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\Entity, int<2, max>|null>"
+assertType('Factory<Entity, int<2, max>|null>', $_entityFactory);
 
 /** @var class-string<Leaf> $leafClass */
 $leafClass = Leaf::class;
 $_leafFactory = $leafClass::factory(3);
-/** @psalm-trace $_leafFactory */; // error: Trace "$_leafFactory: Illuminate\Database\Eloquent\Factories\Factory<App\Sandbox\CountDecline\Leaf, int<2, max>|null>"
+assertType('Factory<Leaf, int<2, max>|null>', $_leafFactory);
 
 // ----- Unions of receivers: each atomic keeps its own answer -----
 /** @var UserFactory|OtherFactory $either */

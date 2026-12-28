@@ -2,6 +2,7 @@
 
 use App\Models\Customer;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use function Psalm\Testing\assertType;
 
 // Laravel's docblock returns the 1-arg `Factory<TClass>`; the stub's `TCount` default fills the second template.
 function resolve_factory_name_binds_both_templates(): string
@@ -16,6 +17,6 @@ function resolve_factory_name_instantiated_factory_may_be_counted(): void
 {
     $name = Factory::resolveFactoryName(Customer::class);
     $_made = (new $name())->create(); // error: UnsafeInstantiation "Cannot safely instantiate class Illuminate\Database\Eloquent\Factories\Factory with "new $class_name" as its constructor might change in child classes"
-    /** @psalm-trace $_made */ // error: Trace "$_made: App\Models\Customer|Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>"
+    assertType('Customer|\Illuminate\Database\Eloquent\Collection<int, Customer>', $_made);
 }
 ?>

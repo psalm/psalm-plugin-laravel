@@ -33,13 +33,13 @@ abstract class BaseFactory extends Factory
     public function many(int $count): Collection
     {
         $_counted = $this->count($count);
-        /** @psalm-trace $_counted */
-        $this->count($count)->admin(); // error: Trace "$_counted: App\Sandbox\CountOwning\BaseFactory<TModel:App\Sandbox\CountOwning\BaseFactory as Illuminate\Database\Eloquent\Model>&static"
+        assertType('BaseFactory<TModel>&static', $_counted);
+        $this->count($count)->admin();
 
         $models = $this->count($count)->create();
-        /** @psalm-trace $models */
+        assertType('Collection<int, TModel>|TModel', $models);
 
-        return $models instanceof Collection ? $models : new Collection([$models]); // error: Trace "$models: (Illuminate\Database\Eloquent\Collection<int, TModel:App\Sandbox\CountOwning\BaseFactory as Illuminate\Database\Eloquent\Model>)|(TModel:App\Sandbox\CountOwning\BaseFactory as Illuminate\Database\Eloquent\Model)"
+        return $models instanceof Collection ? $models : new Collection([$models]);
     }
 }
 

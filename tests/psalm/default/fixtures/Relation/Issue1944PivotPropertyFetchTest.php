@@ -6,6 +6,7 @@ use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use function Psalm\Testing\assertType;
 
 /**
  * End to end for #1944: a pivot column read through the refined TPivotModel.
@@ -26,25 +27,25 @@ class Team extends Model
 function pivot_shape(Pivot $pivot): string
 {
     $role = $pivot->role;
-    /** @psalm-trace $role */
+    assertType('string', $role);
 
-    return $role; // error: Trace "$role: string"
+    return $role;
 }
 
 function declared_shape(Team $team): string
 {
     $role = $team->members()->firstOrFail()->pivot->role;
-    /** @psalm-trace $role */
+    assertType('string', $role);
 
-    return $role; // error: Trace "$role: string"
+    return $role;
 }
 
 function with_pivot_columns(WorkOrder $order): void
 {
     // The harness has no migrations, so the withPivot() columns read `mixed`.
     $pivot = $order->parts()->firstOrFail()->pivot;
-    /** @psalm-trace $pivot */
-    $_quantity = $pivot->quantity; // error: Trace "$pivot: Illuminate\Database\Eloquent\Relations\Pivot&object{quantity:mixed, unit_price:mixed}"
-    /** @psalm-trace $_quantity */ // error: Trace "$_quantity: mixed"
+    assertType('Pivot&object{quantity:mixed, unit_price:mixed}', $pivot);
+    $_quantity = $pivot->quantity;
+    assertType('mixed', $_quantity);
 }
 ?>

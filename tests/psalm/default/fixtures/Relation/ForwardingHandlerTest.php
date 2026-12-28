@@ -68,13 +68,13 @@ function test_scopes_preserves_relation_type(): void {
 function test_belongsToMany_where_preserves_relation_type(): void {
     $r = (new WorkOrder())->parts();
     $_where = $r->where('active', true);
-    /** @psalm-trace $_where */ // error: Trace "$_where: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Part, App\Models\WorkOrder, Illuminate\Database\Eloquent\Relations\Pivot&object{quantity:mixed, unit_price:mixed}, 'pivot'>"
+    assertType('BelongsToMany<Part, WorkOrder, Pivot&object{quantity:mixed, unit_price:mixed}, \'pivot\'>', $_where);
 }
 
 function test_belongsToMany_orderBy_preserves_relation_type(): void {
     $r = (new WorkOrder())->parts();
     $_order = $r->orderBy('name');
-    /** @psalm-trace $_order */ // error: Trace "$_order: Illuminate\Database\Eloquent\Relations\BelongsToMany<App\Models\Part, App\Models\WorkOrder, Illuminate\Database\Eloquent\Relations\Pivot&object{quantity:mixed, unit_price:mixed}, 'pivot'>"
+    assertType('BelongsToMany<Part, WorkOrder, Pivot&object{quantity:mixed, unit_price:mixed}, \'pivot\'>', $_order);
 }
 
 // Non-fluent: first() resolved via Relation stub (workaround for Psalm mixin template bug)

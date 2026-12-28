@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use function Psalm\Testing\assertType;
 
 /**
  * `withTimestamps()` adds the created/updated columns Laravel selects to the pivot shape (#1944).
@@ -22,71 +23,71 @@ class Team extends Model
     public function defaults(): void
     {
         $_default = $this->belongsToMany(User::class)->withPivot('role')->withTimestamps();
-        /** @psalm-trace $_default */
+        assertType('BelongsToMany<User, Team&static, Pivot&object{role:mixed, created_at:\Illuminate\Support\Carbon|null, updated_at:\Illuminate\Support\Carbon|null}, \'pivot\'>', $_default);
 
         // Columns accumulate in call order, like Laravel's `pivotColumns`.
-        $_first = $this->belongsToMany(User::class)->withTimestamps()->withPivot('role'); // error: Trace "$_default: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed, created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null}, 'pivot'>"
-        /** @psalm-trace $_first */
+        $_first = $this->belongsToMany(User::class)->withTimestamps()->withPivot('role');
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:\Illuminate\Support\Carbon|null, updated_at:\Illuminate\Support\Carbon|null, role:mixed}, \'pivot\'>', $_first);
 
-        $_twice = $this->belongsToMany(User::class)->withTimestamps()->withTimestamps('made_at'); // error: Trace "$_first: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null, role:mixed}, 'pivot'>"
-        /** @psalm-trace $_twice */
+        $_twice = $this->belongsToMany(User::class)->withTimestamps()->withTimestamps('made_at');
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:\Illuminate\Support\Carbon|null, updated_at:\Illuminate\Support\Carbon|null, made_at:mixed}, \'pivot\'>', $_twice);
 
-        $_morph = $this->morphToMany(User::class, 'taggable')->withTimestamps(); // error: Trace "$_twice: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null, made_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_morph */ // error: Trace "$_morph: Illuminate\Database\Eloquent\Relations\MorphToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\MorphPivot&object{created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null}, 'pivot'>"
+        $_morph = $this->morphToMany(User::class, 'taggable')->withTimestamps();
+        assertType('MorphToMany<User, Team&static, MorphPivot&object{created_at:\Illuminate\Support\Carbon|null, updated_at:\Illuminate\Support\Carbon|null}, \'pivot\'>', $_morph);
     }
 
     public function explicitNames(): void
     {
         // The pivot casts the PARENT's created/updated names, not these: plain columns.
         $_named = $this->belongsToMany(User::class)->withTimestamps('made_at', 'changed_at');
-        /** @psalm-trace $_named */
+        assertType('BelongsToMany<User, Team&static, Pivot&object{made_at:mixed, changed_at:mixed}, \'pivot\'>', $_named);
 
-        $_named_args = $this->belongsToMany(User::class)->withTimestamps(updatedAt: 'changed_at'); // error: Trace "$_named: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{made_at:mixed, changed_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_named_args */
+        $_named_args = $this->belongsToMany(User::class)->withTimestamps(updatedAt: 'changed_at');
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:\Illuminate\Support\Carbon|null, changed_at:mixed}, \'pivot\'>', $_named_args);
 
         // `false` disables the column (no column in either Laravel version), `null` is the default.
-        $_disabled = $this->belongsToMany(User::class)->withTimestamps(false, 'changed_at'); // error: Trace "$_named_args: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:Illuminate\Support\Carbon|null, changed_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_disabled */
+        $_disabled = $this->belongsToMany(User::class)->withTimestamps(false, 'changed_at');
+        assertType('BelongsToMany<User, Team&static, Pivot&object{changed_at:mixed}, \'pivot\'>', $_disabled);
 
-        $_null = $this->belongsToMany(User::class)->withTimestamps(null, 'changed_at'); // error: Trace "$_disabled: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{changed_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_null */
+        $_null = $this->belongsToMany(User::class)->withTimestamps(null, 'changed_at');
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:\Illuminate\Support\Carbon|null, changed_at:mixed}, \'pivot\'>', $_null);
 
         // A dynamic name is unknown: only the other column is added.
-        $_dynamic = $this->belongsToMany(User::class)->withTimestamps($this->dynamic(), 'changed_at'); // error: Trace "$_null: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:Illuminate\Support\Carbon|null, changed_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_dynamic */ // error: Trace "$_dynamic: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{changed_at:mixed}, 'pivot'>"
+        $_dynamic = $this->belongsToMany(User::class)->withTimestamps($this->dynamic(), 'changed_at');
+        assertType('BelongsToMany<User, Team&static, Pivot&object{changed_at:mixed}, \'pivot\'>', $_dynamic);
     }
 
     public function declines(): void
     {
         $_off = $this->belongsToMany(User::class)->withTimestamps(false, false);
-        /** @psalm-trace $_off */
+        assertType('BelongsToMany<User, Team&static, Pivot, \'pivot\'>', $_off);
 
-        $_kept = $this->belongsToMany(User::class)->withPivot('role')->withTimestamps(false, false); // error: Trace "$_off: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot, 'pivot'>"
-        /** @psalm-trace $_kept */ // error: Trace "$_kept: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{role:mixed}, 'pivot'>"
+        $_kept = $this->belongsToMany(User::class)->withPivot('role')->withTimestamps(false, false);
+        assertType('BelongsToMany<User, Team&static, Pivot&object{role:mixed}, \'pivot\'>', $_kept);
     }
 
     public function unprovenLinks(): void
     {
         // when() returns the callback's relation, which may use another pivot class: names, but no dates.
         $_when = $this->belongsToMany(User::class)->when(true, fn () => $this->belongsToMany(User::class)->using(Pivot::class))->withTimestamps();
-        /** @psalm-trace $_when */
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:mixed, updated_at:mixed}, \'pivot\'>', $_when);
 
-        $_unless = $this->belongsToMany(User::class)->unless(false, fn () => $this->belongsToMany(User::class))->withPivot('created_at'); // error: Trace "$_when: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:mixed, updated_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_unless */
+        $_unless = $this->belongsToMany(User::class)->unless(false, fn () => $this->belongsToMany(User::class))->withPivot('created_at');
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:mixed}, \'pivot\'>', $_unless);
 
-        $_when_morph = $this->morphToMany(User::class, 'taggable')->when(true, fn () => $this->morphToMany(User::class, 'taggable')->using(MorphPivot::class))->withTimestamps(); // error: Trace "$_unless: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_when_morph */
+        $_when_morph = $this->morphToMany(User::class, 'taggable')->when(true, fn () => $this->morphToMany(User::class, 'taggable')->using(MorphPivot::class))->withTimestamps();
+        assertType('MorphToMany<User, Team&static, MorphPivot&object{created_at:mixed, updated_at:mixed}, \'pivot\'>', $_when_morph);
 
         // A query call and a pivot-preserving one: only the latter keeps the chain proven.
-        $_where = $this->belongsToMany(User::class)->where('x', 1)->withTimestamps(); // error: Trace "$_when_morph: Illuminate\Database\Eloquent\Relations\MorphToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\MorphPivot&object{created_at:mixed, updated_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_where */
+        $_where = $this->belongsToMany(User::class)->where('x', 1)->withTimestamps();
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:mixed, updated_at:mixed}, \'pivot\'>', $_where);
 
         // A class-string `$table` may name a pivot model: the refusal stands behind an unproven link too.
-        $_class_table = $this->belongsToMany(User::class, Pivot::class)->where('active', true)->withPivot('role'); // error: Trace "$_where: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:mixed, updated_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_class_table */
+        $_class_table = $this->belongsToMany(User::class, Pivot::class)->where('active', true)->withPivot('role');
+        assertType('BelongsToMany<User, Team&static, Pivot, \'pivot\'>', $_class_table);
 
-        $_pivot_calls = $this->belongsToMany(User::class)->wherePivot('x', 1)->as('stamp')->orderByPivot('x')->withTimestamps(); // error: Trace "$_class_table: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot, 'pivot'>"
-        /** @psalm-trace $_pivot_calls */ // error: Trace "$_pivot_calls: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null}, 'stamp'>"
+        $_pivot_calls = $this->belongsToMany(User::class)->wherePivot('x', 1)->as('stamp')->orderByPivot('x')->withTimestamps();
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:\Illuminate\Support\Carbon|null, updated_at:\Illuminate\Support\Carbon|null}, \'stamp\'>', $_pivot_calls);
     }
 
     private function dynamic(): string
@@ -104,10 +105,10 @@ class Renamed extends Model
     {
         // A plain pivot switches its casts on from its OWN `created_at`, not the parent's `made_at`.
         $_unprovable = $this->belongsToMany(User::class)->withTimestamps();
-        /** @psalm-trace $_unprovable */
+        assertType('BelongsToMany<User, Renamed&static, Pivot&object{made_at:mixed, changed_at:mixed}, \'pivot\'>', $_unprovable);
 
-        $_opened = $this->belongsToMany(User::class)->withTimestamps()->withPivot('created_at'); // error: Trace "$_unprovable: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Renamed&static, Illuminate\Database\Eloquent\Relations\Pivot&object{made_at:mixed, changed_at:mixed}, 'pivot'>"
-        /** @psalm-trace $_opened */ // error: Trace "$_opened: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Renamed&static, Illuminate\Database\Eloquent\Relations\Pivot&object{made_at:Illuminate\Support\Carbon|null, changed_at:Illuminate\Support\Carbon|null, created_at:mixed}, 'pivot'>"
+        $_opened = $this->belongsToMany(User::class)->withTimestamps()->withPivot('created_at');
+        assertType('BelongsToMany<User, Renamed&static, Pivot&object{made_at:\Illuminate\Support\Carbon|null, changed_at:\Illuminate\Support\Carbon|null, created_at:mixed}, \'pivot\'>', $_opened);
     }
 }
 
@@ -119,7 +120,7 @@ class NoCreatedAt extends Model
     {
         // Laravel falls back to `created_at` for a disabled constant; only `updated_at` is a date.
         $_disabled = $this->belongsToMany(User::class)->withTimestamps();
-        /** @psalm-trace $_disabled */ // error: Trace "$_disabled: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\NoCreatedAt&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:mixed, updated_at:Illuminate\Support\Carbon|null}, 'pivot'>"
+        assertType('BelongsToMany<User, NoCreatedAt&static, Pivot&object{created_at:mixed, updated_at:\Illuminate\Support\Carbon|null}, \'pivot\'>', $_disabled);
     }
 }
 
@@ -135,10 +136,10 @@ class Overridden extends Model
     {
         // The parent's names cannot be proven: explicit names only, and nothing when none is given.
         $_default = $this->belongsToMany(User::class)->withTimestamps();
-        /** @psalm-trace $_default */
+        assertType('BelongsToMany<User, Overridden&static, Pivot, \'pivot\'>', $_default);
 
-        $_explicit = $this->belongsToMany(User::class)->withTimestamps('made_at', 'changed_at'); // error: Trace "$_default: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Overridden&static, Illuminate\Database\Eloquent\Relations\Pivot, 'pivot'>"
-        /** @psalm-trace $_explicit */ // error: Trace "$_explicit: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Overridden&static, Illuminate\Database\Eloquent\Relations\Pivot&object{made_at:mixed, changed_at:mixed}, 'pivot'>"
+        $_explicit = $this->belongsToMany(User::class)->withTimestamps('made_at', 'changed_at');
+        assertType('BelongsToMany<User, Overridden&static, Pivot&object{made_at:mixed, changed_at:mixed}, \'pivot\'>', $_explicit);
     }
 }
 
@@ -147,6 +148,6 @@ function receiver_chain_is_hidden(BelongsToMany $relation): void
 {
     // The slot may hide a using() pivot: names are known, the date casts are not provable.
     $_hidden = $relation->withTimestamps();
-    /** @psalm-trace $_hidden */ // error: Trace "$_hidden: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivot\Team, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:mixed, updated_at:mixed}, 'pivot'>"
+    assertType('BelongsToMany<User, Team, Pivot&object{created_at:mixed, updated_at:mixed}, \'pivot\'>', $_hidden);
 }
 ?>

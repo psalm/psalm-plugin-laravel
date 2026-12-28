@@ -46,8 +46,8 @@ function appHelperDoesNotMatchAliasClassCaseInsensitively(): mixed
 function appHelperKeepsMisCasedNamespacedClass(): object
 {
     $rule = app('Illuminate\Validation\Rules\enum');
-    /** @psalm-trace $rule */
-    return $rule; // error: Trace "$rule: Illuminate\Validation\Rules\Enum"
+    assertType('Enum', $rule);
+    return $rule;
 }
 
 // Regression for #757 (subset of umbrella #766): `app(Foo::class)` /

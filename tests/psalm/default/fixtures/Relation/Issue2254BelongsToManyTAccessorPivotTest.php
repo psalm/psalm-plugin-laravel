@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\Mechanic;
+use function Psalm\Testing\assertType;
 
 /**
  * Laravel 13.41 changed the BelongsToMany docblocks from `object{pivot: TPivotModel}` to
@@ -15,39 +16,39 @@ function belongs_to_many_methods_keep_pivot_shape(Mechanic $mechanic): void
     $relation = $mechanic->specializations();
 
     $_get = $relation->get();
-    /** @psalm-trace $_get */
+    assertType('\Illuminate\Database\Eloquent\Collection<int, \App\Models\MechanicSpecialization&object{pivot:\Illuminate\Database\Eloquent\Relations\Pivot}>', $_get);
 
-    $_pivot = $relation->get()->first()?->pivot; // error: Trace "$_get: Illuminate\Database\Eloquent\Collection<int, App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}>"
-    /** @psalm-trace $_pivot */
+    $_pivot = $relation->get()->first()?->pivot;
+    assertType('\Illuminate\Database\Eloquent\Relations\Pivot|null', $_pivot);
 
-    $_sole = $relation->findSole(1); // error: Trace "$_pivot: Illuminate\Database\Eloquent\Relations\Pivot|null"
-    /** @psalm-trace $_sole */
+    $_sole = $relation->findSole(1);
+    assertType('\App\Models\MechanicSpecialization&object{pivot:\Illuminate\Database\Eloquent\Relations\Pivot}', $_sole);
 
-    $_restore_or_create = $relation->restoreOrCreate(['name' => 'x']); // error: Trace "$_sole: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}"
-    /** @psalm-trace $_restore_or_create */
+    $_restore_or_create = $relation->restoreOrCreate(['name' => 'x']);
+    assertType('\App\Models\MechanicSpecialization&object{pivot?:\Illuminate\Database\Eloquent\Relations\Pivot}', $_restore_or_create);
 
-    $_create_or_restore = $relation->createOrRestore(['name' => 'x']); // error: Trace "$_restore_or_create: App\Models\MechanicSpecialization&object{pivot?:Illuminate\Database\Eloquent\Relations\Pivot}"
-    /** @psalm-trace $_create_or_restore */
+    $_create_or_restore = $relation->createOrRestore(['name' => 'x']);
+    assertType('\App\Models\MechanicSpecialization&object{pivot?:\Illuminate\Database\Eloquent\Relations\Pivot}', $_create_or_restore);
 
-    $_increment_or_create = $relation->incrementOrCreate(['name' => 'x']); // error: Trace "$_create_or_restore: App\Models\MechanicSpecialization&object{pivot?:Illuminate\Database\Eloquent\Relations\Pivot}"
-    /** @psalm-trace $_increment_or_create */
+    $_increment_or_create = $relation->incrementOrCreate(['name' => 'x']);
+    assertType('\App\Models\MechanicSpecialization&object{pivot?:\Illuminate\Database\Eloquent\Relations\Pivot}', $_increment_or_create);
 
-    $_create_quietly = $relation->createQuietly(['name' => 'x']); // error: Trace "$_increment_or_create: App\Models\MechanicSpecialization&object{pivot?:Illuminate\Database\Eloquent\Relations\Pivot}"
-    /** @psalm-trace $_create_quietly */
+    $_create_quietly = $relation->createQuietly(['name' => 'x']);
+    assertType('\App\Models\MechanicSpecialization', $_create_quietly);
 
-    $_create_many_quietly = $relation->createManyQuietly([['name' => 'x']]); // error: Trace "$_create_quietly: App\Models\MechanicSpecialization"
-    /** @psalm-trace $_create_many_quietly */
+    $_create_many_quietly = $relation->createManyQuietly([['name' => 'x']]);
+    assertType('list<\App\Models\MechanicSpecialization>', $_create_many_quietly);
 
-    $_force_create = $relation->forceCreate(['name' => 'x']); // error: Trace "$_create_many_quietly: list<App\Models\MechanicSpecialization>"
-    /** @psalm-trace $_force_create */
+    $_force_create = $relation->forceCreate(['name' => 'x']);
+    assertType('\App\Models\MechanicSpecialization', $_force_create);
 
-    $_force_create_quietly = $relation->forceCreateQuietly(['name' => 'x']); // error: Trace "$_force_create: App\Models\MechanicSpecialization"
-    /** @psalm-trace $_force_create_quietly */
+    $_force_create_quietly = $relation->forceCreateQuietly(['name' => 'x']);
+    assertType('\App\Models\MechanicSpecialization', $_force_create_quietly);
 
-    $_chunk_map = $relation->chunkMap(static function ($specialization): object { // error: Trace "$_force_create_quietly: App\Models\MechanicSpecialization"
-        /** @psalm-trace $specialization */
-        return $specialization->pivot; // error: Trace "$specialization: App\Models\MechanicSpecialization&object{pivot:Illuminate\Database\Eloquent\Relations\Pivot}"
+    $_chunk_map = $relation->chunkMap(static function ($specialization): object {
+        assertType('\App\Models\MechanicSpecialization&object{pivot:\Illuminate\Database\Eloquent\Relations\Pivot}', $specialization);
+        return $specialization->pivot;
     });
-    /** @psalm-trace $_chunk_map */ // error: Trace "$_chunk_map: Illuminate\Support\Collection<int, `_0:Illuminate\Database\Eloquent\Relations\Pivot>"
+    assertType('\Illuminate\Support\Collection<int, \Illuminate\Database\Eloquent\Relations\Pivot>', $_chunk_map);
 }
 ?>

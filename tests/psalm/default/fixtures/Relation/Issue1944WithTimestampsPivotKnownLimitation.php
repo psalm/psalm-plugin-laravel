@@ -5,6 +5,7 @@ namespace Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivotLimit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use function Psalm\Testing\assertType;
 
 /**
  * Known limitation (#1944): `when()` returns the receiver's previous static type, so the date
@@ -22,7 +23,7 @@ class Team extends Model
             ->withTimestamps()
             ->when(true, /** @param BelongsToMany<User, Team, Pivot, 'pivot'> $relation */ fn (BelongsToMany $relation): BelongsToMany => $relation->using(Pivot::class))
             ->withTimestamps();
-        /** @psalm-trace $_limit */ // error: Trace "$_limit: Illuminate\Database\Eloquent\Relations\BelongsToMany<Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivotLimit\User, Tests\Psalm\LaravelPlugin\Sandbox\WithTimestampsPivotLimit\Team&static, Illuminate\Database\Eloquent\Relations\Pivot&object{created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null}, 'pivot'>"
+        assertType('BelongsToMany<User, Team&static, Pivot&object{created_at:\Illuminate\Support\Carbon|null, updated_at:\Illuminate\Support\Carbon|null}, \'pivot\'>', $_limit);
     }
 }
 ?>
