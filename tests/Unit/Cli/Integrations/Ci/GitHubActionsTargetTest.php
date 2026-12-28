@@ -22,8 +22,9 @@ final class GitHubActionsTargetTest extends TestCase
 
     protected function setUp(): void
     {
-        // A git hook exports these, and they override the cwd: `git init` below must not reach the enclosing repository.
-        foreach (['GIT_DIR', 'GIT_WORK_TREE'] as $name) {
+        // A git hook exports some of these, and they override the cwd: `git init` below must not reach the enclosing repository.
+        $localVariables = (string) \shell_exec('git rev-parse --local-env-vars 2>/dev/null');
+        foreach (\explode("\n", \trim($localVariables)) as $name) {
             $value = \getenv($name);
             if ($value !== false) {
                 $this->gitEnvironment[$name] = $value;
