@@ -26,11 +26,19 @@ function showVariablePattern(\Illuminate\Http\Request $request, string $characte
     $data = $request->validate(['version' => ['required', 'string', 'regex:/^[' . $characters . ']+$/D']]);
     echo $data['version'];
 }
+
+/** The space makes Laravel split the parameter at the comma and run only `/^[A-Z]/` */
+function showSpacedRegex(\Illuminate\Http\Request $request): void {
+    $data = $request->validate(['version' => 'required|string| regex:/^[A-Z]/,/[0-9]$/D']);
+    echo $data['version'];
+}
 ?>
 --EXPECTF--
 TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHeader on line %d: Detected tainted header
+TaintedHtml on line %d: Detected tainted HTML
+TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML
 TaintedTextWithQuotes on line %d: Detected tainted text with possible quotes
 TaintedHtml on line %d: Detected tainted HTML

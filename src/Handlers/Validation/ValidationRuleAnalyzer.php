@@ -343,8 +343,8 @@ final class ValidationRuleAnalyzer
         $hasAcceptedRule = false;
         $hasDeclinedRule = false;
 
-        foreach ($segments as $segment) {
-            $segment = \trim($segment);
+        foreach ($segments as $rawSegment) {
+            $segment = \trim($rawSegment);
 
             if ($segment === '') {
                 continue;
@@ -443,8 +443,9 @@ final class ValidationRuleAnalyzer
                 $type = $ruleType;
             }
 
-            $removedTaints |= $ruleName === 'regex' && $ruleParam !== null
-                ? self::patternRemovedTaints($ruleParam)
+            // Laravel splits the parameter of ` regex:` (with a space) at commas, so only the bare name carries the whole pattern
+            $removedTaints |= \stripos($rawSegment, 'regex:') === 0
+                ? self::patternRemovedTaints(\substr($rawSegment, 6))
                 : self::ruleToRemovedTaints($ruleName);
         }
 
@@ -825,8 +826,8 @@ final class ValidationRuleAnalyzer
     }
 
     /**
-     * What a `regex:` rule removes: its value is a string or a number that matched the pattern, every rule of the
-     * field must pass, and pipe strings are split as Laravel splits them, so Psalm judges the pattern that runs.
+     * What the pattern of a `regex:` rule excludes from a value Laravel checked with it. Laravel skips the rule for a
+     * blank string without `required` and for a `nullable` null; like the other rule escapes, this disregards that.
      *
      * @psalm-capabilities read-props
      */
