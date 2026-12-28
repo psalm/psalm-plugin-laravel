@@ -221,6 +221,8 @@ function str($string = null) {}
 /**
  * Call the given Closure with the given value then return the value.
  *
+ * Without a callback, `tap($value)->method()` is typed by `Handlers\Helpers\TapHandler`.
+ *
  * @template TValue
  *
  * @param TValue $value
