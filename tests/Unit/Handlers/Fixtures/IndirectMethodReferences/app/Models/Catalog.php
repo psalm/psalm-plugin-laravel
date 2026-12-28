@@ -26,6 +26,12 @@ final class Invoice extends Model
     use HasFactory;
 }
 
+/** Only a free function names it. */
+final class Receipt extends Model
+{
+    use HasFactory;
+}
+
 /** Nothing uses it, so its factory stays dead too. */
 final class Orphan extends Model
 {

@@ -14,7 +14,7 @@ use IndirectMethodReferencesFixture\Models\Variant;
 final class CatalogSeeder extends Seeder
 {
     /** Psalm records a property type at the file, which is no use of the factory. */
-    private ?Orphan $lastOrphan = null;
+    public ?Orphan $lastOrphan = null;
 
     public function run(): void
     {

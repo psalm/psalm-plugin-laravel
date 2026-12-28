@@ -109,9 +109,9 @@ use Psalm\Type\Union;
  * scans records no event edge.
  *
  * A factory counts as used where Psalm records a use of its model. So it stays reported when only a property type,
- * a trait in another file, or top-level code of a file that declares a class names the model. It is not reported when
- * an unused model or factory names the model in a constant, a relation or `definition()`: Psalm reaches those through
- * vendor code.
+ * a trait in another file, or top-level code of a file that declares a class names the model, or when a file uses the
+ * model without naming it (an inferred type). It is not reported when an unused model or factory names the model in a
+ * constant, a relation or `definition()`: Psalm reaches those through vendor code.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -292,8 +292,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
 
     /**
      * `Model::factory()` finds the factory by name, so whatever Psalm records as a use of a model also uses its factory.
-     * Not model => factory: Psalm reaches every model through vendor trait code, which would hide the factory of an
-     * unused one.
+     * Not model => factory: Psalm reaches every model through the vendor traits of `Model`, which would hide the factory
+     * of an unused one.
      */
     private static function recordFactoryReferences(Codebase $codebase, FileStorage $file): void
     {
@@ -309,12 +309,13 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             $factoryKey = \strtolower($factory);
             foreach ($graph->getReferencingNodes(CodeUseGraph::classNode($key), CodeUseGraph::EDGE_USE) as $node => $_) {
                 $owner = CodeUseGraph::getOwnerClass($node);
+                // Only what this file declares counts: the code of a trait (recorded under the using class) or of a
+                // function with an inferred model may be analysed before this file or after it.
                 $counts = $owner !== null
-                    // Psalm records a trait's code under the using class, which may be analysed after the trait's file:
-                    // only a class of this file counts, so the analysis order does not matter.
                     ? $owner !== $key && $owner !== $factoryKey && isset($file->classlikes_in_file[$owner])
                     // Psalm records a property type at the file, which is always alive: only a file without classes counts it.
-                    : CodeUseGraph::getFunctionLikeId($node) !== null || ($node === $fileNode && $file->classlikes_in_file === []);
+                    : isset($file->functions[CodeUseGraph::getFunctionLikeId($node) ?? ''])
+                        || ($node === $fileNode && $file->classlikes_in_file === []);
                 if ($counts) {
                     IndirectMethodReferenceRecorder::recordClassFromNode($codebase, $node, $factory);
                 }

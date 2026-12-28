@@ -582,8 +582,8 @@ final class NestedIntoResolved
     private function assertModelFactories(array $findings): void
     {
         $unusedClasses = $this->report($findings, ['UnusedClass']);
-        // A route file has no class, and names the model of InvoiceFactory.
-        foreach (['Factories\ProductFactory', 'Factories\VariantFactory', 'Factories\InvoiceFactory'] as $marker) {
+        // A route file names the model of InvoiceFactory at its top level, a free function that of ReceiptFactory.
+        foreach (['Factories\ProductFactory', 'Factories\VariantFactory', 'Factories\InvoiceFactory', 'Factories\ReceiptFactory'] as $marker) {
             $this->assertStringNotContainsString($marker, $unusedClasses, "Expected {$marker} to be used by a live model.");
         }
 

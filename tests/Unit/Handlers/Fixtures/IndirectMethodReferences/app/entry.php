@@ -36,6 +36,7 @@ use IndirectMethodReferencesFixture\Dependencies\DocblockOnlyDependency;
 use IndirectMethodReferencesFixture\Dependencies\ProtectedDependency;
 use IndirectMethodReferencesFixture\Dependencies\PublicControl;
 use IndirectMethodReferencesFixture\Dependencies\UnusedDependency;
+use IndirectMethodReferencesFixture\Models\Receipt;
 use IndirectMethodReferencesFixture\Models\User;
 use IndirectMethodReferencesFixture\Models\UserBuilder;
 
@@ -87,5 +88,6 @@ function consume(): array
         HookedCommandBase::class,
         HookedMigrationBase::class,
         HookedSeeder::class,
+        Receipt::class,
     ];
 }
