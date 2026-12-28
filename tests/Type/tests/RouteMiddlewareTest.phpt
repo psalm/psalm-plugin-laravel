@@ -29,7 +29,7 @@ function middleware_setter_variants_return_this(Route $route, ?string $nullable)
 
     // No-arg getter form.
     $_get = $route->middleware();
-    /** @psalm-check-type-exact $_get = array<array-key, mixed> */
+    /** @psalm-check-type-exact $_get = array<array-key, string> */
 
     $_is_api = in_array('api', $route->middleware(), true);
 }
