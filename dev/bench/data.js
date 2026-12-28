@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798409224222,
+  "lastUpdate": 1798418137578,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24110,6 +24110,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "88b2846bd9b2d8603ddf3123a63a770266487b23",
+          "message": "fix(stubs): keep the docblock origin of a type checked with `filled()` and `blank()` (#2684)\n\n* fix(stubs): keep the docblock origin of a type checked with `filled()` and `blank()`\n\n- require Psalm 7.56, where `!=null` removes null from `mixed|null` (vimeo/psalm#18656)\n- drop the templated `=T` assertion that worked around it\n\n* test: skip the phpts with typed class constants on PHP 8.2\n\n- Psalm 7.56 reports syntax the analysed PHP version does not support as `ParseError`\n\n* test: drop `#[\\Override]` from a fixture property\n\n- the attribute on a property is a fatal error before PHP 8.5, and the canary runs PHP 8.4",
+          "timestamp": "2026-12-28T01:32:14+01:00",
+          "tree_id": "66887dbfab706cca5d7d712c24cdf42f44a26d26",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/88b2846bd9b2d8603ddf3123a63a770266487b23"
+        },
+        "date": 1798418135639,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.4,
+            "range": "± 0.04",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
