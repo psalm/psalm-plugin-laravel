@@ -12,9 +12,11 @@ use PHPUnit\Framework\TestCase;
 use Psalm\Codebase;
 use Psalm\Internal\Codebase\ClassLikes;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ColumnInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistryBuilder;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelAggregatePropertyHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelPropertyHandler;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\ColumnTypeMapper;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaAggregator;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumn;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaStateProvider;
@@ -87,6 +89,12 @@ final class ModelAggregatePropertyHandlerTest extends TestCase
         yield 'min float' => ['min', Type::getFloat(), 'float|int|null|numeric-string'];
         yield 'max string (datetime, varchar)' => ['max', Type::getString(), 'null|string'];
         yield 'min bool column keeps the fallback' => ['min', Type::getBool(), 'null|string'];
+
+        $year = ColumnTypeMapper::mapBaseType(new ColumnInfo('founded_in', SchemaColumn::TYPE_YEAR, false, false));
+
+        yield 'min year' => ['min', $year, 'int|null'];
+        yield 'max year' => ['max', $year, 'int|null'];
+        yield 'sum year' => ['sum', $year, 'float|int|null|numeric-string'];
 
         yield 'sum int' => ['sum', Type::getInt(), 'int|null|numeric-string'];
         yield 'sum unresolvable' => ['sum', null, 'float|int|null|numeric-string'];
