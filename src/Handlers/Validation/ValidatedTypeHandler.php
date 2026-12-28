@@ -713,7 +713,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
      * but we don't mark it as possibly_undefined. Fixing this would require checking
      * all descendants recursively — deferred for simplicity.
      *
-     * @psalm-mutation-free
+     * @psalm-capabilities read-props|write-this-props
      */
     private static function buildUnionFromTree(ValidationRuleNode $node, bool $open): ?Union
     {
@@ -748,6 +748,10 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
             $nested = self::buildUnionFromTree($child, $open || ($child->rule->returnedWhole ?? false));
 
             if ($nested instanceof Union) {
+                if (($child->rule->nullable ?? false) && !self::requiresDescendant($child)) {
+                    $nested = Type::combineUnionTypes($nested, Type::getNull());
+                }
+
                 if ($child->rule !== null && !$child->rule->unreadable && !$child->rule->guaranteesPresence()) {
                     $nested = $nested->setPossiblyUndefined(true);
                 }
@@ -767,5 +771,21 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface
                 ? [Type::getArrayKey(), Type::getMixed()]
                 : null,
         )]);
+    }
+
+    /**
+     * A null node fails the presence rule of any explicit descendant, so it cannot reach the validated data.
+     *
+     * @psalm-mutation-free
+     */
+    private static function requiresDescendant(ValidationRuleNode $node): bool
+    {
+        foreach ($node->children as $child) {
+            if (($child->rule?->guaranteesPresence() ?? false) || self::requiresDescendant($child)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
