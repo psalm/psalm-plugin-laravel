@@ -9,9 +9,10 @@ class Route
      *
      * Branches on the argument count, not on `$middleware is null`, so that setter calls
      * with a `mixed` or nullable argument stay chainable.
+     * Not a list (keys stay as given). Only a closure put directly into an action or group array is not a string.
      *
      * @param string[]|string|null $middleware
-     * @return (func_num_args() is 0 ? array : $this)
+     * @return (func_num_args() is 0 ? array<string> : $this)
      *
      * @psalm-variadic
      */
