@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Support\Collection;
+use function Psalm\Testing\assertType;
 
 final class GenericEmptinessBadge
 {
@@ -22,6 +23,8 @@ final class CollectionEmptinessGenericTemplateTest
         if ($items->isEmpty()) {
             return 0;
         }
+
+        assertType('T|null', $items->first());
 
         return $items->first()->type; // error: NullableReturnStatement "The declared return type 'int' for CollectionEmptinessGenericTemplateTest::nullableBoundStaysNullable is not nullable, but the function returns 'int|null'", PossiblyNullPropertyFetch "Cannot get property on possibly null variable $items->first() of type (T:fn-collectionemptinessgenerictemplatetest::nullableboundstaysnullable as GenericEmptinessBadge|null)|null"
     }

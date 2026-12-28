@@ -55,6 +55,7 @@ function test_nullable_terminal_records_no_fact(): void
     $shop = Shop::withCount('workOrders')->first();
     $count = $shop->work_orders_count; // error: PossiblyNullPropertyFetch "Cannot get property on possibly null variable $shop of type App\Models\Shop|null"
     assertType('int|null', $count);
+    assertType('Shop|null', $shop);
     echo $count;
 }
 
@@ -63,6 +64,7 @@ function test_nullable_find_records_no_fact(): void
     $shop = Shop::withCount('workOrders')->find(1);
     $count = $shop->work_orders_count; // error: PossiblyNullPropertyFetch "Cannot get property on possibly null variable $shop of type App\Models\Shop|null"
     assertType('int|null', $count);
+    assertType('Shop|null', $shop);
     echo $count;
 }
 

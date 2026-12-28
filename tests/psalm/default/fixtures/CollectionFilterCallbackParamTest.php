@@ -163,6 +163,10 @@ final class CollectionFilterCallbackParamTest extends CfcpAnimal
     {
         $_result = $items->filter(fn (?CfcpAnimal $_a): bool => $_a instanceof CfcpDog); // error: MixedArgumentTypeCoercion "Type mixed should be a subtype of CfcpAnimal|null"
         assertType('Collection<int, CfcpDog>', $_result);
+        $items->filter(function (?CfcpAnimal $_a): bool { // error: MixedArgumentTypeCoercion "Type mixed should be a subtype of CfcpAnimal|null"
+            assertType('CfcpAnimal|null', $_a);
+            return $_a instanceof CfcpDog;
+        });
     }
 
     /** @param Collection<int, CfcpAnimal|CfcpItem> $animals */
@@ -305,6 +309,10 @@ final class CollectionFilterCallbackParamTest extends CfcpAnimal
     {
         $_result = $items->reject(fn (parent $_x): bool => false); // error: MixedArgumentTypeCoercion "Type mixed should be a subtype of CfcpAnimal"
         assertType('Collection<int, mixed>', $_result);
+        $items->reject(function (parent $_x): bool { // error: MixedArgumentTypeCoercion "Type mixed should be a subtype of CfcpAnimal"
+            assertType('CfcpAnimal', $_x);
+            return false;
+        });
     }
 
     /** @param Collection<int, mixed> $items */
@@ -312,6 +320,10 @@ final class CollectionFilterCallbackParamTest extends CfcpAnimal
     {
         $_result = $items->reject(fn (self $_x): bool => false); // error: MixedArgumentTypeCoercion "Type mixed should be a subtype of CollectionFilterCallbackParamTest"
         assertType('Collection<int, mixed>', $_result);
+        $items->reject(function (self $_x): bool { // error: MixedArgumentTypeCoercion "Type mixed should be a subtype of CollectionFilterCallbackParamTest"
+            assertType('CollectionFilterCallbackParamTest', $_x);
+            return false;
+        });
     }
 
     /**

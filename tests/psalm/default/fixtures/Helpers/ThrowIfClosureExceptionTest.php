@@ -149,6 +149,27 @@ function throw_unless_mutation_free_with_impure_closure(bool $ok, ThrowIfCounter
     });
 }
 
+// No more than the effects of the closure: a context that allows exactly these is not reported.
+/** @psalm-capabilities read-props|write-props */
+function throw_if_with_the_capabilities_of_the_closure(bool $failed, ThrowIfCounter $counter): void
+{
+    throw_if($failed, function () use ($counter): RuntimeException {
+        $counter->count++;
+
+        return new RuntimeException('x');
+    });
+}
+
+/** @psalm-capabilities read-props|write-props */
+function throw_unless_with_the_capabilities_of_the_closure(bool $ok, ThrowIfCounter $counter): void
+{
+    throw_unless($ok, function () use ($counter): RuntimeException {
+        $counter->count++;
+
+        return new RuntimeException('x');
+    });
+}
+
 // The closure result still feeds the common conditional return: a certainly-true condition is `never`.
 function throw_if_true_with_closure_never(): never
 {

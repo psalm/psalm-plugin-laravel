@@ -58,15 +58,19 @@ function test_conditional_methods_make_the_pivot_optional(BelongsToMany $relatio
 {
     $first_or_create = $relation->firstOrCreate(['name' => 'x']);
     echo $first_or_create->pivot->exists; // error: PossiblyNullPropertyFetch "Cannot get property on possibly null variable $first_or_create->pivot of type App\Models\SpecializationPivot|null"
+    assertType('SpecializationPivot|null', $first_or_create->pivot);
 
     $create_or_first = $relation->createOrFirst(['name' => 'x']);
     echo $create_or_first->pivot->exists; // error: PossiblyNullPropertyFetch "Cannot get property on possibly null variable $create_or_first->pivot of type App\Models\SpecializationPivot|null"
+    assertType('SpecializationPivot|null', $create_or_first->pivot);
 
     $update_or_create = $relation->updateOrCreate(['name' => 'x']);
     echo $update_or_create->pivot->exists; // error: PossiblyNullPropertyFetch "Cannot get property on possibly null variable $update_or_create->pivot of type App\Models\SpecializationPivot|null"
+    assertType('SpecializationPivot|null', $update_or_create->pivot);
 
     $find_or_new = $relation->findOrNew(1);
     echo $find_or_new->pivot->exists; // error: PossiblyNullPropertyFetch "Cannot get property on possibly null variable $find_or_new->pivot of type App\Models\SpecializationPivot|null"
+    assertType('SpecializationPivot|null', $find_or_new->pivot);
 }
 
 /**
