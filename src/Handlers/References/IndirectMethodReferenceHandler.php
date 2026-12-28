@@ -16,7 +16,6 @@ use Illuminate\Database\Seeder;
 use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
 use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Foundation\Queue\Queueable as FoundationQueueable;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider;
 use Illuminate\Foundation\Testing\TestCase as LaravelTestCase;
 use Illuminate\Mail\Mailable;
@@ -177,7 +176,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
 
         // A concrete command is also rooted by recordContainerReferences(); this row covers an abstract one.
         Command::class => ['entries' => ['__construct' => [false, false], 'handle' => [true, true]]],
-        Migration::class => ['hooks' => ['up', 'down']],
+        // Migrator::resolvePath() runs `new $class`; the flag skips an abstract one, which is never built.
+        Migration::class => ['hooks' => ['up', 'down'], 'container' => true],
         // SeedCommand::getSeeder() and Seeder::resolve() build it with the container.
         Seeder::class => ['entries' => ['run' => [true, true]], 'container' => true],
         ServiceProvider::class => [
@@ -215,6 +215,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         'searchable' => ['hooks' => [
             'toSearchableArray', 'searchableAs', 'shouldBeSearchable', 'getScoutKey', 'getScoutKeyName', 'getScoutKeyType',
             'searchableUsing', 'makeSearchableUsing', 'wasSearchableBeforeUpdate', 'wasSearchableBeforeDelete', 'scoutMetadata',
+            'searchIndexShouldBeUpdated',
         ]],
         // MCP: ServerContext builds the class, both methods go through `Container::call()`.
         'Laravel\\Mcp\\Server\\Primitive' => ['entries' => ['handle' => [true, true], 'shouldregister' => [true, true]], 'container' => true],
@@ -521,9 +522,15 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             $traits += ClassLineage::storage($codebase, $parent)->used_traits ?? [];
         }
 
-        // `Foundation\Queue\Queueable` (the `make:job` scaffold) composes Bus `Dispatchable` and `Queueable`.
-        $dispatchableJob = isset($traits[\strtolower(BusDispatchable::class)])
-            || isset($traits[\strtolower(FoundationQueueable::class)]);
+        // A trait of a trait counts too, as for `class_uses_recursive()`.
+        $pending = $traits;
+        while ($pending !== []) {
+            $trait = \array_pop($pending);
+            $pending += \array_diff_key(ClassLineage::storage($codebase, $trait)->used_traits ?? [], $traits);
+            $traits += $pending;
+        }
+
+        $dispatchableJob = isset($traits[\strtolower(BusDispatchable::class)]);
         $event = isset($traits[\strtolower(EventsDispatchable::class)]);
 
         $methods = [];
@@ -677,7 +684,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
     }
 
     /**
-     * What `setUpTraits()` calls for each trait of a test case, also for a trait of a trait.
+     * What `setUpTraits()` calls for each trait of a test case.
      * Traits that Testbench skips (`setUpTheTestEnvironmentTraitToBeIgnored()`) and test cases with only `#[UnitTest]`
      * tests count too.
      *
@@ -689,15 +696,11 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
     private static function traitTestHooks(Codebase $codebase, array $traits, bool $readAttributes): array
     {
         $hooks = [];
-        $seen = [];
-        while (($trait = \array_pop($traits)) !== null) {
+        foreach ($traits as $trait) {
             $storage = ClassLineage::storage($codebase, $trait);
-            if (!$storage instanceof ClassLikeStorage || isset($seen[$storage->name])) {
+            if (!$storage instanceof ClassLikeStorage) {
                 continue;
             }
-
-            $seen[$storage->name] = true;
-            \array_push($traits, ...\array_values($storage->used_traits));
 
             $basename = \strtolower(\substr((string) \strrchr('\\' . $storage->name, '\\'), 1));
             $hooks['setup' . $basename] = true;

@@ -258,6 +258,8 @@ abstract class HookedCommandBase extends Command
 
 abstract class HookedMigrationBase extends Migration
 {
+    public function __construct() {}
+
     public function up(): void
     {
         $this->calledByUp();
@@ -279,6 +281,8 @@ final class HookedSeeder extends Seeder
 /** Migrator::resolvePath() finds the class by its file name, so no code names it. */
 final class NamedMigration extends Migration
 {
+    public function __construct() {}
+
     public function up(): void
     {
         OnlyFromMigration::value();

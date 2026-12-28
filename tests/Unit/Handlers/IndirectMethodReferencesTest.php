@@ -319,6 +319,9 @@ final class NestedIntoResolved
             'SearchableModel::wasSearchableBeforeUpdate',
             'SearchableModel::wasSearchableBeforeDelete',
             'SearchableModel::scoutMetadata',
+            'SearchableModel::searchIndexShouldBeUpdated',
+            'ModelSearchableThroughTrait::toSearchableArray', // the application's trait composes Scout's
+            'ModelSearchableThroughTrait::shouldBeSearchable',
             'HookedMcpTool::handle',                   // MCP: Container::call()
             'HookedMcpTool::shouldRegister',
             'HookedMcpTool::__construct',
@@ -333,6 +336,7 @@ final class NestedIntoResolved
             'CdnAdapter::temporaryUploadUrl',
             'Conventions\NamedMigration is never used', // found by file name
             'NamedMigration::up',
+            'NamedMigration::__construct',             // Migrator::resolvePath() runs `new $class`
             'Conventions\OnlyFromMigration',         // used by up() only
             'Database\Seeders\DatabaseSeeder',       // the default class of `db:seed`
             'Database\Seeders\CalledFromDatabaseSeeder',
@@ -449,9 +453,11 @@ final class NestedIntoResolved
             'BindingProvider::$unusedProviderProperty',
             'CreateNewUser::unusedActionHelper',
             'SearchableModel::unusedSearchHelper',
+            'ModelSearchableThroughTrait::unusedSearchHelper',
             'UnindexedModel::toSearchableArray',             // no Searchable trait
             'HookedMcpTool::unusedToolHelper',
             'NamedMigration::unusedMigrationHelper',             // the class is used, so its members are checked
+            'HookedMigrationBase::__construct',                  // never built, and no child calls it
             'PostPolicy::unusedPolicyHelper',                    // private: the Gate cannot call it
             'ServerAccess::unusedAccessCheck',                   // in the `Policies` namespace, without the suffix
             'RetentionPolicy::unusedRetention',                  // the suffix, outside a `Policies` namespace
