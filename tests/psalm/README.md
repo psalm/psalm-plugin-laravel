@@ -54,10 +54,13 @@ function first_of_items(Collection $items): void
 - `assertType('T', $value)` compares the inferred type exactly, the members of an `object{...}` included. Use it for every
   type, not `@psalm-check-type-exact`, which Psalm ignores in some places without a word, and not `@psalm-trace`, whose
   marker also matches a longer type such as `T|null`.
-- The one exception is a type with the `&static` of another class than the one around the call, such as
+- The first exception is a type with the `&static` of another class than the one around the call, such as
   `Collection<int, string>&static` in a class that is no `Collection`: `assertType()` reads `static` as the class around
   it. Trace the value in a list there, so that the closing brace ends the type:
-  `$_w = [$x]; /** @psalm-trace $_w */ // error: Trace "$_w: list{...&static}"`, with the tag on a line of its own.
+  `$_w = [$x]; /** @psalm-trace $_w */ // error: Trace "$_w: list{...&static}"`, with the tag on a line of its own and no
+  statement after it, or Psalm reports the trace on the line of that statement.
+- The second exception is a test about whether a type variable is still open, as after `collect()`: `assertType()`
+  resolves it first, while the same list trace prints it (`` `_0:T ``).
 - A marker holds one part of the message, also of its second line. To expect two parts that are not next to each other,
   repeat the call and expect the other part there. Quote the whole message where it is the same on every version.
 - All fixtures of a suite share one symbol table. Use a namespace of your own, and no declaration of another fixture.

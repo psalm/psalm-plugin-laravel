@@ -50,5 +50,8 @@ function belongs_to_many_methods_keep_pivot_shape(Mechanic $mechanic): void
         return $specialization->pivot;
     });
     assertType('\Illuminate\Support\Collection<int, \Illuminate\Database\Eloquent\Relations\Pivot>', $_chunk_map);
+    // The value type is still open; assertType() resolves it first.
+    $_w = [$_chunk_map];
+    /** @psalm-trace $_w */ // error: Trace "$_w: list{Illuminate\Support\Collection<int, `_0:Illuminate\Database\Eloquent\Relations\Pivot>}"
 }
 ?>
