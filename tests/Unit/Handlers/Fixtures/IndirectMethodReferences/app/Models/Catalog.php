@@ -32,7 +32,7 @@ final class Receipt extends Model
     use HasFactory;
 }
 
-/** Nothing uses it, so its factory stays dead too. */
+/** No live code names it (only a dead method, a property type and a function that never names it): its factory stays dead. */
 final class Orphan extends Model
 {
     use HasFactory;

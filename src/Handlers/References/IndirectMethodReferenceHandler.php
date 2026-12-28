@@ -292,8 +292,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
 
     /**
      * `Model::factory()` finds the factory by name, so whatever Psalm records as a use of a model also uses its factory.
-     * Not model => factory: Psalm reaches every model through the vendor traits of `Model`, which would hide the factory
-     * of an unused one.
+     * Not model => factory: Psalm can reach an unused model through vendor traits, which would hide its factory.
      */
     private static function recordFactoryReferences(Codebase $codebase, FileStorage $file): void
     {
