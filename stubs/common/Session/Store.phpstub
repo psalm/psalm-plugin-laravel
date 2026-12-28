@@ -11,6 +11,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  mixed  $default
      * @return mixed
      *
+     * @psalm-taint-specialize
      * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$key] -> return
      * @psalm-flow ($default) -> return
      */
@@ -23,6 +24,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  mixed  $default
      * @return mixed
      *
+     * @psalm-taint-specialize
      * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$key] -> return
      * @psalm-flow ($default) -> return
      */
@@ -85,6 +87,7 @@ class Store implements \Illuminate\Contracts\Session\Session
      * @param  \Closure  $callback
      * @return mixed
      *
+     * @psalm-taint-specialize
      * @psalm-flow \Illuminate\Contracts\Session\Session::$attributes[$key] -> return
      * @psalm-flow ($callback()) -> return
      * @psalm-flow ($callback()) -> \Illuminate\Contracts\Session\Session::$attributes[$key]

@@ -84,6 +84,9 @@ final class ComponentViewRegistry
     /** @var array<string, array<string, list<string>>> shadow path => variable name => property ids */
     private static array $propertyIds = [];
 
+    /** @var array<string, string> lowercased component class => the view its render() returns */
+    private static array $viewNames = [];
+
     /**
      * @param array<array-key, true> $tagRenderedClasses lowercased class => true
      * @param array<array-key, true> $namedSlots         slot name => true
@@ -115,10 +118,17 @@ final class ComponentViewRegistry
         return self::$propertyIds[$shadowPath] ?? [];
     }
 
+    /** The one compiled view that render() of a class component returns, null when it is not known. */
+    public static function viewNameFor(string $class): ?string
+    {
+        return self::$viewNames[\strtolower($class)] ?? null;
+    }
+
     public static function build(Codebase $codebase): void
     {
         self::$seeds = [];
         self::$propertyIds = [];
+        self::$viewNames = [];
         // Not skipped without a single `<x-…>` tag: a class's own view still needs its `@props`
         // defaults undone below, whichever way it is rendered.
         $templates = ViewReferenceRegistry::templates();
@@ -203,6 +213,7 @@ final class ComponentViewRegistry
 
             // Taint needs only the view: the public properties reach it whatever render() passes.
             $exposing[$templatePath][] = $storage;
+            self::$viewNames[\strtolower($storage->name)] = $view[0];
 
             // Unknown render() keys may shadow any property, so typing would guess.
             if ($view[1] === null) {
@@ -298,6 +309,7 @@ final class ComponentViewRegistry
         self::$renderedByName = [];
         self::$seeds = [];
         self::$propertyIds = [];
+        self::$viewNames = [];
     }
 
     /**

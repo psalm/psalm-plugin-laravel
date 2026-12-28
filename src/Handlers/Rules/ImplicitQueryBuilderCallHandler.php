@@ -4,17 +4,27 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Rules;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
 use Psalm\Codebase;
 use Psalm\CodeLocation;
+use Psalm\Context;
 use Psalm\Exception\UnpopulatedClasslikeException;
+use Psalm\FileManipulation;
+use Psalm\Internal\Analyzer\MethodAnalyzer;
+use Psalm\Internal\Analyzer\SourceAnalyzer;
+use Psalm\Internal\Analyzer\TraitAnalyzer;
 use Psalm\IssueBuffer;
+use Psalm\LaravelPlugin\Blade\ShadowEntry;
+use Psalm\LaravelPlugin\Blade\ShadowRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\BuilderScopeHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelMethodHandler;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
 use Psalm\LaravelPlugin\Issues\ImplicitQueryBuilderCall;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
@@ -72,6 +82,16 @@ use Psalm\Type\Union;
  * Laravel's convention wants scopes `protected` (which the rule does flag when forwarded), and a
  * `public` `#[Scope]` is independently reported by {@see PublicScopeAccessorVisibilityHandler} as
  * {@see \Psalm\LaravelPlugin\Issues\PublicModelScope}.
+ *
+ * ## Psalter fix
+ *
+ * `Model::method()` becomes `Model::query()->method()` only where that cannot change behavior, so declined are:
+ *  - instance calls, `self` / `static` / `parent`: the runtime class may be a subclass with its own `newQuery()`;
+ *  - first-class callables: the rewrite would share one builder between invocations;
+ *  - models overriding `__callStatic`, `__call`, `query()` or `forwardCallTo()`;
+ *  - dynamic `where{Column}()`: the plugin cannot type it on a Builder, so the chain would turn into `mixed`;
+ *  - calls where `$this` may be the model (an instance method of its class hierarchy, or of a trait): PHP routes
+ *    those to `$this->__call()`, which keeps the instance's connection.
  *
  * ## Hook choice — AfterExpressionAnalysis
  *
@@ -135,16 +155,128 @@ final class ImplicitQueryBuilderCallHandler implements AfterExpressionAnalysisIn
         $shortName = self::shortClassName($modelClass);
         $methodName = $expr->name->name;
 
-        IssueBuffer::accepts(
-            new ImplicitQueryBuilderCall(
-                "{$shortName}::{$methodName}() is forwarded to the query builder through Laravel's "
-                . "__callStatic/__call magic. Use {$shortName}::query()->{$methodName}(...) instead.",
-                new CodeLocation($event->getStatementsSource(), $expr),
-            ),
-            $event->getStatementsSource()->getSuppressedIssues(),
+        $issue = new ImplicitQueryBuilderCall(
+            "{$shortName}::{$methodName}() is forwarded to the query builder through Laravel's "
+            . "__callStatic/__call magic. Use {$shortName}::query()->{$methodName}(...) instead.",
+            new CodeLocation($event->getStatementsSource(), $expr),
         );
+        $suppressed = $event->getStatementsSource()->getSuppressedIssues();
+        $fixable = $expr instanceof StaticCall && self::isFixable($expr, $modelClass, $methodNameLower, $event);
+
+        if ($fixable && $codebase->shouldFixIssue($issue, $suppressed)) {
+            // Zero-length insertion before the method name keeps whitespace and comments.
+            $start = $expr->name->getStartFilePos();
+            $event->setFileReplacements([new FileManipulation($start, $start, 'query()->')]);
+
+            return null;
+        }
+
+        IssueBuffer::accepts($issue, $suppressed, $fixable);
 
         return null;
+    }
+
+    /**
+     * Whether rewriting the call to `Model::query()->method()` keeps its behavior (see the class docblock).
+     *
+     * @param class-string<Model> $modelClass
+     * @param lowercase-string $methodNameLower
+     */
+    private static function isFixable(
+        StaticCall $expr,
+        string $modelClass,
+        string $methodNameLower,
+        AfterExpressionAnalysisEvent $event,
+    ): bool {
+        if (!$expr->class instanceof Name || $expr->class->isSpecialClassName() || $expr->isFirstClassCallable()) {
+            return false;
+        }
+
+        $source = $event->getStatementsSource();
+        $codebase = $event->getCodebase();
+
+        // An edit in a generated Blade shadow would never reach the template.
+        if (ShadowRegistry::entryFor($source->getFilePath()) instanceof ShadowEntry) {
+            return false;
+        }
+
+        return self::usesFrameworkForwarding($modelClass, $codebase)
+            && !self::thisMayBeModel($modelClass, $source, $event->getContext(), $codebase)
+            && !self::isDynamicWhere($modelClass, $methodNameLower, $codebase);
+    }
+
+    /**
+     * Declared builder methods (`whereIn`, `whereDate`, ...) are not dynamic, whatever the columns are named.
+     *
+     * @param class-string<Model> $modelClass
+     * @param lowercase-string $methodNameLower
+     */
+    private static function isDynamicWhere(string $modelClass, string $methodNameLower, Codebase $codebase): bool
+    {
+        return !\method_exists(Builder::class, $methodNameLower)
+            && !\method_exists(QueryBuilder::class, $methodNameLower)
+            && DynamicWhereResolver::methodMatchesColumns($codebase, $modelClass, $methodNameLower);
+    }
+
+    /**
+     * @param class-string<Model> $modelClass
+     *
+     * @psalm-mutation-free
+     */
+    private static function usesFrameworkForwarding(string $modelClass, Codebase $codebase): bool
+    {
+        try {
+            $classStorage = $codebase->classlike_storage_provider->get(\strtolower($modelClass));
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+
+        foreach (['__callstatic', '__call', 'query', 'forwardcallto'] as $method) {
+            // The appearing class is the user's one for its own override and for a trait-provided one.
+            if (($classStorage->appearing_method_ids[$method] ?? null)?->fq_class_name !== Model::class) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param class-string<Model> $modelClass
+     *
+     * @psalm-mutation-free
+     */
+    private static function thisMayBeModel(
+        string $modelClass,
+        StatementsSource $source,
+        Context $context,
+        Codebase $codebase,
+    ): bool {
+        if (!isset($context->vars_in_scope['$this'])) {
+            return false;
+        }
+
+        // The chain ends at the FileAnalyzer, whose getSource() is itself.
+        while ($source instanceof SourceAnalyzer && $source !== $source->getSource()) {
+            // Psalm keeps `$this` in scope in static methods too, where PHP has none.
+            if ($source instanceof MethodAnalyzer && $source->isStatic()) {
+                return false;
+            }
+
+            // A trait body is one source edit shared by every using class.
+            if ($source instanceof TraitAnalyzer) {
+                return true;
+            }
+
+            $source = $source->getSource();
+        }
+
+        $enclosing = $context->self;
+
+        return $enclosing === null
+            || \strtolower($enclosing) === \strtolower($modelClass)
+            || $codebase->classExtends($modelClass, $enclosing)
+            || $codebase->classExtends($enclosing, $modelClass);
     }
 
     /**

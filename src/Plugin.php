@@ -18,6 +18,7 @@ use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
 use Psalm\LaravelPlugin\Internal\MailAddressGuard;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
+use Psalm\LaravelPlugin\Issues\ImplicitQueryBuilderCall;
 use Psalm\LaravelPlugin\Issues\OctaneIncompatibleBinding;
 use Psalm\LaravelPlugin\Stubs\AliasStubProvider;
 use Psalm\LaravelPlugin\Stubs\CarbonStubProvider;
@@ -60,7 +61,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
     #[\Override]
     public function getFixableIssues(?\SimpleXMLElement $config = null): array
     {
-        return [OctaneIncompatibleBinding::class];
+        return [ImplicitQueryBuilderCall::class, OctaneIncompatibleBinding::class];
     }
 
     /** @inheritDoc */
@@ -497,6 +498,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
             || $registration->codebase->find_unused_code !== null
         ) {
             $registration->registerHooksFromClass(Handlers\References\IndirectMethodReferenceHandler::class);
+            require_once __DIR__ . '/Blade/ReadSetResolver.php';
         }
 
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderNativeStaticReturnTypeHandler::class);
@@ -734,6 +736,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         require_once __DIR__ . '/Handlers/Facades/DateFacadeHandler.php';
         $registration->registerHooksFromClass(Handlers\Facades\DateFacadeHandler::class);
 
+        require_once __DIR__ . '/Handlers/Session/SessionArrayTaintHandler.php';
+        $registration->registerHooksFromClass(Handlers\Session\SessionArrayTaintHandler::class);
+
         // Copies taint sinks from each mapped facade's forwarding target onto the surviving
         // `@method` pseudo-methods, so `Storage::get($userInput)` is a sink like the
         // `Storage::disk()->get($userInput)` chain already is. FacadeStubPrecedenceHandler
@@ -898,6 +903,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         // that returns a bool, so a drop here spares the remap the cost of rebuilding the issue.
         require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
+
+        require_once __DIR__ . '/Handlers/Collections/NestedEloquentCollectionBoundHandler.php';
+        $registration->registerHooksFromClass(Handlers\Collections\NestedEloquentCollectionBoundHandler::class);
 
         require_once __DIR__ . '/Handlers/Eloquent/ModelRelationMissingTypeArgumentsHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler::class);

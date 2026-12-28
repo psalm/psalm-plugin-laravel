@@ -406,14 +406,33 @@ final class ViewContractValidationTest extends TestCase
         $this->assertSame([self::MISSING . ' $absent'], $this->variablesOf($this->forFile($issues, 'MailableProps.php')), \var_export($issues, true));
     }
 
-    /** The receiver's class supplies the properties; a receiver typed as the base class proves nothing. */
+    /**
+     * The receiver's class supplies the property types; a receiver typed as the base class proves
+     * nothing. A receiver other than `$this` may already carry data, so nothing is missing.
+     */
     #[Test]
-    public function an_external_mailable_view_call_reads_the_receivers_class_and_declines_on_the_base_class(): void
+    public function an_external_mailable_view_call_reads_the_receivers_class_and_skips_the_base_class(): void
     {
         $reported = $this->forFile($this->contractIssues(), 'MailableExternal.php');
 
-        $this->assertSame([self::MISSING . ' $absent'], $this->variablesOf($reported), \var_export($reported, true));
+        $this->assertSame([self::WRONG_TYPE . ' $count'], $this->variablesOf($reported), \var_export($reported, true));
         $this->assertStringContainsString("View 'mail-external'", $reported[0]['message']);
+    }
+
+    #[Test]
+    public function data_a_mailable_adds_outside_the_view_chain_is_not_reported_as_missing(): void
+    {
+        $reported = $this->forFile($this->contractIssues(), 'MailableOpenChain.php');
+
+        $this->assertSame([self::WRONG_TYPE . ' $count'], $this->variablesOf($reported), \var_export($reported, true));
+    }
+
+    #[Test]
+    public function a_mailable_with_call_elsewhere_in_the_class_keeps_the_chain_closed(): void
+    {
+        $reported = $this->forFile($this->contractIssues(), 'MailableClosedChain.php');
+
+        $this->assertSame([self::MISSING . ' $total'], $this->variablesOf($reported), \var_export($reported, true));
     }
 
     #[Test]

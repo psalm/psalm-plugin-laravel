@@ -24,10 +24,10 @@ final class BoundBag extends Collection {}
 function eloquent_groups(EloquentCollection $customers): void
 {
     $_split = $customers->split(2);
-    /** @psalm-check-type-exact $_split = Collection<int, EloquentCollection<string, Customer>> */
+    /** @psalm-check-type-exact $_split = EloquentCollection<int, EloquentCollection<string, Customer>> */
 
     $_splitIn = $customers->splitIn(2);
-    /** @psalm-check-type-exact $_splitIn = Collection<int, EloquentCollection<string, Customer>> */
+    /** @psalm-check-type-exact $_splitIn = EloquentCollection<int, EloquentCollection<string, Customer>> */
 
     $_sliding = $customers->sliding(2);
     /** @psalm-check-type-exact $_sliding = Collection<int, EloquentCollection<string, Customer>> */
@@ -37,10 +37,10 @@ function eloquent_groups(EloquentCollection $customers): void
 function user_subclass_groups(BoundCustomerCollection $customers): void
 {
     $_split = $customers->split(2);
-    /** @psalm-check-type-exact $_split = Collection<int, BoundCustomerCollection<int, Customer>> */
+    /** @psalm-check-type-exact $_split = EloquentCollection<int, BoundCustomerCollection<int, Customer>> */
 
     $_splitIn = $customers->splitIn(2);
-    /** @psalm-check-type-exact $_splitIn = Collection<int, BoundCustomerCollection<int, Customer>> */
+    /** @psalm-check-type-exact $_splitIn = EloquentCollection<int, BoundCustomerCollection<int, Customer>> */
 
     $_sliding = $customers->sliding(2);
     /** @psalm-check-type-exact $_sliding = Collection<int, BoundCustomerCollection<int, Customer>> */

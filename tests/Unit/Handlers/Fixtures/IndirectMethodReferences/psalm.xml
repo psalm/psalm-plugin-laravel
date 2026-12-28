@@ -1,15 +1,22 @@
 <?xml version="1.0"?>
+<!-- No library plugins: that of PHPUnit marks every test case as used, which would hide a dead one that this plugin makes alive. -->
 <psalm
     errorLevel="1"
     findUnusedCode="false"
     autoloader="autoload.php"
+    loadLibraryPlugins="false"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns="https://getpsalm.org/schema/config"
 >
     <projectFiles>
         <directory name="app" />
     </projectFiles>
+    <extraFiles>
+        <directory name="packages" />
+    </extraFiles>
     <plugins>
-        <pluginClass class="Psalm\LaravelPlugin\Plugin" />
+        <pluginClass class="Psalm\LaravelPlugin\Plugin">
+            <blade cacheDir=".cache/blade-shadows" />
+        </pluginClass>
     </plugins>
 </psalm>
