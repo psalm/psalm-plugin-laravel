@@ -33,6 +33,7 @@ Real output on a fresh Laravel app, tracing the two lines above from source to s
 composer require --dev psalm/plugin-laravel
 ./vendor/bin/psalm-laravel init
 ./vendor/bin/psalm-laravel analyze
+./vendor/bin/psalm-laravel add github # check every pull request in CI
 ```
 
 Requires PHP 8.2+ and Laravel 12.x or 13.x.
@@ -112,7 +113,7 @@ Full playbook, including the strictness ramp and how to turn down noise: [docs/a
 ./vendor/bin/psalm-laravel add github
 ```
 
-Writes a ready-to-commit `.github/workflows/psalm.yml` that runs the plugin on pull requests and on pushes to your default branch, and uploads security findings to GitHub Code Scanning. See [docs/github-actions.md](docs/github-actions.md) for what the generated workflow does and how to customize it.
+Writes a ready-to-commit `.github/workflows/psalm.yml` that runs the plugin on pull requests and on pushes to your default branch, and uploads security findings to GitHub Code Scanning where it is available. See [docs/github-actions.md](docs/github-actions.md) for what the generated workflow does and how to customize it.
 
 ## Configuration
 
