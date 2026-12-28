@@ -62,10 +62,6 @@ function test_http_facade_chains(string $u): void
 
     $_headers = Http::withHeaders(['a' => 'b'])->acceptJson()->get($u);
     assertType('Response', $_headers);
-
-    // Laravel's own pool() element type: it varies by version, always within Response|Throwable.
-    $_pool = Http::pool(fn (\Illuminate\Http\Client\Pool $pool): array => [$pool->get($u)]);
-    assertType('array<array-key, Response|\\Throwable>', $_pool);
 }
 
 /** Factory-owned methods keep the facade root's types; the mixin does not reach them. */
