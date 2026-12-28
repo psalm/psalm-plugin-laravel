@@ -6,14 +6,12 @@ namespace Psalm\LaravelPlugin\Handlers\References;
 
 use Psalm\Codebase;
 use Psalm\Context;
-use Psalm\Internal\Codebase\CodeUseGraph;
 use Psalm\Internal\MethodIdentifier;
 
 /**
  * Writes Laravel's statically-proven indirect calls into Psalm's code-use graph via
- * {@see Codebase::addReferenceToFunctionLike()} and its class and property siblings, the parameters
- * that Laravel passes into the parameter uses of its file reference provider, and a use that follows from one that
- * Psalm recorded as an edge of the graph itself.
+ * {@see Codebase::addReferenceToFunctionLike()} and its class and property siblings, and the parameters
+ * that Laravel passes into the parameter uses of its file reference provider.
  *
  * Keeping this mutation in one small collaborator makes it difficult for handlers to mutate Psalm's
  * method storage instead of its supported reference graph.
@@ -56,16 +54,6 @@ final class IndirectMethodReferenceRecorder
         // Psalm keeps one file per [method][offset][referencing ID]: the ID names the class that has the method, so two
         // classes inheriting one method do not overwrite each other.
         $codebase->file_reference_provider->addMethodParamUse(\strtolower((string) $method), $offset, \strtolower($class) . '::' . $method->method_name, $filePath);
-    }
-
-    /**
-     * Record that code which Psalm recorded as a use of one class also uses another.
-     *
-     * @param string $sourceNode the node of the code-use graph that uses the first class
-     */
-    public static function recordClassFromNode(Codebase $codebase, string $sourceNode, string $class): void
-    {
-        $codebase->code_use_graph->addEdge($sourceNode, CodeUseGraph::classNode(\strtolower($class)));
     }
 
     /**

@@ -36,9 +36,10 @@ use IndirectMethodReferencesFixture\Dependencies\DocblockOnlyDependency;
 use IndirectMethodReferencesFixture\Dependencies\ProtectedDependency;
 use IndirectMethodReferencesFixture\Dependencies\PublicControl;
 use IndirectMethodReferencesFixture\Dependencies\UnusedDependency;
-use IndirectMethodReferencesFixture\Models\Receipt;
+use IndirectMethodReferencesFixture\Models\Product;
 use IndirectMethodReferencesFixture\Models\User;
 use IndirectMethodReferencesFixture\Models\UserBuilder;
+use IndirectMethodReferencesFixture\Models\Variant;
 
 /** Custom builders are mutable: discarding what a builder-returning method gives back is the idiom (#1448). */
 function restrictUsers(UserBuilder $query): void
@@ -88,6 +89,7 @@ function consume(): array
         HookedCommandBase::class,
         HookedMigrationBase::class,
         HookedSeeder::class,
-        Receipt::class,
+        Product::class,
+        Variant::class,
     ];
 }

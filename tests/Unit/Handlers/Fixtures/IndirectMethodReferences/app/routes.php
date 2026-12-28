@@ -6,11 +6,9 @@ use Illuminate\Support\Facades\Route;
 use IndirectMethodReferencesFixture\Controllers\GroupRouted;
 use IndirectMethodReferencesFixture\Controllers\PlainResourceController;
 use IndirectMethodReferencesFixture\Controllers\ResourceWithoutSuffix;
-use IndirectMethodReferencesFixture\Models\Invoice;
 
 Route::resource('plain', PlainResourceController::class);
 Route::resource('without-suffix', ResourceWithoutSuffix::class);
-Route::model('invoice', Invoice::class);
 
 Route::get('/export', 'IndirectMethodReferencesFixture\\Controllers\\StringRoutedAction@export');
 Route::get('/image', ['uses' => '\IndirectMethodReferencesFixture\Controllers\StringRoutedAction@GetImage']);

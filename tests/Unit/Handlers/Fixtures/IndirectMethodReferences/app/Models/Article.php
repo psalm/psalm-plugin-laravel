@@ -6,7 +6,6 @@ namespace IndirectMethodReferencesFixture\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use IndirectMethodReferencesFixture\Events;
-use IndirectMethodReferencesFixture\Seeders\CatalogSeeder;
 
 /** Laravel runs `new $this->dispatchesEvents[$event]($this)` for the events listed here (#2662). */
 final class Article extends Model
@@ -35,10 +34,4 @@ final class NotAModel
 function consumeArticles(): array
 {
     return [Article::class, NewsArticle::class, NotAModel::class, Events\NeverListed::class];
-}
-
-/** Uses an Orphan without naming it, in a file that Psalm analyses before that of the seeder. */
-function readLastOrphan(CatalogSeeder $seeder): mixed
-{
-    return $seeder->lastOrphan?->getKey();
 }
