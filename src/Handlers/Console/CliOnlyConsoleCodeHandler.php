@@ -29,6 +29,8 @@ use Psalm\Plugin\EventHandler\Event\BeforeFileAnalysisEvent;
  * Known gap: Symfony's `Command`, the parent of Laravel's, is not marked, as plain Symfony commands would then
  * report their calls to it, so overriding a method it declares (`getHelp()`) is still reported.
  * Methods inherited from traits are analyzed under the trait and stay uncovered.
+ * `AboutCommand` is the exception, marked method by method rather than as a class: its `add()` only stores the data
+ * that the command prints later, and Laravel documents calling it in `boot()`.
  *
  * Psalm never treats a file's top-level code as CLI-only on its own, so two kinds of files are marked too:
  * - a migration file, recognized by its top-level `return new class extends Migration`, whatever directory it
@@ -52,6 +54,8 @@ final class CliOnlyConsoleCodeHandler implements AfterCodebasePopulatedInterface
 
     private const MIGRATION_LOWER = 'illuminate\\database\\migrations\\migration';
 
+    private const ABOUT_COMMAND_LOWER = 'illuminate\\foundation\\console\\aboutcommand';
+
     /** Real path of the booted app's `routes/console.php`, null when it does not exist. */
     private static ?string $consoleRoutesFile = null;
 
@@ -72,6 +76,14 @@ final class CliOnlyConsoleCodeHandler implements AfterCodebasePopulatedInterface
         $bases = \array_map(\strtolower(...), self::CLI_ONLY_BASES);
 
         foreach ($event->getCodebase()->classlike_storage_provider::getAll() as $name => $storage) {
+            if ($name === self::ABOUT_COMMAND_LOWER) {
+                foreach ($storage->methods as $methodName => $method) {
+                    $method->cli_only = $methodName !== 'add';
+                }
+
+                continue;
+            }
+
             if (\in_array($name, $bases, true)) {
                 $storage->cli_only = true;
                 continue;
