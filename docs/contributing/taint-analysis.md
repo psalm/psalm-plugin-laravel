@@ -148,7 +148,7 @@ $request->validate([
 
 ## Testing an annotation
 
-The self-analysis `psalm.xml` does not cover taint stubs. Add a fixture under `tests/psalm/taint/fixtures/TaintAnalysis/` (see the [type test guide](../../tests/psalm/README.md)). The `isolated` suite also runs the taint analysis; it is for a fixture that the others would hide or change. In any other suite a taint fixture passes without checking anything:
+The self-analysis `psalm.xml` does not cover taint stubs. Add a fixture under `tests/psalm/taint/fixtures/TaintAnalysis/` (see the [type test guide](../../tests/psalm/README.md)). The `isolated` suite also runs the taint analysis; it is for a fixture that the others would hide or change. In any other suite a fixture without `// error:` markers passes without checking anything:
 
 ```bash
 composer test:type -- tests/psalm/taint/fixtures/TaintAnalysis/TaintedHtmlUrlEDoesNotEscape.php
