@@ -113,7 +113,7 @@ return new class extends Migration {
 CliOnlyCall on line %d: The function userMarkedFunction() only runs from the command line%s
 CliOnlyCall on line %d: The method SyncCommand::userMarkedMethod() only runs from the command line%s
 CliOnlyCall on line %d: The class MarkedCommand only runs from the command line%s
-CliOnlyCall on line %d: The class MarkedChildCommand only runs from the command line%s
+CliOnlyCall on line %d: The method MarkedChildCommand::__construct() only runs from the command line%s
 CliOnlyCall on line %d: The method MarkedChildCommand::own() only runs from the command line%s
-CliOnlyCall on line %d: The class SetupCommand only runs from the command line%s
-CliOnlyCall on line %d: The class TenantSetupCommand only runs from the command line%s
+CliOnlyCall on line %d: The method SetupCommand::__construct() only runs from the command line%s
+CliOnlyCall on line %d: The method TenantSetupCommand::__construct() only runs from the command line%s
