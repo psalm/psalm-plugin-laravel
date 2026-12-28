@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798486272412,
+  "lastUpdate": 1798488724791,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24665,6 +24665,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 38.41,
             "range": "± 0.19",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "770266c036e434ddc1c1a034a6d5b30fe0358e7b",
+          "message": "test: run the type tests as `psalm/tester` suites (#2578)\n\nThe type tests are plain PHP files in tests/psalm, run by psalm/tester 0.2, instead of .phpt files run by PHPUnit.\nA test that checks nothing no longer passes.",
+          "timestamp": "2026-12-28T21:08:35+01:00",
+          "tree_id": "10e78dcc4cd0f95c9e3ecf1d936d88bf576fd4c0",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/770266c036e434ddc1c1a034a6d5b30fe0358e7b"
+        },
+        "date": 1798488722638,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 26.24,
+            "range": "± 0.97",
             "unit": "s"
           },
           {
