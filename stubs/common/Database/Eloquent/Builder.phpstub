@@ -128,7 +128,7 @@ class Builder implements BuilderContract
     public function whereDate($column, $operator, $value = null, $boolean = 'and') {}
 
     /**
-     * @param  \Closure|array|string|\Illuminate\Contracts\Database\Query\Expression  $column
+     * @param  (\Closure(self<TModel>): mixed)|\Closure|array|string|\Illuminate\Contracts\Database\Query\Expression  $column
      * @param  mixed  $operator
      * @param  mixed  $value
      * @return $this

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\HasCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Traits\ForwardsCalls;
 use PhpParser\Node\Arg;
 use PhpParser\Node\ArrayItem;
@@ -24,6 +25,7 @@ use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
+use PhpParser\Node\Scalar;
 use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use Psalm\Codebase;
@@ -116,6 +118,7 @@ use Psalm\Type\Union;
  *
  * Nested where (#1677): the closure of `where()`/`orWhere()` is typed as the custom builder of the receiver's own model
  * ({@see getNestedWhereParams()}); the docblock of `where()` in the Builder stub lists why no stub form can do this.
+ * A model without one keeps the stub, and a closure compared with a value is typed as the base query builder.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1676
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1677
@@ -472,7 +475,8 @@ final class RelationCallbackParamsHandler implements
     /**
      * `where($closure)` runs the closure on a new builder of the model when the operator is null, else as a subquery on
      * the base query builder. `orWhere()` with exactly two arguments reads the second one as the value, so
-     * `orWhere($closure, null)` is a subquery too. Without a known custom builder the stub stands.
+     * `orWhere($closure, null)` is a subquery too. An operator that only may be null declines, and without a known custom
+     * builder the stub types the nested form.
      *
      * @return list<FunctionLikeParameter>|null
      */
@@ -490,9 +494,8 @@ final class RelationCallbackParamsHandler implements
 
         $method = $event->getMethodNameLowercase();
         $operator = ArgUtil::boundTo($args, 'operator', 1)?->value;
-        if (($operator instanceof Expr && (!$operator instanceof ConstFetch || $operator->name->toLowerString() !== 'null'))
-            || ($method === 'orwhere' && \count($args) === 2)
-        ) {
+        $isSubquery = $operator instanceof Scalar || ($operator instanceof Expr && $method === 'orwhere' && \count($args) === 2);
+        if (!$isSubquery && $operator instanceof Expr && (!$operator instanceof ConstFetch || $operator->name->toLowerString() !== 'null')) {
             return null;
         }
 
@@ -503,12 +506,12 @@ final class RelationCallbackParamsHandler implements
         }
 
         $dispatched = $event->getFqClasslikeName();
-        $receiver = self::receiverModel($source, $call, $dispatched, true);
-        if ($receiver === null || ModelMethodHandler::getBuilderClassForModel($receiver[0]) === Builder::class) {
+        // A subquery does not depend on the model, which only has to be known to find an override on its builder.
+        [$model, $forwards] = self::receiverModel($source, $call, $dispatched, true) ?? [Model::class, false];
+        if (!$isSubquery && ModelMethodHandler::getBuilderClassForModel($model) === Builder::class) {
             return null;
         }
 
-        [$model, $forwards] = $receiver;
         $codebase = $source->getCodebase();
 
         // The slot names the bare model, so on a `Builder<static>` receiver the closure could not pass `$q` on as one.
@@ -516,7 +519,7 @@ final class RelationCallbackParamsHandler implements
         $projected = $atomic instanceof TNamedObject
             ? ClassLineage::projectedTemplate($codebase, $atomic, $forwards ? Relation::class : Builder::class, $forwards ? 'TRelatedModel' : 'TModel')
             : null;
-        if ($projected?->hasStaticObject() === true) {
+        if (!$isSubquery && $projected?->hasStaticObject() === true) {
             return null;
         }
 
@@ -528,9 +531,14 @@ final class RelationCallbackParamsHandler implements
             return null;
         }
 
-        $slot = new Union([ModelMethodHandler::resolvedBuilderTypeFor($model, $codebase)]);
+        $slot = new Union([$isSubquery ? new TNamedObject(QueryBuilder::class) : ModelMethodHandler::resolvedBuilderTypeFor($model, $codebase)]);
+        $column = [new TClosure(self::queryParams([$slot]), Type::getMixed())];
+        if ($isSubquery) {
+            // Keeps accepting a closure typed as a custom query builder.
+            $column[] = new TNamedObject(\Closure::class);
+        }
 
-        return self::withParamType($codebase, $declaring, 'column', new Union([new TClosure(self::queryParams([$slot]), Type::getMixed())]));
+        return self::withParamType($codebase, $declaring, 'column', new Union($column));
     }
 
     /**
