@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798458856976,
+  "lastUpdate": 1798461519378,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24320,6 +24320,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2b94e53120a60612757b08cfa070bd07bcf5204a",
+          "message": "fix(stubs): return `string` from `Str::replace()` instead of the type of the subject (#2709)\n\nfix(stubs): type `Str::replace()` on a string as `string`, not as the subject\n\nThe replacement changes the value, so a literal or narrower string type of the subject no longer describes the result.\n\nRefs #2689",
+          "timestamp": "2026-12-28T13:35:52+01:00",
+          "tree_id": "db64d436948be7b0f385515802155081ca2e99cc",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/2b94e53120a60612757b08cfa070bd07bcf5204a"
+        },
+        "date": 1798461516977,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 23.93,
+            "range": "± 0.36",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
