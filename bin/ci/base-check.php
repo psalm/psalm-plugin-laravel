@@ -63,7 +63,8 @@ function runPhpunit(array $arguments): array
 }
 
 /**
- * A scoped run: Psalm analyses only the given fixtures of the psalm-tester suites.
+ * Analyses the whole suite of each fixture: a run of single fixtures leaves an expectation in a trait or of an unused
+ * suppression unchecked, which would count as a failure on any branch.
  *
  * @param list<string> $fixtures
  * @return array<string, 'passed'|'failed'|'skipped'> empty when psalm-tester gave no report
@@ -71,7 +72,7 @@ function runPhpunit(array $arguments): array
 function runSuites(array $fixtures): array
 {
     $process = proc_open(
-        [PHP_BINARY, 'vendor/bin/psalm-tester', 'run', '--format=json', ...$fixtures],
+        [PHP_BINARY, 'vendor/bin/psalm-tester', 'run', '--format=json', '--whole-suite', ...$fixtures],
         [1 => ['pipe', 'w'], 2 => STDERR],
         $pipes,
         null,

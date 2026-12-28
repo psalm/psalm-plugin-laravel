@@ -116,7 +116,8 @@ jobs:
           PHP
 
       # Laravel's master keeps the VERSION of the last 13.x merge until the release, so without this
-      # neither `stubs/14/` nor the tests gated on it would run.
+      # `stubs/14/` would not load. Its own branch alias (13.0.x-dev) goes too: with it, psalm-tester also runs the
+      # fixtures that say `requires laravel/framework <13.8.0`.
       - name: Set the Laravel version to ${{ matrix.laravel_version }}
         if: ${{ matrix.laravel_version }}
         env:
@@ -125,6 +126,9 @@ jobs:
           file=vendor/laravel/framework/src/Illuminate/Foundation/Application.php
           sed -i -E "s/(const VERSION = ')[^']+'/\1$LARAVEL_VERSION'/" "$file"
           grep -F "const VERSION = '$LARAVEL_VERSION'" "$file"
+          sed -i "/=> '13\.0\.x-dev',/d" vendor/composer/installed.php
+          php -r 'require "vendor/autoload.php";
+          exit(Composer\InstalledVersions::satisfies(new Composer\Semver\VersionParser(), "laravel/framework", "<14.0.0") ? 1 : 0);'
 
       # The checks below run even when an earlier one fails, so one run reports every broken check.
       - name: Run Unit tests
