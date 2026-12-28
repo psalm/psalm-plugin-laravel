@@ -66,7 +66,10 @@ abstract class Model implements ArrayAccess, Arrayable, CanBeEscapedWhenCastToSt
      *
      * Accepts an array of relation names or variadic string arguments via func_get_args().
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * A closure may name the relation class it receives (`function (MorphTo $morphTo)`), which the `callable`
+     * arm alone rejects: `\Closure` accepts it, the `callable` arm still types an untyped parameter (#2696).
+     *
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>|string  $relations
      * @return \Illuminate\Database\Eloquent\Builder<static>
      *
      * @psalm-taint-sink callable $relations
@@ -179,7 +182,7 @@ abstract class Model implements ArrayAccess, Arrayable, CanBeEscapedWhenCastToSt
     /**
      * Eager load relations on the model.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>|string  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relations
@@ -191,7 +194,7 @@ abstract class Model implements ArrayAccess, Arrayable, CanBeEscapedWhenCastToSt
     /**
      * Eager load relations on the model if they are not already eager loaded.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>|string  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relations
