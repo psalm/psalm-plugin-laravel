@@ -14,6 +14,7 @@ use Psalm\Type;
 use Psalm\Type\Atomic\TClosure;
 use Psalm\Type\Atomic\TTemplateIndexedAccess;
 use Psalm\Type\Atomic\TTemplateValueOf;
+use Psalm\Type\Atomic\TVoid;
 use Psalm\Type\Union;
 
 /**
@@ -54,7 +55,7 @@ final class ValueHandler implements FunctionReturnTypeProviderInterface
         $results = null;
 
         foreach ($values as $key => $atomic) {
-            if (PossibleClosure::atomic($atomic) || $atomic instanceof TTemplateIndexedAccess || $atomic instanceof TTemplateValueOf) {
+            if (PossibleClosure::atomic($atomic) || $atomic instanceof TTemplateIndexedAccess || $atomic instanceof TTemplateValueOf || $atomic instanceof TVoid) {
                 // what a generic closure returns depends on `...$args`
                 $result = $atomic instanceof TClosure && $atomic->templates === null ? $atomic->return_type : null;
 

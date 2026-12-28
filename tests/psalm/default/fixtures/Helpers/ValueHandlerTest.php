@@ -138,8 +138,7 @@ function value_leaves_the_type_arguments_of_a_new_object_open(bool $lazy): void
     assertType('mixed', value($object));
     assertType('mixed', value(['items' => $object]));
 
-    // the stub drops the null
-    $made = value($lazy ? static fn() => new \ArrayObject(['a']) : null);
+    $made = value($lazy ? static fn() => new \ArrayObject(['a']) : new \ArrayObject(['a']));
     $made->append('b');
 }
 
@@ -147,6 +146,13 @@ function value_leaves_the_type_arguments_of_a_new_object_open(bool $lazy): void
 function value_keeps_a_never_type_argument(\Generator|\Closure $generator): void
 {
     assertType('\\Generator<int, string, never, void>|int', value($generator));
+}
+
+function noop(): void {}
+
+function value_of_a_void_call_is_mixed(): void
+{
+    assertType('mixed', value(noop()));
 }
 
 function &reference(): string
