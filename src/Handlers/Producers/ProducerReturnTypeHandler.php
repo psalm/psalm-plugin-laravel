@@ -34,8 +34,7 @@ use Psalm\Type\Union;
  *  - `MailManager::mailer()` / `Mail::mailer()`: `MailManager::build()` always
  *    creates `new \Illuminate\Mail\Mailer(...)`; `extend()` replaces the
  *    transport, not the mailer. Accepted inaccuracy: after `Mail::fake()` the
- *    facade returns a `MailFake`, as with Laravel's own docblock of
- *    `Mail::driver()`.
+ *    facade returns a `MailFake`.
  *  - `Factory::make()/file()/first()` / `View::make()/file()/first()`:
  *    `Factory::viewInstance()` hard-constructs `new \Illuminate\View\View(...)`.
  *    viewInstance() is protected, so a Factory subclass overriding it while
@@ -336,9 +335,11 @@ final class ProducerReturnTypeHandler implements MethodReturnTypeProviderInterfa
 
         foreach ($declared->getAtomicTypes() as $atomic) {
             if ($atomic instanceof TNamedObject && \strtolower($atomic->value) === $expectedContractLc) {
-                // Keep the origin: a docblock contract must not turn into a certain type, or
-                // `instanceof MailFake` after `Mail::fake()` is reported as impossible.
-                $atomics[] = new TNamedObject($concrete, from_docblock: $atomic->from_docblock);
+                // Mail alone keeps the docblock origin: its facade has a fake that does not extend
+                // the concrete class, so guards such as `$mailer instanceof Mailer` are correct code.
+                // Elsewhere it would hide true findings below the default error level.
+                $fromDocblock = $atomic->from_docblock && $concrete === \Illuminate\Mail\Mailer::class;
+                $atomics[] = new TNamedObject($concrete, from_docblock: $fromDocblock);
                 $matched = true;
             } else {
                 $atomics[] = $atomic;

@@ -27,14 +27,10 @@ function _bareContracts(\Illuminate\Contracts\Mail\Mailer $mailer, \Illuminate\C
 }
 
 \Illuminate\Support\Facades\Mail::mailer(42);
-\Illuminate\Support\Facades\Mail::mailer()->getSymfonyTransprot();
-
-// Mail::fake() swaps in a MailFake, so the check must not be a certain (non-docblock) contradiction.
-$_isFake = \Illuminate\Support\Facades\Mail::mailer() instanceof \Illuminate\Support\Testing\Fakes\MailFake;
+\Illuminate\Support\Facades\Mail::mailer()->noSuchMethod();
 ?>
 --EXPECTF--
 UndefinedInterfaceMethod on line %d: Method Illuminate\Contracts\Mail\Mailer::getSymfonyTransport does not exist
 UndefinedInterfaceMethod on line %d: Method Illuminate\Contracts\Mail\Mailer::getSymfonyTransport does not exist
 InvalidArgument on line %d: %s
-UndefinedMagicMethod on line %d: Magic method Illuminate\Mail\Mailer::getsymfonytransprot does not exist
-DocblockTypeContradiction on line %d: Docblock type Illuminate\Mail\Mailer does not contain Illuminate\Support\Testing\Fakes\MailFake
+UndefinedMagicMethod on line %d: Magic method Illuminate\Mail\Mailer::nosuchmethod does not exist

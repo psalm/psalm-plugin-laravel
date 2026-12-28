@@ -44,8 +44,13 @@ function _customImplementationBoundary(CustomPasswordBroker $broker, \Illuminate
 // facade's own @method pseudo-tag return type (string) still applies unmodified.
 $_sendResetLink = \Illuminate\Support\Facades\Password::sendResetLink([]);
 /** @psalm-check-type-exact $_sendResetLink = string */
+
+// Narrowing must not downgrade an impossible null check to the docblock variant, which the
+// default error level hides.
+$_noBroker = \Illuminate\Support\Facades\Password::broker() === null;
 ?>
 --EXPECTF--
 UndefinedInterfaceMethod on line %d: %s
 UndefinedInterfaceMethod on line %d: %s
 UndefinedMethod on line %d: %s
+TypeDoesNotContainNull on line %d: %s
