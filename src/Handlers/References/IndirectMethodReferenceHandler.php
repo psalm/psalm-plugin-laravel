@@ -33,6 +33,7 @@ use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Blade\ComponentViewRegistry;
 use Psalm\LaravelPlugin\Blade\ReadSetResolver;
+use Psalm\LaravelPlugin\Handlers\Eloquent\ModelFactoryMethodTypeProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
 use Psalm\LaravelPlugin\Handlers\Views\ComponentRenderData;
@@ -63,9 +64,9 @@ use Psalm\Type\Union;
  * merges the new ones from the analysis workers. A class that Psalm only scans (`<extraFiles>`, a run on some paths)
  * keeps the edges recorded before the analysis. The constructor of a class that the code asks the container for
  * (`app(X::class)`, `$app->make()`) is an edge from that call, see {@see self::recordContainerResolution()}. The handler
- * never boots or queries Laravel's container. It writes through Codebase's reference API
- * ({@see Codebase::addReferenceToFunctionLike()}), and through the file reference provider for the parameter
- * uses, which that API lacks.
+ * never boots Laravel's container, and queries it only through `Factory::resolveFactoryName()`, for the factory of a
+ * model. It writes through Codebase's reference API ({@see Codebase::addReferenceToFunctionLike()}), and through the
+ * file reference provider for the parameter uses, which that API lacks.
  *
  * Unconditional controller and command roots need Illuminate's base class: an arbitrary
  * non-Illuminate route class is not treated as dispatched without a statically proven route
@@ -103,7 +104,8 @@ use Psalm\Type\Union;
  * Psalm does not link it to that of the parent, for `new static()` neither. So is a method that a Testbench
  * attribute (`#[DefineEnvironment]`) names by a constant, and the constructor of an event that a model lists in a
  * `$dispatchesEvents` set by a trait or at runtime, or names by a constant or a string. A model that Psalm only
- * scans records no event edge.
+ * scans records no event edge. The factory of a model that nothing uses is not reported, as its policy is not: Psalm
+ * can reach such a model through vendor traits.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
@@ -520,9 +522,11 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         // A policy has no base class: the name that Laravel guesses is all that tells it apart.
         $isPolicy = \preg_match('/(?:^|\\\\)Policies\\\\(?:.+\\\\)?\w*Policy$/D', $storage->name) === 1;
 
-        $policy = $isModel ? self::discoveredPolicy($codebase, $storage->name) : null;
-        if ($policy !== null) {
-            IndirectMethodReferenceRecorder::recordClass($codebase, $class, $policy);
+        // Laravel finds both by the model's name.
+        foreach ($isModel ? [self::discoveredPolicy($codebase, $storage->name), ModelFactoryMethodTypeProvider::factoryOf($codebase, $storage)] : [] as $found) {
+            if ($found !== null) {
+                IndirectMethodReferenceRecorder::recordClass($codebase, $class, $found);
+            }
         }
 
         $traits = $storage->used_traits;
