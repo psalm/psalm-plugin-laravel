@@ -156,23 +156,24 @@ class MailMessage extends SimpleMessage implements Renderable
      */
     public function subject($subject) {}
 
+    // The notification template prints these three with {{ }}: a string is escaped, an Htmlable stays raw.
     /**
      * Set the greeting of the notification.
      *
-     * @param  string  $greeting
+     * @param  string|\Illuminate\Contracts\Support\Htmlable  $greeting
      * @return $this
      *
-     * @psalm-taint-sink html $greeting
+     * @psalm-taint-sink ($greeting is \Illuminate\Contracts\Support\Htmlable ? 'html' : null) $greeting
      */
     public function greeting($greeting) {}
 
     /**
      * Set the salutation of the notification.
      *
-     * @param  string  $salutation
+     * @param  string|\Illuminate\Contracts\Support\Htmlable  $salutation
      * @return $this
      *
-     * @psalm-taint-sink html $salutation
+     * @psalm-taint-sink ($salutation is \Illuminate\Contracts\Support\Htmlable ? 'html' : null) $salutation
      */
     public function salutation($salutation) {}
 
@@ -182,21 +183,18 @@ class MailMessage extends SimpleMessage implements Renderable
      * @param  mixed  $line
      * @return $this
      *
-     * @psalm-taint-sink html $line
+     * @psalm-taint-sink ($line is \Illuminate\Contracts\Support\Htmlable ? 'html' : null) $line
      */
     public function line($line) {}
 
     /**
      * Configure the "call to action" button.
      *
-     * The $url is rendered into an `<a href="...">` attribute by the
-     * notification template. HTML-escaping the string (via `e()`) blocks
-     * attribute breakout but does NOT validate the URL scheme, so
-     * `javascript:` / `data:` URLs survive. The `html_url` sink models
-     * this scheme-injection threat as a separate cleanser context from
-     * generic HTML escaping. See Filament GHSA-3fc8-8hp6-6jr4 for a
-     * worked stored-XSS example, and docs/contributing/taint-analysis.md
-     * for the `html_url` annotation guide.
+     * Both parameters stay `html` sinks although the current template escapes them. $text: before Laravel
+     * 12.78 / 13.49 the subcopy prints it unescaped through `@lang()`. $url: request data does not carry
+     * `html_url`, so the `html` sink is what reports a request-controlled `javascript:` URL (Filament
+     * GHSA-3fc8-8hp6-6jr4); and with `Markdown::withSecuredEncoding()` before Laravel 12.74 / 13.44 a quote
+     * in the URL ends the `href` attribute. `html_url`: docs/contributing/taint-analysis.md.
      *
      * @param  string  $text
      * @param  string  $url
