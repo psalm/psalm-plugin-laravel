@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798465909458,
+  "lastUpdate": 1798466359064,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24495,6 +24495,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3df1b6a5a80795b4cc7e6a0ad2a3a0c825f44879",
+          "message": "fix(dead-code): stop reporting the required parameters of a controller action (#2685)\n\n* fix(dead-code): stop reporting the required parameters of a controller action\n\n- count an unread route parameter as used when a later route parameter follows it: Laravel passes them by position\n- count an unread form request parameter as used: resolving it validates and authorizes\n\nRefs #2682\n\n* fix(dead-code): report an unread `#[CurrentUser]` or optional form request\n\nLaravel resolves a parameter with a contextual attribute from the attribute,\nso it takes no route value, and passes null for a form request with a\ndefault value instead of validating it.\n\nRefs #2682\n\n* test(dead-code): cover the optional form request and `#[CurrentUser]`\n\nRefs #2682\n\n* fix(dead-code): skip a form request with a contextual attribute\n\nLaravel resolves such a parameter from the attribute and never makes the\nform request.\n\nRefs #2682",
+          "timestamp": "2026-12-28T14:55:18+01:00",
+          "tree_id": "aa730a370fd59f1d9b5d1a314e6bdd897b57543b",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/3df1b6a5a80795b4cc7e6a0ad2a3a0c825f44879"
+        },
+        "date": 1798466357324,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 41.48,
+            "range": "± 0.21",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
             "unit": "MB"
           }
         ]
