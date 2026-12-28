@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798463203412,
+  "lastUpdate": 1798464484110,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24425,6 +24425,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a903eb008b54444ee1cc69f5fd1505253a08d830",
+          "message": "fix(eloquent): type `withMin()` and `withMax()` over a `year()` column as `int|null` (#2640)\n\nfix(eloquent): type `withMin()` and `withMax()` over a `year()` column as int\n\nThey read `string|null`, but every driver returns an int for MIN/MAX over a year column.\n\nRefs #2477",
+          "timestamp": "2026-12-28T14:24:54+01:00",
+          "tree_id": "4bfda3e575181246cdb4d008c6c71e4d2f766504",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/a903eb008b54444ee1cc69f5fd1505253a08d830"
+        },
+        "date": 1798464481901,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.48,
+            "range": "± 0.18",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
