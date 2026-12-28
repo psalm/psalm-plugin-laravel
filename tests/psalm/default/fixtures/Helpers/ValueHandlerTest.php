@@ -130,12 +130,23 @@ function value_reads_the_parameter_named_value(): void
     assertType("'x'", value(VALUE: 1, value: 'x'));
 }
 
-/** Its open type variables are closed as `never` on the argument, so the handler declines. */
-function value_of_a_new_generic_object_is_mixed(): void
+/** Later calls still widen the type arguments of a `new` object, so the handler declines. */
+function value_leaves_the_type_arguments_of_a_new_object_open(bool $lazy): void
 {
-    $object = new \ArrayObject();
-    $object[] = 'hello';
+    $object = new \ArrayObject([1]);
+    $object[] = 'a';
     assertType('mixed', value($object));
+    assertType('mixed', value(['items' => $object]));
+
+    // the stub drops the null
+    $made = value($lazy ? static fn() => new \ArrayObject(['a']) : null);
+    $made->append('b');
+}
+
+/** @param \Generator<int, string, never, void>|(\Closure(): int) $generator */
+function value_keeps_a_never_type_argument(\Generator|\Closure $generator): void
+{
+    assertType('\\Generator<int, string, never, void>|int', value($generator));
 }
 
 function &reference(): string

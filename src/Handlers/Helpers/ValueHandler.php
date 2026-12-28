@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Helpers;
 
+use Psalm\Internal\Analyzer\StatementsAnalyzer;
+use Psalm\Internal\TypeVisitor\ContainsTypeVariableVisitor;
 use Psalm\LaravelPlugin\Internal\Arg;
 use Psalm\LaravelPlugin\Internal\PossibleClosure;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
 use Psalm\Type;
 use Psalm\Type\Atomic\TClosure;
-use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TTemplateIndexedAccess;
 use Psalm\Type\Atomic\TTemplateValueOf;
 use Psalm\Type\Union;
@@ -42,9 +43,10 @@ final class ValueHandler implements FunctionReturnTypeProviderInterface
     {
         $source = $event->getStatementsSource();
         $arg = Arg::boundTo($event->getCallArgs(), 'value', 0);
-        $type = $arg?->unpack === false ? $source->getNodeTypeProvider()->getType($arg->value) : null;
+        // not from the node type provider: it closes the type variables of a `new` object, which later calls still widen
+        $type = $arg?->unpack === false && $source instanceof StatementsAnalyzer ? $source->node_data->getType($arg->value) : null;
 
-        if (!$type instanceof Union || $type->hasMixed()) {
+        if (!$type instanceof Union || $type->hasMixed() || (new ContainsTypeVariableVisitor())->isIn($type)) {
             return null;
         }
 
@@ -52,11 +54,6 @@ final class ValueHandler implements FunctionReturnTypeProviderInterface
         $results = null;
 
         foreach ($values as $key => $atomic) {
-            // Psalm closes the open type variables of a `new` object as `never` on the argument node
-            if ($atomic instanceof TGenericObject && \array_filter($atomic->type_params, static fn(Union $param): bool => $param->isNever()) !== []) {
-                return null;
-            }
-
             if (PossibleClosure::atomic($atomic) || $atomic instanceof TTemplateIndexedAccess || $atomic instanceof TTemplateValueOf) {
                 // what a generic closure returns depends on `...$args`
                 $result = $atomic instanceof TClosure && $atomic->templates === null ? $atomic->return_type : null;
