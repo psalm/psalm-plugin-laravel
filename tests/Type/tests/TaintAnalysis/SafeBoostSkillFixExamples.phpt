@@ -40,7 +40,7 @@ function htmlEscaped(Request $request): MailMessage
 {
     echo e($request->string('name')->toString());
 
-    return (new MailMessage())->line('Hello ' . e($request->string('name')->toString()));
+    return (new MailMessage())->line('Hello ' . $request->string('name')->toString());
 }
 
 function ssrfEndpointChoice(Request $request): void

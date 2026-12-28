@@ -72,11 +72,11 @@ return view('greeting', ['name' => $request->input('name')]);
 Also watch for unescaped user data in mail notifications and API responses echoed directly:
 
 ```php
-// BAD: MailMessage lines are rendered as HTML
-(new MailMessage)->line('Hello ' . $request->input('name'));
+// BAD: MailMessage prints an Htmlable (HtmlString, Stringable::toHtmlString()) as raw HTML
+(new MailMessage)->line(new HtmlString('Hello ' . $request->input('name')));
 
-// GOOD
-(new MailMessage)->line('Hello ' . e($request->input('name')));
+// GOOD: a string is escaped by the template
+(new MailMessage)->line('Hello ' . $request->string('name')->toString());
 
 // BAD: the response body may carry attacker-controlled content
 echo Http::get($url)->throw()->body();

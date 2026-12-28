@@ -118,7 +118,7 @@ Psalm tracks data from **sources** (user input) through the code to **sinks** (d
 
 - SQL: `DB::statement()`, `DB::unprepared()`, `DB::select()`, `DB::insert()`, `DB::update()`, `DB::delete()`, `whereRaw()`, `selectRaw()`, `orderByRaw()`, `groupByRaw()`, `havingRaw()`, and other raw query methods
 - Shell: `Process::run()`, `Process::start()`, `Process::command()`
-- HTML/XSS: `Response::make()`, `response()`, `View::share()`, `HtmlString`, `Mailable::html()`, `MailMessage::line()`, `MailMessage::greeting()` (includes `TaintedHtml` for raw output and `TaintedTextWithQuotes` for attribute injection via quote chars)
+- HTML/XSS: `Response::make()`, `response()`, `View::share()`, `HtmlString`, `Mailable::html()`, `MailMessage::action()` text, `MailMessage::line()` / `greeting()` / `salutation()` given an `Htmlable` (includes `TaintedHtml` for raw output and `TaintedTextWithQuotes` for attribute injection via quote chars)
 - SSRF: `Http::get()`, `Http::post()`, `Http::put()`, `Http::send()` and other HTTP client methods, on the facade and on `PendingRequest`
 - File: `Storage::get()`, `Storage::put()`, `Storage::delete()`, `File::get()`, `File::delete()`, and related filesystem methods
 - Redirect (`TaintedRedirect`): `redirect()`, `Redirect::to()`, `Redirect::away()`, `Redirect::intended()`
