@@ -14,15 +14,23 @@ use Psalm\Type\Union;
 final readonly class ResolvedRule
 {
     /**
-     * @param Union $type The inferred Psalm type for the validated value
+     * @param Union $type              The inferred Psalm type for the validated value
      * @param list<string> $removedTaints TaintKind strings (e.g. TaintKind::INPUT_HTML) that this rule escapes
-     * @param bool $nullable Whether the 'nullable' modifier was present
-     * @param bool $sometimes Whether the field may be absent from validated output
-     * @param bool $required Whether 'required' (or similar presence rule) was present
-     * @param bool $hasIntegerRule Whether an explicit 'integer' rule was present
-     * @param bool $excluded Whether an exclude/exclude_if/exclude_unless/exclude_with/exclude_without rule was present
-     * @param bool $hasAcceptedRule Whether an explicit unconditional 'accepted' rule was present (not accepted_if)
-     * @param bool $hasDeclinedRule Whether an explicit unconditional 'declined' rule was present (not declined_if)
+     * @param bool  $nullable          Whether the 'nullable' modifier was present
+     * @param bool  $sometimes         Whether the field may be absent from validated output
+     * @param bool  $required          Whether 'required' (or similar presence rule) was present
+     * @param bool  $hasIntegerRule    Whether an explicit 'integer' rule was present
+     * @param bool  $excluded          Whether an exclude/exclude_if/exclude_unless/exclude_with/exclude_without rule was present
+     * @param bool  $hasAcceptedRule   Whether an explicit unconditional 'accepted' rule was present (not accepted_if)
+     * @param bool  $hasDeclinedRule   Whether an explicit unconditional 'declined' rule was present (not declined_if)
+     * @param Union|null $rawType      The type of the field in the request itself, when it differs from `$type`:
+     *                                 only the validated output leaves out the keys that no rule lists
+     * @param bool  $returnedWhole     Whether nested rules leave the validated value whole, unlisted keys included: the
+     *                                 field or a dotted ancestor has a rule that isn't a plain `array` / `list`. A level
+     *                                 is closed again by {@see allowsOnly()}
+     * @param bool  $unreadable        Stands for a parent rule that can't be read: it only opens the shape, and says
+     *                                 nothing about presence or type
+     * @param list<list<string>> $arrayKeys The keys each `array:k1,k2` rule of the field allows
      */
     public function __construct(
         public Union $type,
@@ -34,7 +42,29 @@ final readonly class ResolvedRule
         public bool $excluded = false,
         public bool $hasAcceptedRule = false,
         public bool $hasDeclinedRule = false,
+        public ?Union $rawType = null,
+        public bool $returnedWhole = false,
+        public bool $unreadable = false,
+        public array $arrayKeys = [],
     ) {}
+
+    /**
+     * Whether an `array:` rule rejects every key but these, so validated data has no other.
+     *
+     * @param array<array-key, mixed> $properties
+     *
+     * @psalm-mutation-free
+     */
+    public function allowsOnly(array $properties): bool
+    {
+        foreach ($this->arrayKeys as $keys) {
+            if (\array_diff($keys, \array_keys($properties)) === []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /**
      * Whether the rule unconditionally guarantees that the field will be

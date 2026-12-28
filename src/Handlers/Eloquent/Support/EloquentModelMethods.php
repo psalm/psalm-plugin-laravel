@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent\Support;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Foundation\Application;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
+use Psalm\Internal\MethodIdentifier;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\MethodStorage;
@@ -275,5 +276,24 @@ final class EloquentModelMethods
         }
 
         return $casedName === 'initialize' . $traitBasename;
+    }
+
+    /**
+     * Whether Eloquent calls the method by a name it derives: a legacy accessor or mutator, a scope, or a
+     * trait boot/initialize hook. Only a trait method appears on another class than the one declaring it.
+     *
+     * @psalm-mutation-free
+     */
+    public static function isConventionHook(
+        string $lowercaseName,
+        MethodStorage $method,
+        MethodIdentifier $appearing,
+        MethodIdentifier $declaring,
+    ): bool {
+        return self::isLegacyAccessorMethodName($lowercaseName)
+            || self::isLegacyScopeMethodName($lowercaseName, $method->cased_name)
+            || self::hasScopeAttribute($method)
+            || ($appearing->fq_class_name !== $declaring->fq_class_name
+                && self::isTraitBootHook($method->cased_name, $declaring->fq_class_name, $method->is_static));
     }
 }

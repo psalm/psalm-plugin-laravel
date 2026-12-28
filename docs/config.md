@@ -324,6 +324,8 @@ Analyze `*.blade.php` templates as PHP files at their own paths. Omit the elemen
 
 Where compiled templates are cached. Absolute, or relative to the directory Psalm runs in. A directory inside the project must be gitignored and kept out of `<projectFiles>`.
 
+At most once a day, a run deletes the outdated compiled templates that no run has used for at least 7 days.
+
 ## Per-run overrides
 
 Bool and enum settings on this page can be overridden for one run without touching `psalm.xml`, through `psalm-laravel analyze`:
@@ -358,7 +360,7 @@ When `columnFallback="migrations"` is active, the plugin caches the parsed migra
 
 The cache key is a fingerprint of sorted migration and SQL dump file paths, hashes of their contents, and the installed plugin version and commit reference. Any file change or plugin upgrade (including a new commit of a dev branch such as `4.x-dev`) automatically invalidates the cache. Content hashes (rather than modification times) keep the cache usable on CI, where a fresh checkout stamps every file with the checkout time.
 
-**Cache invalidation**: run `--clear-cache` to remove all plugin caches (including migration schema). The plugin also cleans up stale cache files automatically on each cache miss.
+**Cache invalidation**: run `--clear-cache` to remove all plugin caches (including migration schema). The plugin also deletes outdated migration schemas automatically on each cache miss. Compiled Blade templates have [their own cleanup](#cachedir).
 
 **Diagnostics**: if the plugin detects a corrupt or unreadable cache file, it logs a warning and falls back to a full parse. Run with `--debug` to see cache hit/miss messages.
 

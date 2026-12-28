@@ -28,6 +28,7 @@
     },
     "require": {
         "php": "^8.2",
+        "ext-ctype": "*",
         "ext-libxml": "*",
         "ext-simplexml": "*",
         "illuminate/config": "^11.35 || ^12.14 || ^13.3",

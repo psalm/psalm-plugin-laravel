@@ -238,7 +238,6 @@ final class Plugin implements PluginEntryPointInterface
         Handlers\Eloquent\ModelRelationshipPropertyHandler::reset();
         Handlers\Eloquent\RelationCallbackParamsHandler::reset();
         Handlers\Eloquent\ModelRegistrationHandler::reset();
-        Handlers\References\IndirectMethodReferenceHandler::reset();
         Handlers\Eloquent\RelationMethodParser::reset();
         Handlers\Eloquent\Support\FactoryCount::reset();
         Handlers\Eloquent\Support\RelationResolver::reset();
@@ -448,14 +447,14 @@ final class Plugin implements PluginEntryPointInterface
         $registration->registerHooksFromClass(Handlers\Magic\RedeclaredClassSealHandler::class);
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRegistrationHandler::class);
         // Laravel's container and Eloquent relationship dispatch are invisible to Psalm's syntax
-        // walker. Register this after ModelRegistrationHandler so relation metadata is complete
-        // before it queues synthetic edges for replay after incremental invalidation. Reference
+        // walker. Register this after ModelRegistrationHandler so relation metadata is complete. Reference
         // collection is only useful for dead-code reporting; collect_references is also enabled
         // by unused-variable-only mode.
         if (!($registration instanceof \Psalm\PluginRegistrationSocket)
             || $registration->codebase->find_unused_code !== null
         ) {
             $registration->registerHooksFromClass(Handlers\References\IndirectMethodReferenceHandler::class);
+            require_once __DIR__ . '/Blade/ReadSetResolver.php';
         }
 
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderSubclassQueryMixinHandler::class);
@@ -860,6 +859,9 @@ final class Plugin implements PluginEntryPointInterface
         // that returns a bool, so a drop here spares the remap the cost of rebuilding the issue.
         require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
+
+        require_once __DIR__ . '/Handlers/Collections/NestedEloquentCollectionBoundHandler.php';
+        $registration->registerHooksFromClass(Handlers\Collections\NestedEloquentCollectionBoundHandler::class);
 
         // Reports the templates the compiler threw on. Registered only when the boot recorded a failure,
         // which can happen when it activated nothing (every template failed), so not behind $bladeActive.

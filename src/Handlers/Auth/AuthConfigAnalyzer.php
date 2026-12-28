@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Auth;
 
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository as ConfigRepository;
+use Psalm\Codebase;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Bootstrap\ConfigRepositoryProvider;
 
@@ -72,10 +74,15 @@ final class AuthConfigAnalyzer
             return \Illuminate\Auth\GenericUser::class;
         }
 
-        /** @var class-string<\Illuminate\Contracts\Auth\Authenticatable>|null $model */
         $model = $this->config->get("auth.providers.{$provider}.model");
+        if (!\is_string($model)) {
+            return null;
+        }
 
-        return \is_string($model) ? $model : null;
+        /** @var class-string<\Illuminate\Contracts\Auth\Authenticatable> $fqcn */
+        $fqcn = \ltrim($model, '\\'); // a hand-written '\App\User' is the same class
+
+        return $fqcn;
     }
 
     public function getDefaultGuard(): ?string
@@ -138,5 +145,35 @@ final class AuthConfigAnalyzer
         }
 
         return $all_authenticatables;
+    }
+
+    /**
+     * The models the default guard can return during a request: the `auth:<guard>` middleware makes
+     * its guard the default one, so with different models any of them is possible.
+     *
+     * Null when the models differ and a guard has no known one: it may return any class. Apps with a
+     * single model keep it, because Sanctum adds such a guard to every app that installs it.
+     *
+     * A model that is missing or not `Authenticatable` does not count, a guard cannot return it: Laravel
+     * merges its own `web` guard (`App\Models\User`) into the config of an app that has no guard of that name.
+     *
+     * @return list<class-string<\Illuminate\Contracts\Auth\Authenticatable>>|null
+     */
+    public function getRequestAuthenticatables(Codebase $codebase): ?array
+    {
+        $authenticatables = $this->getAllAuthenticatables();
+        $distinct = \array_values(\array_filter(
+            \array_unique($authenticatables),
+            static fn(string $fqcn): bool => $codebase->classImplements($fqcn, Authenticatable::class),
+        ));
+
+        /** @var array<string, mixed> $guards */
+        $guards = $this->config->get('auth.guards');
+
+        if ($distinct === [] || \count($distinct) > 1 && \count($authenticatables) !== \count($guards)) {
+            return null;
+        }
+
+        return $distinct;
     }
 }

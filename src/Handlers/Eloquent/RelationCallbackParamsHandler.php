@@ -18,6 +18,7 @@ use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Expr\ArrowFunction;
 use PhpParser\Node\Expr\ClassConstFetch;
 use PhpParser\Node\Expr\Closure;
+use PhpParser\Node\Expr\ConstFetch;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\NullsafeMethodCall;
 use PhpParser\Node\Expr\StaticCall;
@@ -113,7 +114,11 @@ use Psalm\Type\Union;
  * Aggregate constraints (#1778): a closure value of a literal `withCount()`/`withSum()`/.../`loadCount()`/... relations
  * array is typed as the related model's builder ({@see aggregateProperties()}), behind the same receiver gates.
  *
+ * Nested where (#1677): the closure of `where()`/`orWhere()` is typed as the custom builder of the receiver's own model
+ * ({@see getNestedWhereParams()}); the docblock of `where()` in the Builder stub lists why no stub form can do this.
+ *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1676
+ * @see https://github.com/psalm/psalm-plugin-laravel/issues/1677
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1945
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1778
  */
@@ -235,6 +240,9 @@ final class RelationCallbackParamsHandler implements
         'loadavg' => [[Model::class, EloquentCollection::class], 'relations', true],
         'loadexists' => [[Model::class, EloquentCollection::class], 'relations', true],
     ];
+
+    /** @var array<lowercase-string, true> */
+    private const NESTED_WHERE = ['where' => true, 'orwhere' => true];
 
     /**
      * Every Builder method an eager-load constraint passes through between `with()` and the `$constraints($relation)`
@@ -359,7 +367,7 @@ final class RelationCallbackParamsHandler implements
 
         $args = $expr->isFirstClassCallable() ? [] : $expr->getArgs();
 
-        if ($args !== [] && $expr->name instanceof Identifier && (isset(self::SLOTS[$expr->name->toLowerString()]) || isset(self::EAGER_LOAD[$expr->name->toLowerString()]))) {
+        if ($args !== [] && $expr->name instanceof Identifier && (isset(self::SLOTS[$expr->name->toLowerString()]) || isset(self::EAGER_LOAD[$expr->name->toLowerString()]) || isset(self::NESTED_WHERE[$expr->name->toLowerString()]))) {
             if (!self::$calls instanceof \WeakMap) {
                 /** @psalm-var \WeakMap<Arg, \WeakReference<MethodCall|NullsafeMethodCall|StaticCall>> $fresh */
                 $fresh = new \WeakMap();
@@ -393,6 +401,10 @@ final class RelationCallbackParamsHandler implements
 
         if (isset(self::EAGER_LOAD[$method])) {
             return self::getEagerLoadParams($event);
+        }
+
+        if (isset(self::NESTED_WHERE[$method])) {
+            return self::getNestedWhereParams($event);
         }
 
         $slot = self::SLOTS[$method] ?? null;
@@ -479,6 +491,70 @@ final class RelationCallbackParamsHandler implements
         }
 
         return self::withParamType($codebase, $declaring, $paramName, new Union([new TClosure('Closure', self::queryParams($slots), Type::getMixed())]));
+    }
+
+    /**
+     * `where($closure)` runs the closure on a new builder of the model when the operator is null, else as a subquery on
+     * the base query builder. `orWhere()` with exactly two arguments reads the second one as the value, so
+     * `orWhere($closure, null)` is a subquery too. Without a known custom builder the stub stands.
+     *
+     * @return list<FunctionLikeParameter>|null
+     */
+    private static function getNestedWhereParams(MethodParamsProviderEvent $event): ?array
+    {
+        $args = $event->getCallArgs() ?? [];
+        $closure = ArgUtil::boundTo($args, 'column', 0)?->value;
+
+        if ((!$closure instanceof Closure && !$closure instanceof ArrowFunction)
+            || ($closure->params[0]->variadic ?? false)
+            || ArgUtil::hasUnpack($args)
+        ) {
+            return null;
+        }
+
+        $method = $event->getMethodNameLowercase();
+        $operator = ArgUtil::boundTo($args, 'operator', 1)?->value;
+        if (($operator instanceof Expr && (!$operator instanceof ConstFetch || $operator->name->toLowerString() !== 'null'))
+            || ($method === 'orwhere' && \count($args) === 2)
+        ) {
+            return null;
+        }
+
+        $call = (self::$calls[$args[0]] ?? null)?->get();
+        $source = $event->getStatementsSource();
+        if ($call === null || !$source instanceof StatementsAnalyzer) {
+            return null;
+        }
+
+        $dispatched = $event->getFqClasslikeName();
+        $receiver = self::receiverModel($source, $call, $dispatched, true);
+        if ($receiver === null || ModelMethodHandler::getBuilderClassForModel($receiver[0]) === Builder::class) {
+            return null;
+        }
+
+        [$model, $forwards] = $receiver;
+        $codebase = $source->getCodebase();
+
+        // The slot names the bare model, so on a `Builder<static>` receiver the closure could not pass `$q` on as one.
+        $atomic = $call instanceof StaticCall ? null : self::receiverAtomic($source, $call);
+        $projected = $atomic instanceof TNamedObject
+            ? ClassLineage::projectedTemplate($codebase, $atomic, $forwards ? Relation::class : Builder::class, $forwards ? 'TRelatedModel' : 'TModel')
+            : null;
+        if ($projected?->hasStaticObject() === true) {
+            return null;
+        }
+
+        $declaring = self::builderDeclaring($codebase, $dispatched, $method, $model, $forwards);
+        // `orWhere()` hands the closure to `where()`.
+        if (!$declaring instanceof MethodIdentifier
+            || !self::builderDeclaring($codebase, $dispatched, 'where', $model, $forwards) instanceof MethodIdentifier
+        ) {
+            return null;
+        }
+
+        $slot = new Union([ModelMethodHandler::resolvedBuilderTypeFor($model, $codebase)]);
+
+        return self::withParamType($codebase, $declaring, 'column', new Union([new TClosure('Closure', self::queryParams([$slot]), Type::getMixed())]));
     }
 
     /**

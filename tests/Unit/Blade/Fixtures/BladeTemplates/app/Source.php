@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Fx;
 
 use Illuminate\Contracts\Pagination\Paginator;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Contracts\View\View;
 
 /**
  * Producers with honest types for the templates under resources/views: unions and falsable values
@@ -59,6 +61,31 @@ final class Source
     public function paginator(): Paginator
     {
         throw new \RuntimeException('never called, type-only fixture');
+    }
+
+    public function htmlable(): Htmlable
+    {
+        throw new \RuntimeException('never called, type-only fixture');
+    }
+
+    public function view(): View
+    {
+        throw new \RuntimeException('never called, type-only fixture');
+    }
+
+    public function htmlableOrView(): Htmlable|View
+    {
+        throw new \RuntimeException('never called, type-only fixture');
+    }
+
+    public function htmlableOrString(): Htmlable|string
+    {
+        return '';
+    }
+
+    public function markup(): Markup
+    {
+        return new Markup();
     }
 
     public function count(): int

@@ -10,6 +10,7 @@ use Psalm\Issue\ArgumentIssue;
 use Psalm\Issue\CodeIssue;
 use Psalm\Issue\DocblockTypeContradiction;
 use Psalm\Issue\ImplicitToStringCast;
+use Psalm\Issue\InvalidArgument;
 use Psalm\Issue\InvalidArrayOffset;
 use Psalm\Issue\InvalidMethodCall;
 use Psalm\Issue\InvalidScope;
@@ -63,6 +64,9 @@ use Psalm\Issue\UnusedVariable;
 final class ShadowIssueRelocator
 {
     private const UNMAPPED_SUFFIX = ' (unmapped)';
+
+    /** `echo` of a value typed only as these contracts, whose usual implementations (`HtmlString`, `View`) are `Stringable`. */
+    private const HTML_CONTRACT_ECHO_MESSAGE = '/\AArgument 1 of echo expects string, but (?<contract>Illuminate\\\\Contracts\\\\(?:Support\\\\Htmlable|View\\\\View))(?:\|(?&contract))? provided\z/';
 
     /**
      * Message wordings that name a shadow line, keyed by exact (final) issue class so no other
@@ -436,10 +440,12 @@ final class ShadowIssueRelocator
         // fails loudly at runtime the first time it is hit, so the finding is unactionable in echo
         // position (#1535).
         //
-        // `InvalidArgument` is deliberately NOT included: a definite `array` there is a guaranteed
-        // `htmlspecialchars()` fatal, not a possibility.
+        // `InvalidArgument` is gated only for the bare `Htmlable`/`View` contracts, which authors cannot
+        // narrow: a definite `array` or a concrete class without `__toString()` is a guaranteed fatal.
         if (
-            ($issue instanceof PossiblyInvalidArgument || $issue instanceof PossiblyFalseArgument)
+            ($issue instanceof PossiblyInvalidArgument
+                || $issue instanceof PossiblyFalseArgument
+                || ($issue instanceof InvalidArgument && \preg_match(self::HTML_CONTRACT_ECHO_MESSAGE, $issue->message) === 1))
             && self::isGeneratedEchoArgument($issue, $target)
         ) {
             return false;

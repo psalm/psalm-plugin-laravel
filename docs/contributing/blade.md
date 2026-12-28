@@ -72,6 +72,12 @@ The fingerprint covers the template text, `ShadowManifest::MARKER_PASS_VERSION`,
 - **Not covered: state that a directive reads while it compiles**, such as `config()`, a global, a static property or a property of the service provider.
 - **Not covered: component metadata.** Blade reads a component's constructor parameters and the existing anonymous component templates while it compiles a tag. After adding a constructor parameter or a component template, templates that use the tag keep their old shadow until the cache is cleared.
 
+### Cleanup
+
+- **A deleted template** loses its shadow in the same run (`ShadowManifest::prune()`).
+- **A replaced shadow** only loses its manifest entry, because another run can still read the file. `deleteUnusedShadows()` deletes it after at least 7 days without use. It lists the directory at most once a day; `last-cleanup` holds the time of the last pass.
+- **The mtime of a shadow is its last use**, accurate to two days. Reusing or replacing a shadow updates it, but to a day ago: `psalm-mcp` starts over when a file it scanned was modified after its own start.
+
 ### Debugging a shadow
 
 The file name is `<xxh3 of the absolute template path>-<fingerprint>.php`:
@@ -113,6 +119,7 @@ A **contract** is what a template declares with raw `@var` docblocks and `@props
 - **An include passes its scope only through the exact shape** `array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1])`. `@includeIsolated` and `@each` do not have it.
 - **Composers are read, never run.** `ComposerSourceReader` finds the class and `ComposerKeyResolver` reads its literal `with()` keys. A key set may be too large but never too small, so any other use of `$view` makes it unknown and the view is skipped.
 - **Names the template binds itself** (a `@foreach` alias, an assignment, a closure parameter) are read but never declared, neither by the contract nor by `blade:annotate`.
+- **The dead-code report uses the read sets too.** `Handlers\References\IndirectMethodReferenceHandler` marks the constructor of a class component and the public members that its view reads as used. When the view or its read set is unknown, also without Blade analysis, all public members count.
 
 ## Taint bridge
 

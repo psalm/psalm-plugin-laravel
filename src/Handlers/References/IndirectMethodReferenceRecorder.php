@@ -5,59 +5,81 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Handlers\References;
 
 use Psalm\Codebase;
+use Psalm\Context;
 use Psalm\Internal\MethodIdentifier;
 
 /**
- * Writes Laravel's statically-proven indirect calls into Psalm's reference provider.
+ * Writes Laravel's statically-proven indirect calls into Psalm's file reference provider.
  *
- * Keeping this mutation in one small collaborator makes it difficult for handlers to
- * accidentally mark a method as a return-value reference or to mutate Psalm's method
- * storage instead of its supported reference graph.
+ * Keeping this mutation in one small collaborator makes it difficult for handlers to mutate Psalm's
+ * method storage instead of its supported reference graph.
  *
- * The two edge kinds carry different `inside_return` truth: {@see record()} is a synthetic
- * method-to-method edge for a container-resolved constructor, whose return value (the
- * constructed instance) Laravel discards after injecting it, so it stays `false`. {@see
- * recordFileReference()} is used only for relationship methods and already-proven framework
- * entrypoints, whose return value Laravel's dispatcher (eager-loading, the router, the console
- * kernel) actually consumes, so it is `true`.
+ * Psalm 6 has neither `Codebase::addReferenceToFunctionLike()` nor a reachability graph: a member counts as used once
+ * anything references it, and Psalm checks the members only of a class that is itself referenced. So an unreferenced
+ * job stays an UnusedClass here too, but what only that class uses is not reported.
+ *
+ * Call it when Psalm analyses the file of the caller (AfterFileAnalysis): Psalm drops the references of a changed file
+ * before it analyses it, also those recorded in AfterCodebasePopulated.
  *
  * @internal
  */
 final class IndirectMethodReferenceRecorder
 {
-    // Not marked mutation-free: Psalm 6's FileReferenceProvider::addMethodReferenceToClassMember()
-    // is not annotated mutation-free, unlike Psalm 7.
-    public static function record(Codebase $codebase, MethodIdentifier $callingMethodId, MethodIdentifier $methodId): void
-    {
-        if ($codebase->find_unused_code === null) {
-            return;
-        }
+    /**
+     * Record that Laravel calls a method or reads a property.
+     *
+     * @param Context|string $caller the context of a class, or the path of the file that makes the call
+     * @param MethodIdentifier|array{0: string, 1: string} $target a method, or [declaring class, property]
+     */
+    public static function record(
+        Codebase $codebase,
+        Context|string $caller,
+        MethodIdentifier|array $target,
+        bool $isReturnValueUsed,
+    ): void {
+        $filePath = self::callerFile($codebase, $caller);
 
-        $codebase->file_reference_provider->addMethodReferenceToClassMember(
-            \strtolower((string) $callingMethodId),
-            \strtolower((string) $methodId),
-            false,
-        );
+        if ($target instanceof MethodIdentifier) {
+            $codebase->file_reference_provider->addFileReferenceToClassMember($filePath, \strtolower((string) $target), $isReturnValueUsed);
+        } else {
+            $codebase->file_reference_provider->addFileReferenceToClassProperty($filePath, \strtolower($target[0]) . '::$' . $target[1]);
+        }
     }
 
     /**
-     * Record an indirect call without inventing a calling method. The plugin file is a stable,
-     * non-analyzed source for this synthetic edge, so it is not removed when an application file
-     * is re-analyzed during an incremental run.
-     *
-     * Not marked mutation-free: Psalm 6's FileReferenceProvider::addFileReferenceToClassMember()
-     * is not annotated mutation-free, unlike Psalm 7.
+     * Record that Laravel passes the first parameter of a method, so it counts as used.
      */
-    public static function recordFileReference(Codebase $codebase, MethodIdentifier $methodId): void
+    public static function recordFirstParamUse(Codebase $codebase, MethodIdentifier $method, string $class): void
     {
-        if ($codebase->find_unused_code === null) {
-            return;
+        $codebase->file_reference_provider->addMethodParamUse(\strtolower((string) $method), 0, \strtolower($class) . '::' . $method->method_name);
+    }
+
+    /**
+     * Record that Laravel uses a class.
+     *
+     * @param Context|string $caller as in {@see self::record()}
+     */
+    public static function recordClass(Codebase $codebase, Context|string $caller, string $class): void
+    {
+        $codebase->file_reference_provider->addNonMethodReferenceToClass(self::callerFile($codebase, $caller), \strtolower($class));
+    }
+
+    /**
+     * The file that Psalm invalidates the reference with.
+     *
+     * @psalm-mutation-free
+     */
+    private static function callerFile(Codebase $codebase, Context|string $caller): string
+    {
+        if (\is_string($caller)) {
+            return $caller;
         }
 
-        $codebase->file_reference_provider->addFileReferenceToClassMember(
-            __FILE__,
-            strtolower((string) $methodId),
-            true,
-        );
+        $self = \strtolower($caller->self ?? '');
+        $location = $codebase->classlike_storage_provider->has($self)
+            ? $codebase->classlike_storage_provider->get($self)->location
+            : null;
+
+        return $location->file_path ?? __FILE__;
     }
 }
