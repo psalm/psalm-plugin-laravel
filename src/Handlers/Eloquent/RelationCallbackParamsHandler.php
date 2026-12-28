@@ -1044,8 +1044,8 @@ final class RelationCallbackParamsHandler implements
     }
 
     /**
-     * The element type the declared relations param gives an array entry (mixed when it is not an array type):
-     * entries the literal does not mirror keep exactly that.
+     * The element type the declared relations param gives an array entry (mixed when it is not an array type, or also
+     * admits mixed, as `Builder::with()` does): entries the literal does not mirror keep exactly that.
      *
      * @psalm-capabilities read-props
      */
@@ -1058,7 +1058,7 @@ final class RelationCallbackParamsHandler implements
         }
 
         foreach ($params as $param) {
-            foreach ($param->name === $paramName && $param->type instanceof Union ? $param->type->getAtomicTypes() : [] as $atomic) {
+            foreach ($param->name === $paramName && $param->type instanceof Union && !$param->type->hasMixed() ? $param->type->getAtomicTypes() : [] as $atomic) {
                 if ($atomic instanceof TArray) {
                     return $atomic->type_params[1];
                 }

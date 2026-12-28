@@ -7,15 +7,18 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\StaticCall;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
+use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Magic\ReturnTypeResolver;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -23,6 +26,8 @@ use Psalm\Type\Union;
  *
  * Psalm binds $this/static in mixin-reached methods to the mixin host, so without this
  * Customer::where() and (new Customer())->where() would be typed as Customer&static.
+ * A receiver typed as the base Model, or as a `T of Model`, is answered by the Model::class registration, for the
+ * methods of the query builder too.
  *
  * If another non-Eloquent forwarding domain is added later, this logic could move behind a
  * ForwardingRule callback instead. Keeping it here is the smaller step while Eloquent is the
@@ -51,7 +56,7 @@ final class ModelBuilderMixinHandler implements MethodReturnTypeProviderInterfac
     #[\Override]
     public static function getClassLikeNames(): array
     {
-        return [Builder::class];
+        return [Builder::class, Model::class];
     }
 
     #[\Override]
@@ -65,6 +70,10 @@ final class ModelBuilderMixinHandler implements MethodReturnTypeProviderInterfac
 
         $codebase = $source->getCodebase();
         $methodName = $event->getMethodNameLowercase();
+
+        if ($event->getFqClasslikeName() === Model::class) {
+            return self::baseModelReturnType($event, $source, $codebase);
+        }
 
         if (!ReturnTypeResolver::targetClassMethodReturnsSelf($codebase, Builder::class, $methodName)) {
             return null;
@@ -88,6 +97,43 @@ final class ModelBuilderMixinHandler implements MethodReturnTypeProviderInterfac
         }
 
         return new Union([ModelMethodHandler::resolvedBuilderTypeFor($modelClass, $codebase)]);
+    }
+
+    /**
+     * A fluent builder call on a bare Model, or on a `T of Model`, which keeps its `T`.
+     *
+     * Psalm asks the provider of the receiver class before those of its mixins, once per member of a union receiver,
+     * so this never replaces the type of another member (`Model|Builder<User>`), as a Query\Builder registration would.
+     */
+    private static function baseModelReturnType(
+        MethodReturnTypeProviderEvent $event,
+        StatementsAnalyzer $source,
+        Codebase $codebase,
+    ): ?Union {
+        $methodName = $event->getMethodNameLowercase();
+
+        // `with()` and `newQuery()` are the model's own methods.
+        if (
+            (!ReturnTypeResolver::targetClassMethodReturnsSelf($codebase, Builder::class, $methodName)
+                && !ReturnTypeResolver::targetClassMethodReturnsSelf($codebase, QueryBuilder::class, $methodName))
+            || $codebase->methodExists(new MethodIdentifier(Model::class, $methodName))
+        ) {
+            return null;
+        }
+
+        $stmt = $event->getStmt();
+        $receiver = $stmt instanceof MethodCall ? $source->getNodeTypeProvider()->getType($stmt->var) : null;
+        $models = [];
+
+        foreach ($receiver?->getAtomicTypes() ?? [] as $type) {
+            if (($type instanceof TTemplateParam ? $type->as : $type)->getId() === Model::class) {
+                $models[] = $type;
+            }
+        }
+
+        return new Union([
+            new TGenericObject(Builder::class, [new Union($models ?: [new TNamedObject(Model::class)])]),
+        ]);
     }
 
     /**
