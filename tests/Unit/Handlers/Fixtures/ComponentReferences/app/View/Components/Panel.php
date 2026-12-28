@@ -17,7 +17,6 @@ final class Panel extends BasePanel
     /** @var list<string> */
     public static array $static = [];
 
-    #[\Override]
     protected $except = ['excepted'];
 
     #[\Override]
