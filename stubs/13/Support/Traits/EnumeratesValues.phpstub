@@ -1,0 +1,28 @@
+<?php
+
+namespace Illuminate\Support\Traits;
+
+/**
+ * Laravel 13 (from 13.2.0) calls the `sum()` callback with `($item, $key)`; every
+ * 12.x release passes the item only. Only `sum()` is declared: the rest merges from `common`.
+ *
+ * @template TKey of array-key
+ * @template-covariant TValue
+ */
+trait EnumeratesValues
+{
+    use Conditionable;
+
+    /**
+     * Same contract as the `common` declaration, with the key passed to the callback.
+     *
+     * @template TCallbackReturn of int|float|numeric-string|bool|null
+     *
+     * @param  (callable(TValue, TKey): TCallbackReturn)|string|null  $callback
+     * @return ($callback is null
+     *  ? (TValue is int ? int : int|float)
+     *  : ($callback is string ? int|float : (TCallbackReturn is int|bool|null ? int : int|float))
+     * )
+     */
+    public function sum($callback = null) {}
+}

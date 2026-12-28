@@ -5,8 +5,17 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Handlers\Eloquent;
 
 use App\Models\WorkOrder;
+use Illuminate\Database\Eloquent\Casts\ArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsCollection;
+use Illuminate\Database\Eloquent\Casts\AsEncryptedCollection;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Database\Eloquent\Casts\AsFluent;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Fluent;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Codebase;
@@ -28,6 +37,8 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\SchemaColumn;
 use Psalm\Progress\VoidProgress;
 use Psalm\Storage\MethodStorage;
 use Psalm\Type;
+use Psalm\Type\Atomic;
+use Psalm\Type\Atomic\TGenericObject;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
@@ -268,6 +279,98 @@ final class ModelSerializationShapeBuilderTest extends TestCase
         );
 
         $this->assertSame('array{foo?: string, ...<string, mixed>}', (string) $this->build());
+    }
+
+    /** @param class-string|null $targetClass */
+    #[Test]
+    #[DataProvider('arrayableCasts')]
+    public function an_arrayable_cast_serializes_to_an_array(
+        CastShape $shape,
+        ?string $targetClass,
+        Atomic $readType,
+        bool $nullable,
+        string $expected,
+    ): void {
+        $this->override(
+            columns: ['meta' => $this->col('meta', SchemaColumn::TYPE_STRING, $nullable)],
+            casts: ['meta' => new CastInfo('meta', $shape, $targetClass, new Union([$readType]), null)],
+        );
+
+        $this->assertSame("array{meta?: {$expected}, ...<string, mixed>}", (string) $this->build());
+    }
+
+    /** @return iterable<string, array{CastShape, class-string|null, Atomic, bool, string}> */
+    public static function arrayableCasts(): iterable
+    {
+        $mixedParams = [Type::getArrayKey(), Type::getMixed()];
+        $collection = new TNamedObject(Collection::class);
+        $genericCollection = new TGenericObject(Collection::class, $mixedParams);
+        $arrayObject = new TGenericObject(ArrayObject::class, $mixedParams);
+        $fluent = new TNamedObject(Fluent::class);
+
+        $array = 'array<array-key, mixed>';
+        $arrayOrNull = 'array<array-key, mixed>|null';
+
+        yield 'collection' => [CastShape::Primitive, null, $collection, false, $array];
+        yield 'collection, nullable column' => [CastShape::Primitive, null, $collection, true, $arrayOrNull];
+        // Their get() returns null for a JSON value that is not an array, whatever the column allows.
+        yield 'AsCollection' => [CastShape::CustomCastsAttributes, AsCollection::class, $genericCollection, false, $arrayOrNull];
+        yield 'AsCollection, nullable column' => [CastShape::CustomCastsAttributes, AsCollection::class, $genericCollection, true, $arrayOrNull];
+        yield 'AsArrayObject' => [CastShape::CustomCastsAttributes, AsArrayObject::class, $arrayObject, false, $arrayOrNull];
+        yield 'AsArrayObject, nullable column' => [CastShape::CustomCastsAttributes, AsArrayObject::class, $arrayObject, true, $arrayOrNull];
+        yield 'AsFluent' => [CastShape::CustomCastsAttributes, AsFluent::class, $fluent, false, $array];
+        yield 'AsFluent, nullable column' => [CastShape::CustomCastsAttributes, AsFluent::class, $fluent, true, $arrayOrNull];
+    }
+
+    #[Test]
+    public function an_as_collection_cast_wins_over_an_accessor_on_the_same_column(): void
+    {
+        $readType = new Union([new TNamedObject(Collection::class), new TNull()]);
+
+        $this->override(
+            columns: ['meta' => $this->col('meta', SchemaColumn::TYPE_STRING)],
+            casts: ['meta' => new CastInfo('meta', CastShape::CustomCastsAttributes, AsCollection::class, $readType, null)],
+            accessors: ['meta' => new LegacyAccessorInfo('meta', Type::getInt(), new MethodStorage())],
+        );
+
+        $this->assertSame('array{meta?: array<array-key, mixed>|null, ...<string, mixed>}', (string) $this->build());
+    }
+
+    #[Test]
+    public function an_accessor_wins_over_a_collection_cast_on_the_same_column(): void
+    {
+        $readType = new Union([new TNamedObject(Collection::class)]);
+
+        $this->override(
+            columns: ['tags' => $this->col('tags', SchemaColumn::TYPE_STRING)],
+            casts: ['tags' => new CastInfo('tags', CastShape::Primitive, null, $readType, null)],
+            accessors: ['tags' => new LegacyAccessorInfo('tags', Type::getInt(), new MethodStorage())],
+        );
+
+        $this->assertSame('array{tags?: int, ...<string, mixed>}', (string) $this->build());
+    }
+
+    /** @param class-string|null $targetClass */
+    #[Test]
+    #[DataProvider('castsWithUnmodeledSerialization')]
+    public function a_cast_with_unmodeled_serialization_keeps_the_read_type(CastShape $shape, ?string $targetClass): void
+    {
+        $readType = new Union([new TNamedObject(Collection::class)]);
+
+        $this->override(
+            columns: ['meta' => $this->col('meta', SchemaColumn::TYPE_STRING)],
+            casts: ['meta' => new CastInfo('meta', $shape, $targetClass, $readType, null)],
+        );
+
+        $this->assertSame('array{meta?: ' . Collection::class . ', ...<string, mixed>}', (string) $this->build());
+    }
+
+    /** @return iterable<string, array{CastShape, class-string|null}> */
+    public static function castsWithUnmodeledSerialization(): iterable
+    {
+        yield 'encrypted:collection' => [CastShape::AsEncrypted, null];
+        yield 'AsEncryptedCollection' => [CastShape::CustomCastsAttributes, AsEncryptedCollection::class];
+        yield 'AsEnumCollection' => [CastShape::CustomCastsAttributes, AsEnumCollection::class];
     }
 
     #[Test]

@@ -31,6 +31,10 @@ use Psalm\Type\Union;
  *    `PasswordBrokerManager::resolve()` hard-constructs
  *    `new \Illuminate\Auth\Passwords\PasswordBroker(...)` — no custom
  *    broker-driver extension API.
+ *  - `MailManager::mailer()` / `Mail::mailer()`: `MailManager::build()` always
+ *    creates `new \Illuminate\Mail\Mailer(...)`; `extend()` replaces the
+ *    transport, not the mailer. Accepted inaccuracy: after `Mail::fake()` the
+ *    facade returns a `MailFake`.
  *  - `Factory::make()/file()/first()` / `View::make()/file()/first()`:
  *    `Factory::viewInstance()` hard-constructs `new \Illuminate\View\View(...)`.
  *    viewInstance() is protected, so a Factory subclass overriding it while
@@ -44,11 +48,10 @@ use Psalm\Type\Union;
  *    standard app returns the stock concrete and a substitute is rare; a caller
  *    that hits it can suppress at the call site.
  *
- * A handler (not a stub) is required for the facade paths: a facade's
- * `@method static` pseudo-tags shadow any real method a redeclaring stub
- * would add, so static calls must be resolved here. Instance calls on the
- * producer route through the same handler for one source of truth and one
- * shared drift guard.
+ * A handler, not a stub: it keeps Laravel's own parameter types for each
+ * version, where a stub would pin them, and an override in a producer subclass
+ * (such as `MailManager`) keeps its declared contract. Facade and instance calls
+ * share one source of truth and one drift guard.
  *
  * @internal
  */
@@ -70,6 +73,13 @@ final class ProducerReturnTypeHandler implements MethodReturnTypeProviderInterfa
             'methods' => ['broker'],
             'contract' => \Illuminate\Contracts\Auth\PasswordBroker::class,
             'concrete' => \Illuminate\Auth\Passwords\PasswordBroker::class,
+        ],
+        [
+            'producer' => \Illuminate\Mail\MailManager::class,
+            'facade' => \Illuminate\Support\Facades\Mail::class,
+            'methods' => ['mailer'],
+            'contract' => \Illuminate\Contracts\Mail\Mailer::class,
+            'concrete' => \Illuminate\Mail\Mailer::class,
         ],
         [
             'producer' => \Illuminate\View\Factory::class,
@@ -325,7 +335,11 @@ final class ProducerReturnTypeHandler implements MethodReturnTypeProviderInterfa
 
         foreach ($declared->getAtomicTypes() as $atomic) {
             if ($atomic instanceof TNamedObject && \strtolower($atomic->value) === $expectedContractLc) {
-                $atomics[] = new TNamedObject($concrete);
+                // Mail alone keeps the docblock origin: its facade has a fake that does not extend
+                // the concrete class, so guards such as `$mailer instanceof Mailer` are correct code.
+                // Elsewhere it would hide true findings below the default error level.
+                $fromDocblock = $atomic->from_docblock && $concrete === \Illuminate\Mail\Mailer::class;
+                $atomics[] = new TNamedObject($concrete, from_docblock: $fromDocblock);
                 $matched = true;
             } else {
                 $atomics[] = $atomic;

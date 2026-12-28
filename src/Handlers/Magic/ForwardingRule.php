@@ -27,17 +27,12 @@ final class ForwardingRule
      * @param list<class-string> $additionalSourceClasses
      *     Concrete subclasses to register the handler for. Psalm's provider lookup
      *     requires exact class name matching.
-     *
-     * @param bool $interceptMixin
-     *     When true, also register for searchClasses (mixin targets) to intercept
-     *     @mixin-resolved calls and restore the source's type.
      */
     public function __construct(
         public readonly string $sourceClass,
         public readonly array $searchClasses,
         public readonly array $selfReturnIndicators = [],
         public readonly array $additionalSourceClasses = [],
-        public readonly bool $interceptMixin = false,
     ) {}
 
     /** @return non-empty-list<class-string> */

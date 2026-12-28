@@ -26,10 +26,10 @@ function eloquent_groups(EloquentCollection $customers): void
     $_split = $customers->split(2);
 
     $_splitIn = $customers->splitIn(2);
-    assertType('Collection<int, EloquentCollection<string, Customer>>', $_split);
+    assertType('EloquentCollection<int, EloquentCollection<string, Customer>>', $_split);
 
     $_sliding = $customers->sliding(2);
-    assertType('Collection<int, EloquentCollection<string, Customer>>', $_splitIn);
+    assertType('EloquentCollection<int, EloquentCollection<string, Customer>>', $_splitIn);
     assertType('Collection<int, EloquentCollection<string, Customer>>', $_sliding);
 }
 
@@ -39,10 +39,10 @@ function user_subclass_groups(BoundCustomerCollection $customers): void
     $_split = $customers->split(2);
 
     $_splitIn = $customers->splitIn(2);
-    assertType('Collection<int, BoundCustomerCollection<int, Customer>>', $_split);
+    assertType('EloquentCollection<int, BoundCustomerCollection<int, Customer>>', $_split);
 
     $_sliding = $customers->sliding(2);
-    assertType('Collection<int, BoundCustomerCollection<int, Customer>>', $_splitIn);
+    assertType('EloquentCollection<int, BoundCustomerCollection<int, Customer>>', $_splitIn);
     assertType('Collection<int, BoundCustomerCollection<int, Customer>>', $_sliding);
 }
 

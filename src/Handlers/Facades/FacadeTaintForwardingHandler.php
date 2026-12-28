@@ -44,16 +44,16 @@ use Psalm\Storage\MethodStorage;
  * confirm the facade's `@method` tags mirror the target's real signatures, and add a
  * fixture under `tests/psalm/default-psalm-taint/fixtures/TaintAnalysis/`. If the facade also has a plugin-owned
  * real method under `stubs/<layer>/Support/Facades/`, put the sink on that method directly:
- * {@see FacadeStubPrecedenceHandler} removes its shadowing pseudo-method before this
- * handler runs, so there is intentionally no pseudo target to decorate. A facade stub whose
+ * Psalm drops the `@method` tag it replaces before this handler runs, so there is
+ * intentionally no pseudo target to decorate. A facade stub whose
  * `@mixin` names the target (`Http` => `PendingRequest`) needs no entry either: Psalm
  * analyses the static call as the target's instance call, sinks included.
  *
  * Ordering and lifecycle
  * ----------------------
  * Registration order matters for the available pseudo-method set:
- * {@see FacadeStubPrecedenceHandler} runs first and removes entries shadowed by real facade
- * stubs; this handler forwards sinks only onto the entries that remain. No other handler
+ * {@see FacadeStubPrecedenceHandler} runs first and removes entries that shadow the `@mixin` of a
+ * facade stub; this handler forwards sinks only onto the entries that remain. No other handler
  * writes `$sinks`. This handler holds no static state, so it needs no `reset()` in
  * {@see \Psalm\LaravelPlugin\Plugin}: the map is a constant and `|=` is idempotent, so a
  * repeated invocation over the same Codebase is a no-op.
@@ -65,9 +65,9 @@ final class FacadeTaintForwardingHandler implements AfterCodebasePopulatedInterf
      *
      * `Process` points at the pending-process builder rather than the facade root,
      * because the root's `__call` is what forwards there (see the class docblock).
-     * `Log` points at `Psr\Log\LoggerInterface`, not at its root `LogManager`: the
-     * manager's own parameters carry no sinks, the `log` sinks sit on the PSR-3
-     * methods it implements. Every other entry is the facade's own root class.
+     * `Log` needs three: the PSR-3 methods carry the `log` sinks, `withContext()` lives on
+     * `Logger` and `shareContext()` on the root `LogManager`. Every other entry is the
+     * facade's own root class.
      *
      * @var array<class-string, non-empty-list<class-string>>
      */
@@ -79,7 +79,12 @@ final class FacadeTaintForwardingHandler implements AfterCodebasePopulatedInterf
         \Illuminate\Support\Facades\Response::class => [\Illuminate\Routing\ResponseFactory::class],
         \Illuminate\Support\Facades\Process::class => [\Illuminate\Process\PendingProcess::class],
         \Illuminate\Support\Facades\View::class => [\Illuminate\View\Factory::class],
-        \Illuminate\Support\Facades\Log::class => [\Psr\Log\LoggerInterface::class],
+        \Illuminate\Support\Facades\Log::class => [
+            \Psr\Log\LoggerInterface::class,
+            \Illuminate\Log\Logger::class,
+            \Illuminate\Log\LogManager::class,
+        ],
+        \Illuminate\Support\Facades\Context::class => [\Illuminate\Log\Context\Repository::class],
     ];
 
     #[\Override]

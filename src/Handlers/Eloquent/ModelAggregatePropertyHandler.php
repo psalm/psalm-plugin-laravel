@@ -67,6 +67,7 @@ use Psalm\Type\Union;
  * |--------|------------------------------|------------------------------|-------------------------|
  * | int    | the int type|null            | int|numeric-string|null       | float|numeric-string|null |
  * | float  | int|float|numeric-string|null | int|float|numeric-string|null | float|numeric-string|null |
+ * | year   | int|null                     | int|float|numeric-string|null | float|numeric-string|null |
  * | other  | string|null                  | int|float|numeric-string|null | float|numeric-string|null |
  *
  * @see https://laravel.com/docs/eloquent-relationships#other-aggregate-functions
@@ -541,7 +542,8 @@ final class ModelAggregatePropertyHandler
             'min', 'max' => match ($shape) {
                 'int' => \array_values($rawColumnType?->getAtomicTypes() ?? []),
                 'float' => [new TInt(), new TFloat(), new TNumericString()],
-                default => [new TString()],
+                // MIN()/MAX() drop YEAR's ZEROFILL, so a year column's `int|numeric-string` reads back as int.
+                default => $rawColumnType?->getId() === 'int|numeric-string' ? [new TInt()] : [new TString()],
             },
         };
 

@@ -16,9 +16,7 @@ final class PsalmProcess
      *
      * @param list<string> $arguments
      * @return non-empty-list<string>
-     * @psalm-taint-escape shell
      * @psalm-pure
-     * @todo-by https://github.com/vimeo/psalm/issues/18075 drop this escape: Psalm then keeps the unpacked arguments of the returned argv off the program
      */
     public static function command(string $psalmBin, array $arguments): array
     {

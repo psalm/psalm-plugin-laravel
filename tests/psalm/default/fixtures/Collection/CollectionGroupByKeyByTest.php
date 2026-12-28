@@ -53,10 +53,7 @@ function group_by_on_eloquent_collection(): void
 {
     $_result = CollectionGroupingModel::all()->groupBy('foreign_id');
 
-    // EloquentCollection constrains TValue to Model even though groupBy() necessarily
-    // nests collections. The one InvalidTemplateParam below is Laravel's known contract
-    // conflict (#1229); this chained shape guards against accidentally emitting it twice.
-    CollectionGroupingModel::with([])->get()->groupBy('foreign_id')->each( // error: InvalidTemplateParam "Extended template param TModel of Illuminate\Database\Eloquent\Collection<int, Illuminate\Database\Eloquent\Collection<int, App\Models\CollectionGroupingModel>> expects type Illuminate\Database\Eloquent\Model, type Illuminate\Database\Eloquent\Collection<int, App\Models\CollectionGroupingModel> given"
+    CollectionGroupingModel::with([])->get()->groupBy('foreign_id')->each(
         static function ($_group, $_foreignId): void {
             assertType('EloquentCollection<int, CollectionGroupingModel>', $_group);
             assertType('int', $_foreignId);

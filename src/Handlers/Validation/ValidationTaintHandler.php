@@ -4,16 +4,25 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Validation;
 
+use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Expr\PropertyFetch;
+use PhpParser\Node\Identifier;
+use Psalm\Codebase;
+use Psalm\CodeLocation;
 use Psalm\Internal\Analyzer\FunctionLikeAnalyzer;
+use Psalm\Internal\DataFlow\DataFlowNode;
 use Psalm\Plugin\EventHandler\AddTaintsInterface;
+use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
 use Psalm\Plugin\EventHandler\AfterFunctionLikeAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AddRemoveTaintsEvent;
+use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\AfterFileAnalysisEvent;
 use Psalm\Plugin\EventHandler\Event\AfterFunctionLikeAnalysisEvent;
 use Psalm\Plugin\EventHandler\RemoveTaintsInterface;
+use Psalm\Type;
 use Psalm\Type\TaintKind;
+use Psalm\Type\Union;
 
 /**
  * Applies taint to validated request data — the *mechanism* side. The
@@ -23,13 +32,15 @@ use Psalm\Type\TaintKind;
  * (keyed accessor, `ValidatedInput` accessor, magic property #1016, tracked
  * inline-validate variable) flows through that one path — no per-syntax branch.
  *
- *   1. addTaints sources the reads no stub source covers: the `@method`
- *      pseudo-methods `$req->validate()` and `$req->validateWithBag()`, plus
- *      `$req->email` (undeclared, rule guarantees presence), which FormRequestPropertyHandler's
- *      `doesPropertyExist()` claims before Psalm ever reaches
+ *   1. addTaints sources `$req->email` (undeclared, rule guarantees presence), which
+ *      FormRequestPropertyHandler's `doesPropertyExist()` claims before Psalm ever reaches
  *      `Request::__get`, so that stub's own source can't apply.
  *   2. removeTaints applies the rule's per-field escape (e.g. `email` → safe
  *      for header/cookie).
+ *   3. afterExpressionAnalysis sources the array from the `@method` pseudo-methods
+ *      `$req->validate()` and `$req->validateWithBag()`, which no stub source covers. Not through
+ *      addTaints: Psalm asks that hook about the target of `$data = $req->validate([...])`, never
+ *      about the call.
  *
  * Escape soundness assumes validation ran against the same data pool the
  * accessor reads (true for an injected FormRequest via ValidatesWhenResolvedTrait).
@@ -46,9 +57,13 @@ use Psalm\Type\TaintKind;
 final class ValidationTaintHandler implements
     AddTaintsInterface,
     RemoveTaintsInterface,
+    AfterExpressionAnalysisInterface,
     AfterFunctionLikeAnalysisInterface,
     AfterFileAnalysisInterface
 {
+    /** Position of the `$rules` argument by lowercase method name. */
+    private const INLINE_VALIDATE_RULES_POSITION = ['validate' => 0, 'validatewithbag' => 1];
+
     /**
      * PropertyFetch node IDs already sourced by {@see addTaints}. A fetch passed
      * as a call argument is dispatched twice (property-read pass in
@@ -62,9 +77,8 @@ final class ValidationTaintHandler implements
     private static array $addTaintsSourcedPropertyFetchIds = [];
 
     /**
-     * Source a validated read no stub source covers: the `validate()` or
-     * `validateWithBag()` pseudo-method, or an undeclared, presence-guaranteed property that
-     * FormRequestPropertyHandler's `doesPropertyExist()` claims before Psalm
+     * Source a validated read no stub source covers: an undeclared, presence-guaranteed property
+     * that FormRequestPropertyHandler's `doesPropertyExist()` claims before Psalm
      * gets to `Request::__get` (e.g. `$req->email`).
      */
     #[\Override]
@@ -101,16 +115,97 @@ final class ValidationTaintHandler implements
     #[\Override]
     public static function removeTaints(AddRemoveTaintsEvent $event): int
     {
-        $removed = ValidatedFieldReadResolver::resolve($event)->removedTaints ?? 0;
+        return self::withCustomInputTaints(
+            ValidatedFieldReadResolver::resolve($event)->removedTaints ?? 0,
+            $event->getCodebase(),
+        );
+    }
 
-        // Rule masks are built-in kinds only. A rule clearing every one of them
-        // (numeric, in, enum, ...) also clears the custom taints psalm.xml
-        // aliases into `input`; a partial escape (email, ip) keeps them.
-        if (($removed & TaintKind::ALL_INPUT) === TaintKind::ALL_INPUT) {
-            return $removed | $event->getCodebase()->getInputTaints();
+    /**
+     * Rule masks are built-in kinds only. A rule clearing every one of them
+     * (numeric, in, enum, ...) also clears the custom taints psalm.xml
+     * aliases into `input`; a partial escape (email, ip) keeps them.
+     *
+     * @psalm-pure
+     */
+    private static function withCustomInputTaints(int $removed, Codebase $codebase): int
+    {
+        return ($removed & TaintKind::ALL_INPUT) === TaintKind::ALL_INPUT
+            ? $removed | $codebase->getInputTaints()
+            : $removed;
+    }
+
+    /**
+     * Source the array returned by an inline `validate([...])`, one source per validated field so
+     * that `$data['email']` keeps the escape of its rule. The whole array is tainted when the rules
+     * don't name every key.
+     *
+     * @inheritDoc
+     */
+    #[\Override]
+    public static function afterExpressionAnalysis(AfterExpressionAnalysisEvent $event): ?bool
+    {
+        $expr = $event->getExpr();
+
+        if (!$expr instanceof MethodCall || !$expr->name instanceof Identifier) {
+            return null;
         }
 
-        return $removed;
+        $method = $expr->name->toLowerString();
+        $rulesPosition = self::INLINE_VALIDATE_RULES_POSITION[$method] ?? null;
+
+        if ($rulesPosition === null || $expr->isFirstClassCallable()) {
+            return null;
+        }
+
+        $codebase = $event->getCodebase();
+        $source = $event->getStatementsSource();
+
+        if (!$codebase->tracksTaintFlow($source)
+            || ValidationCallerResolver::resolveCallerClass($expr, $source, $codebase, \Illuminate\Http\Request::class) === null
+        ) {
+            return null;
+        }
+
+        $type = $source->getNodeTypeProvider()->getType($expr);
+
+        if (!$type instanceof Union) {
+            return null;
+        }
+
+        $location = new CodeLocation($source, $expr);
+        $label = 'Illuminate\Http\Request::' . $method;
+        $removedTaints = ValidationRuleAnalyzer::getRemovedTaintsFromValidateArgs(
+            \array_values($expr->getArgs()),
+            $rulesPosition,
+            $source->getFQCLN(),
+        );
+
+        if ($removedTaints === null) {
+            $source->getNodeTypeProvider()->setType($expr, $codebase->addTaintSource($type, $label, $location));
+
+            return null;
+        }
+
+        $array = DataFlowNode::getForAssignment($label, $location);
+
+        foreach ($removedTaints as $field => $removed) {
+            $taints = $codebase->getInputTaints() & ~self::withCustomInputTaints($removed, $codebase);
+
+            if ($taints === 0) {
+                continue;
+            }
+
+            $fieldType = $codebase->addTaintSource(Type::getMixed(), $label . "['" . $field . "']", $location, $taints);
+
+            foreach ($fieldType->parent_nodes as $node) {
+                $codebase->addTaintPath($source, $node, $array, "arrayvalue-assignment-'" . $field . "'");
+            }
+        }
+
+        $source->getNodeTypeProvider()->setType($expr, $type->addParentNodes([$array->id => $array]));
+
+        return null;
     }
 
     /**

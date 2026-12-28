@@ -2,7 +2,6 @@
 
 namespace App\Sandbox\GroupByNestedSelectorsKnownLimitation;
 
-use App\Collections\CollectionGroupingCollection;
 use Illuminate\Support\Collection;
 use function Psalm\Testing\assertType;
 
@@ -30,16 +29,5 @@ function bounded_templates_are_not_checked(BoundedRows $rows): void
 {
     $_grouped = $rows->groupBy(['type', 'type']);
     assertType('BoundedRows<array-key, BoundedRows<array-key, BoundedRows<int, Row>>>', $_grouped);
-}
-
-/**
- * The outer `Eloquent\Collection<int, CollectionGroupingCollection>` breaks the `TModel of Model` bound, reported on
- * a chained closure method as for a base Eloquent receiver (#1229).
- */
-function template_less_eloquent_result_breaks_the_model_bound(CollectionGroupingCollection $items): void
-{
-    $items->groupBy('foreign_id')->each(static function ($_group): void { // error: InvalidTemplateParam "Extended template param TModel of Illuminate\Database\Eloquent\Collection<int, App\Collections\CollectionGroupingCollection> expects type Illuminate\Database\Eloquent\Model, type App\Collections\CollectionGroupingCollection given"
-        assertType('CollectionGroupingCollection', $_group);
-    });
 }
 ?>

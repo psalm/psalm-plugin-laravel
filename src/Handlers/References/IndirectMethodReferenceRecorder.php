@@ -10,7 +10,8 @@ use Psalm\Internal\MethodIdentifier;
 
 /**
  * Writes Laravel's statically-proven indirect calls into Psalm's code-use graph via
- * {@see Codebase::addReferenceToFunctionLike()}.
+ * {@see Codebase::addReferenceToFunctionLike()} and its class and property siblings, and the parameters
+ * that Laravel passes into the parameter uses of its file reference provider.
  *
  * Keeping this mutation in one small collaborator makes it difficult for handlers to mutate Psalm's
  * method storage instead of its supported reference graph.
@@ -43,5 +44,27 @@ final class IndirectMethodReferenceRecorder
         } else {
             $codebase->addReferenceToProperty(\strtolower($target[0]), $target[1], true, null, $context, $filePath);
         }
+    }
+
+    /**
+     * Record that Laravel passes a parameter of a method, so it counts as used.
+     */
+    public static function recordParamUse(Codebase $codebase, MethodIdentifier $method, int $offset, string $class, string $filePath): void
+    {
+        // Psalm keeps one file per [method][offset][referencing ID]: the ID names the class that has the method, so two
+        // classes inheriting one method do not overwrite each other.
+        $codebase->file_reference_provider->addMethodParamUse(\strtolower((string) $method), $offset, \strtolower($class) . '::' . $method->method_name, $filePath);
+    }
+
+    /**
+     * Record that Laravel uses a class.
+     *
+     * @param Context|string $caller as in {@see self::record()}
+     */
+    public static function recordClass(Codebase $codebase, Context|string $caller, string $class): void
+    {
+        [$context, $filePath] = $caller instanceof Context ? [$caller, null] : [null, $caller];
+
+        $codebase->addReferenceToClass(\strtolower($class), null, $context, $filePath);
     }
 }

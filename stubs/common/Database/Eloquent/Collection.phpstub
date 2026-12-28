@@ -62,7 +62,7 @@ class Collection extends BaseCollection implements QueueableCollection
      *
      * @param  TFindKey  $key
      * @param  TFindDefault  $default
-     * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel|TFindDefault : (TFindKey is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? static<TKey, TModel> : TModel|TFindDefault))
+     * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel|TFindDefault : (TFindKey is (\Illuminate\Contracts\Support\Arrayable|array<mixed>) ? static<TKey, TModel> : TModel|TFindDefault))
      */
     public function find($key, $default = null) {}
 
@@ -139,8 +139,7 @@ class Collection extends BaseCollection implements QueueableCollection
 
     /**
      * The `EnumeratesValues` trait declares `static<K, V>`, which fails the `TModel of Model` bound for
-     * non-model values (#1699). Same for `flatMap()` and `mapInto()`. A user subclass keeps the trait
-     * declaration (vimeo/psalm#12158).
+     * non-model values (#1699). Same for `flatMap()` and `mapInto()`.
      *
      * `V is Model` alone takes both branches for a mixed value and narrows the first to `Model`, so a
      * later `all()` is `list<Model|mixed>`. The invariant `ArrayObject` condition holds for
@@ -166,6 +165,38 @@ class Collection extends BaseCollection implements QueueableCollection
     public function flatMap(callable $callback) {}
 
     /**
+     * `newInstance()` builds the outer collection, so it is an Eloquent collection. The outer class is spelled out
+     * because Psalm applies the arguments of Laravel's `static<int, static<...>>` by position: a subclass without
+     * templates (`@extends Collection<int, Post>`) would read its chunks as models. Same for `split()`, `splitIn()`
+     * and `chunkWhile()`, but not for `sliding()`, which returns a base collection.
+     *
+     * @todo-by https://github.com/vimeo/psalm/issues/13988 remove these four methods if Laravel's own types work for such a subclass
+     *
+     * @param  int  $size
+     * @param  bool  $preserveKeys
+     * @return \Illuminate\Database\Eloquent\Collection<int, static<($preserveKeys is true ? TKey : int), TModel>>
+     */
+    public function chunk($size, $preserveKeys = true) {}
+
+    /**
+     * @param  int  $numberOfGroups
+     * @return \Illuminate\Database\Eloquent\Collection<int, static<TKey, TModel>>
+     */
+    public function split($numberOfGroups) {}
+
+    /**
+     * @param  int  $numberOfGroups
+     * @return \Illuminate\Database\Eloquent\Collection<int, static<TKey, TModel>>
+     */
+    public function splitIn($numberOfGroups) {}
+
+    /**
+     * @param  callable(TModel, TKey, \Illuminate\Support\Collection<TKey, TModel>): bool  $callback
+     * @return \Illuminate\Database\Eloquent\Collection<int, static<TKey, TModel>>
+     */
+    public function chunkWhile(callable $callback) {}
+
+    /**
      * @template TMapIntoValue
      *
      * @param  class-string<TMapIntoValue>  $class
@@ -176,7 +207,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationships onto the collection.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>|string  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relations
@@ -188,7 +219,7 @@ class Collection extends BaseCollection implements QueueableCollection
     /**
      * Load a set of relationships onto the collection if they are not already eager loaded.
      *
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>|string  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>|string  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relations
@@ -340,7 +371,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * @template TFindKey
      *
      * @param  TFindKey  $key
-     * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel : (TFindKey is (\Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array<mixed>) ? static<TKey, TModel> : TModel))
+     * @psalm-return (TFindKey is \Illuminate\Database\Eloquent\Model ? TModel : (TFindKey is (\Illuminate\Contracts\Support\Arrayable|array<mixed>) ? static<TKey, TModel> : TModel))
      *
      * @throws \Illuminate\Database\Eloquent\ModelNotFoundException
      */
@@ -382,59 +413,4 @@ class Collection extends BaseCollection implements QueueableCollection
      * @return array<TKey, array-key>
      */
     public function modelKeys() {}
-
-    // @todo-by https://github.com/vimeo/psalm/issues/12158 drop this tap() redeclaration, the Support Collection stub then reaches subclasses
-    /**
-     * Re-declared here because a stub override on `Support\Collection` does not reach subclasses of
-     * it for trait methods; see `Illuminate\Support\Collection::tap()` in the
-     * Support Collection stub.
-     *
-     * @param  callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): mixed  $callback
-     * @return $this
-     */
-    public function tap(callable $callback) {}
-
-    /**
-     * @template TPipeReturnType
-     *
-     * @param  callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): TPipeReturnType  $callback
-     * @return TPipeReturnType
-     */
-    public function pipe(callable $callback) {}
-
-    /**
-     * @template TWhenEmptyReturnType
-     *
-     * @param  (callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): (TWhenEmptyReturnType|null))|(callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>, bool): (TWhenEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): (TWhenEmptyReturnType|null))|(callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>, bool): (TWhenEmptyReturnType|null))|null  $default
-     * @return (TWhenEmptyReturnType is void ? $this : (TWhenEmptyReturnType is null ? $this : $this|TWhenEmptyReturnType))
-     */
-    public function whenEmpty(callable $callback, ?callable $default = null) {}
-
-    /**
-     * @template TWhenNotEmptyReturnType
-     *
-     * @param  (callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): (TWhenNotEmptyReturnType|null))|(callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>, bool): (TWhenNotEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): (TWhenNotEmptyReturnType|null))|(callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>, bool): (TWhenNotEmptyReturnType|null))|null  $default
-     * @return (TWhenNotEmptyReturnType is void ? $this : (TWhenNotEmptyReturnType is null ? $this : $this|TWhenNotEmptyReturnType))
-     */
-    public function whenNotEmpty(callable $callback, ?callable $default = null) {}
-
-    /**
-     * @template TUnlessEmptyReturnType
-     *
-     * @param  (callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): (TUnlessEmptyReturnType|null))|(callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>, bool): (TUnlessEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): (TUnlessEmptyReturnType|null))|(callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>, bool): (TUnlessEmptyReturnType|null))|null  $default
-     * @return (TUnlessEmptyReturnType is void ? $this : (TUnlessEmptyReturnType is null ? $this : $this|TUnlessEmptyReturnType))
-     */
-    public function unlessEmpty(callable $callback, ?callable $default = null) {}
-
-    /**
-     * @template TUnlessNotEmptyReturnType
-     *
-     * @param  (callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): (TUnlessNotEmptyReturnType|null))|(callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>, bool): (TUnlessNotEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>): (TUnlessNotEmptyReturnType|null))|(callable(\Illuminate\Database\Eloquent\Collection<TKey, TModel>, bool): (TUnlessNotEmptyReturnType|null))|null  $default
-     * @return (TUnlessNotEmptyReturnType is void ? $this : (TUnlessNotEmptyReturnType is null ? $this : $this|TUnlessNotEmptyReturnType))
-     */
-    public function unlessNotEmpty(callable $callback, ?callable $default = null) {}
 }

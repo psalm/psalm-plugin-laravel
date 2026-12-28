@@ -111,9 +111,9 @@ function test_trait_hosted_relation(): void
  */
 function test_trait_on_parent_model_declines(): void
 {
-    Contract::query()->whereHas('revisions', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    Contract::query()->whereHas('revisions', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
     Contract::query()->withWhereHas('revisions', function ($q): void {
         $q->where('id', 1);
@@ -140,22 +140,22 @@ function test_native_only_relation_inherited_from_parent(): void
 /** Two declared alternatives name no single related model or relation class: the first must not win. */
 function test_declared_union_of_relations_declines(): void
 {
-    AmbiguousOwner::query()->whereHas('either', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    AmbiguousOwner::query()->whereHas('either', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
 /** A related model that is an ancestor of a subclass receiver may be a `static::class` leak, however it is reached. */
 function test_ancestor_related_model_declines_on_delegation(): void
 {
-    PeerChild::query()->whereHas('peers', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    PeerChild::query()->whereHas('peers', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    PeerChild::query()->whereHas('wrappedPeers', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    PeerChild::query()->whereHas('wrappedPeers', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
@@ -202,9 +202,9 @@ function test_eager_load_without_a_parsed_relation_type_declines(): void
 /** SwappedHasMany declares the owner first, so slot zero is not the related model. */
 function test_custom_relation_with_reordered_templates_declines(): void
 {
-    CustomRelationOwner::query()->whereHas('swapped', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    CustomRelationOwner::query()->whereHas('swapped', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 ?>

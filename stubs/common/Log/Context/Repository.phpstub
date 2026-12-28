@@ -1,0 +1,72 @@
+<?php
+
+namespace Illuminate\Log\Context;
+
+/**
+ * Laravel adds this data to every log record. The `*Hidden()` methods keep theirs out of logs, so they are not sinks.
+ */
+class Repository
+{
+    /**
+     * Add a context value.
+     *
+     * @param  string|array<string, mixed>  $key
+     * @param  mixed  $value
+     * @return $this
+     *
+     * @psalm-taint-sink log $key
+     * @psalm-taint-sink log $value
+     */
+    public function add($key, $value = null) {}
+
+    /**
+     * Add a context value if it does not exist yet, and return the value.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return mixed
+     *
+     * @psalm-taint-sink log $value
+     */
+    public function remember($key, $value) {}
+
+    /**
+     * Add a context value if it does not exist yet.
+     *
+     * @param  string  $key
+     * @param  mixed  $value
+     * @return $this
+     *
+     * @psalm-taint-sink log $value
+     */
+    public function addIf($key, $value) {}
+
+    /**
+     * Push the given values onto the key's stack.
+     *
+     * @param  string  $key
+     * @param  mixed  ...$values
+     * @return $this
+     *
+     * @throws \RuntimeException
+     *
+     * @psalm-taint-sink log $values
+     */
+    public function push($key, ...$values) {}
+
+    /**
+     * Run the callback function with the given context values and restore the original context state when complete.
+     *
+     * @template TReturn of mixed
+     *
+     * @param  (callable(): TReturn)  $callback
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $hidden
+     * @return TReturn
+     *
+     * @throws \Throwable
+     *
+     * @psalm-taint-sink log $data
+     */
+    public function scope(callable $callback, array $data = [], array $hidden = []) {}
+}

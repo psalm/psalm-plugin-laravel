@@ -14,10 +14,11 @@ class User extends Model {}
 
 class Team extends Model
 {
-    /** @return BelongsToMany<User, $this, Pivot&object{role: string}, 'pivot'> */
+    // Without a migration the inferred `role` is `mixed`, so the declared `string` is a coercion.
+    /** @return BelongsToMany<User, $this, Pivot&object{role: string}, 'pivot'> */ // error: MixedReturnTypeCoercion "Team::members is more specific than the inferred return type '"
     public function members(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)->withPivot('role')->withTimestamps();
+        return $this->belongsToMany(User::class)->withPivot('role')->withTimestamps(); // error: MixedReturnTypeCoercion "Pivot&object{role:mixed, created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null}, 'pivot'>' is more general than the declared return type '"
     }
 }
 

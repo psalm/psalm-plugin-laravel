@@ -1,0 +1,86 @@
+<?php
+
+namespace Illuminate\Support;
+
+use ArrayAccess;
+use Illuminate\Contracts\Support\CanBeEscapedWhenCastToString;
+use Illuminate\Support\Traits\EnumeratesValues;
+
+/**
+ * Laravel 14 replaces `Arrayable<TKey, TValue>` with `Arrayable<TReturn of array>`
+ * (laravel/framework#60776). Only what names the template is declared: the rest merges from the
+ * lower directories.
+ *
+ * @template TKey of array-key
+ * @template TValue
+ * @implements \ArrayAccess<TKey, TValue>
+ * @implements \Illuminate\Support\Enumerable<TKey, TValue>
+ */
+class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerable
+{
+    /** @use \Illuminate\Support\Traits\EnumeratesValues<TKey, TValue> */
+    use EnumeratesValues;
+
+    /**
+     * @template TMergeKey of array-key
+     * @template TMergeValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TMergeKey, TMergeValue>>|iterable<TMergeKey, TMergeValue>  $items
+     * @return static<TKey|TMergeKey, TValue|TMergeValue>
+     */
+    public function merge($items) {}
+
+    /**
+     * @template TCombineValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<array-key, TCombineValue>>|iterable<array-key, TCombineValue>  $values
+     * @return static<array-key, TCombineValue>
+     */
+    public function combine($values) {}
+
+    /**
+     * @template TZipValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<array-key, TZipValue>>|iterable<array-key, TZipValue>  $items
+     * @return static<int, static<int, TValue|TZipValue|null>>
+     *
+     * @psalm-variadic
+     */
+    public function zip($items) {}
+
+    /**
+     * @template TDiffKey of array-key
+     * @template TDiffValue of TValue|scalar|null|\Stringable|resource
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TDiffKey, TDiffValue>>|iterable<TDiffKey, TDiffValue>  $items
+     * @return static
+     */
+    public function diff($items) {}
+
+    /**
+     * @template TIntersectKey of array-key
+     * @template TIntersectValue of TValue|scalar|null|\Stringable|resource
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TIntersectKey, TIntersectValue>>|iterable<TIntersectKey, TIntersectValue>  $items
+     * @return static
+     */
+    public function intersect($items) {}
+
+    /**
+     * @template TUnionKey of array-key
+     * @template TUnionValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TUnionKey, TUnionValue>>|iterable<TUnionKey, TUnionValue>  $items
+     * @return (Collection<TKey|TUnionKey, TValue|TUnionValue> is Collection<TKey, TValue> ? static : Collection<TKey|TUnionKey, TValue|TUnionValue>)
+     */
+    public function union($items) {}
+
+    /**
+     * @template TReplaceKey of array-key
+     * @template TReplaceValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TReplaceKey, TReplaceValue>>|iterable<TReplaceKey, TReplaceValue>  $items
+     * @return (Collection<TKey|TReplaceKey, TValue|TReplaceValue> is Collection<TKey, TValue> ? static : Collection<TKey|TReplaceKey, TValue|TReplaceValue>)
+     */
+    public function replace($items) {}
+}

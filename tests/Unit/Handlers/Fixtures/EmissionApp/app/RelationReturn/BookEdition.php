@@ -299,7 +299,7 @@ function checkReviewedDelegation(BookEdition $edition, ConcreteTargetBook $book,
     $volumes = $edition->lateBoundVolumes();
     /** @psalm-check-type-exact $volumes = HasMany<Model, Model> */
     BookEdition::query()->whereHas('lateBoundVolumes', static function ($builder): void {
-        /** @psalm-check-type-exact $builder = mixed */
+        /** @psalm-check-type-exact $builder = \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model> */
         \get_debug_type($builder);
     });
     BookEdition::query()->whereHas('lateBoundVolumes', /** @param Builder<ConcreteTargetBook> $builder */ static function (Builder $builder): void {

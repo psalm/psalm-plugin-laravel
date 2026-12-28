@@ -28,9 +28,9 @@ function sqlColumn(Request $request): void
     Customer::query()->orderBy($request->string('col')->toString())->get(); // error: TaintedSql "Detected tainted SQL"
 }
 
-function shellArrayElement(Request $request): void
+function shellRunByInterpreter(Request $request): void
 {
-    Process::run(['grep', '--', $request->string('pattern')->toString(), '/var/log/app.log']); // error: TaintedShell "Detected tainted shell code"
+    Process::run(['sh', '-c', $request->string('script')->toString()]); // error: TaintedShell "Detected tainted shell code"
 }
 
 function ssrfThroughFacade(Request $request): void

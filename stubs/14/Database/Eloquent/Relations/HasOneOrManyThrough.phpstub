@@ -1,0 +1,30 @@
+<?php
+
+namespace Illuminate\Database\Eloquent\Relations;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * Laravel 14 adds `$total` to `paginate()`.
+ *
+ * @template TRelatedModel of \Illuminate\Database\Eloquent\Model
+ * @template TIntermediateModel of \Illuminate\Database\Eloquent\Model
+ * Covariant TDeclaringModel — required by #913 (see Relation.phpstub for the rationale).
+ * @template-covariant TDeclaringModel of \Illuminate\Database\Eloquent\Model
+ * @template TResult
+ * @template-extends Relation<TRelatedModel, TIntermediateModel, TResult>
+ * @mixin \Illuminate\Database\Eloquent\Builder<TRelatedModel>
+ */
+abstract class HasOneOrManyThrough extends Relation
+{
+    /**
+     * @param  int|null  $perPage
+     * @param  list<non-empty-string|\Illuminate\Contracts\Database\Query\Expression>  $columns
+     * @param  string  $pageName
+     * @param  int|null  $page
+     * @param  (\Closure(): int)|int|null  $total
+     * @return \Illuminate\Pagination\LengthAwarePaginator<int, TRelatedModel>
+     */
+    public function paginate($perPage = null, $columns = ['*'], $pageName = 'page', $page = null, $total = null) {}
+}

@@ -104,6 +104,9 @@ final class AddCommand extends Command
         }
 
         $io->success(\sprintf('Wrote %s.', $plan->path));
+        if ($plan->note !== null) {
+            $io->writeln($plan->note);
+        }
         $io->writeln('Next step: commit this file and push to trigger the workflow.');
 
         return Command::SUCCESS;

@@ -337,9 +337,9 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * Psalm cannot decide `\Closure` against an unbounded template, so the guards first rule out
      * non-callable values and only then split on `\Closure`. Since Psalm 7.14 (vimeo/psalm#12672) such
      * an argument, which may hold a Closure, resolves to `mixed`; see
-     * GetOrPutClosureDefaultUnboundedTemplateTest.php. Interfaces, iterables and bounded templates are
+     * GetOrPutClosureDefaultUnboundedTemplateTest.phpt. Interfaces, iterables and bounded templates are
      * decided since Psalm 7.12 (vimeo/psalm#12497); the invokable-interface case is pinned by
-     * GetOrPutInvokableInterfaceDefaultTest.php.
+     * GetOrPutInvokableInterfaceDefaultTest.phpt.
      *
      * @template TGetOrPutKey
      * @template TGetOrPutValue
@@ -371,7 +371,6 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * The if-false type is conditional because Psalm also applies the negated if-true `null` to the else branch,
      * so a plain `TValue` would drop null from a nullable TValue (`int|null` became `int`). A possibly-null
      * TValue resolves to `mixed` (no narrowing).
-     * Known limits: tests/psalm/default/fixtures/Collection/CollectionEmptinessAssertionsKnownLimitation.php.
      *
      * @psalm-mutation-free
      * @psalm-assert-if-true null $this->first()
@@ -383,13 +382,9 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * Determine if the collection is not empty.
      *
-     * Only count() is asserted. first()/last() are not: Psalm keeps only the assertions every alternative of a
-     * receiver union makes, and the expanded `TValue` assertions of `Collection<int, string>|Collection<int, int>`
-     * differ, so first() would turn into `mixed` (a plain generic class reproduces it, see
-     * tests/psalm/default/fixtures/Collection/CollectionEmptinessAssertionsKnownLimitation.php). `positive-int` has no
-     * template, so it holds for every alternative.
-     *
      * @psalm-mutation-free
+     * @psalm-assert-if-true TValue $this->first()
+     * @psalm-assert-if-true TValue $this->last()
      * @psalm-assert-if-true positive-int $this->count()
      * @return bool
      */
@@ -440,11 +435,9 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * Chunk the collection into chunks of the given size.
      *
-     * Laravel's `static<int, static<...>>` puts the inner collection into the outer class's
-     * template: for an Eloquent collection (and any `@extends Eloquent\Collection<TKey, TModel of X>`
-     * subclass) that is `TModel of Model` receiving a collection, reported as InvalidTemplateParam
-     * (#1699). A `Support\Collection` outer avoids the bound. The Eloquent stub cannot carry this:
-     * a method it adds, rather than re-declares, does not reach user subclasses.
+     * A subclass that fixes its value type to a model (`@extends Collection<int, Post>`) would read the chunks of
+     * Laravel's `static<int, static<...>>` as models, hence the base outer class for models. The Eloquent stub
+     * overrides `chunk()`, `split()`, `splitIn()` and `chunkWhile()`.
      *
      * @param  int  $size
      * @param  bool  $preserveKeys
@@ -489,29 +482,6 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      */
     public function chunkWhile(callable $callback) {}
 
-    // @todo-by https://github.com/vimeo/psalm/issues/12158 let these overrides reach subclasses, drop the Eloquent Collection tap()/pipe() redeclarations and check the subclass() case of CollectionCallbackParamsTest.php
-    /**
-     * Laravel's `callable($this)` gives an untyped closure param the unresolved `static` (the
-     * enclosing class inside a class body), so every untyped closure was rejected. The callbacks
-     * below name the class with its templates instead. These stubs reach `Collection` itself only:
-     * a subclass keeps the `EnumeratesValues` declaration, whose `callable($this)` params resolve to
-     * the subclass (`tap()`/`pipe()` since Psalm 7.3, the `whenEmpty()` family since Psalm 7.13).
-     * Changing the trait does not work: `callable(static<TKey, TValue>)` still infers an unresolved `static`,
-     * and `callable(Enumerable<TKey, TValue>)` rejects `fn (Collection $c)`.
-     *
-     * @param  callable(\Illuminate\Support\Collection<TKey, TValue>): mixed  $callback
-     * @return $this
-     */
-    public function tap(callable $callback) {}
-
-    /**
-     * @template TPipeReturnType
-     *
-     * @param  callable(\Illuminate\Support\Collection<TKey, TValue>): TPipeReturnType  $callback
-     * @return TPipeReturnType
-     */
-    public function pipe(callable $callback) {}
-
     /**
      * The whenEmpty() family runs `when($condition, $callback, $default)`, which passes the condition
      * as the second argument and returns `$callback(...) ?? $this`. The callable return is
@@ -524,8 +494,8 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      *
      * @template TWhenEmptyReturnType
      *
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TWhenEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TWhenEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TWhenEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TWhenEmptyReturnType|null))|null  $default
+     * @param  (callable($this): (TWhenEmptyReturnType|null))|(callable($this, bool): (TWhenEmptyReturnType|null))  $callback
+     * @param  (callable($this): (TWhenEmptyReturnType|null))|(callable($this, bool): (TWhenEmptyReturnType|null))|null  $default
      * @return (TWhenEmptyReturnType is void ? $this : (TWhenEmptyReturnType is null ? $this : $this|TWhenEmptyReturnType))
      */
     public function whenEmpty(callable $callback, ?callable $default = null) {}
@@ -533,8 +503,8 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * @template TWhenNotEmptyReturnType
      *
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TWhenNotEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TWhenNotEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TWhenNotEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TWhenNotEmptyReturnType|null))|null  $default
+     * @param  (callable($this): (TWhenNotEmptyReturnType|null))|(callable($this, bool): (TWhenNotEmptyReturnType|null))  $callback
+     * @param  (callable($this): (TWhenNotEmptyReturnType|null))|(callable($this, bool): (TWhenNotEmptyReturnType|null))|null  $default
      * @return (TWhenNotEmptyReturnType is void ? $this : (TWhenNotEmptyReturnType is null ? $this : $this|TWhenNotEmptyReturnType))
      */
     public function whenNotEmpty(callable $callback, ?callable $default = null) {}
@@ -542,8 +512,8 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * @template TUnlessEmptyReturnType
      *
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TUnlessEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TUnlessEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TUnlessEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TUnlessEmptyReturnType|null))|null  $default
+     * @param  (callable($this): (TUnlessEmptyReturnType|null))|(callable($this, bool): (TUnlessEmptyReturnType|null))  $callback
+     * @param  (callable($this): (TUnlessEmptyReturnType|null))|(callable($this, bool): (TUnlessEmptyReturnType|null))|null  $default
      * @return (TUnlessEmptyReturnType is void ? $this : (TUnlessEmptyReturnType is null ? $this : $this|TUnlessEmptyReturnType))
      */
     public function unlessEmpty(callable $callback, ?callable $default = null) {}
@@ -551,34 +521,11 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
     /**
      * @template TUnlessNotEmptyReturnType
      *
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TUnlessNotEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TUnlessNotEmptyReturnType|null))  $callback
-     * @param  (callable(\Illuminate\Support\Collection<TKey, TValue>): (TUnlessNotEmptyReturnType|null))|(callable(\Illuminate\Support\Collection<TKey, TValue>, bool): (TUnlessNotEmptyReturnType|null))|null  $default
+     * @param  (callable($this): (TUnlessNotEmptyReturnType|null))|(callable($this, bool): (TUnlessNotEmptyReturnType|null))  $callback
+     * @param  (callable($this): (TUnlessNotEmptyReturnType|null))|(callable($this, bool): (TUnlessNotEmptyReturnType|null))|null  $default
      * @return (TUnlessNotEmptyReturnType is void ? $this : (TUnlessNotEmptyReturnType is null ? $this : $this|TUnlessNotEmptyReturnType))
      */
     public function unlessNotEmpty(callable $callback, ?callable $default = null) {}
-
-    /**
-     * Get the sum of the given values.
-     *
-     * At runtime, the accumulator starts at int 0 and adds with the + operator, so the result is
-     * always int|float (a non-numeric string throws TypeError, a numeric string is added as a number)
-     * and an empty collection yields int 0 whatever the item type. Only an int source narrows:
-     * - Collection<_, int>::sum() → int
-     * - Collection<_, float>::sum() → int|float (empty collection)
-     * - Otherwise → int|float
-     *
-     * The callback is called with the item only on every 12.x release; 13.x also passes the key
-     * (`stubs/13/`).
-     *
-     * @template TCallbackReturn of int|float|numeric-string
-     *
-     * @param  (callable(TValue): TCallbackReturn)|string|null  $callback
-     * @return ($callback is null
-     *  ? (TValue is int ? int : int|float)
-     *  : ($callback is string ? int|float : (TCallbackReturn is int ? int : int|float))
-     * )
-     */
-    public function sum($callback = null) {}
 
     /**
      * Pad collection to the specified length with a value.
@@ -701,6 +648,28 @@ class Collection implements ArrayAccess, CanBeEscapedWhenCastToString, Enumerabl
      * @psalm-variadic
      */
     public function select($keys) {}
+
+    /**
+     * With a callback or a field name, the result holds the retrieved values, not the items, under the
+     * items' keys. Laravel's docblock declares `static` for every form.
+     *
+     * @template TDuplicateValue
+     *
+     * @param  (callable(TValue): TDuplicateValue)|string|null  $callback
+     * @param  bool  $strict
+     * @return ($callback is null ? static : ($callback is string ? static<TKey, mixed> : static<TKey, TDuplicateValue>))
+     */
+    public function duplicates($callback = null, $strict = false) {}
+
+    /**
+     * @see self::duplicates()
+     *
+     * @template TDuplicateValue
+     *
+     * @param  (callable(TValue): TDuplicateValue)|string|null  $callback
+     * @return ($callback is null ? static : ($callback is string ? static<TKey, mixed> : static<TKey, TDuplicateValue>))
+     */
+    public function duplicatesStrict($callback = null) {}
 
     /**
      * The input is compared against only, never stored, so it is not bound to TKey/TValue.

@@ -1,0 +1,44 @@
+<?php
+
+namespace Illuminate\Database\Eloquent;
+
+use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
+use Illuminate\Database\Concerns\BuildsQueries;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Traits\ForwardsCalls;
+
+/**
+ * Laravel 14 adds `$boolean` and `$not` to the key clauses, and lets them take a subquery, which
+ * `mixed` covers (laravel/framework#61395, laravel/framework#61496).
+ *
+ * @template-covariant TModel of \Illuminate\Database\Eloquent\Model
+ *
+ * Higher-order where proxies (`$builder->orWhere->scope()`). The `<TModel>` arg is
+ * essential and threads through to `HigherOrderBuilderProxy::__call`, which returns
+ * `Builder<TModel>` — see HigherOrderBuilderProxy.phpstub.
+ * Do NOT drop it to `@property-read HigherOrderBuilderProxy` (non-generic), nor to
+ * `@property-read static`/`$this` (Larastan's form): Psalm 7 then loses TModel in the
+ * property-read (the latter collapse to `Builder&static`) and the chained scope falls
+ * to mixed. Verified empirically.
+ * @property-read HigherOrderBuilderProxy<TModel> $orWhere
+ * @property-read HigherOrderBuilderProxy<TModel> $whereNot
+ * @property-read HigherOrderBuilderProxy<TModel> $orWhereNot
+ *
+ * @mixin \Illuminate\Database\Query\Builder
+ */
+class Builder implements BuilderContract
+{
+    use BuildsQueries, Concerns\QueriesRelationships, ForwardsCalls;
+
+    /**
+     * @param  'and'|'or'  $boolean
+     * @return $this
+     */
+    public function whereKey(mixed $id, string $boolean = 'and', bool $not = false) {}
+
+    /**
+     * @param  'and'|'or'  $boolean
+     * @return $this
+     */
+    public function whereKeyNot(mixed $id, string $boolean = 'and') {}
+}

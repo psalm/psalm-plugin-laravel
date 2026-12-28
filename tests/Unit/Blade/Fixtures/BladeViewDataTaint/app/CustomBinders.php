@@ -16,10 +16,12 @@ use Illuminate\View\Factory;
 final class OverridingFactory extends Factory
 {
     /**
-     * @param string                                                           $view
-     * @param \Illuminate\Contracts\Support\Arrayable<array-key, mixed>|array $data
-     * @param array                                                            $mergeData
+     * @param string                                        $view
+     * @param \Illuminate\Contracts\Support\Arrayable|array $data
+     * @param array                                         $mergeData
      * @return \Illuminate\Contracts\View\View
+     *
+     * @psalm-suppress MissingTypeArguments Laravel 14 changes the template of Arrayable, so no argument list fits every version
      */
     #[\Override]
     public function make($view, $data = [], $mergeData = [])

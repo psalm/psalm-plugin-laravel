@@ -6,8 +6,7 @@ namespace Illuminate\Support\Facades;
  * Laravel declares a narrower `@method static bool hasTable(string $table)` on the
  * facade. The concrete method below both widens that parameter and carries the taint sink.
  *
- * FacadeStubPrecedenceHandler removes the shadowing vendor pseudo-method after population,
- * so native resolution consults this concrete stub for both type and taint metadata.
+ * It replaces the vendor tag, so Psalm takes both type and taint metadata from this stub.
  *
  * Runtime: Builder::hasTable string-concatenates the table prefix with `$table`, which
  * coerces any stringable object via __toString.
@@ -25,11 +24,7 @@ namespace Illuminate\Support\Facades;
  * runtime) stay accepted. `defaultStringLength(non-negative-int)` is deliberately NOT restated: a
  * negative length is not validated by the method itself and fails later, when the DDL for a string column is built.
  *
- * Re-declaring the class drops the sealing flag that Laravel's `@method` tags set on the vendor facade,
- * so it is restated to keep an unknown call (`Facade::definitelyNotAMethod()`) reported.
- *
  * @mixin \Illuminate\Database\Schema\Builder
- * @psalm-seal-methods
  */
 class Schema extends Facade
 {

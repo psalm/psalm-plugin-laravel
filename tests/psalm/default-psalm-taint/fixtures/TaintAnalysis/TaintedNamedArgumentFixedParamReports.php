@@ -62,23 +62,28 @@ namespace TaintedNamedArgumentFixedParamReports {
         public static function report(string $path = 'safe', string $label = 'x'): void { echo $label; } // error: TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedTextWithQuotes "Detected tainted text with possible quotes"
 
         /** @psalm-taint-sink html $label */
-        public static function relay(string $path = 'safe', string $label = 'x'): void { echo $label; } // error: TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedTextWithQuotes "Detected tainted text with possible quotes"
+        public static function relay(string $path = 'safe', string $label = 'x'): void { echo $label; } // error: TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedTextWithQuotes "Detected tainted text with possible quotes"
 
         public static function viaSelf(): void
         {
             self::relay(path: 'safe', label: tainted());
         }
+    }
 
-        // Psalm reports the sink of `relay()` twice for this call: `Child` inherits the method, so its dispatch is the
-        // same sink.
-        // @todo-by https://github.com/vimeo/psalm/issues/18152 drop the second TaintedHtml from the expectation
+    final class Child extends Base {}
+
+    abstract class LateStatic
+    {
+        /** @psalm-taint-sink html $label */
+        public static function relay(string $path = 'safe', string $label = 'x'): void { echo $label; } // error: TaintedHtml "Detected tainted HTML", TaintedHtml "Detected tainted HTML", TaintedTextWithQuotes "Detected tainted text with possible quotes"
+
         public static function viaStatic(): void
         {
             static::relay(path: 'safe', label: tainted());
         }
     }
 
-    final class Child extends Base {}
+    final class LateStaticChild extends LateStatic {}
 
     final class Writer
     {
@@ -117,7 +122,7 @@ namespace TaintedNamedArgumentFixedParamReports {
         Base::report(path: 'safe', label: tainted());
         Child::report(path: 'safe', label: tainted());
         Base::viaSelf();
-        Base::viaStatic();
+        LateStatic::viaStatic();
     }
 }
 ?>

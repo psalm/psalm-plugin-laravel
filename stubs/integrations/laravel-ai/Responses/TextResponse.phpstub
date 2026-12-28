@@ -22,7 +22,7 @@ use Laravel\Ai\Responses\Data\ToolResult;
  *
  * Property reads (`$response->text` and `$response->reasoning`) are tainted
  * programmatically by Handlers\Ai\LlmOutputTaintHandler —
- * `@psalm-taint-source` on a property is not honored by Psalm.
+ * one map there covers each property with its subclasses.
  *
  * Member list mirrors `vendor/laravel/ai/src/Responses/TextResponse.php`
  * verbatim: Psalm merges an omitted member in from the real class rather

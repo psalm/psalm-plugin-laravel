@@ -17,11 +17,7 @@ namespace Illuminate\Support\Facades;
  * Caveat: the mixin must stay non-generic (`@mixin PendingRequest<bool>` makes Psalm resolve `$this` to
  * the facade).
  *
- * The stub docblock replaces the sealing flag Laravel's `@method` tags set on the vendor class, so the
- * seal is restated to keep an unknown call (`Http::definitelyNotAMethod()`) reported.
- *
  * @mixin \Illuminate\Http\Client\PendingRequest
- * @psalm-seal-methods
  */
 class Http extends Facade
 {

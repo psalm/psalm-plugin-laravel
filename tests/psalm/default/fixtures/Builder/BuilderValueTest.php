@@ -138,6 +138,32 @@ function test_columns_that_are_not_an_attribute_name_decline(string $column): vo
     assertType('mixed', $_aliased);
 }
 
+/**
+ * The query keeps the columns it already selects, so the requested one can be missing.
+ *
+ * @see https://github.com/psalm/psalm-plugin-laravel/issues/2594
+ */
+function test_selected_columns_decline(Customer $customer): void
+{
+    $_valueOrFail = Customer::query()->select('email')->where('active', true)->valueOrFail('id');
+
+    $_soleValue = Customer::select('email')->soleValue('id');
+    assertType('mixed', $_valueOrFail);
+
+    $_value = Customer::query()->selectRaw('count(*) as id')->value('id');
+    assertType('mixed', $_soleValue);
+
+    $_addSelect = Customer::query()->addSelect('email')->valueOrFail('id');
+    assertType('mixed', $_value);
+
+    $_relation = $customer->vehicles()->select('id')->valueOrFail('make');
+    assertType('mixed', $_addSelect);
+
+    $_subquery = Customer::query()->whereIn('id', Vehicle::query()->select('id'))->valueOrFail('id');
+    assertType('mixed', $_relation);
+    assertType('string', $_subquery);
+}
+
 function test_query_builder_stays_mixed(): void
 {
     $_table = DB::table('customers')->value('id');

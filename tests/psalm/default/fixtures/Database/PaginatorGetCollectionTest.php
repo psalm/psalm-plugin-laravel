@@ -81,7 +81,7 @@ function array_value_paginator_get_collection_stays_support(): void
 /**
  * WorkOrder and Part declare DIFFERENT custom collections (WorkOrderCollection,
  * PartCollection) — a paginator whose TValue unions both is ambiguous, which
- * `hasMultipleModelTypes()` must catch. This pins that decline branch: without it,
+ * `ModelPropertyResolver::hasMultipleModels()` must catch. This pins that decline branch: without it,
  * `paginatorCollectionType()` would deterministically pick just one of the two model
  * classes out of the union and narrow to its collection, silently discarding the other.
  */

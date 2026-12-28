@@ -18,12 +18,15 @@ use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
 use Psalm\LaravelPlugin\Internal\MailAddressGuard;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\LaravelPlugin\Internal\PromptInjectionIssuePolicy;
+use Psalm\LaravelPlugin\Issues\ImplicitQueryBuilderCall;
 use Psalm\LaravelPlugin\Issues\OctaneIncompatibleBinding;
 use Psalm\LaravelPlugin\Stubs\AliasStubProvider;
 use Psalm\LaravelPlugin\Stubs\CarbonStubProvider;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\LaravelPlugin\Stubs\StubFileFinder;
 use Psalm\Plugin\PluginEntryPointInterface;
+use Psalm\Plugin\PluginFileReads;
+use Psalm\Plugin\PluginFileReadsInterface;
 use Psalm\Plugin\PluginFixableIssuesInterface;
 use Psalm\Plugin\RegistrationInterface;
 
@@ -31,8 +34,24 @@ use Psalm\Plugin\RegistrationInterface;
  * @psalm-api
  * @internal
  */
-final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInterface
+final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterface, PluginFixableIssuesInterface
 {
+    /**
+     * psalm-mcp loads the project again when one of these files changes. It already watches every file that booting
+     * Laravel includes (`config/`, `bootstrap/`, providers), but migrations and schema dumps are parsed, not included.
+     *
+     * `atLeast()`: directories passed to loadMigrationsFrom() are known only after the boot.
+     *
+     * @inheritDoc
+     */
+    #[\Override]
+    public function getFileReads(?\SimpleXMLElement $config = null): PluginFileReads
+    {
+        return PluginFileReads::atLeast(
+            PluginConfig::fromXml($config)->shouldUseMigrations() ? ['database/migrations', 'database/schema'] : [],
+        );
+    }
+
     /**
      * Psalter asks before `__invoke()`, so this is a constant list that never reads config or boots Laravel.
      *
@@ -42,7 +61,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
     #[\Override]
     public function getFixableIssues(?\SimpleXMLElement $config = null): array
     {
-        return [OctaneIncompatibleBinding::class];
+        return [ImplicitQueryBuilderCall::class, OctaneIncompatibleBinding::class];
     }
 
     /** @inheritDoc */
@@ -479,6 +498,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
             || $registration->codebase->find_unused_code !== null
         ) {
             $registration->registerHooksFromClass(Handlers\References\IndirectMethodReferenceHandler::class);
+            require_once __DIR__ . '/Blade/ReadSetResolver.php';
         }
 
         $registration->registerHooksFromClass(Handlers\Eloquent\BuilderNativeStaticReturnTypeHandler::class);
@@ -520,9 +540,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $registration->registerHooksFromClass(Handlers\Http\JsonResourceCollectionHandler::class);
 
         // Magic method forwarding: Relation -> Builder (decorated forwarding).
-        // Must be registered BEFORE BuilderScopeHandler, BuilderPluckHandler, and
-        // CustomCollectionHandler — the handler returns null for non-Relation callers
-        // (fast O(1) check), so downstream handlers fire unaffected.
         require_once __DIR__ . '/Handlers/Eloquent/Support/DynamicWhereResolver.php';
         require_once __DIR__ . '/Handlers/Eloquent/Support/ResolvedForwardedMethod.php';
         require_once __DIR__ . '/Handlers/Eloquent/Support/RelatedBuilderMethodResolver.php';
@@ -559,7 +576,6 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
                 \Illuminate\Database\Eloquent\Relations\MorphTo::class,
                 \Illuminate\Database\Eloquent\Relations\MorphToMany::class,
             ],
-            interceptMixin: true,
         ));
         if ($pluginConfig->resolveDynamicWhereClauses) {
             Handlers\Eloquent\Support\DynamicWhereResolver::enable();
@@ -663,6 +679,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         $registration->registerHooksFromClass(Handlers\Helpers\PathHandler::class);
         require_once __DIR__ . '/Handlers/Helpers/LiteralHandler.php';
         $registration->registerHooksFromClass(Handlers\Helpers\LiteralHandler::class);
+        require_once __DIR__ . '/Handlers/Helpers/TapHandler.php';
+        $registration->registerHooksFromClass(Handlers\Helpers\TapHandler::class);
 
         // config() helper + Repository::get() narrowing — reflect runtime config
         // values from the booted Laravel app. See
@@ -716,6 +734,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Facades/DateFacadeHandler.php';
         $registration->registerHooksFromClass(Handlers\Facades\DateFacadeHandler::class);
 
+        require_once __DIR__ . '/Handlers/Session/SessionArrayTaintHandler.php';
+        $registration->registerHooksFromClass(Handlers\Session\SessionArrayTaintHandler::class);
+
         // Copies taint sinks from each mapped facade's forwarding target onto the surviving
         // `@method` pseudo-methods, so `Storage::get($userInput)` is a sink like the
         // `Storage::disk()->get($userInput)` chain already is. FacadeStubPrecedenceHandler
@@ -723,12 +744,21 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         require_once __DIR__ . '/Handlers/Facades/FacadeTaintForwardingHandler.php';
         $registration->registerHooksFromClass(Handlers\Facades\FacadeTaintForwardingHandler::class);
 
+        // Drops the shell taint of a `Process` argument list with a fixed program, which runs without a shell (#2118).
+        require_once __DIR__ . '/Handlers/Process/ProcessArgvTaintHandler.php';
+        $registration->registerHooksFromClass(Handlers\Process\ProcessArgvTaintHandler::class);
+
         // Drops the TaintedHtml finding on `make($content, $status, $headers)` calls with literal
         // headers that prove the browser downloads the response instead of rendering it (#1345).
         // The ResponseFactory stubs retain their default sinks and the taint graph is never edited:
         // the exception is applied when the issue is emitted, so it cannot leak onto another flow.
         require_once __DIR__ . '/Handlers/Http/ResponseFactoryTaintHandler.php';
         $registration->registerHooksFromClass(Handlers\Http\ResponseFactoryTaintHandler::class);
+
+        // What a `streamDownload()` callback prints is no HTML output. getClassLikeNames() reads
+        // FacadeMapProvider, so it relies on init() above.
+        require_once __DIR__ . '/Handlers/Http/StreamDownloadCallbackHandler.php';
+        $registration->registerHooksFromClass(Handlers\Http\StreamDownloadCallbackHandler::class);
 
         // CacheManager::store()/driver()/memo() narrowed to the concrete Repository, on
         // both the real-manager and `Cache` facade paths (#1230). getClassLikeNames()
@@ -746,7 +776,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
 
         // laravel/ai integration: LLM output as taint source. Stubs cover the prompt
         // sinks declaratively; this handler covers the property-level `$response->text`
-        // source because Psalm doesn't honor `@psalm-taint-source` on properties.
+        // source because one map there covers each property with its subclasses.
         // Guarded the same way as the matching stubs in optionalIntegrationStubs().
         if ($this->laravelAiIntegrationEnabled()) {
             require_once __DIR__ . '/Handlers/Ai/LlmOutputTaintHandler.php';
@@ -876,6 +906,9 @@ final class Plugin implements PluginEntryPointInterface, PluginFixableIssuesInte
         // that returns a bool, so a drop here spares the remap the cost of rebuilding the issue.
         require_once __DIR__ . '/Handlers/Collections/EmptyCollectionLookupIssueHandler.php';
         $registration->registerHooksFromClass(Handlers\Collections\EmptyCollectionLookupIssueHandler::class);
+
+        require_once __DIR__ . '/Handlers/Collections/NestedEloquentCollectionBoundHandler.php';
+        $registration->registerHooksFromClass(Handlers\Collections\NestedEloquentCollectionBoundHandler::class);
 
         require_once __DIR__ . '/Handlers/Eloquent/ModelRelationMissingTypeArgumentsHandler.php';
         $registration->registerHooksFromClass(Handlers\Eloquent\ModelRelationMissingTypeArgumentsHandler::class);

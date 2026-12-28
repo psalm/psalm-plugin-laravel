@@ -1,0 +1,63 @@
+<?php
+
+namespace Illuminate\Support;
+
+use Countable;
+use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Contracts\Support\Jsonable;
+use IteratorAggregate;
+use JsonSerializable;
+use Stringable;
+
+/**
+ * Laravel 14 replaces `Arrayable<TKey, TValue>` with `Arrayable<TReturn of array>`
+ * (laravel/framework#60776). Only what names the template is declared: the rest merges from the
+ * lower directories.
+ *
+ * @template TKey of array-key
+ * @template-covariant TValue
+ *
+ * @extends \Illuminate\Contracts\Support\Arrayable<array<TKey, TValue>>
+ * @extends \IteratorAggregate<TKey, TValue>
+ *
+ * `Stringable` is listed explicitly: the real interface gets it implicitly from
+ * declaring `__toString()`, which this stub does not redeclare.
+ */
+interface Enumerable extends Arrayable, Countable, IteratorAggregate, Jsonable, JsonSerializable, Stringable
+{
+    /**
+     * @template TDiffKey of array-key
+     * @template TDiffValue of TValue|scalar|null|\Stringable|resource
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TDiffKey, TDiffValue>>|iterable<TDiffKey, TDiffValue>  $items
+     * @return static
+     */
+    public function diff($items);
+
+    /**
+     * @template TIntersectKey of array-key
+     * @template TIntersectValue of TValue|scalar|null|\Stringable|resource
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TIntersectKey, TIntersectValue>>|iterable<TIntersectKey, TIntersectValue>  $items
+     * @return static
+     */
+    public function intersect($items);
+
+    /**
+     * @template TUnionKey of array-key
+     * @template TUnionValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TUnionKey, TUnionValue>>|iterable<TUnionKey, TUnionValue>  $items
+     * @return (Enumerable<TKey|TUnionKey, TValue|TUnionValue> is Enumerable<TKey, TValue> ? static : Enumerable<TKey|TUnionKey, TValue|TUnionValue>)
+     */
+    public function union($items);
+
+    /**
+     * @template TReplaceKey of array-key
+     * @template TReplaceValue
+     *
+     * @param  \Illuminate\Contracts\Support\Arrayable<array<TReplaceKey, TReplaceValue>>|iterable<TReplaceKey, TReplaceValue>  $items
+     * @return (Enumerable<TKey|TReplaceKey, TValue|TReplaceValue> is Enumerable<TKey, TValue> ? static : Enumerable<TKey|TReplaceKey, TValue|TReplaceValue>)
+     */
+    public function replace($items);
+}

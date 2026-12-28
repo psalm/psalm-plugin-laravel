@@ -379,6 +379,138 @@ final class ShadowManifestTest extends TestCase
     }
 
     #[Test]
+    public function cleanup_deletes_only_unlisted_shadows_unused_for_a_week(): void
+    {
+        $manifest = new ShadowManifest($this->shadowDir);
+        $listed = $this->storeShadow($manifest, 'listed');
+        $other = new ShadowManifest($this->shadowDir);
+        $unused = $this->storeShadow($other, 'unused');
+        $recent = $this->storeShadow($other, 'recent');
+        $foreign = $this->shadowDir . '/notes.php';
+        $leftovers = [
+            $unused . '.tmp.123',
+            $this->shadowDir . '/manifest.php.tmp.123',
+            // The name releases before 4.22.4 gave a shadow.
+            $this->shadowDir . '/' . \sha1('/a.blade.php') . '-' . \hash('xxh128', 'a') . '.php',
+        ];
+
+        foreach ([$foreign, ...$leftovers] as $file) {
+            \file_put_contents($file, 'x');
+        }
+
+        foreach ([$listed, $unused, $foreign, ...$leftovers] as $file) {
+            \touch($file, \time() - 10 * 86_400);
+        }
+
+        // Its mtime can lag two days behind the last use.
+        \touch($recent, \time() - 8 * 86_400);
+
+        $manifest->deleteUnusedShadows();
+
+        $this->assertFileExists($listed);
+        $this->assertFileExists($recent);
+        $this->assertFileExists($foreign);
+        $this->assertFileDoesNotExist($unused);
+
+        foreach ($leftovers as $file) {
+            $this->assertFileDoesNotExist($file);
+        }
+    }
+
+    #[Test]
+    public function cleanup_runs_at_most_once_a_day(): void
+    {
+        $manifest = new ShadowManifest($this->shadowDir);
+        $manifest->deleteUnusedShadows();
+        $unused = $this->storeShadow(new ShadowManifest($this->shadowDir), 'unused');
+        \touch($unused, \time() - 10 * 86_400);
+
+        $manifest->deleteUnusedShadows();
+        $this->assertFileExists($unused);
+
+        \touch($this->shadowDir . '/last-cleanup', \time() - 86_401);
+        \clearstatcache();
+        $manifest->deleteUnusedShadows();
+        $this->assertFileDoesNotExist($unused);
+    }
+
+    #[Test]
+    public function a_shadow_replaced_or_reused_now_counts_as_used_now(): void
+    {
+        $manifest = new ShadowManifest($this->shadowDir);
+        $replaced = $this->storeShadow($manifest, 'old');
+        $reused = $manifest->store('/b.blade.php', 'b', 'compiled', new ShadowResult('<?php ?>', []), $this->emptyContract());
+        \touch($replaced, \time() - 10 * 86_400);
+        \touch($reused, \time() - 10 * 86_400);
+
+        $this->assertTrue($manifest->isFresh('/b.blade.php', 'b'));
+        $this->storeShadow($manifest, 'new');
+        $manifest->prune(['/a.blade.php', '/b.blade.php']);
+
+        // Lists neither file, as a run on another branch would.
+        (new ShadowManifest($this->shadowDir))->deleteUnusedShadows();
+
+        $this->assertFileExists($replaced);
+        $this->assertFileExists($reused);
+    }
+
+    /** psalm-mcp starts over when a file it scanned has an mtime after its own start. */
+    #[Test]
+    public function reusing_a_shadow_does_not_make_it_look_written_now(): void
+    {
+        $manifest = new ShadowManifest($this->shadowDir);
+        $shadow = $this->storeShadow($manifest, 'a');
+        \touch($shadow, \time() - 10 * 86_400);
+        // A server started this morning, and another run reuses its shadow.
+        $startedAt = \time() - 43_200;
+
+        $this->assertTrue($manifest->isFresh('/a.blade.php', 'a'));
+
+        \clearstatcache();
+        $this->assertLessThan($startedAt, \filemtime($shadow));
+        $this->assertGreaterThan(\time() - 2 * 86_400, \filemtime($shadow));
+    }
+
+    /** What touch() leaves when another run deletes the shadow just before it. */
+    #[Test]
+    public function an_empty_shadow_is_not_fresh_whatever_its_age(): void
+    {
+        $manifest = new ShadowManifest($this->shadowDir);
+        $shadow = $this->storeShadow($manifest, 'a');
+        \file_put_contents($shadow, '');
+        \clearstatcache();
+        $this->assertFalse($manifest->isFresh('/a.blade.php', 'a'));
+
+        \touch($shadow, \time() - 3 * 86_400);
+        \clearstatcache();
+        $this->assertFalse($manifest->isFresh('/a.blade.php', 'a'));
+    }
+
+    private function storeShadow(ShadowManifest $manifest, string $source): string
+    {
+        return $manifest->store('/a.blade.php', $source, 'compiled', new ShadowResult('<?php ?>', []), $this->emptyContract());
+    }
+
+    /** An unreadable view directory hides templates, but not the replaced shadows of the others. */
+    #[Test]
+    public function prune_with_an_incomplete_list_retires_replaced_entries_and_keeps_unlisted_templates(): void
+    {
+        $previous = new ShadowManifest($this->shadowDir);
+        $replaced = $this->storeShadow($previous, 'old');
+        $hidden = $previous->store('/hidden.blade.php', 'h', 'compiled', new ShadowResult('<?php ?>', []), $this->emptyContract());
+        $previous->flush();
+
+        $manifest = new ShadowManifest($this->shadowDir);
+        $manifest->load();
+        $this->storeShadow($manifest, 'new');
+        $manifest->prune(['/a.blade.php'], false);
+
+        $this->assertNull($manifest->shadowEntry($replaced));
+        $this->assertNotNull($manifest->shadowEntry($hidden));
+        $this->assertFileExists($hidden);
+    }
+
+    #[Test]
     public function prune_unlinks_orphan_shadows_and_drops_their_entries(): void
     {
         $manifest = new ShadowManifest($this->shadowDir);

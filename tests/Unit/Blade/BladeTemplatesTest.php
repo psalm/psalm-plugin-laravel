@@ -144,12 +144,13 @@ final class BladeTemplatesTest extends TestCase
     }
 
     // Issue #1535: an echo construct Blade synthesized (`{{ }}`, `{{{ }}}`, `{!! !!}`) never reports
-    // `PossiblyInvalidArgument`/`PossiblyFalseArgument`, because the author never wrote that call.
+    // `PossiblyInvalidArgument`/`PossiblyFalseArgument`, because the author never wrote that call, nor
+    // `InvalidArgument` when the value is only typed as the `Htmlable`/`View` contract.
 
     /** `{{ }}` compiles through `$echoFormat` and `{{{ }}}` through a hard-coded `e(`; `{!! !!}` is a bare `echo`. */
     #[Test]
     #[DataProvider('generatedEchos')]
-    public function a_compiler_generated_echo_of_a_union_is_silent(string $template): void
+    public function a_compiler_generated_echo_is_silent(string $template): void
     {
         $this->assertSilent($template);
     }
@@ -161,6 +162,7 @@ final class BladeTemplatesTest extends TestCase
         yield 'triple-brace union' => ['triple-union.blade.php'];
         yield 'raw union' => ['raw-union.blade.php'];
         yield 'escaped falsable' => ['esc-false.blade.php'];
+        yield 'raw Htmlable and View contracts' => ['raw-contracts.blade.php'];
     }
 
     /**
@@ -193,7 +195,11 @@ final class BladeTemplatesTest extends TestCase
         yield 'e() whose argument had a component marker stripped' => ['component-marker.blade.php', ['PossiblyInvalidArgument']];
         yield 'generated echo whose argument Blade rewrote' => ['escaped-directive-generated.blade.php', ['PossiblyInvalidArgument']];
         yield 'a user function inside an echo' => ['user-fn.blade.php', ['PossiblyInvalidArgument']];
-        yield 'a definite array (only POSSIBLY-* are gated)' => ['definite-array.blade.php', ['InvalidArgument']];
+        yield 'a definite array' => ['definite-array.blade.php', ['InvalidArgument']];
+        yield 'a concrete Htmlable without __toString()' => ['raw-markup.blade.php', ['InvalidArgument']];
+        yield 'echo of a contract inside @php' => ['php-echo-htmlable.blade.php', ['InvalidArgument']];
+        yield 'raw PHP echo of a contract' => ['tag-echo-htmlable.blade.php', ['InvalidArgument']];
+        yield 'an explicit string cast of a contract' => ['cast-htmlable.blade.php', ['InvalidCast']];
     }
 
     /** The nested `e(e($x))`: the outer `e` is the compiler's and receives a `string`, so exactly the inner one reports. */
@@ -472,7 +478,7 @@ final class BladeTemplatesTest extends TestCase
         $this->assertSilent('auth-narrowed.blade.php');
     }
 
-    /** Another guard's block, after the block, `@guest`, a named read under the argument-less block, and a ternary. */
+    /** Another guard's block, after the block, `@guest`, a named read under the argument-less block, and another guard's ternary. */
     #[Test]
     public function user_stays_nullable_outside_the_block_that_checked_its_guard(): void
     {

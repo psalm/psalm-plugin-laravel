@@ -1,0 +1,28 @@
+<?php
+
+namespace Illuminate\Support\Facades;
+
+/**
+ * Laravel 13.49 deprecated these two aliases, and its generated facade docblock leaves deprecated methods out,
+ * although the facade still forwards them.
+ */
+class RateLimiter extends Facade
+{
+    /**
+     * @param  string  $key
+     * @param  \DateTimeInterface|\DateInterval|int  $decaySeconds
+     * @return int
+     *
+     * @deprecated Use the `increment()` method instead.
+     */
+    public static function hit($key, $decaySeconds = 60) {}
+
+    /**
+     * @param  string  $key
+     * @param  int  $maxAttempts
+     * @return int
+     *
+     * @deprecated Use the `remaining()` method instead.
+     */
+    public static function retriesLeft($key, $maxAttempts) {}
+}

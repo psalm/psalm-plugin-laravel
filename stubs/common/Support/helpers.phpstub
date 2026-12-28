@@ -4,29 +4,6 @@
  * Stubs for {@see https://github.com/laravel/framework/blob/master/src/Illuminate/Support/helpers.php}
  */
 
-// @todo-by https://github.com/vimeo/psalm/issues/4816 drop the NullObject hack
-/**
-* @see https://github.com/vimeo/psalm/issues/4816 for why this hack exists
-*/
-class NullObject {
-    /**
-     * @return null
-     */
- 	public function __call(string $_name, array $args) {
-        return null;
-    }
-
-    /**
-     * @return null
-     */
-    public function __get(string $s) {
-        return null;
-    }
-
-    public function __set(string $_name, string $_value) : void {
-    }
-}
-
 // append_config: nothing to stub
 
 /**
@@ -55,8 +32,10 @@ class NullObject {
  * stops matching it. Accepted gap: a zero `GMP` / `BcMath\Number` also casts to
  * `false`, but is typed like any other object here.
  *
+ * The assertion is `!=null`, not `!null`: see {@see filled()}.
+ *
  * @param  mixed  $value
- * @psalm-assert-if-false !null $value
+ * @psalm-assert-if-false !=null $value
  * @psalm-return ($value is \Illuminate\Database\Eloquent\Model
  *  ? false
  *  : ($value is (\Countable|\Stringable|\SimpleXMLElement)
@@ -129,8 +108,10 @@ function e($value, $doubleEncode = true) {}
  *
  * See {@see blank()} for the rationale behind the nested conditional shape.
  *
- * Only `@psalm-assert-if-true !null` is applied, narrowing `?string` to
- * `string` (not `non-empty-string`) inside the true branch. A previous
+ * Only `@psalm-assert-if-true !=null` is applied, narrowing `?string` to
+ * `string` (not `non-empty-string`) inside the true branch. Not `!null`: these
+ * are not null checks, and `!null` is two way, so it reports a redundant check
+ * on a non-nullable argument and types the opposite branch as null. A previous
  * iteration (#762) added `@psalm-assert-if-true !='' $value` to tighten
  * the narrowing to `non-empty-string`, but Psalm applies that
  * loose-equality assertion to every atomic of the input type, which
@@ -151,7 +132,7 @@ function e($value, $doubleEncode = true) {}
  * Object arms come first for the reason given in {@see blank()}.
  *
  * @param  mixed  $value
- * @psalm-assert-if-true !null $value
+ * @psalm-assert-if-true !=null $value
  * @psalm-return ($value is \Illuminate\Database\Eloquent\Model
  *  ? true
  *  : ($value is (\Countable|\Stringable|\SimpleXMLElement)
@@ -190,12 +171,12 @@ function object_get($object, $key, $default = null) {}
  *
  * @template TValue
  * @template TResult
- * @template TCallback of null|callable(TValue): TResult
- * @psalm-param TValue $value
- * @psalm-return (
- *  TValue is null
- *      ? NullObject
- *      : (TCallback is null ? TValue : TResult)
+ * @param TValue|null $value
+ * @param (callable(TValue): TResult)|callable|null $callback
+ * @return (
+ *  $callback is null
+ *      ? ($value is null ? \Illuminate\Support\Optional : TValue)
+ *      : ($value is null ? null : TResult)
  * )
  */
 function optional($value = null, callable $callback = null) {}
@@ -240,11 +221,16 @@ function str($string = null) {}
 /**
  * Call the given Closure with the given value then return the value.
  *
+ * Without a callback, `tap($value)->method()` is typed by `Handlers\Helpers\TapHandler`.
+ *
  * @template TValue
  *
  * @param TValue $value
  * @param null|callable(TValue): void $callback
  * @return TValue
+ *
+ * @psalm-taint-specialize
+ * @psalm-flow ($value) -> return
  */
 function tap($value, $callback = null) {}
 

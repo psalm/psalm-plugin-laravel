@@ -37,7 +37,7 @@ function htmlEscaped(Request $request): MailMessage
 {
     echo e($request->string('name')->toString());
 
-    return (new MailMessage())->line('Hello ' . e($request->string('name')->toString()));
+    return (new MailMessage())->line('Hello ' . $request->string('name')->toString());
 }
 
 function ssrfEndpointChoice(Request $request): void
@@ -83,9 +83,8 @@ function escapeRedirect(Request $request): RedirectResponse
     return redirect()->to($redirectUrl);
 }
 
-function escapeShellArrayElement(Request $request): void
+function shellArgumentList(Request $request): void
 {
-    /** @psalm-taint-escape shell */
     $pattern = $request->string('pattern')->toString();
     Process::run(['grep', '--', $pattern, '/var/log/app.log']);
 }

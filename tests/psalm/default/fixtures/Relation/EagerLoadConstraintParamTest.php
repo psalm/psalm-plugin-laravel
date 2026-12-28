@@ -135,6 +135,19 @@ function test_string_and_callback_form(): void
     }, relations: 'vehicles');
 }
 
+/**
+ * Typing the constraint closure narrows nothing else `Builder::with()` accepts, alone or beside one.
+ *
+ * @param array<array-key, mixed> $relations
+ */
+function test_other_arguments_stay_accepted(array $relations): void
+{
+    Customer::query()->with($relations);
+    Customer::query()->with(['vehicles' => function ($q): void {
+        $q->where('year', 2020);
+    }, 'unmirrored' => null]);
+}
+
 /** A compatible declared type is kept (a wider Relation or the exact one); no coercion is reported. */
 function test_typed_compatible_kept(Customer $customer): void
 {
@@ -164,7 +177,7 @@ function test_typed_incompatible_reported(Customer $customer): void
     Customer::query()->with(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::with expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, mixed>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided"
         $q->where('id', 1);
     }]);
-    $customer->load(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of App\Models\Customer::load expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>):mixed|string>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided"
+    $customer->load(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of App\Models\Customer::load expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, Closure[impure]|array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>):mixed|string>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided"
         $q->where('id', 1);
     }]);
     Customer::query()->with(['vehicles' => ['workOrders' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::with expects array{vehicles?: array{workOrders?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\WorkOrder, App\Models\Vehicle>):mixed, ...<array-key, mixed>}, ...<array-key, mixed>}, but array{vehicles: array{workOrders: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void}} provided"

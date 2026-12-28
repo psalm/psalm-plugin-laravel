@@ -9,8 +9,8 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
 /**
- * `withPivot()` adds its literal columns to TPivotModel (#1944), so a declared pivot shape is
- * accepted. Inline models have no migration here: every column reads `mixed`.
+ * `withPivot()` adds its literal columns to TPivotModel (#1944). Inline models have no migration here: every
+ * column reads `mixed`, so a declared shape that types it is a coercion and not an invalid return type.
  */
 class User extends Model {}
 
@@ -19,16 +19,16 @@ class Membership extends Pivot {}
 class Team extends Model
 {
     // Issue reproducer.
-    /** @return BelongsToMany<User, self, Pivot&object{role: string}, 'pivot'> */
+    /** @return BelongsToMany<User, self, Pivot&object{role: string}, 'pivot'> */ // error: MixedReturnTypeCoercion "Team::members is more specific than the inferred return type '"
     public function members(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)->withPivot('role')->withTimestamps();
+        return $this->belongsToMany(User::class)->withPivot('role')->withTimestamps(); // error: MixedReturnTypeCoercion "Pivot&object{role:mixed, created_at:Illuminate\Support\Carbon|null, updated_at:Illuminate\Support\Carbon|null}, 'pivot'>' is more general than the declared return type '"
     }
 
-    /** @return MorphToMany<User, self, MorphPivot&object{role: string}, 'pivot'> */
+    /** @return MorphToMany<User, self, MorphPivot&object{role: string}, 'pivot'> */ // error: MixedReturnTypeCoercion "Team::taggedUsers is more specific than the inferred return type '"
     public function taggedUsers(): MorphToMany
     {
-        return $this->morphedByMany(User::class, 'taggable')->withPivot('role');
+        return $this->morphedByMany(User::class, 'taggable')->withPivot('role'); // error: MixedReturnTypeCoercion "MorphPivot&object{role:mixed}, 'pivot'>' is more general than the declared return type '"
     }
 
     // A `$table` that may name a model class can switch the pivot class: decline.

@@ -9,12 +9,46 @@ function test_optional(\Throwable $throwable): string
     return optional($throwable)->getMessage();
 }
 
-/*
 function test_optional_with_nullable_arg(?\Throwable $throwable): ?string
 {
     return optional($throwable)->getMessage();
 }
-*/
+
+final class OptionalSubject
+{
+    public string $name = '';
+}
+
+function test_optional_with_null(): void
+{
+    $_optional = optional(null);
+    assertType('Optional', $_optional);
+}
+
+function test_optional_callback_on_null(): void
+{
+    $_result = optional(null, static fn(): int => 1);
+    assertType('null', $_result);
+}
+
+function test_optional_callback_on_nullable_object(?OptionalSubject $subject): void
+{
+    $_result = optional($subject, static fn(OptionalSubject $value): int => strlen($value->name));
+    assertType('int<0, max>|null', $_result);
+}
+
+function test_optional_property_on_nullable_object(?OptionalSubject $subject): void
+{
+    $_name = optional($subject)->name;
+    assertType('string|null', $_name);
+}
+
+/** @param \ArrayObject<string, string>|null $items */
+function test_optional_array_access_on_nullable_array_access(?\ArrayObject $items): void
+{
+    $_item = optional($items)['key'];
+    assertType('string|null', $_item);
+}
 
 /** @return false */
 function false_is_not_blank(): bool
@@ -255,7 +289,7 @@ function blank_narrows_nullable_string_to_non_null(?string $value): string
 }
 
 // `if (filled($x))` on `?string` narrows `$x` to `string` (not
-// `non-empty-string`) via the `!null` assertion alone. An earlier
+// `non-empty-string`) via the `!=null` assertion alone. An earlier
 // iteration added a `!=''` assertion to tighten this to `non-empty-string`,
 // but the loose-equality assertion was applied to every atomic of the
 // input type and broke `class-string<X>` and non-string inputs (see
@@ -270,7 +304,7 @@ function filled_narrows_nullable_string_to_string(?string $value): string
     return 'fallback';
 }
 
-// `mixed` must not be over-narrowed. `!null` is a no-op here because
+// `mixed` must not be over-narrowed. `!=null` is a no-op here because
 // `mixed` already covers every possibility, so `mixed` stays `mixed`
 // inside the true branch.
 function filled_does_not_over_narrow_mixed(mixed $value): mixed
@@ -311,6 +345,80 @@ function blank_narrows_nullable_string_to_string(?string $value): string
         return $value;
     }
     return 'fallback';
+}
+
+// Neither call is a null check: a non-nullable argument is not reported, and the
+// opposite branch keeps its type.
+// See https://github.com/psalm/psalm-plugin-laravel/issues/1849.
+function filled_and_blank_on_string_keep_string_in_the_opposite_branch(string $s): string
+{
+    if (filled($s)) {
+        $result = $s;
+    } else {
+        assertType('string', $s); ;
+        $result = $s . 'empty';
+    }
+
+    if (blank($s)) {
+        assertType('string', $s); ;
+        return $s;
+    }
+
+    return $result;
+}
+
+function blank_on_array_keeps_array(array $a): array
+{
+    if (blank($a)) {
+        assertType('array<array-key, mixed>', $a); ;
+        return $a;
+    }
+
+    return $a;
+}
+
+function filled_and_blank_on_nullable_string_keep_null_in_the_opposite_branch(?string $x): string
+{
+    if (filled($x)) {
+        $result = $x;
+    } else {
+        assertType('string|null', $x); ;
+        $result = $x ?? 'empty';
+    }
+
+    if (blank($x)) {
+        assertType('string|null', $x); ;
+        return $x ?? $result;
+    }
+
+    assertType('string', $x); ;
+    return $x;
+}
+
+/**
+ * @template U of string|null
+ * @param U $x
+ */
+function filled_narrows_nullable_template(?string $x): int
+{
+    if (filled($x)) {
+        return strlen($x);
+    }
+
+    return 0;
+}
+
+/**
+ * @template U of string|null
+ * @param U $x
+ */
+function blank_narrows_nullable_template(?string $x): int
+{
+    if (blank($x)) {
+        return 0;
+    }
+
+    return strlen($x);
 }
 
 // Regression tests for https://github.com/psalm/psalm-plugin-laravel/issues/771.

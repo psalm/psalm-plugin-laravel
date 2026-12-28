@@ -104,6 +104,8 @@ final class JsonResourceCollectionHandler implements AfterCodebasePopulatedInter
     /**
      * `UserResource::collection()`: the late static class is the named class. Psalm dispatches a named trait the
      * class uses on `self`, so the name must agree with the class Psalm asks about.
+     *
+     * @psalm-capabilities read-props
      */
     private static function namedResource(Codebase $codebase, StatementsSource $source, Name $name, string $called): ?TNamedObject
     {

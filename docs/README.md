@@ -1,6 +1,8 @@
 ---
 title: Home
 nav_order: 1
+permalink: /
+redirect_from: /README/
 ---
 
 # About plugin

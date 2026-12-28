@@ -17,15 +17,15 @@ final class IsNotEmptyOtherBadge
 }
 
 /**
- * `isEmpty()` narrows `first()` (null when empty, non-null `TValue` otherwise); `isNotEmpty()` narrows only `count()`.
+ * `isEmpty()` narrows `first()` (null when empty, non-null `TValue` otherwise); `isNotEmpty()` narrows `first()`,
+ * `last()` and `count()`.
  *
  * The stub keeps exactly one if-true and one if-false assertion on `isEmpty()`, both on `first()`:
  * vimeo/psalm#9994 drops the if-false assertions of a method with several method-call assertions,
  * and a missing if-true half lets Laravel's `@phpstan-assert-if-true null $this->last()` merge in.
  * The if-false type is `(TValue is null ? mixed : TValue)`: Psalm also applies the negated if-true `null` to the
- * else branch, so a plain `TValue` would turn `int|null` into `int`. `isNotEmpty()` asserts nothing on
- * `first()`/`last()`: a `TValue` assertion is not common to the alternatives of a receiver union, so `first()`
- * would turn into `mixed` (see the known-limitation phpt). A nullable `TValue` therefore stays nullable (sound, not narrowed).
+ * else branch, so a plain `TValue` would turn `int|null` into `int`. A nullable `TValue` therefore stays nullable
+ * (sound, not narrowed).
  * `$first->type` on the narrowed value proves the class templates resolve (an unresolved template
  * once leaked from a negated assertion and surfaced as a non-object property fetch).
  *
@@ -100,19 +100,46 @@ final class CollectionEmptinessAssertionsTest
     }
 
     /** @param Collection<int, IsNotEmptyBadge> $badges */
-    public function firstLastStayNullableAfterIsNotEmpty(Collection $badges): int
+    public function firstLastAfterIsNotEmpty(Collection $badges): int
     {
         if ($badges->isNotEmpty()) {
             $first = $badges->first();
 
             $last = $badges->last();
-            assertType('IsNotEmptyBadge|null', $first);
-            assertType('IsNotEmptyBadge|null', $last);
+            assertType('IsNotEmptyBadge', $first);
+            assertType('IsNotEmptyBadge', $last);
 
-            return $first->type ?? $last->type ?? 0;
+            return $first->type + $last->type;
         }
 
         return 0;
+    }
+
+    /** @param EloquentCollection<int, Customer> $customers */
+    public function eloquentFirstLastAfterIsNotEmpty(EloquentCollection $customers): void
+    {
+        if ($customers->isNotEmpty()) {
+            $_first = $customers->first();
+
+            $_last = $customers->last();
+            assertType('Customer', $_first);
+            assertType('Customer', $_last);
+        }
+    }
+
+    /** @param Collection<int, int|null> $numbers */
+    public function nullableValueStaysNullableAroundIsNotEmpty(Collection $numbers): void
+    {
+        if ($numbers->isNotEmpty()) {
+            $_first = $numbers->first();
+
+            $_last = $numbers->last();
+            assertType('int|null', $_first);
+            assertType('int|null', $_last);
+        } else {
+            $_first = $numbers->first();
+            assertType('int|null', $_first);
+        }
     }
 
     /** @param Collection<int, IsNotEmptyBadge|IsNotEmptyOtherBadge> $badges */
@@ -120,7 +147,7 @@ final class CollectionEmptinessAssertionsTest
     {
         if ($badges->isNotEmpty()) {
             $_first = $badges->first();
-            assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge|null', $_first);
+            assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge', $_first);
         }
     }
 
@@ -131,14 +158,17 @@ final class CollectionEmptinessAssertionsTest
     }
 
     /** @param Collection<int, IsNotEmptyBadge|IsNotEmptyOtherBadge> $badges */
-    public function firstAfterNegatedIsNotEmptyEarlyReturn(Collection $badges): void
+    public function firstLastAfterNegatedIsNotEmptyEarlyReturn(Collection $badges): void
     {
         if (! $badges->isNotEmpty()) {
             return;
         }
 
         $_first = $badges->first();
-        assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge|null', $_first);
+
+        $_last = $badges->last();
+        assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge', $_first);
+        assertType('IsNotEmptyBadge|IsNotEmptyOtherBadge', $_last);
     }
 
     /** @param EloquentCollection<int, Customer> $customers */
@@ -236,6 +266,52 @@ final class CollectionEmptinessAssertionsTest
 
         $_first = $items->first();
         assertType('class-string|null', $_first);
+    }
+
+    /** @param Collection<int, string|null>|EloquentCollection<int, Model> $items */
+    public function receiverUnionKeepsNullAfterIsEmptyEarlyReturn(Collection|EloquentCollection $items): void
+    {
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $_first = $items->first();
+        assertType('Model|null|string', $_first);
+    }
+
+    /** @param EloquentCollection<int, Model>|Collection<int, string|null> $items */
+    public function reversedReceiverUnionKeepsNullAfterIsEmptyEarlyReturn(Collection|EloquentCollection $items): void
+    {
+        if ($items->isEmpty()) {
+            return;
+        }
+
+        $_first = $items->first();
+        assertType('Model|null|string', $_first);
+    }
+
+    /** @param Collection<int, string>|Collection<int, int> $items */
+    public function receiverUnionAfterIsNotEmpty(Collection $items): void
+    {
+        if ($items->isNotEmpty()) {
+            $_count = $items->count();
+
+            $_first = $items->first();
+            assertType('int<1, max>', $_count);
+
+            $_last = $items->last();
+            assertType('int|string', $_first);
+            assertType('int|string', $_last);
+        }
+    }
+
+    /** @param Collection<int, string|null>|EloquentCollection<int, Model> $items */
+    public function receiverUnionKeepsNullAfterIsNotEmpty(Collection|EloquentCollection $items): void
+    {
+        if ($items->isNotEmpty()) {
+            $_first = $items->first();
+            assertType('Model|null|string', $_first);
+        }
     }
 
     /** @param Collection<int, class-string<Model>> $models */

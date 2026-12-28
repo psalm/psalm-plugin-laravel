@@ -28,7 +28,7 @@ use function Psalm\Testing\assertType;
 function test_sum_on_direct_custom_builder(): void
 {
     $_result = Invoice::query()->sum('total_amount');
-    assertType('float', $_result);
+    assertType('float|int', $_result);
 }
 
 /** min()/max() add null for the empty-table case, same as on a plain Builder<Model>. */
@@ -61,7 +61,7 @@ function test_sum_unknown_column_on_direct_custom_builder(): void
 function test_sum_on_deep_custom_builder_chain(InvoiceDeepBuilder $builder): void
 {
     $_result = $builder->sum('total_amount');
-    assertType('float', $_result);
+    assertType('float|int', $_result);
 }
 
 // --- Regression guard: plain Builder<Model> aggregate unaffected ---

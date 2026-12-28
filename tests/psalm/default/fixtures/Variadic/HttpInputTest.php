@@ -11,6 +11,8 @@ use function Psalm\Testing\assertType;
  * single array OR variadic string keys via func_get_args().
  *
  * Request::dump() lives on InteractsWithInput and also uses func_get_args().
+ *
+ * ValidatedInput re-declares only()/except(), so it needs its own coverage.
  */
 function request_only_variadic(Request $request): void
 {
@@ -34,6 +36,15 @@ function request_except_variadic(Request $request): void
     $_array = $request->except(['password', '_token']);
     assertType('array', $_variadic);
     assertType('array', $_array);
+}
+
+function validated_input_variadic(\Illuminate\Support\ValidatedInput $input): void
+{
+    $_only = $input->only('name', 'email');
+
+    $_except = $input->except('name', 'email');
+    assertType('array<string, mixed>', $_only);
+    assertType('array<string, mixed>', $_except);
 }
 
 function request_dump_variadic(Request $request): void

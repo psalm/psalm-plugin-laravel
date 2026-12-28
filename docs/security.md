@@ -34,8 +34,8 @@ Recommendations:
 | Vulnerability   | OWASP    | Examples                                                      |
 |-----------------|----------|---------------------------------------------------------------|
 | SQL Injection   | A03:2021 | `DB::statement()`, `DB::unprepared()`, raw query methods      |
-| Shell Injection | A03:2021 | `run()`, `start()` and `command()` on the `Process` facade, on an injected `Process\Factory` and on `PendingProcess` |
-| XSS             | A03:2021 | `Response::make()` with unescaped content                     |
+| Shell Injection | A03:2021 | `run()`, `start()` and `command()` on the `Process` facade, on an injected `Process\Factory` and on `PendingProcess`. An argument list with a fixed program (`['git', 'log', $input]`) is reported only when it visibly runs a shell or interpreter (`['sh', '-c', $input]`) |
+| XSS             | A03:2021 | `Response::make()` with unescaped content, `HtmlString`, `MailMessage` `greeting()`, `line()`, `salutation()` given an `Htmlable`, `action()` |
 | XSS (Blade templates) | A03:2021 | Opt-in with `<blade />`: unescaped `{!! $userInput !!}` output, view data and class component properties. [`<plainTextView>`](blade.md#plain-text-templates) exempts only the designated template's text output, not explicit HTML sinks. See [Blade coverage](blade.md#security-coverage) |
 | Unsafe reflection (CWE-470) | A03:2021 | Request input used as an Eloquent relation name (`with()`, `load()`, `loadMissing()`, `whereHas()`, `withCount()`, ...) or as a container class (`app()`, `make()`), reported as `TaintedCallable`. See [Relation names](#relation-names-cwe-470) |
 | Header Injection | A03:2021 | `Response::make()`, `response()`, and `new Response()` with user-controlled header values; mail sender/recipient addresses (`Mailable` `from()`, `to()`, `cc()`, `bcc()`, `replyTo()`; `MailMessage` `from()`, `cc()`, `bcc()`, `replyTo()`), reported only when the installed Laravel (below 12.60, or 13.x below 13.10) and symfony/mime (below 6.4.40, 7.4.12 or 8.0.12) both lack the CRLF address check from CVE-2026-45067 |
@@ -45,7 +45,7 @@ Recommendations:
 | Insecure Cookie | A05:2021 | `cookie()`, `Cookie::make()`, `forever()` and `$response->cookie()` with `secure: false`, reported as `InsecureCookie` |
 | Crypto misuse   | A02:2021 | Tracks encryption/hashing taint escape and unescape           |
 | Timing attack   | A02:2021 | Secret compared with `===`, `<=>`, `strcmp()` (CWE-208), reported as `TaintedTimingComparison`. See [Timing-safe comparisons](#timing-safe-comparisons-cwe-208) |
-| Personal data in logs | A09:2021 | Opt-in: Eloquent attributes marked with `@psalm-taint-source pii $attribute` reaching `Log::info()` and the other `Log` level methods, `logger()`, `info()`, a PSR-3 logger or `error_log()`, reported as `TaintedPii` (CWE-532). See [Personal data in logs](#personal-data-in-logs-cwe-532) |
+| Personal data in logs | A09:2021 | Opt-in: Eloquent attributes marked with `@psalm-taint-source pii $attribute` reaching `Log::info()` and the other `Log` level methods, `Log::withContext()`, `Log::shareContext()`, `Context::add()`, `logger()`, `info()`, a PSR-3 logger or `error_log()`, reported as `TaintedPii` (CWE-532). See [Personal data in logs](#personal-data-in-logs-cwe-532) |
 | Prompt injection | LLM01:2025 | `laravel/ai` prompt sinks: agent prompts, messages, media, documents, reranking, classification, and tool descriptions. See [LLM integration](#llm-integration) |
 | LLM output reuse | LLM01:2025 | `laravel/ai` model-output and tool-result sources: response text, reasoning, structured output, streamed deltas, transcripts, and classification answers |
 
@@ -53,11 +53,13 @@ Recommendations:
 
 `UploadedFile::clientExtension()` is deliberately not a taint source. The client chooses the MIME lookup key, but Symfony returns a value from the application's configured MIME registry. This avoids false positives for generated upload filenames; applications that populate that registry from untrusted data must model that boundary separately.
 
-Inline validation returns request input, so the arrays from `$request->validate([...])` and `$request->validateWithBag($bag, [...])` are taint sources on `Request`, `FormRequest` and every subclass of them. A rule that narrows a field to literals or integers (`in:a,b`, `integer`) clears that field's taint through its inferred type. Other rule escapes, such as `email` for headers, apply to later reads of the field on the same request (`$request->input('email')`), not to the returned array. Known gap: the source is lost once the array is assigned to a variable (`$data = $request->validate([...])`).
+Inline validation returns request input, so the arrays from `$request->validate([...])` and `$request->validateWithBag($bag, [...])` are taint sources on `Request`, `FormRequest` and every subclass of them. Each field keeps the escape of its own rule: `integer` clears `$data['id']`, `email` clears `$data['email']` for headers, and `regex:` clears what its literal pattern excludes (`$` without `D` accepts a trailing newline, so `header` and `shell` stay tainted). A field whose rule can't be read statically, or that has nested rules (`items.*.id`), stays fully tainted. When the rules are not a literal array, spread another one, or have a key that can't be told (`*.name`, `0.name`, `v1\.name`, a variable), the whole array is tainted and no rule escape applies.
 
 Closure-returning helpers pass the closure's taint to their return value, so `echo DB::transaction(fn () => (string) $request->input('x'))` is reported like a direct echo of the input. Covered: `value()`, `rescue()`, `retry()`, `once()`, `with()` and `DB::transaction()` (also on a connection). `with()` passes on only the closure's result, never its first argument, because a supplied callback replaces that argument in the result. Not covered: `transform()`, and `Context::remember()`. The cache helpers (`Cache::remember()`, `rememberForever()`, `sear()`, `flexible()` and the same methods on a `Cache\Repository`) deliberately do not propagate: apps cache config values and decrypted secrets far more often than request input, and propagating flagged every read of such a cached value.
 
-Artisan commands, migrations and seeders print to a terminal, not an HTML page, so their `echo`/`print`/`printf()`/`var_dump()` output is not reported as `TaintedHtml` or `TaintedTextWithQuotes` (Psalm 7's `@psalm-cli-only`, applied to `Illuminate\Console\Command`, `Illuminate\Database\Migrations\Migration`, `Illuminate\Database\Seeder` and every subclass of them, so overriding their methods, such as `Migration::getConnection()`, is not reported as `CliOnlyCall` either). The top-level code of two kinds of files, and the closures in it, counts as command-line code too: a migration file (one that returns `new class extends Migration`, in any directory) and the app's `routes/console.php`. They may call CLI-only code without `CliOnlyCall`. Code guarded by `Application::runningInConsole()` (also through the `App` facade and the `Illuminate\Contracts\Foundation\Application` contract, for example `ServiceProvider::$app`) counts as command-line code as well: inside `if ($this->app->runningInConsole()) { ... }` the same output is not reported as `TaintedHtml`, and CLI-only calls such as `AboutCommand::add()` are not reported as `CliOnlyCall`. The guard is accepted as stated even though `APP_RUNNING_IN_CONSOLE` can override it at runtime. Values stay tainted for every other sink, and printed secrets are still reported. Not covered: trait methods, functions and classes declared in those files, a console routes file with another name, scheduled closures, and overrides of methods declared by Symfony's `Command` (such as `getHelp()`). Known gap: a command run through `Artisan::call()` during an HTTP request writes raw `echo` output into the response.
+Artisan commands, migrations and seeders print to a terminal, not an HTML page, so their `echo`/`print`/`printf()`/`var_dump()` output is not reported as `TaintedHtml` or `TaintedTextWithQuotes` (this covers every subclass of `Illuminate\Console\Command`, `Illuminate\Database\Migrations\Migration` and `Illuminate\Database\Seeder`). `CliOnlyCall` is reported only for code marked `@psalm-cli-only`, not for calls of commands, migrations and seeders. The only file whose top-level code counts as command line code is the app's `routes/console.php`. Code guarded by `Application::runningInConsole()` (also through the `App` facade and the `Illuminate\Contracts\Foundation\Application` contract, for example `ServiceProvider::$app`) counts as command-line code as well: inside `if ($this->app->runningInConsole()) { ... }` the same output is not reported as `TaintedHtml`, and calls of `@psalm-cli-only` code are not reported as `CliOnlyCall`. The guard is accepted as stated even though `APP_RUNNING_IN_CONSOLE` can override it at runtime. Values stay tainted for every other sink, and printed secrets are still reported. Not covered: functions and classes declared in `routes/console.php`, a console routes file with another name, and scheduled closures in other files. Known gap: a command run through `Artisan::call()` during an HTTP request writes raw `echo` output into the response.
+
+What the closure given to `streamDownload()` prints is not reported as `TaintedHtml` or `TaintedTextWithQuotes` when the call has a `$name` other than `null` and no `$disposition`, because the browser saves an attachment; a name that is null at runtime is an accepted gap.
 
 ## Relation names (CWE-470)
 
@@ -103,7 +105,7 @@ Not covered:
 
 Known blind spot: `json_encode()`'s own `"` delimiters can break out of a double-quoted attribute or quoted JavaScript string, even when HEX flags escape the payload characters, so `<div data-x="@json($value)">` is an unreported attribute breakout. Scalar test data can hide it: ints, bools and null encode bare and render fine. Single-quoted attributes (`data-x='@json($value)'`) and `<script>` blocks are safe with these flags. `@js($value)` / `Js::from($value)` is a complete JavaScript expression (never wrap it in quotes) that fits a script or a double-quoted attribute.
 
-## HTTP response exceptions: `ResponseFactory::make()` and `new Response()`
+## HTTP response exceptions: `ResponseFactory::make()`, `response()` and `new Response()`
 
 `ResponseFactory::make()`, the `response()` helper's direct 3-argument form,
 and the `Illuminate\Http\Response` constructor all report XSS for unescaped
@@ -114,13 +116,22 @@ filename), independent of the content sink below. The attachment/content-type
 exemption applies only to the `TaintedHtml` content finding and never
 suppresses a genuinely tainted header value.
 
+Laravel sends an array as JSON, so the XSS finding is dropped when the content
+is the first argument written and an array literal, in all three forms and
+whatever the `$headers` argument says. Still reported: an array in a variable
+(`$data = [...]; response($data)`), as only the literal proves it; a `content:`
+written after another named argument; and a subclass of `Response`. Accepted
+gap: a `Content-Type` changed later on the returned response
+(`response([...])->header('Content-Type', 'text/html')`) is not seen, as with
+`response()->json()`.
+
 For `ResponseFactory::make()` (in its direct, contract, and facade forms) and
 the `Illuminate\Http\Response` constructor, the XSS finding is dropped for a
 positional call whose headers array proves either that the browser downloads
 the response instead of rendering it, or that the declared content type is
 never sniffed as HTML. It is dropped as it is reported, so no other flow
 through the same code is affected. The `response()` helper's direct 3-argument
-form is not part of this exemption and always keeps its XSS finding.
+form is not part of this header exemption.
 
 The proof is deliberately syntactic, never control-flow aware. Two independent
 checks over the header entries; either alone is enough:
@@ -151,14 +162,6 @@ custom classes with a `make()` method keep the sink. A receiver typed as the
 factory or its contract is trusted to apply its headers argument; an
 implementation that silently discards it violates that contract and is out of
 scope.
-
-One accepted gap. All `make()` calls in a project meet at a single taint graph
-node (and, separately, all `new Response()` calls meet at their own), and
-Psalm walks each node once, so it already reports only the shortest flow
-reaching it and discards the rest. When that shortest flow is the exempt one,
-the call reports nothing at all instead of reporting one of its flows. The
-longer flows are discarded whether or not the exemption applies, so this costs
-no coverage relative to running without the plugin.
 
 ## Timing-safe comparisons (CWE-208)
 
@@ -195,7 +198,7 @@ Mark the model attributes that hold personal data with a class-level tag on the 
 final class User extends Model {}
 ```
 
-Every read of a marked attribute (`$user->email`, `$this->email` inside the model, `$user?->email`, and reads naming it with a literal string: `$user->{'email'}`, or `$user->$key` where `$key` is `'email'`) is then a `pii` source, and Psalm reports `TaintedPii` where it reaches a log: the `Log` facade level methods (message and context), `logger()`, `info()`, any `Psr\Log\LoggerInterface` method, `error_log()`, and Psalm's other personal-data sinks. Output to a page or response is not reported, since personal data may be shown to its owner.
+Every read of a marked attribute (`$user->email`, `$this->email` inside the model, `$user?->email`, and reads naming it with a literal string: `$user->{'email'}`, or `$user->$key` where `$key` is `'email'`) is then a `pii` source, and Psalm reports `TaintedPii` where it reaches a log: the `Log` facade level methods (message and context), `Log::withContext()` and `Log::shareContext()`, the `Context` facade and `context()` repository methods that add data to every log (`add()`, `addIf()`, `push()`, `remember()`, `scope()`), `logger()`, `info()`, any `Psr\Log\LoggerInterface` method, `error_log()`, and Psalm's other personal-data sinks. Output to a page or response is not reported, since personal data may be shown to its owner. Hidden context (`Context::addHidden()`) is not reported either: Laravel keeps it out of logs.
 
 Marking attributes is opt-in: without a tag no attribute is a source. The `Log` facade, `logger()` and `info()` sinks apply to every project, so a value already carrying Psalm's `pii` taint (a function or property marked `@psalm-taint-source pii` in your own code) is now reported when it reaches them too.
 
@@ -321,10 +324,10 @@ Reading a single element back out of an array-typed source is covered. Both the 
 
 ## How it compares
 
-| Tool              | Laravel-aware types | Taint analysis     | Free               |
-|-------------------|---------------------|--------------------|--------------------|
-| **psalm-laravel** | Yes                 | Yes (dataflow)     | Yes                |
-| Larastan          | Yes                 | No (PHPStan can't) | Yes                |
-| SonarQube         | Generic PHP         | Yes (generic)      | Paid editions only |
-| Semgrep           | Pro tier only       | Pattern-based      | Limited free tier  |
-| Snyk Code         | Generic             | Yes (generic)      | Freemium           |
+| Tool              | Laravel-aware types | Taint analysis            | Free               |
+|-------------------|---------------------|---------------------------|--------------------|
+| **psalm-laravel** | Yes                 | Yes (dataflow)            | Yes                |
+| Larastan          | Yes                 | No (PHPStan can't)        | Yes                |
+| SonarQube         | Generic PHP         | Yes (generic)             | Paid editions only |
+| Semgrep           | No                  | Yes (cross-function paid) | Limited free tier  |
+| Snyk Code         | Generic             | Yes (generic)             | Freemium           |

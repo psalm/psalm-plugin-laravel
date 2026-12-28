@@ -14,7 +14,7 @@ Where Laravel forwards calls through `__call` / `__callStatic`, how Psalm sees s
 |---|---|---|---|
 | Relation to Eloquent Builder | `forwardDecoratedCallTo()` returns the relation when the builder returns itself | `@mixin Builder<TRelatedModel>`: the method is found on the builder, so the type would be the builder | relation stubs, `Magic\MethodForwardingHandler`; custom builders: `Eloquent\Support\RelatedBuilderMethodResolver` |
 | Eloquent Builder to Query Builder | `__call()` ignores the result and returns itself; `$passthru` methods return the query result | `@mixin Query\Builder` | `Eloquent/Builder.phpstub`, which re-declares the `$passthru` methods |
-| Model to Eloquent Builder | `__callStatic()` creates an instance, `__call()` returns the result of `newQuery()->method()` | `@mixin Builder<static>`, which would bind `static` to the model | `Eloquent\ModelBuilderMixinHandler`, `Eloquent\ModelMethodHandler` |
+| Model to Eloquent Builder | `__callStatic()` creates an instance, `__call()` returns the result of `newQuery()->method()` | `@mixin Builder<static>`, which would bind `static` to the model (to `Model` or `T of Model` itself on such a receiver) | `Eloquent\ModelBuilderMixinHandler`, `Eloquent\ModelMethodHandler` |
 | Scopes and trait builder methods (`withTrashed()`) | resolved in `Eloquent\Builder::__call()`, not in the model | unknown method | `Eloquent\BuilderScopeHandler`, `Eloquent\CustomBuilderMethodHandler` |
 | Dynamic `where{Column}()` | `Query\Builder::__call()` | unknown method | `Eloquent\Support\DynamicWhereResolver` |
 | Macros | `static::$macros`, filled while the application boots | nothing in the source | `Magic\MacroHandler`, `Magic\MacroRegistry` |

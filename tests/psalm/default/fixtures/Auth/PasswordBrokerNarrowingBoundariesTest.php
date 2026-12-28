@@ -44,5 +44,9 @@ function _customImplementationBoundary(CustomPasswordBroker $broker, \Illuminate
 // Untouched pseudo-method guard: sendResetLink is not in the narrowed method list, so the
 // facade's own @method pseudo-tag return type (string) still applies unmodified.
 $_sendResetLink = \Illuminate\Support\Facades\Password::sendResetLink([]);
+
+// Narrowing must not downgrade an impossible null check to the docblock variant, which the
+// default error level hides.
+$_noBroker = \Illuminate\Support\Facades\Password::broker() === null; // error: TypeDoesNotContainNull
 assertType('string', $_sendResetLink);
 ?>

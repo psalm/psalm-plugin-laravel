@@ -182,7 +182,7 @@ function test_non_model_template_declines(): void
     $builder = Customer::query();
     $builder->whereHas('vehicles', function ($q): void {
         $q->where('id', 1);
-        assertType('Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
@@ -211,13 +211,13 @@ function test_late_static_relation_on_a_subclass_receiver(): void
         $q->where('id', 1);
         assertType('Builder<Tool>', $q);
     });
-    PowerTool::query()->whereHas('replacementTool', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    PowerTool::query()->whereHas('replacementTool', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    PowerTool::query()->whereHas('lateBoundReplacement', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    PowerTool::query()->whereHas('lateBoundReplacement', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 

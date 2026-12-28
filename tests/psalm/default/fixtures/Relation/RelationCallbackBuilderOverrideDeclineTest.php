@@ -10,7 +10,7 @@ use Illuminate\Contracts\Database\Query\Expression;
 use function Psalm\Testing\assertType;
 
 /**
- * RelationCallbackParamsHandler declines (the stub's bare `\Closure` stands) when it cannot know the callback's
+ * RelationCallbackParamsHandler declines (the stub's callback type stands) when it cannot know the callback's
  * builder, instead of guessing base `Builder<Child>`:
  *  - the related model overrides `newEloquentBuilder()` with a docblock-only return type, which the plugin's
  *    detector does not register (it needs a native named return type), so the real builder is unknown;
@@ -268,7 +268,7 @@ function test_delegate_override_declines(HasOverridingBuilder $builder): void
 {
     $builder->whereHas('rel', function ($q): void {
         $q->where('id', 1);
-        assertType('Builder<Model>', $q);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 

@@ -43,4 +43,44 @@ function test_str_replace_with_traversable_subject(\Traversable $subjects): void
     $_result = Str::replace('foo', 'bar', $subjects);
     assertType('array<int, string>', $_result);
 }
+
+/** A literal subject must not survive the replacement. */
+function test_str_replace_with_literal_subject(): void
+{
+    $_result = Str::replace('baz', 'laravel', 'foo bar baz');
+    assertType('string', $_result);
+}
+
+/**
+ * A replacement can empty the string, so non-empty-string must widen to string.
+ *
+ * @param non-empty-string $subject
+ */
+function test_str_replace_with_non_empty_string_subject(string $subject): void
+{
+    $_result = Str::replace('foo', '', $subject);
+    assertType('string', $_result);
+}
+
+/**
+ * The replaced value need not name a class anymore.
+ *
+ * @param class-string $subject
+ */
+function test_str_replace_with_class_string_subject(string $subject): void
+{
+    $_result = Str::replace('App', 'Domain', $subject);
+    assertType('string', $_result);
+}
+
+/**
+ * An array subject keeps its type, so a sealed shape keeps its keys.
+ *
+ * @param array{from: string, to: string} $subjects
+ */
+function test_str_replace_with_shape_subject(array $subjects): void
+{
+    $_result = Str::replace('foo', 'bar', $subjects);
+    assertType('array{from: string, to: string}', $_result);
+}
 ?>

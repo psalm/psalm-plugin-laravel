@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use function Psalm\Testing\assertType;
 
 /**
- * RelationCallbackParamsHandler declines (the stub / Laravel signature stands, so `$q` keeps today's type)
+ * RelationCallbackParamsHandler declines (the stub signature stands, so an untyped `$q` is `Builder<Model>`)
  * wherever the callback's builder is not provably ONE model's builder. Each case would change if its own
  * decline gate were removed (the closure param would become the related builder).
  *
@@ -21,106 +21,106 @@ use function Psalm\Testing\assertType;
 function test_union_receiver_declines(bool $b): void
 {
     $builder = $b ? Customer::query() : Supplier::query();
-    $builder->whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-        assertType('mixed', $q);
+    $builder->whereHas('vehicles', function ($q): void {
+        $q->whereElectric();
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
 /** A non-literal relation name cannot be walked. */
 function test_non_literal_relation_name_declines(string $relation): void
 {
-    Customer::query()->whereHas($relation, function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-        assertType('mixed', $q);
+    Customer::query()->whereHas($relation, function ($q): void {
+        $q->whereElectric();
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
 function test_unresolvable_segments_decline(): void
 {
-    Customer::query()->whereHas('missingRelation', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-        assertType('mixed', $q);
+    Customer::query()->whereHas('missingRelation', function ($q): void {
+        $q->whereElectric();
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    Customer::query()->whereHas('vehicles.missingRelation', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-        assertType('mixed', $q);
+    Customer::query()->whereHas('vehicles.missingRelation', function ($q): void {
+        $q->whereElectric();
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    Customer::query()->whereHas('vehicles..workOrders', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-        assertType('mixed', $q);
+    Customer::query()->whereHas('vehicles..workOrders', function ($q): void {
+        $q->whereElectric();
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
 /** A MorphTo has no single related model: plain methods and intermediate segments decline. */
 function test_morph_to_declines_for_plain_methods(): void
 {
-    DamageReport::query()->whereHas('reportable', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    DamageReport::query()->whereHas('reportable', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    DamageReport::query()->whereHas('reportable.workOrders', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->where('id', 1); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    DamageReport::query()->whereHas('reportable.workOrders', function ($q): void {
+        $q->where('id', 1);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
 /** A morph method needs a direct MorphTo, with literal types. */
 function test_morph_method_declines(string $type): void
 {
-    Customer::query()->whereHasMorph('vehicles', [Vehicle::class], function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    Customer::query()->whereHasMorph('vehicles', [Vehicle::class], function ($q, $t): void {
+        $q->where('type', $t);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    DamageReport::query()->whereHasMorph('reportable.vehicle', [Vehicle::class], function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    DamageReport::query()->whereHasMorph('reportable.vehicle', [Vehicle::class], function ($q, $t): void {
+        $q->where('type', $t);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    DamageReport::query()->whereHasMorph('reportable', '*', function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    DamageReport::query()->whereHasMorph('reportable', '*', function ($q, $t): void {
+        $q->where('type', $t);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    DamageReport::query()->whereHasMorph('reportable', [$type], function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    DamageReport::query()->whereHasMorph('reportable', [$type], function ($q, $t): void {
+        $q->where('type', $t);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
-    DamageReport::query()->whereHasMorph('reportable', [Vehicle::class, 'unknown-alias'], function ($q, $t): void { // error: MissingClosureParamType "Parameter $q has no provided type", MissingClosureParamType "Parameter $t has no provided type"
-        $q->where('type', $t); // error: MixedMethodCall "Cannot determine the type of $q when calling method where"
-        assertType('mixed', $q);
+    DamageReport::query()->whereHasMorph('reportable', [Vehicle::class, 'unknown-alias'], function ($q, $t): void {
+        $q->where('type', $t);
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
-/** A passed-through callable is not a literal: the custom-builder receiver keeps Laravel's `Builder<Model>` hint. */
-function test_passed_through_callable_keeps_today_behaviour(): void
+/** A passed-through callable is not a literal: the call keeps the stub, which accepts any closure. */
+function test_passed_through_callable_declines(): void
 {
     $typed = static fn (WorkOrderBuilder $q): WorkOrderBuilder => $q->whereCompleted();
-    Vehicle::query()->whereHas('workOrders', $typed); // error: ArgumentTypeCoercion "Argument 2 of App\Builders\VehicleBuilder::whereHas expects Closure[impure](Illuminate\Database\Eloquent\Builder<Illuminate\Database\Eloquent\Model>):mixed|null, but parent type Closure[write-props|read-globals|write-globals|write-refs|io|time](App\Builders\WorkOrderBuilder):App\Builders\WorkOrderBuilder<Illuminate\Database\Eloquent\Model> provided"
+    Vehicle::query()->whereHas('workOrders', $typed);
 }
 
 /** Unpacked args cannot be mapped to parameters, even with a literal relation name and closure. */
 function test_unpacked_args_decline(): void
 {
-    Customer::query()->whereHas('vehicles', static function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-        assertType('mixed', $q);
+    Customer::query()->whereHas('vehicles', static function ($q): void {
+        $q->whereElectric();
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     }, ...['>=', 1]);
 }
 
 /** A model instance forwards via `__call`: its receiver is not a Builder or Relation. */
 function test_model_instance_receiver_declines(Customer $customer): void
 {
-    $customer->whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-        assertType('mixed', $q);
+    $customer->whereHas('vehicles', function ($q): void {
+        $q->whereElectric();
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
 /** A variadic first param is filled from the slot alone, so the literal keeps the stub. */
 function test_variadic_first_param_declines(): void
 {
-    Customer::query()->whereHas('vehicles', function (...$args): void { // error: MissingClosureParamType "Parameter $args has no provided type"
+    Customer::query()->whereHas('vehicles', function (...$args): void {
         takes_mixed($args);
-        assertType('array<array-key, mixed>', $args);
+        assertType('array<array-key, Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>>', $args);
     });
 }
 
@@ -131,13 +131,13 @@ class LocalCustomer extends Customer
 {
     public function staticCalls(): void
     {
-        static::whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-            $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-            assertType('mixed', $q);
+        static::whereHas('vehicles', function ($q): void {
+            $q->whereElectric();
+            assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
         });
-        self::whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-            $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-            assertType('mixed', $q);
+        self::whereHas('vehicles', function ($q): void {
+            $q->whereElectric();
+            assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
         });
     }
 }
@@ -158,9 +158,9 @@ final class BuilderMixinHost
 /** @param BuilderMixinHost<Customer> $host */
 function test_mixin_host_receiver_declines(BuilderMixinHost $host): void
 {
-    $host->whereHas('vehicles', function ($q): void { // error: MissingClosureParamType "Parameter $q has no provided type"
-        $q->whereElectric(); // error: MixedMethodCall "Cannot determine the type of $q when calling method whereElectric"
-        assertType('mixed', $q);
+    $host->whereHas('vehicles', function ($q): void {
+        $q->whereElectric();
+        assertType('Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>', $q);
     });
 }
 
