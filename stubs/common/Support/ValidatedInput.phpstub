@@ -38,6 +38,7 @@ class ValidatedInput implements ValidatedData
      * @return array<string, mixed>
      *
      * @psalm-taint-source input
+     * @psalm-variadic
      */
     public function only($keys) {}
 
@@ -46,6 +47,7 @@ class ValidatedInput implements ValidatedData
      * @return array<string, mixed>
      *
      * @psalm-taint-source input
+     * @psalm-variadic
      */
     public function except($keys) {}
 
