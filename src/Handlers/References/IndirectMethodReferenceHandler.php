@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\References;
 use Illuminate\Bus\Queueable as BusQueueable;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Container\ContextualAttribute;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Routing\UrlRoutable;
@@ -85,9 +86,8 @@ use Psalm\Type\Union;
  * one follows it, and an unread form request does too: resolving it validates and authorizes.
  *
  * Accepted gaps: a trailing unread model or enum parameter of an action stays reported, though its implicit binding
- * answers 404. A parameter that a contextual attribute (`#[CurrentUser]`) or no route parameter fills counts as a
- * route parameter. The actions of a controller that neither extends Illuminate's Controller nor is named
- * `*Controller` are not covered.
+ * answers 404. A parameter that no route parameter fills counts as a route parameter. The actions of a controller that
+ * neither extends Illuminate's Controller nor is named `*Controller` are not covered.
  * A subscriber that is alive but not registered is not reported, neither are the `send()` and the
  * constructor of an alive class that is no channel but has a second `send()` parameter `$notification`, a class that
  * only a string outside an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other
@@ -863,6 +863,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
     /**
      * `ControllerDispatcher` calls the action with `array_values()` of the parameters, so removing a route parameter
      * shifts the later ones. The container makes any other class, which takes no position of the URL.
+     * A contextual attribute (`#[CurrentUser]`) takes no route value. Laravel passes null for a form request with a
+     * default value.
      */
     private static function recordActionParamUses(
         Codebase $codebase,
@@ -875,11 +877,17 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         foreach (\array_reverse($methodStorage->params, true) as $offset => $parameter) {
             $type = self::nativeClass($parameter);
             $typeStorage = $type === null ? null : ClassLineage::storage($codebase, $type);
-            $isRouteParam = $type === null
-                || ($typeStorage->is_enum ?? false)
-                || ClassLineage::isA($codebase, $type, UrlRoutable::class);
+            $isRouteParam = ($type === null
+                    || ($typeStorage->is_enum ?? false)
+                    || ClassLineage::isA($codebase, $type, UrlRoutable::class))
+                && \array_filter(
+                    $parameter->attributes,
+                    static fn(AttributeStorage $attribute): bool => ClassLineage::isA($codebase, $attribute->fq_class_name, ContextualAttribute::class),
+                ) === [];
+            $isFormRequest = !$parameter->is_optional
+                && isset($typeStorage?->parent_classes[\strtolower(FormRequest::class)]);
 
-            if (($isRouteParam && $hasLaterRouteParam) || isset($typeStorage?->parent_classes[\strtolower(FormRequest::class)])) {
+            if (($isRouteParam && $hasLaterRouteParam) || $isFormRequest) {
                 IndirectMethodReferenceRecorder::recordParamUse($codebase, $method, $offset, $class, $filePath);
             }
 

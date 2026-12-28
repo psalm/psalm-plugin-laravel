@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IndirectMethodReferencesFixture\Controllers;
 
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
