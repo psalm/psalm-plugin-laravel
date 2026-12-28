@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798461519378,
+  "lastUpdate": 1798461918612,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24355,6 +24355,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ee6297ea15d7f97278ca37a7235e962a878267a6",
+          "message": "fix(console): do not report `CliOnlyCall` for `AboutCommand::add()` (#2708)\n\n- `add()` only stores data for the `about` command; Laravel documents calling it in `boot()`.\n- Mark `AboutCommand` methods one by one, as Psalm reports a method when its class is CLI-only.",
+          "timestamp": "2026-12-28T12:41:53Z",
+          "tree_id": "633076ba035694cbf554801671290c54f7361018",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/ee6297ea15d7f97278ca37a7235e962a878267a6"
+        },
+        "date": 1798461916424,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.34,
+            "range": "± 0.18",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
