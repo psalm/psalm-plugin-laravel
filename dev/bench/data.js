@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798456678953,
+  "lastUpdate": 1798457682024,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24250,6 +24250,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d0e9a87849dc9e7366f5a80493809f1d13b68a92",
+          "message": "feat(cli): make the `psalm-laravel add github` workflow run in private repositories and on any default branch (#2701)\n\n* feat(cli): write the default branch into the GitHub workflow and lead to `add github`\n\n- take it from `origin/HEAD`, else the only local branch, else `main`, and print which one was written\n- point to `add github` in the closing output of `init`\n\n* fix(ci): skip the SARIF upload where Code Scanning is not enabled\n\n- probe private repositories only and skip on GitHub's explicit refusal, so other upload errors still fail the job\n- grant `actions: read`, which upload-sarif needs in private repositories\n\n* docs: describe the CI setup and serve the docs home at the site root\n\n- cover private repositories and the detected default branch\n- redirect `/README/` to `/`\n\n* test(cli): clear every local git variable in the branch detection tests\n\n- a git hook also exports `GIT_INDEX_FILE` and others that can redirect the fixture's writes\n\n* docs: say when `add github` falls back to `main`",
+          "timestamp": "2026-12-28T12:31:17+01:00",
+          "tree_id": "8b6b26f7df43bbb15fca79e605a862c68ec177b8",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/d0e9a87849dc9e7366f5a80493809f1d13b68a92"
+        },
+        "date": 1798457680399,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.78,
+            "range": "± 0.7",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
