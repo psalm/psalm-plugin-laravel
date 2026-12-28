@@ -116,8 +116,9 @@ use Psalm\Type\Union;
  *
  * Nested where (#1677): the closure of `where()`/`orWhere()` is typed as the custom builder of the receiver's own model
  * ({@see getNestedWhereParams()}); the docblock of `where()` in the Builder stub lists why no stub form can do this.
- * Without one, `where()` keeps its stub and `orWhere()` borrows the type from it (#2729): in the stub of `orWhere()` that
- * type would also reach the subquery form, whose closure takes the base query builder.
+ * On the default builder `where()` keeps its stub and `orWhere()` borrows the type from it (#2729): in the stub of
+ * `orWhere()` that type would also reach the subquery form, whose closure takes the base query builder, and the receivers
+ * that decline.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1676
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1677
@@ -474,8 +475,8 @@ final class RelationCallbackParamsHandler implements
     /**
      * `where($closure)` runs the closure on a new builder of the model when the operator is null, else as a subquery on
      * the base query builder. `orWhere()` with exactly two arguments reads the second one as the value, so
-     * `orWhere($closure, null)` is a subquery too. Without a known custom builder the stub of `where()` stands, and a
-     * nested `orWhere()` gets the closure type of that stub.
+     * `orWhere($closure, null)` is a subquery too. On the default builder, or one Builder of an unnamed model, the stub of
+     * `where()` stands and a nested `orWhere()` gets the closure type of that stub.
      *
      * @return list<FunctionLikeParameter>|null
      */
@@ -506,17 +507,25 @@ final class RelationCallbackParamsHandler implements
         }
 
         $dispatched = $event->getFqClasslikeName();
-        // An unknown model has no custom builder to check, like the base `Model`.
-        [$model, $forwards] = self::receiverModel($source, $call, $dispatched, true) ?? [Model::class, false];
         $codebase = $source->getCodebase();
-
-        // The slot names the bare model, so on a `Builder<static>` receiver the closure could not pass `$q` on as one.
         $atomic = $call instanceof StaticCall ? null : self::receiverAtomic($source, $call);
+        $receiver = self::receiverModel($source, $call, $dispatched, true);
+        // `Builder<T>` and a bare `Builder` name no model, but the call runs on that builder itself.
+        if ($receiver === null && $atomic instanceof TNamedObject && ClassLineage::isA($codebase, $atomic->value, Builder::class)) {
+            $receiver = [Model::class, false];
+        }
+
+        if ($receiver === null) {
+            return null;
+        }
+
+        [$model, $forwards] = $receiver;
         $projected = $atomic instanceof TNamedObject
             ? ClassLineage::projectedTemplate($codebase, $atomic, $forwards ? Relation::class : Builder::class, $forwards ? 'TRelatedModel' : 'TModel')
             : null;
-        $usesStub = $projected?->hasStaticObject() === true || ModelMethodHandler::getBuilderClassForModel($model) === Builder::class;
-        if ($usesStub && $method === 'where') {
+        $usesStub = ModelMethodHandler::getBuilderClassForModel($model) === Builder::class;
+        // The slot names the bare model, so on a `Builder<static>` receiver the closure could not pass `$q` on as one.
+        if ($usesStub ? $method === 'where' || self::hasUnknownBuilder($codebase, $model) : $projected?->hasStaticObject() === true) {
             return null;
         }
 
