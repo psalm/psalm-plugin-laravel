@@ -112,8 +112,7 @@ function test_hasManyThrough_where_preserves_relation_type(): void {
     /** @psalm-check-type-exact $_ = HasManyThrough<WorkOrder, Vehicle, Customer> */
 }
 
-// limit() is QueryBuilder-only with typed param (int $value).
-// MethodParamsProvider forwards the param types so Psalm validates arguments.
+// limit() is a real method HasOne inherits from HasOneOrMany: Psalm checks the argument against its signature.
 function test_limit_validates_arguments(): void {
     $r = (new WorkOrder())->invoice();
     $_ = $r->limit(10);
