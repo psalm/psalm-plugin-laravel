@@ -9,6 +9,7 @@ use PhpParser\Node\Expr\MethodCall;
 use PhpParser\Node\Name;
 use Psalm\Plugin\EventHandler\AfterExpressionAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterExpressionAnalysisEvent;
+use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Union;
 
 /**
@@ -17,6 +18,7 @@ use Psalm\Type\Union;
  * The stub types `tap($value)` as `$value`, not as `HigherOrderTapProxy`: the proxy accepts any call, so Psalm would
  * stop checking the method's existence, arguments, taint sinks, `@throws`, a nullable `$value` and dead code.
  * Not covered: a proxy kept in a variable, and `tap($value, null)`.
+ * A result of the tapped class is left alone (`push()` widens its templates), so `map()` keeps its own type too.
  */
 final class TapHandler implements AfterExpressionAnalysisInterface
 {
@@ -49,6 +51,14 @@ final class TapHandler implements AfterExpressionAnalysisInterface
         if ($target instanceof Union && $target->hasObjectType()) {
             $builder = $target->getBuilder();
             $builder->removeType('null');
+            $own = $types->getType($expr);
+            $result = $own?->isSingleAtomic() ? $own->getSingleAtomic() : null;
+            $tapped = $builder->isSingleAtomic() ? $builder->getSingleAtomic() : null;
+
+            if ($result instanceof TNamedObject && $tapped instanceof TNamedObject && $result->value === $tapped->value) {
+                return null;
+            }
+
             $types->setType($expr, $builder->freeze());
         }
 

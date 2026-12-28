@@ -2,6 +2,7 @@
 <?php declare(strict_types=1);
 
 use App\Models\Customer;
+use Illuminate\Support\Collection;
 use Symfony\Component\Process\Process;
 
 /** The proxied call returns the tapped value, not the `bool` of `update()`. */
@@ -32,6 +33,17 @@ function tap_helper_results(Process $process): void
 function tap_helper_keeps_template(Customer $customer): Customer
 {
     return tap($customer)->update(['name' => 'Taylor']);
+}
+
+/**
+ * A fluent call that widens the templates of its receiver keeps the widened type.
+ *
+ * @param Collection<int, string> $names
+ */
+function tap_helper_keeps_widened_type(Collection $names): void
+{
+    $_names = tap($names)->push(1);
+    /** @psalm-check-type-exact $_names = Collection<int, 1|string> */
 }
 
 /** The call is still checked on the tapped value. */
