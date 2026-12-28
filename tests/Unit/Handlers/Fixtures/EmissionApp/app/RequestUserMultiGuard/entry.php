@@ -11,8 +11,11 @@ final class Admin extends User {}
 
 final class Member extends User {}
 
-// config/auth.php configures the default guard `admin` (Admin) and the guard `member` (Member). It has no
-// `web` guard, so Laravel merges its own one, whose model `App\Models\User` does not exist here.
+final class NotAuthenticatable {}
+
+// config/auth.php configures the default guard `admin` (Admin), the guard `member` (Member) and the guard
+// `legacy`, whose model (NotAuthenticatable) no guard can return. It has no `web` guard, so Laravel merges
+// its own one, whose model `App\Models\User` does not exist here.
 
 function without_a_guard(Request $request): string
 {
