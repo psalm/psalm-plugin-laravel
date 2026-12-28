@@ -64,6 +64,24 @@ final class ModelPropertyResolver
     }
 
     /**
+     * A union of models (`MorphTo<Post|User>`): each may have its own columns, scopes and collection.
+     *
+     * @psalm-mutation-free
+     */
+    public static function hasMultipleModels(?Union $type, Codebase $codebase): bool
+    {
+        $count = 0;
+        foreach ($type?->getAtomicTypes() ?? [] as $atomic) {
+            if ($atomic instanceof TNamedObject && ClassLineage::isA($codebase, $atomic->value, Model::class)
+                && ++$count > 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * @param non-empty-list<Union>|null $templateParams
      * @return class-string<Model>|null
      * @psalm-mutation-free
@@ -205,7 +223,12 @@ final class ModelPropertyResolver
             return null;
         }
 
-        $modelClass = self::extractModelFromUnion($templateParams[$modelTemplateIndex] ?? null, $codebase);
+        $modelType = $templateParams[$modelTemplateIndex] ?? null;
+        if (self::hasMultipleModels($modelType, $codebase)) {
+            return null;
+        }
+
+        $modelClass = self::extractModelFromUnion($modelType, $codebase);
 
         // When the call is reached via Psalm's @mixin chain (e.g. $relation->pluck()
         // forwards to Builder<TRelatedModel>), the event's template parameters can
