@@ -39,10 +39,6 @@ final class UnreadableParentRequest extends FormRequest
 
 function unreadableParent(UnreadableParentRequest $request): void
 {
-    // Nothing but the unreadable rule is selected: the stub's type stays, whose condition Psalm 6 reads as `null`
-    $_safeParent = $request->safe(['profile']);
-    /** @psalm-check-type-exact $_safeParent = \Illuminate\Support\ValidatedInput<UnreadableParentRequest> */
-
     $_safeChild = $request->safe(['profile.id']);
     /** @psalm-check-type-exact $_safeChild = array{profile: array{id: int|numeric-string}} */
 

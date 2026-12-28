@@ -595,10 +595,15 @@ final class NestedIntoResolved
     private function assertInterfaceScopes(array $findings): void
     {
         $deadCode = $this->report($findings, self::DEAD_CODE);
-        foreach ([
+        // On Laravel 11 the #[Scope] attribute does not exist, so these are no scopes there.
+        $attributeScopes = \class_exists(\Illuminate\Database\Eloquent\Attributes\Scope::class) ? [
             'Models\Mentions::mentioning',
-            'Models\Mentions::scopeMentionedLately',
             'Models\ArchivesMentions::archivedMentions', // implemented by the parent model
+        ] : [];
+
+        foreach ([
+            ...$attributeScopes,
+            'Models\Mentions::scopeMentionedLately',
             'Models\Mentions::getMentionLabelAttribute', // an accessor, the other name rule
         ] as $marker) {
             $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be referenced through the model's hook.");

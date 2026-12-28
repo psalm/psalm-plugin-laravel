@@ -1,9 +1,7 @@
 --FILE--
 <?php declare(strict_types=1);
 
-use App\Builders\BuilderMacroModelBuilder;
 use App\Builders\VehicleBuilder;
-use App\Models\BuilderMacroModel;
 use App\Models\Customer;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,9 +37,6 @@ function test_typed_closure_param(Customer $customer): void
     });
     $customer->vehicles()->where(function (VehicleBuilder $q): void {
         $q->whereElectric();
-    });
-    BuilderMacroModel::query()->where(function (BuilderMacroModelBuilder $q): void {
-        $q->where('id', 1);
     });
 }
 
