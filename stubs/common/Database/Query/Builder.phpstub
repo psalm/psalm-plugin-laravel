@@ -220,7 +220,7 @@ class Builder implements BuilderContract
      * Laravel's bare `Arrayable` reads as the invariant `Arrayable<array-key, mixed>`, which rejects a typed collection.
      *
      * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
-     * @param  \Illuminate\Contracts\Support\Arrayable<*, *>|array  $values
+     * @param  \Illuminate\Contracts\Support\Arrayable<*, *>|iterable  $values
      * @param  string  $boolean
      * @param  bool  $not
      * @return $this
@@ -229,14 +229,14 @@ class Builder implements BuilderContract
 
     /**
      * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
-     * @param  \Illuminate\Contracts\Support\Arrayable<*, *>|array  $values
+     * @param  \Illuminate\Contracts\Support\Arrayable<*, *>|iterable  $values
      * @return $this
      */
     public function orWhereIntegerInRaw($column, $values) {}
 
     /**
      * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
-     * @param  \Illuminate\Contracts\Support\Arrayable<*, *>|array  $values
+     * @param  \Illuminate\Contracts\Support\Arrayable<*, *>|iterable  $values
      * @param  string  $boolean
      * @return $this
      */
@@ -244,7 +244,7 @@ class Builder implements BuilderContract
 
     /**
      * @param  \Illuminate\Contracts\Database\Query\Expression|string  $column
-     * @param  \Illuminate\Contracts\Support\Arrayable<*, *>|array  $values
+     * @param  \Illuminate\Contracts\Support\Arrayable<*, *>|iterable  $values
      * @return $this
      */
     public function orWhereIntegerNotInRaw($column, $values) {}
