@@ -31,6 +31,10 @@ class Str
      * @param  TSubject  $subject
      * @param  bool  $caseSensitive
      * @return ($subject is string ? string : ($subject is \Traversable ? array<TKey, string> : TSubject))
+     *
+     * @psalm-taint-specialize
+     * @psalm-flow ($subject) -> return
+     * @psalm-flow ($replace) -(arrayvalue-fetch)-> return
      */
     public static function replace($search, $replace, $subject, $caseSensitive = true) {}
 
