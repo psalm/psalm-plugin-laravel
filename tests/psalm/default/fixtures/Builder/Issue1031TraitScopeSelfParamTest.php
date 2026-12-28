@@ -72,6 +72,7 @@ function test_nested_generic_param_accepts_models(WorkOrder $workOrder): void
 function test_nested_generic_param_is_type_checked(): void
 {
     WorkOrder::query()->rankedAmong(['not a model']); // error: InvalidArgument "Argument 1 of App\Builders\WorkOrderBuilder::rankedamong expects list<App\Models\WorkOrder>, but list{'not a model'} provided"
+    WorkOrder::query()->rankedAmong(['not a model']); // error: InvalidArgument "offset 0 expects App\Models\WorkOrder, 'not a model' provided"
 }
 
 /* -- Custom builder, static model call (WorkOrder::scope()) ------------------ */

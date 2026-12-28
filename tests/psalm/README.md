@@ -54,7 +54,10 @@ function first_of_items(Collection $items): void
 - `assertType('T', $value)` compares the inferred type exactly. Use it for every type, not `@psalm-check-type-exact`,
   which Psalm ignores in some places without a word.
 - `assertType()` cannot write `Collection<int, string>&static` of another class inside a class, because `static` is the
-  class around the call. Use `/** @psalm-trace $x */ // error: Trace "$x: ..."` there.
+  class around the call. Trace the value in a list there, so that the closing brace ends the type:
+  `$_w = [$x]; /** @psalm-trace $_w */ // error: Trace "$_w: list{...&static}"`, with the tag on a line of its own.
+- A marker holds one part of the message, also of its second line. To expect two parts that are not next to each other,
+  repeat the call and expect the other part there.
 - All fixtures of a suite share one symbol table. Use a namespace of your own, and no declaration of another fixture.
 - Reuse the models in `tests/Application/app/Models/`. A model declared in a fixture is not registered, and scope calls
   on it misbehave.

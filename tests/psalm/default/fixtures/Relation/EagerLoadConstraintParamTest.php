@@ -177,10 +177,19 @@ function test_typed_incompatible_reported(Customer $customer): void
     Customer::query()->with(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::with expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, mixed>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided"
         $q->where('id', 1);
     }]);
+    Customer::query()->with(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "offset 'vehicles' expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided"
+        $q->where('id', 1);
+    }]);
     $customer->load(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of App\Models\Customer::load expects array{vehicles?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, ...<array-key, Closure[impure]|array<array-key, mixed>|callable[impure](Illuminate\Database\Eloquent\Relations\Relation<Illuminate\Database\Eloquent\Model, Illuminate\Database\Eloquent\Model, mixed>):mixed|string>}, but array{vehicles: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void} provided"
         $q->where('id', 1);
     }]);
+    $customer->load(['vehicles' => function (BelongsTo $q): void { // error: InvalidArgument "offset 'vehicles' expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided"
+        $q->where('id', 1);
+    }]);
     Customer::query()->with(['vehicles' => ['workOrders' => function (BelongsTo $q): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::with expects array{vehicles?: array{workOrders?: Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\WorkOrder, App\Models\Vehicle>):mixed, ...<array-key, mixed>}, ...<array-key, mixed>}, but array{vehicles: array{workOrders: Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void}} provided"
+        $q->where('id', 1);
+    }]]);
+    Customer::query()->with(['vehicles' => ['workOrders' => function (BelongsTo $q): void { // error: InvalidArgument "offset ['vehicles']['workOrders'] expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\WorkOrder, App\Models\Vehicle>):mixed, Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided"
         $q->where('id', 1);
     }]]);
     Customer::query()->with('vehicles', function (BelongsTo $q): void { // error: InvalidArgument "Argument 2 of Illuminate\Database\Eloquent\Builder::with expects Closure[impure](Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, but Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Relations\BelongsTo):void provided"

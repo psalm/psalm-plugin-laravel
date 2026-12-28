@@ -118,8 +118,8 @@ trait AppMakeInTrait
 {
     public function makeViaSelfInTrait(): void
     {
-        $resolved = App::make(self::class); // error: MixedAssignment "Unable to determine the type that $resolved is being assigned to"
-        assertType('object|mixed', $resolved);
+        assertType('object|mixed', App::make(self::class));
+        $resolved = App::make(self::class); // error: MixedAssignment "Unable to determine the type that $resolved is being assigned to", UnusedVariable "$resolved is never referenced or the value is not used"
     }
 }
 
@@ -132,8 +132,8 @@ final class AppMakeTraitConsumer
 // keep Laravel's declared `object|mixed` — the resolver must not over-narrow them.
 function make_plain_string_is_not_narrowed(): void
 {
-    $service = App::make('config'); // error: MixedAssignment "Unable to determine the type that $service is being assigned to"
-    assertType('object|mixed', $service);
+    assertType('object|mixed', App::make('config'));
+    $service = App::make('config'); // error: MixedAssignment "Unable to determine the type that $service is being assigned to", UnusedVariable "$service is never referenced or the value is not used"
 }
 
 // The params provider declares `abstract` as required, so a zero-argument call is reported

@@ -266,7 +266,8 @@ class Items extends Collection
     {
         $_when = box($this->when(true, fn () => 1))->same()->same();
         // assertType() cannot write this type here: `static` in it would be this class.
-        /** @psalm-check-type-exact $_when = Box<1|Collection<int, int>&static> */
+        $_w = [$_when];
+        /** @psalm-trace $_w */ // error: Trace "$_w: list{App\Sandbox\HandlerStaticStaysBound\Box<1|Illuminate\Support\Collection<int, int>&static>}"
     }
 }
 

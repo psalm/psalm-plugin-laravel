@@ -12,6 +12,7 @@ use function Psalm\Testing\assertType;
 function test_old_keyed(Request $request): void
 {
     $_ = old('name');
+    assertType('mixed', $_);
 
     $_ = old('qty', 1);
     assertType('mixed', $_);
@@ -24,7 +25,6 @@ function test_old_keyed(Request $request): void
 
     $_ = $request->old('name', 'anonymous');
     assertType('mixed', $_);
-    assertType('mixed', $_);
 }
 
 /**
@@ -34,9 +34,9 @@ function test_old_keyed(Request $request): void
 function test_old_without_key(Request $request): void
 {
     $_ = old();
+    assertType('array<array-key, mixed>|null', $_);
 
     $_ = $request->old();
-    assertType('array<array-key, mixed>|null', $_);
     assertType('array<array-key, mixed>|null', $_);
 }
 

@@ -77,8 +77,8 @@ final class TemplatedFactory
      */
     public function make(string $class): void
     {
-        $r = app($class); // error: MixedAssignment "Unable to determine the type that $r is being assigned to"
-        assertType('mixed', $r);
+        assertType('mixed', app($class));
+        $r = app($class); // error: MixedAssignment "Unable to determine the type that $r is being assigned to", UnusedVariable "$r is never referenced or the value is not used"
     }
 }
 

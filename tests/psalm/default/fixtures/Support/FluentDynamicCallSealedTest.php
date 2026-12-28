@@ -42,6 +42,7 @@ final class OwnCall extends Fluent
 function rejected(Fluent $f, Tagged $t, ChildOfTagged $ct, ExplicitSeal $e, OwnCall $o, ColumnDefinition $c, IndexDefinition $i): void
 {
     $f->wrongValue('x'); // error: InvalidArgument "Argument 2 of Illuminate\Support\Fluent::__call expects array{0?: int|null, ...<array-key, mixed>}, but list{'x'} provided"
+    $f->wrongValue('x'); // error: InvalidArgument "offset 0 expects int|null, 'x' provided"
     $t->undeclared(); // error: UndefinedMagicMethod "Magic method App\Sandbox\FluentDynamicCallSealed\Tagged::undeclared does not exist"
     $ct->undeclared(); // error: UndefinedMagicMethod "Magic method App\Sandbox\FluentDynamicCallSealed\ChildOfTagged::undeclared does not exist"
     $e->undeclared(); // error: UndefinedMagicMethod "Magic method App\Sandbox\FluentDynamicCallSealed\ExplicitSeal::undeclared does not exist"

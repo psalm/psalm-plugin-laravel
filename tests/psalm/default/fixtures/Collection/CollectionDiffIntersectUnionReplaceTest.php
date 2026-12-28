@@ -130,6 +130,7 @@ function partly_fitting_lazy_input_widens_whole(LazyCollection $l, array $items)
 
 /**
  * array_diff()/array_intersect() compare string representations, so a value without one throws.
+ * A marker holds one part of the message, and its middle differs on Laravel 14: hence two calls each.
  *
  * @param Collection<int, string> $c
  * @param LazyCollection<int, string> $l
@@ -138,7 +139,11 @@ function partly_fitting_lazy_input_widens_whole(LazyCollection $l, array $items)
 function non_stringable_values_are_rejected(Collection $c, LazyCollection $l, Enumerable $e): void
 {
     $c->diff([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::diff expects Illuminate\Contracts\Support\Arrayable<"
+    $c->diff([new \stdClass()]); // error: InvalidArgument ", but list{stdClass} provided"
     $c->intersect([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::intersect expects Illuminate\Contracts\Support\Arrayable<"
+    $c->intersect([new \stdClass()]); // error: InvalidArgument ", but list{stdClass} provided"
     $l->diff([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\LazyCollection::diff expects Illuminate\Contracts\Support\Arrayable<"
+    $l->diff([new \stdClass()]); // error: InvalidArgument ", but list{stdClass} provided"
     $e->intersect([new \stdClass()]); // error: InvalidArgument "Argument 1 of Illuminate\Support\Enumerable::intersect expects Illuminate\Contracts\Support\Arrayable<"
+    $e->intersect([new \stdClass()]); // error: InvalidArgument ", but list{stdClass} provided"
 }

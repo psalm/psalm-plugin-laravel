@@ -54,15 +54,15 @@ function sameClassCollapses(bool $flag): int
 // One unresolvable element declines the whole call: a partial union would be unsound.
 function unresolvableBranchDeclines(bool $flag): void
 {
-    $manager = app($flag ? 'cache' : 'definitely-not-bound'); // error: MixedAssignment "Unable to determine the type that $manager is being assigned to"
-    assertType('mixed', $manager);
+    assertType('mixed', app($flag ? 'cache' : 'definitely-not-bound'));
+    $manager = app($flag ? 'cache' : 'definitely-not-bound'); // error: MixedAssignment "Unable to determine the type that $manager is being assigned to", UnusedVariable "$manager is never referenced or the value is not used"
 }
 
 // A literal mixed with a non-literal member declines.
 /** @param 'cache'|class-string<\Illuminate\Routing\Redirector> $abstract */
 function literalWithClassStringDeclines(string $abstract): void
 {
-    $manager = app($abstract); // error: MixedAssignment "Unable to determine the type that $manager is being assigned to"
-    assertType('mixed', $manager);
+    assertType('mixed', app($abstract));
+    $manager = app($abstract); // error: MixedAssignment "Unable to determine the type that $manager is being assigned to", UnusedVariable "$manager is never referenced or the value is not used"
 }
 ?>

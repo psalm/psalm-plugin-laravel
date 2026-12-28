@@ -15,7 +15,8 @@ final class CallbackParamsSubclassList extends Collection {}
  * typed ones are checked against it. The whenEmpty() family returns the receiver unless a callback
  * returns non-null (`$callback(...) ?? $this`).
  *
- * `assertType()` cannot write `Collection<...>&static` here, `static` in it would be this class: those types are traced.
+ * `assertType()` cannot write `Collection<...>&static` here, `static` in it would be this class. Those types
+ * are traced in a list, whose closing brace ends the type.
  */
 final class CollectionCallbackParamsTest
 {
@@ -23,7 +24,8 @@ final class CollectionCallbackParamsTest
     public function collection(Collection $customers): void
     {
         $customers->tap(function ($_c): void {
-            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Support\Collection<int, App\Models\Customer>&static"
+            $_w = [$_c];
+            /** @psalm-trace $_w */ // error: Trace "$_w: list{Illuminate\Support\Collection<int, App\Models\Customer>&static}"
         });
         $customers->tap(fn (Collection $c): int => $c->count());
 
@@ -37,7 +39,8 @@ final class CollectionCallbackParamsTest
 
         $_n = $customers->whenEmpty(function ($_c, $_value): void {
             assertType('bool', $_value);
-            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Support\Collection<int, App\Models\Customer>&static"
+            $_w = [$_c];
+            /** @psalm-trace $_w */ // error: Trace "$_w: list{Illuminate\Support\Collection<int, App\Models\Customer>&static}"
         })->count();
         $_n = $customers->whenNotEmpty(fn ($_c) => null)->count();
         $_n = $customers->unlessEmpty(fn ($c) => $c->push(new Customer()))->count();
@@ -58,7 +61,8 @@ final class CollectionCallbackParamsTest
     public function eloquentCollection(EloquentCollection $customers): void
     {
         $customers->tap(function ($_c): void {
-            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>&static"
+            $_w = [$_c];
+            /** @psalm-trace $_w */ // error: Trace "$_w: list{Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>&static}"
         });
         $customers->tap(fn (EloquentCollection $c): array => $c->modelKeys());
 
@@ -75,7 +79,8 @@ final class CollectionCallbackParamsTest
             assertType('array<int, array-key>', $keys);
         }
         $_n = $customers->whenNotEmpty(function ($_c): void {
-            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>&static"
+            $_w = [$_c];
+            /** @psalm-trace $_w */ // error: Trace "$_w: list{Illuminate\Database\Eloquent\Collection<int, App\Models\Customer>&static}"
         })->count();
         $_n = $customers->unlessEmpty(fn ($_c) => null)->count();
         $_n = $customers->unlessNotEmpty(fn ($_c) => null)->count();
@@ -85,14 +90,16 @@ final class CollectionCallbackParamsTest
     public function lazyCollection(LazyCollection $customers): void
     {
         $customers->tap(function ($_c): void {
-            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Support\LazyCollection<int, App\Models\Customer>&static"
+            $_w = [$_c];
+            /** @psalm-trace $_w */ // error: Trace "$_w: list{Illuminate\Support\LazyCollection<int, App\Models\Customer>&static}"
         });
 
         $_count = $customers->pipe(fn ($c) => $c->count());
         assertType('int', $_count);
 
         $_n = $customers->whenEmpty(function ($_c): void {
-            /** @psalm-trace $_c */ // error: Trace "$_c: Illuminate\Support\LazyCollection<int, App\Models\Customer>&static"
+            $_w = [$_c];
+            /** @psalm-trace $_w */ // error: Trace "$_w: list{Illuminate\Support\LazyCollection<int, App\Models\Customer>&static}"
         })->count();
         $_n = $customers->whenNotEmpty(fn ($_c) => null)->count();
         $_n = $customers->unlessEmpty(fn ($_c) => null)->count();
