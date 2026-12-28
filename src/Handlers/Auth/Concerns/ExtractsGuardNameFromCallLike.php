@@ -18,24 +18,29 @@ trait ExtractsGuardNameFromCallLike
 {
     public static function getGuardNameFromFirstArgument(CallLike $stmt, string $default_guard, StatementsSource $source): ?string
     {
-        $call_args = $stmt->getArgs();
-        if ($call_args === []) {
+        $first_arg_type_expr = $stmt->getArgs()[0]->value ?? null;
+
+        if (self::isDefaultGuardArgument($first_arg_type_expr)) {
             return $default_guard;
         }
-
-        $first_arg_type_expr = $call_args[0]->value;
 
         if ($first_arg_type_expr instanceof String_) {
             return $first_arg_type_expr->value;
         }
 
-        // A literal null argument is equivalent to no argument — both resolve the default guard.
-        // e.g. guard(null) behaves identically to guard() at runtime.
-        if ($first_arg_type_expr instanceof ConstFetch && $first_arg_type_expr->name->toLowerString() === 'null') {
-            return $default_guard;
-        }
-
         return self::getGuardNameFromEnumCase($first_arg_type_expr, $source); // null when guard unknown
+    }
+
+    /**
+     * A literal null argument is equivalent to no argument — both resolve the default guard.
+     * e.g. guard(null) behaves identically to guard() at runtime.
+     *
+     * @psalm-assert-if-false Expr $guard
+     */
+    private static function isDefaultGuardArgument(?Expr $guard): bool
+    {
+        return !$guard instanceof Expr
+            || $guard instanceof ConstFetch && $guard->name->toLowerString() === 'null';
     }
 
     /**

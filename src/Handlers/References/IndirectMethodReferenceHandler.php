@@ -4,23 +4,49 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\References;
 
+use Illuminate\Bus\Queueable as BusQueueable;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Seeder;
+use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
+use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Queue\Queueable as FoundationQueueable;
+use Illuminate\Foundation\Support\Providers\EventServiceProvider;
+use Illuminate\Foundation\Testing\TestCase as LaravelTestCase;
+use Illuminate\Mail\Mailable;
+use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\View\Component;
+use PhpParser\Node;
+use PhpParser\NodeFinder;
 use Psalm\Codebase;
+use Psalm\Context;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\MethodIdentifier;
+use Psalm\LaravelPlugin\Blade\ComponentViewRegistry;
+use Psalm\LaravelPlugin\Blade\ReadSetResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
+use Psalm\LaravelPlugin\Handlers\Views\ComponentRenderData;
+use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\AfterFileAnalysisEvent;
+use Psalm\Storage\AttributeStorage;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Storage\MethodStorage;
 use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
 
 /**
@@ -32,67 +58,191 @@ use Psalm\Type\Union;
  * container. Eloquent's metadata parser provides a separate proof for relationship methods,
  * which Laravel dispatches through property access and eager-loading magic.
  *
- * The codebase event queues edges after ModelRegistrationHandler has warmed the model metadata.
- * The file-analysis event replays them after Psalm has invalidated incremental references but before
- * dead-code consolidation. It never boots or queries Laravel's container, and only writes through
- * FileReferenceProvider's supported reference API.
+ * The edges of a class are recorded when Psalm analyses its file: Psalm drops the edges of a file before that, and
+ * merges the new ones from the analysis workers. A class that Psalm only scans (`<extraFiles>`, a run on some paths)
+ * keeps the edges recorded before the analysis. The constructor of a class that the code asks the container for
+ * (`app(X::class)`, `$app->make()`) is an edge from that call, see {@see self::recordContainerResolution()}. The handler
+ * never boots or queries Laravel's container. It writes through Codebase's reference API
+ * ({@see Codebase::addReferenceToFunctionLike()}), and through the file reference provider for the parameter
+ * uses, which that API lacks.
  *
- * Discovery is intentionally limited to Illuminate's Controller and Command base classes. Arbitrary
- * non-Illuminate route classes are not treated as dispatched without a statically proven Laravel
- * route registration, because doing so would broadly hide genuine dead-code findings.
+ * Unconditional controller and command roots need Illuminate's base class: an arbitrary
+ * non-Illuminate route class is not treated as dispatched without a statically proven route
+ * registration, because doing so would broadly hide genuine dead-code findings. Registrations Psalm cannot see
+ * are read from the source: in every analyzed file a `Fully\Qualified\Class@method` string literal and a string
+ * naming a public method of `X` inside `->group()` after `controller(X::class)`, and in the file of an
+ * `EventServiceProvider` the class-name strings (edges from that provider). Every other
+ * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
+ * derived method name, so an unreferenced class stays dead. Migrations and seeders are the exception:
+ * Laravel finds them by name (`db:seed --class` takes any seeder), so the file that declares them uses them.
+ *
+ * Do not declare the hooks in stubs of the framework parents instead: valid hooks with injected parameters
+ * become `MethodSignatureMismatch`, `MissingOverrideAttribute` suggests an attribute that is a PHP fatal, and
+ * dead classes get rooted.
+ *
+ * Accepted gaps: a subscriber that is alive but not registered is not reported, neither are the `send()` and the
+ * constructor of an alive class that is no channel but has a second `send()` parameter `$notification`, a class that
+ * only a string outside an `EventServiceProvider` registers stays an UnusedClass, and the constructor of the other
+ * class in `[Other::class, 'x']` and a handler named by `self::class . '@x'` stay reported. What only an unused Blade
+ * component uses is not reported either: Psalm reaches every component through the abstract `Component::render()`.
+ * Also reported are a view composer whose `compose()` parameter is not named `$view`, a notification channel whose
+ * `send()` does not name its second parameter `$notification`, the `send()` that an interface of the application
+ * declares for its channels, a policy found only through `Gate::guessPolicyNamesUsing()`, the methods of a
+ * policy that is not named `...\Policies\...Policy`, and non-resource actions of a controller
+ * that does not extend Illuminate's base class when they are named only through
+ * `group(['controller' => X::class])`, `group('file.php')`, a route namespace prefix, or a dynamic string. So is the
+ * constructor of a class that `App::make()` gets in a variable, or that the container gets as a template
+ * `class-string<T>`, and a constructor that a child class overrides when the parent calls `app(static::class)`:
+ * Psalm does not link it to that of the parent, for `new static()` neither. So is a method that a Testbench
+ * attribute (`#[DefineEnvironment]`) names by a constant, and the constructor of an event that a model lists in a
+ * `$dispatchesEvents` set by a trait or at runtime, or names by a constant or a string. A model that Psalm only
+ * scans records no event edge.
  *
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1419
+ * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
  * @internal
  */
 final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInterface, AfterFileAnalysisInterface
 {
-    /** @var array<string, array{calling: MethodIdentifier, target: MethodIdentifier}> */
-    private static array $methodReferences = [];
+    /**
+     * Convention rules, applied in order for every class that extends or implements the key, or whose
+     * predicate holds when the key is no class name (see recordConventionReferences()). `entries`: public
+     * method => [Laravel uses its return value, Laravel injects its parameters]; the first flag is also
+     * true where a discarded return value is idiomatic (`build()` returns `$this`).
+     * `hooks`/`properties`: what Laravel reads off the object itself. `selfHooks`: hooks the parent calls
+     * on `$this`, so a protected one works too. `container`: the container builds the class, so its
+     * constructor and autowired dependencies are alive. A `__construct` entry injects nothing: the `new`
+     * sits in Laravel or in code Laravel calls unseen. Each name is verified against vendor: Pipeline::carry(),
+     * CallQueuedHandler, Queue::createObjectPayload(), Bus\UniqueLock/DebounceLock,
+     * Events\Dispatcher, Foundation\Exceptions\Handler, ManagesEvents, SqsQueue,
+     * ReadsClassAttributes::getAttributeValue(), Migrator::runMethod(), Seeder::__invoke(),
+     * Application::bootProvider(), Application::register(), FormRequest, Mailable and NotificationSender.
+     */
+    private const RULES = [
+        'invokable' => ['entries' => ['__invoke' => [true, true]], 'container' => true],
+        // ResourceRegistrar::$resourceDefaults, for a controller without Illuminate's base class (the
+        // `laravel/laravel` skeleton since 11).
+        'resourceController' => [
+            'entries' => [
+                'index' => [true, true], 'create' => [true, true], 'store' => [true, true], 'show' => [true, true],
+                'edit' => [true, true], 'update' => [true, true], 'destroy' => [true, true],
+            ],
+            'container' => true,
+        ],
+        'pipe' => ['entries' => ['handle' => [true, false], 'terminate' => [false, false]], 'container' => true],
+        'queued' => [
+            'entries' => ['handle' => [true, false], 'failed' => [false, false]],
+            'hooks' => [
+                'middleware', 'backoff', 'retryUntil', 'tries', 'displayName', 'viaConnection', 'viaQueue',
+                'shouldQueue', 'debounceId', 'debounceVia', 'deduplicationId', 'messageGroup',
+            ],
+            'properties' => [
+                'tries', 'maxExceptions', 'timeout', 'failOnTimeout', 'backoff', 'deleteWhenMissingModels',
+                'shouldBeEncrypted',
+            ],
+        ],
+        // Bus\Dispatcher, Events\Dispatcher and NotificationSender read these only for ShouldQueue.
+        'shouldQueue' => ['properties' => ['connection', 'queue', 'delay']],
+        // Events\Dispatcher::createClassCallable() builds the listener; `handle()` returning false stops the event.
+        'listener' => ['entries' => ['handle' => [true, false]], 'properties' => ['afterCommit'], 'container' => true],
+        // Laravel reads these only for ShouldBeUnique (PendingDispatch, Events\Dispatcher, Queue, CallQueuedHandler).
+        'unique' => ['hooks' => ['uniqueId', 'uniqueVia', 'uniqueFor'], 'properties' => ['uniqueFor']],
+        // Only a bus job goes through `Dispatcher::dispatchNow()`'s `Container::call()`; a queued
+        // listener gets its event passed positionally by CallQueuedListener.
+        'busJob' => ['entries' => ['handle' => [true, true]]],
+        'dispatchable' => ['entries' => ['__construct' => [false, false]]],
+        // `make:event` scaffolds broadcastOn() even without ShouldBroadcast.
+        'event' => ['hooks' => ['broadcastOn']],
+        // HasEvents::getObservableEvents(); Events\Dispatcher::createClassCallable() builds the observer.
+        'observer' => [
+            'hooks' => [
+                'retrieved', 'creating', 'created', 'updating', 'updated', 'saving', 'saved', 'restoring', 'restored',
+                'replicating', 'trashed', 'deleting', 'deleted', 'forceDeleting', 'forceDeleted',
+            ],
+            'properties' => ['afterCommit'],
+            'container' => true,
+        ],
+        // View::composer(): ManagesEvents::buildClassEventCallback() builds the class and passes the view; returning false stops the event.
+        'viewComposer' => ['entries' => ['compose' => [true, false]], 'container' => true],
+        // ChannelManager::createDriver() builds the class; NotificationSender::sendToNotifiable() passes what send() returns to NotificationSent.
+        'notificationChannel' => ['entries' => ['send' => [true, false]], 'container' => true],
+        // Events\Dispatcher::subscribe() builds the class and calls it; the handlers: recordConventionReferences().
+        'subscriber' => ['hooks' => ['subscribe'], 'container' => true],
+        // Foundation\Exceptions\Handler: only report() goes through `Container::call()`.
+        \Throwable::class => ['entries' => ['render' => [true, false], 'report' => [true, true], 'context' => [true, false]]],
+        // Gate::resolvePolicy(); the abilities have no fixed names, see recordConventionReferences().
+        'policy' => ['container' => true],
+        // NotificationSender::queueNotification()
+        'queuedNotification' => ['hooks' => ['viaConnections', 'viaQueues']],
 
-    /** @var array<string, MethodIdentifier> */
-    private static array $fileReferences = [];
+        // A concrete command is also rooted by recordContainerReferences(); this row covers an abstract one.
+        Command::class => ['entries' => ['__construct' => [false, false], 'handle' => [true, true]]],
+        Migration::class => ['hooks' => ['up', 'down']],
+        // SeedCommand::getSeeder() and Seeder::resolve() build it with the container.
+        Seeder::class => ['entries' => ['run' => [true, true]], 'container' => true],
+        ServiceProvider::class => [
+            'entries' => ['__construct' => [false, false], 'boot' => [true, true]],
+            'properties' => ['bindings', 'singletons'],
+        ],
+        FormRequest::class => [
+            'entries' => ['authorize' => [true, true], 'rules' => [true, true], 'after' => [true, true], 'validator' => [true, true]],
+            'selfHooks' => ['withValidator'],
+        ],
+        Mailable::class => [
+            'entries' => ['__construct' => [false, false], 'build' => [true, true]],
+            'selfHooks' => ['envelope', 'content', 'attachments'],
+        ],
+        Notification::class => [
+            'entries' => ['__construct' => [false, false]],
+            'hooks' => ['via', 'shouldSend', 'broadcastAs', 'broadcastWith'],
+        ],
+        // BroadcastEvent, BroadcastManager::queue() and Events\Dispatcher::broadcastWhen().
+        ShouldBroadcast::class => [
+            'hooks' => ['broadcastAs', 'broadcastWith', 'broadcastQueue', 'broadcastWhen', 'broadcastConnections', 'shouldBroadcastNow'],
+        ],
+        // Illuminate\Filesystem\FilesystemAdapter finds these on the adapter with `method_exists()`.
+        \League\Flysystem\FilesystemAdapter::class => ['hooks' => ['getUrl', 'getTemporaryUrl', 'temporaryUploadUrl']],
+        // Component::resolve(); the members that the view reads: recordConventionReferences().
+        Component::class => ['container' => true],
+        // First-party packages, not dependencies of the plugin, hence strings. Most Fortify and Jetstream contracts
+        // declare the method by `@method` only; the app binds its action and the container builds it.
+        'Laravel\\Fortify\\Contracts\\CreatesNewUsers' => ['hooks' => ['create'], 'container' => true],
+        'Laravel\\Fortify\\Contracts\\ResetsUserPasswords' => ['hooks' => ['reset'], 'container' => true],
+        'Laravel\\Fortify\\Contracts\\UpdatesUserPasswords' => ['hooks' => ['update'], 'container' => true],
+        'Laravel\\Fortify\\Contracts\\UpdatesUserProfileInformation' => ['hooks' => ['update'], 'container' => true],
+        'Laravel\\Jetstream\\Contracts\\DeletesUsers' => ['hooks' => ['delete'], 'container' => true],
+        // Scout's engines, observer and jobs call these on the model.
+        'searchable' => ['hooks' => [
+            'toSearchableArray', 'searchableAs', 'shouldBeSearchable', 'getScoutKey', 'getScoutKeyName', 'getScoutKeyType',
+            'searchableUsing', 'makeSearchableUsing', 'wasSearchableBeforeUpdate', 'wasSearchableBeforeDelete', 'scoutMetadata',
+        ]],
+        // MCP: ServerContext builds the class, both methods go through `Container::call()`.
+        'Laravel\\Mcp\\Server\\Primitive' => ['entries' => ['handle' => [true, true], 'shouldregister' => [true, true]], 'container' => true],
+        // Laravel\Ai\Tools\ToolNameResolver reads name() through is_callable().
+        'Laravel\\Ai\\Contracts\\Tool' => ['hooks' => ['name']],
+    ];
 
-    private static bool $recorded = false;
+    /** A test case of Testbench does not extend Laravel's. */
+    private const TESTBENCH_TEST_CASE = 'orchestra\\testbench\\testcase';
 
-    public static function reset(): void
-    {
-        self::$methodReferences = [];
-        self::$fileReferences = [];
-        self::$recorded = false;
-    }
+    private const TESTBENCH_ATTRIBUTES = 'orchestra\\testbench\\attributes\\';
 
     #[\Override]
     public static function afterCodebasePopulated(AfterCodebasePopulatedEvent $event): void
     {
-        self::reset();
         $codebase = $event->getCodebase();
         if ($codebase->find_unused_code === null) {
             return;
         }
 
         foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
-            if (!$storage->user_defined || $storage->abstract || $storage->is_interface) {
-                continue;
-            }
-
-            $framework = self::entrypointFramework($storage);
-            if ($framework !== null) {
-                self::recordContainerReferences($codebase, $storage, $framework);
+            $filePath = $storage->location?->file_path;
+            if ($filePath !== null) {
+                self::recordReferences($codebase, $storage, $filePath);
             }
         }
-
-        self::queueRelationReferences($codebase);
     }
 
-    /**
-     * Replays queued references after Psalm has invalidated changed methods. The event is emitted
-     * once for every analyzed file, but the queue is drained only once per process. In a forked
-     * analysis worker this hook runs after the worker's reference-provider reset and its result is
-     * merged by Psalm's normal worker consolidation.
-     *
-     * Not marked mutation-free: it calls IndirectMethodReferenceRecorder, which is not
-     * mutation-free on Psalm 6 (see that class's docblock).
-     */
     #[\Override]
     public static function afterAnalyzeFile(AfterFileAnalysisEvent $event): void
     {
@@ -101,23 +251,192 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             return;
         }
 
-        if (self::$recorded) {
+        $file = $event->getFileStorage();
+        foreach ($file->classlikes_in_file as $className) {
+            $storage = ClassLineage::storage($codebase, $className);
+            if ($storage instanceof ClassLikeStorage) {
+                self::recordReferences($codebase, $storage, $file->file_path);
+                self::recordDispatchedEvents($codebase, $storage, $event->getStmts());
+                // Its `$subscribe` and `$listen` may name a class by a string, which Psalm does not read.
+                if (isset($storage->parent_classes[\strtolower(EventServiceProvider::class)])) {
+                    foreach ((new NodeFinder())->findInstanceOf($event->getStmts(), Node\Scalar\String_::class) as $string) {
+                        $named = ClassLineage::storage($codebase, $string->value);
+                        if ($named instanceof ClassLikeStorage) {
+                            IndirectMethodReferenceRecorder::recordClass($codebase, new Context($storage->name), $named->name);
+                        }
+                    }
+                }
+            }
+        }
+
+        self::recordRouteReferences($codebase, $event->getStmts(), $file->file_path);
+    }
+
+    /**
+     * `app(X::class)`, `$app->make(X::class)` and the like: the calling code constructs what the container resolves.
+     * Called by the return type providers of these calls, so Psalm runs it while it analyses the caller.
+     *
+     * @param Union $resolved the type of the resolved service
+     */
+    public static function recordContainerResolution(
+        Codebase $codebase,
+        Context $context,
+        string $filePath,
+        Union $resolved,
+    ): void {
+        if ($codebase->find_unused_code === null) {
             return;
         }
 
-        self::$recorded = true;
+        $isTopLevel = $context->calling_method_id === null && $context->calling_function_id === null && $context->self === null;
+        foreach ($resolved->getAtomicTypes() as $atomic) {
+            $constructor = $atomic instanceof TNamedObject ? self::containerConstructor($codebase, $atomic) : null;
+            if ($constructor instanceof MethodIdentifier) {
+                self::recordConstructorReference($codebase, $isTopLevel ? $filePath : $context, $constructor);
+            }
+        }
+    }
 
-        foreach (self::$methodReferences as $reference) {
-            IndirectMethodReferenceRecorder::record(
-                $codebase,
-                $reference['calling'],
-                $reference['target'],
-            );
+    /**
+     * Route actions named by a string, which Psalm does not read as a reference.
+     *
+     * @param array<array-key, Node\Stmt> $stmts
+     */
+    private static function recordRouteReferences(Codebase $codebase, array $stmts, string $filePath): void
+    {
+        // Spares the traversal for the files that have neither a `\Class@method` string nor `controller()`.
+        if (\preg_match('/\\\\\w+@[A-Za-z_]|(?:->|::)\s*controller\s*\(/i', $codebase->getFileContents($filePath)) !== 1) {
+            return;
         }
 
-        foreach (self::$fileReferences as $methodId) {
-            IndirectMethodReferenceRecorder::recordFileReference($codebase, $methodId);
+        $finder = new NodeFinder();
+        $nodes = $finder->find($stmts, static fn(Node $node): bool => $node instanceof Node\Scalar\String_
+            || ($node instanceof Node\Expr\MethodCall
+                && $node->name instanceof Node\Identifier
+                && $node->name->toLowerString() === 'group'));
+
+        foreach ($nodes as $node) {
+            if ($node instanceof Node\Scalar\String_) {
+                $identifier = '[A-Za-z_\x80-\xff][\w\x80-\xff]*';
+                if (\preg_match("/^\\\\?((?:{$identifier}\\\\)+{$identifier})@({$identifier})$/D", $node->value, $matches) === 1) {
+                    self::recordRouteAction($codebase, $filePath, $matches[1], $matches[2]);
+                }
+            } elseif ($node instanceof Node\Expr\MethodCall) {
+                $controller = self::groupController($node);
+                if ($controller === null) {
+                    continue;
+                }
+
+                foreach ($finder->findInstanceOf($node->args, Node\Scalar\String_::class) as $action) {
+                    self::recordRouteAction($codebase, $filePath, $controller, $action->value);
+                }
+            }
         }
+    }
+
+    /**
+     * The `X` of the nearest `controller(X::class)` in the receiver chain of a `->group()` call.
+     */
+    private static function groupController(Node\Expr\MethodCall $group): ?string
+    {
+        $call = $group->var;
+        while ($call instanceof Node\Expr\MethodCall || $call instanceof Node\Expr\StaticCall) {
+            if ($call->name instanceof Node\Identifier && $call->name->toLowerString() === 'controller') {
+                $argument = $call->args[0] ?? null;
+                $value = $argument instanceof Node\Arg ? $argument->value : null;
+
+                return $value instanceof Node\Expr\ClassConstFetch
+                    && $value->class instanceof Node\Name
+                    && $value->name instanceof Node\Identifier
+                    && $value->name->toLowerString() === 'class'
+                    ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString())
+                    : null;
+            }
+
+            $call = $call instanceof Node\Expr\MethodCall ? $call->var : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * `HasEvents::fireCustomModelEvent()` runs `new $this->dispatchesEvents[$event]($this)`. The map is read from
+     * source, as Psalm infers no default for a docblocked property. Only the model's own declaration counts: a
+     * parent model records its own.
+     *
+     * @param array<array-key, Node\Stmt> $stmts
+     */
+    private static function recordDispatchedEvents(Codebase $codebase, ClassLikeStorage $storage, array $stmts): void
+    {
+        $propertyStart = ($storage->properties['dispatchesEvents'] ?? null)?->location?->raw_file_start;
+        if ($propertyStart === null || !isset($storage->parent_classes[\strtolower(Model::class)])) {
+            return;
+        }
+
+        $finder = new NodeFinder();
+        $map = $finder->find($stmts, static fn(Node $node): bool => $node instanceof Node\PropertyItem
+            && $node->name->getStartFilePos() === $propertyStart);
+
+        // Laravel passes the model only, so nothing is autowired.
+        foreach ($finder->findInstanceOf($map, Node\Name::class) as $event) {
+            $class = (string) ($event->getAttribute('resolvedName') ?? $event->toString());
+            $constructor = self::containerConstructor($codebase, new TNamedObject($class));
+            if ($constructor instanceof MethodIdentifier) {
+                IndirectMethodReferenceRecorder::record($codebase, new Context($storage->name), $constructor, false);
+            }
+        }
+    }
+
+    /**
+     * The route file runs outside any class, so the edges are sourced at the file. An unknown class or a method
+     * that is not public records nothing: Laravel cannot dispatch it.
+     */
+    private static function recordRouteAction(Codebase $codebase, string $filePath, string $class, string $method): void
+    {
+        $storage = ClassLineage::storage($codebase, $class);
+        if (!$storage instanceof ClassLikeStorage) {
+            return;
+        }
+
+        $action = self::publicMethod($codebase, $storage, $method);
+        if (!$action instanceof MethodIdentifier) {
+            return;
+        }
+
+        IndirectMethodReferenceRecorder::record($codebase, $filePath, $action, true);
+        IndirectMethodReferenceRecorder::recordClass($codebase, $filePath, $storage->name);
+
+        self::recordInjectedConstructors($codebase, $filePath, $codebase->methods->getStorage($action));
+
+        $constructor = self::publicMethod($codebase, $storage, '__construct');
+        if ($constructor instanceof MethodIdentifier) {
+            self::recordConstructorReference($codebase, $filePath, $constructor);
+        }
+    }
+
+    private static function recordReferences(Codebase $codebase, ClassLikeStorage $storage, string $filePath): void
+    {
+        if (!$storage->user_defined || $storage->is_interface || $storage->is_trait) {
+            return;
+        }
+
+        // Laravel instantiates only a concrete class, but it calls the hooks an abstract one declares.
+        $framework = $storage->abstract ? null : self::entrypointFramework($storage);
+        if ($framework !== null) {
+            self::recordContainerReferences($codebase, $storage, $framework, $filePath);
+        }
+
+        // Laravel finds these by name (`Migrator::resolvePath()`, `db:seed --class`), so their absence from the code
+        // proves nothing. An edge, not a suppression: what only up()/down()/run() uses stays alive with them.
+        if (!$storage->abstract
+            && (isset($storage->parent_classes[\strtolower(Migration::class)])
+                || isset($storage->parent_classes[\strtolower(Seeder::class)]))
+        ) {
+            IndirectMethodReferenceRecorder::recordClass($codebase, $filePath, $storage->name);
+        }
+
+        self::recordConventionReferences($codebase, $storage);
+        self::recordRelationReferences($codebase, $storage, $filePath);
     }
 
     /**
@@ -145,8 +464,9 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         Codebase $codebase,
         ClassLikeStorage $storage,
         string $framework,
+        string $filePath,
     ): void {
-        $entrypoint = null;
+        $hasEntrypoint = false;
         foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
             // Do not treat framework plumbing (callAction/middleware, etc.) as route actions;
             // application-declared inherited and trait methods remain eligible below.
@@ -160,29 +480,363 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 continue;
             }
 
-            $entrypoint = $method['appearing'];
+            $hasEntrypoint = true;
             // Psalm consolidates calls against the declaring ID (a trait method keeps its
             // trait declaration even though its appearing ID is the consuming class).
-            self::$fileReferences[strtolower((string) $method['declaring'])] = $method['declaring'];
+            IndirectMethodReferenceRecorder::record($codebase, $filePath, $method['declaring'], true);
 
-            foreach ($method['storage']->params as $parameter) {
-                $constructor = self::injectedConstructor($codebase, $parameter);
-                if ($constructor instanceof \Psalm\Internal\MethodIdentifier) {
-                    self::queueConstructorReference(
-                        $codebase,
-                        $entrypoint,
-                        $constructor,
-                    );
+            self::recordInjectedConstructors($codebase, $filePath, $method['storage']);
+        }
+
+        // A concrete class is constructed only as part of a discoverable entrypoint.
+        $constructor = self::publicMethod($codebase, $storage, '__construct');
+        if ($constructor instanceof \Psalm\Internal\MethodIdentifier && $hasEntrypoint) {
+            self::recordConstructorReference($codebase, $filePath, $constructor);
+        }
+    }
+
+    /**
+     * Laravel calls these methods by convention, so Psalm sees no caller. Each edge is sourced at the
+     * class, never at an entry method: a method-sourced edge would need the (equally unseen) entry
+     * method to be alive first, and a class-sourced one still lets an unreferenced class stay dead.
+     * Not a suppression, which adds no edge and leaves the method's private dependencies reported, and
+     * not `MethodStorage::$public_api`, which also roots the methods of dead classes.
+     */
+    private static function recordConventionReferences(Codebase $codebase, ClassLikeStorage $storage): void
+    {
+        $class = new Context($storage->name);
+        $ancestors = $storage->parent_classes + $storage->class_implements;
+        $isModel = isset($ancestors[\strtolower(Model::class)]);
+        $isNotification = isset($ancestors[\strtolower(Notification::class)]);
+        // A policy has no base class: the name that Laravel guesses is all that tells it apart.
+        $isPolicy = \preg_match('/(?:^|\\\\)Policies\\\\(?:.+\\\\)?\w*Policy$/D', $storage->name) === 1;
+
+        $policy = $isModel ? self::discoveredPolicy($codebase, $storage->name) : null;
+        if ($policy !== null) {
+            IndirectMethodReferenceRecorder::recordClass($codebase, $class, $policy);
+        }
+
+        $traits = $storage->used_traits;
+        foreach ($storage->parent_classes as $parent) {
+            $traits += ClassLineage::storage($codebase, $parent)->used_traits ?? [];
+        }
+
+        // `Foundation\Queue\Queueable` (the `make:job` scaffold) composes Bus `Dispatchable` and `Queueable`.
+        $dispatchableJob = isset($traits[\strtolower(BusDispatchable::class)])
+            || isset($traits[\strtolower(FoundationQueueable::class)]);
+        $event = isset($traits[\strtolower(EventsDispatchable::class)]);
+
+        $methods = [];
+        $protected = [];
+        foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
+            $isPublic = $method['visibility'] === ClassLikeAnalyzer::VISIBILITY_PUBLIC;
+
+            // Names Laravel derives (an attribute, a scope, a trait, a channel, an ability); RULES holds the fixed ones.
+            if (($isModel && $method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PRIVATE
+                    && EloquentModelMethods::isConventionHook($method['name'], $method['storage'], $method['appearing'], $method['declaring']))
+                || ($isNotification && $isPublic && \preg_match('/^to./', $method['name']) === 1)
+                || ($isPolicy && $isPublic)
+            ) {
+                IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
+                // The Gate passes the user first, by position, and lets a guest in if that parameter accepts null (a null
+                // default too), so a sole non-null one stays reported: without it the Gate behaves the same.
+                // A sole `mixed` one stays reported too, although it lets guests in: Psalm does not mark it nullable.
+                $params = $method['storage']->params;
+                if ($isPolicy && $method['name'] !== '__construct' && (isset($params[1]) || ($params[0]->is_nullable ?? false))) {
+                    IndirectMethodReferenceRecorder::recordFirstParamUse($codebase, $method['declaring'], $storage->name);
+                }
+
+                // Psalm reports an interface declaration apart from the hook that implements it.
+                // Not an overridden parent method: Laravel runs only the override.
+                foreach ($storage->overridden_method_ids[$method['name']] ?? [] as $overridden) {
+                    if (isset($storage->class_implements[\strtolower($overridden->fq_class_name)])) {
+                        IndirectMethodReferenceRecorder::record($codebase, $class, $overridden, true);
+                    }
+                }
+            }
+
+            // Entry points must be public, static ones included: PHP calls them through an instance too.
+            // Only `Dispatchable::dispatch()` runs `new static()` in the class's own scope.
+            if ($isPublic || ($method['name'] === '__construct' && ($dispatchableJob || $event))) {
+                $methods[$method['name']] = $method;
+            } elseif ($method['visibility'] === ClassLikeAnalyzer::VISIBILITY_PROTECTED) {
+                $protected[$method['name']] = $method;
+            }
+        }
+
+        $isTestbench = isset($ancestors[self::TESTBENCH_TEST_CASE]);
+        if ($isTestbench || isset($ancestors[\strtolower(LaravelTestCase::class)])) {
+            $hooks = self::traitTestHooks($codebase, $traits, !$isTestbench);
+            if ($isTestbench) {
+                $hooks += self::testbenchAttributeHooks($codebase, $storage, $methods);
+            }
+
+            // Called on $this by the framework's class, which discards the result.
+            foreach (\array_intersect_key($methods + $protected, $hooks) as $method) {
+                IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], false);
+            }
+        }
+
+        $active = [
+            'invokable' => isset($methods['__invoke']),
+            'resourceController' => \str_ends_with($storage->name, 'Controller')
+                && !isset($storage->parent_classes[\strtolower(Controller::class)]),
+            // A native `Closure` on `$next` is all that tells a pipe from any other class with a
+            // public handle(); a docblock does not count.
+            'pipe' => isset($methods['handle']) && self::isNativeClosure($methods['handle']['storage']->params[1] ?? null),
+            // A listener has no base class: the parameter name in every `make:listener` stub tells it apart.
+            'listener' => ($methods['handle']['storage']->params[0]->name ?? null) === 'event',
+            // Both dispatch() traits run `new static()`, but an event has no job `handle()`.
+            'dispatchable' => $dispatchableJob || $event,
+            'event' => $event,
+            'busJob' => $dispatchableJob || isset($traits[\strtolower(BusQueueable::class)]),
+            // An observer has no base class: the `make:observer` name is all that tells it apart.
+            'observer' => \str_ends_with($storage->name, 'Observer'),
+            // The `$view` parameter every composer is documented with tells it apart.
+            'viewComposer' => ($methods['compose']['storage']->params[0]->name ?? null) === 'view',
+            // No base class: the parameter name of the documented signature tells it apart.
+            'notificationChannel' => ($methods['send']['storage']->params[1]->name ?? null) === 'notification',
+            // The usual names of the dispatcher parameter, or the class name for a `subscribe()` that takes none.
+            'subscriber' => isset($methods['subscribe']) && (\str_ends_with($storage->name, 'Subscriber')
+                || \in_array($methods['subscribe']['storage']->params[0]->name ?? null, ['events', 'dispatcher'], true)),
+            'searchable' => isset($traits[\strtolower('Laravel\\Scout\\Searchable')]),
+            'policy' => $isPolicy,
+        ];
+        $shouldQueue = ClassLineage::isA($codebase, $storage->name, ShouldQueue::class);
+        $active['shouldQueue'] = $shouldQueue;
+        $active['queued'] = $active['busJob'] || $shouldQueue;
+        $active['queuedNotification'] = $isNotification && $shouldQueue;
+        $active['unique'] = $active['queued'] && ClassLineage::isA($codebase, $storage->name, ShouldBeUnique::class);
+
+        // Component::data() hands the public members to the view: all of them count when it is not known what that reads.
+        if (!$storage->abstract && isset($ancestors[\strtolower(Component::class)])) {
+            $view = ComponentViewRegistry::viewNameFor($storage->name);
+            $reads = $view === null ? null : ReadSetResolver::reads($view);
+            foreach (ComponentRenderData::membersReadBy($codebase, $storage, $reads) as $member) {
+                IndirectMethodReferenceRecorder::record($codebase, $class, $member, true);
+            }
+        }
+
+        // `[self::class, 'onSaved']` or a returned `event => 'onSaved'` map: any name in subscribe() counts.
+        if ($active['subscriber']) {
+            $body = ClassMethodResolver::resolve($codebase, $methods['subscribe']['declaring'])['classMethod']->stmts ?? [];
+            foreach ((new NodeFinder())->findInstanceOf($body, Node\Scalar\String_::class) as $name) {
+                $handler = $methods[\strtolower($name->value)] ?? null;
+                if ($handler !== null) {
+                    IndirectMethodReferenceRecorder::record($codebase, $class, $handler['declaring'], true);
                 }
             }
         }
 
-        // A concrete class is constructed only as part of a discoverable entrypoint. Use that
-        // actual method as the synthetic caller, so this edge remains in Psalm's method graph.
-        $constructor = self::publicMethod($codebase, $storage, '__construct');
-        if ($constructor instanceof \Psalm\Internal\MethodIdentifier && $entrypoint !== null) {
-            self::queueConstructorReference($codebase, $entrypoint, $constructor);
+        foreach (self::RULES as $rule => $config) {
+            if (!($active[$rule] ?? isset($ancestors[\strtolower($rule)]))) {
+                continue;
+            }
+
+            $entries = $config['entries'] ?? [];
+            foreach ($config['hooks'] ?? [] as $hook) {
+                $entries[\strtolower($hook)] = [true, false];
+            }
+
+            foreach ($entries as $name => [$returnUsed, $injected]) {
+                if (isset($methods[$name])) {
+                    IndirectMethodReferenceRecorder::record($codebase, $class, $methods[$name]['declaring'], $returnUsed);
+                    if ($injected) {
+                        self::recordInjectedConstructors($codebase, $class, $methods[$name]['storage']);
+                    }
+                }
+            }
+
+            foreach ($config['selfHooks'] ?? [] as $hook) {
+                $name = \strtolower($hook);
+                $method = $methods[$name] ?? $protected[$name] ?? null;
+                if ($method !== null) {
+                    IndirectMethodReferenceRecorder::record($codebase, $class, $method['declaring'], true);
+                }
+            }
+
+            // Read from outside the class (`isset($job->tries)`), so public non-static only. The edge
+            // targets the declaring class's node, the one Psalm checks for unused properties.
+            foreach ($config['properties'] ?? [] as $name) {
+                $declaring = ClassLineage::storage($codebase, $storage->declaring_property_ids[$name] ?? '');
+                $property = $declaring->properties[$name] ?? null;
+                if ($declaring instanceof \Psalm\Storage\ClassLikeStorage && $property !== null
+                    && $property->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC && !$property->is_static
+                ) {
+                    IndirectMethodReferenceRecorder::record($codebase, $class, [$declaring->name, $name], false);
+                }
+            }
+
+            // The container needs a public constructor; `dispatch()`'s `new static()` does not (see RULES).
+            if (($config['container'] ?? false) && !$storage->abstract
+                && ($methods['__construct']['visibility'] ?? null) === ClassLikeAnalyzer::VISIBILITY_PUBLIC
+            ) {
+                self::recordConstructorReference($codebase, $class, $methods['__construct']['declaring']);
+            }
         }
+    }
+
+    /**
+     * What `setUpTraits()` calls for each trait of a test case, also for a trait of a trait.
+     * Traits that Testbench skips (`setUpTheTestEnvironmentTraitToBeIgnored()`) and test cases with only `#[UnitTest]`
+     * tests count too.
+     *
+     * @param array<string, string> $traits
+     * @param bool $readAttributes Laravel reads `#[SetUp]` and `#[TearDown]`, Testbench does not
+     * @return array<string, true> lowercase method names
+     * @psalm-mutation-free
+     */
+    private static function traitTestHooks(Codebase $codebase, array $traits, bool $readAttributes): array
+    {
+        $hooks = [];
+        $seen = [];
+        while (($trait = \array_pop($traits)) !== null) {
+            $storage = ClassLineage::storage($codebase, $trait);
+            if (!$storage instanceof ClassLikeStorage || isset($seen[$storage->name])) {
+                continue;
+            }
+
+            $seen[$storage->name] = true;
+            \array_push($traits, ...\array_values($storage->used_traits));
+
+            $basename = \strtolower(\substr((string) \strrchr('\\' . $storage->name, '\\'), 1));
+            $hooks['setup' . $basename] = true;
+            $hooks['teardown' . $basename] = true;
+
+            foreach ($readAttributes ? self::declaredAndInheritedMethods($codebase, $storage) : [] as $method) {
+                foreach ($method['storage']->attributes as $attribute) {
+                    if (\preg_match('/^Illuminate\\\\Foundation\\\\Testing\\\\Attributes\\\\(?:SetUp|TearDown)$/Di', $attribute->fq_class_name) === 1) {
+                        $hooks[$method['name']] = true;
+                    }
+                }
+            }
+        }
+
+        return $hooks;
+    }
+
+    /**
+     * The methods that Testbench's `Define*` attributes name, on the test methods and on the class or its parents.
+     * An attribute on a public method that is no test counts too.
+     *
+     * @param array<string, array{storage: MethodStorage, ...}> $methods
+     * @return array<string, true> lowercase method names
+     * @psalm-mutation-free
+     */
+    private static function testbenchAttributeHooks(Codebase $codebase, ClassLikeStorage $storage, array $methods): array
+    {
+        $hooks = [];
+        foreach ([$storage->name, ...\array_values($storage->parent_classes)] as $class) {
+            foreach (ClassLineage::storage($codebase, $class)->attributes ?? [] as $attribute) {
+                // The two others do not target a class: Testbench skips them there.
+                $hooks[self::testbenchAttributeHook($attribute, ['defineenvironment'])] = true;
+            }
+        }
+
+        foreach ($methods as $method) {
+            foreach ($method['storage']->attributes as $attribute) {
+                $hooks[self::testbenchAttributeHook($attribute, ['defineenvironment', 'definedatabase', 'defineroute'])] = true;
+            }
+        }
+
+        return $hooks;
+    }
+
+    /**
+     * @param list<string> $names the attributes that apply, besides `Define`
+     * @return string empty when the attribute names no method
+     * @psalm-pure
+     */
+    private static function testbenchAttributeHook(AttributeStorage $attribute, array $names): string
+    {
+        $name = \strtolower($attribute->fq_class_name);
+        if ($name === self::TESTBENCH_ATTRIBUTES . 'define') {
+            return \in_array(self::literalArgument($attribute, 'group', 0), ['env', 'db', 'route'], true)
+                ? self::literalArgument($attribute, 'method', 1)
+                : '';
+        }
+
+        foreach ($names as $known) {
+            if ($name === self::TESTBENCH_ATTRIBUTES . $known) {
+                return self::literalArgument($attribute, 'method', 0);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @return string lowercase, empty when the argument is no string literal
+     * @psalm-pure
+     */
+    private static function literalArgument(AttributeStorage $attribute, string $name, int $position): string
+    {
+        foreach ($attribute->args as $index => $argument) {
+            if ($argument->name === $name || ($argument->name === null && $index === $position)) {
+                return $argument->type instanceof Union && $argument->type->isSingleStringLiteral()
+                    ? \strtolower($argument->type->getSingleStringLiteral()->value)
+                    : '';
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * The policy that Gate::guessPolicyName() finds for a model: the first class that exists.
+     *
+     * @psalm-mutation-free
+     */
+    private static function discoveredPolicy(Codebase $codebase, string $model): ?string
+    {
+        $segments = \explode('\\', $model);
+        $policy = '\\' . \array_pop($segments) . 'Policy';
+        $namespace = \implode('\\', $segments);
+
+        $candidates = [];
+        if (\str_contains($namespace, '\\Models\\')) {
+            $candidates[] = \str_replace('\\Models\\', '\\Models\\Policies\\', $namespace) . $policy;
+            $candidates[] = \str_replace('\\Models\\', '\\Policies\\', $namespace) . $policy;
+        }
+
+        for (; $segments !== []; \array_pop($segments)) {
+            $candidates[] = \implode('\\', $segments) . '\\Policies' . $policy;
+        }
+
+        foreach ($candidates as $candidate) {
+            $storage = ClassLineage::storage($codebase, $candidate);
+            if ($storage instanceof ClassLikeStorage && !$storage->is_interface && !$storage->is_trait) {
+                return $storage->name;
+            }
+        }
+
+        return null;
+    }
+
+    private static function recordInjectedConstructors(
+        Codebase $codebase,
+        Context|string $caller,
+        MethodStorage $method,
+    ): void {
+        foreach ($method->params as $parameter) {
+            $constructor = self::injectedConstructor($codebase, $parameter);
+            if ($constructor instanceof MethodIdentifier) {
+                self::recordConstructorReference($codebase, $caller, $constructor);
+            }
+        }
+    }
+
+    /** @psalm-mutation-free */
+    private static function isNativeClosure(?FunctionLikeParameter $parameter): bool
+    {
+        // A native `?Closure` is Closure|null; Laravel passes a Closure either way.
+        $atomics = \array_filter(
+            $parameter?->signature_type?->getAtomicTypes() ?? [],
+            static fn(\Psalm\Type\Atomic $atomic): bool => !$atomic instanceof TNull,
+        );
+        $atomic = \reset($atomics);
+
+        return \count($atomics) === 1 && $atomic instanceof TNamedObject && \strtolower($atomic->value) === 'closure';
     }
 
     /**
@@ -210,11 +864,16 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             : $methodName === '__invoke' || $methodName !== '__construct';
     }
 
-    /** @psalm-mutation-free */
+    /**
+     * Resolves the constructor of the single concrete class a constructor-injectable parameter is
+     * typed to, using Laravel's own reflection rules: it sees the native signature, not a
+     * Psalm-only docblock type, so nullable, variadic, union, and intersection parameters are
+     * deliberately ambiguous.
+     *
+     * @psalm-mutation-free
+     */
     private static function injectedConstructor(Codebase $codebase, FunctionLikeParameter $parameter): ?MethodIdentifier
     {
-        // Laravel's reflection sees the native signature, not a Psalm-only docblock type.
-        // Nullable, variadic, union, and intersection parameters are deliberately ambiguous.
         if ($parameter->is_nullable || $parameter->is_variadic) {
             return null;
         }
@@ -229,17 +888,23 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             return null;
         }
 
-        try {
-            $target = $codebase->classlike_storage_provider->get($atomic->value);
-        } catch (\InvalidArgumentException) {
+        return self::containerConstructor($codebase, $atomic);
+    }
+
+    /**
+     * The constructor the container calls to build a class. `static` in an abstract class stands for a concrete
+     * child, which may inherit the constructor.
+     *
+     * @psalm-mutation-free
+     */
+    private static function containerConstructor(Codebase $codebase, TNamedObject $class): ?MethodIdentifier
+    {
+        $storage = ClassLineage::storage($codebase, $class->value);
+        if (!$storage instanceof ClassLikeStorage || $storage->is_interface || ($storage->abstract && !$class->is_static)) {
             return null;
         }
 
-        if ($target->is_interface || $target->abstract) {
-            return null;
-        }
-
-        return self::publicMethod($codebase, $target, '__construct');
+        return self::publicMethod($codebase, $storage, '__construct');
     }
 
     /** @psalm-mutation-free */
@@ -267,48 +932,37 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         return $methodId;
     }
 
-    private static function queueRelationReferences(Codebase $codebase): void
+    private static function recordRelationReferences(Codebase $codebase, ClassLikeStorage $storage, string $filePath): void
     {
-        foreach ($codebase->classlike_storage_provider::getAll() as $storage) {
-            if (!$storage->user_defined
-                || !isset($storage->parent_classes[\strtolower(Model::class)])
+        if (!isset($storage->parent_classes[\strtolower(Model::class)])) {
+            return;
+        }
+
+        foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
+            if ($method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PUBLIC
+                || !self::isRelationMethod($codebase, $method['declaring'], $method['storage'])
             ) {
                 continue;
             }
 
-            foreach (self::declaredAndInheritedMethods($codebase, $storage) as $method) {
-                if ($method['visibility'] !== ClassLikeAnalyzer::VISIBILITY_PUBLIC
-                    || !self::isRelationMethod($codebase, $method['declaring'], $method['storage'])
-                ) {
-                    continue;
-                }
-
-                // Relation dispatch is property/magic based, so there is no real calling method.
-                // A file-member edge is the supported Psalm representation and avoids a bogus
-                // relation::relation self-edge. It is replayed after incremental invalidation.
-                self::$fileReferences[strtolower((string) $method['declaring'])] = $method['declaring'];
-            }
+            // Relation dispatch is property/magic based, so there is no real calling method.
+            // A file-member edge is the supported Psalm representation and avoids a bogus
+            // relation::relation self-edge.
+            IndirectMethodReferenceRecorder::record($codebase, $filePath, $method['declaring'], true);
         }
     }
 
-    private static function queueMethodReference(MethodIdentifier $calling, MethodIdentifier $target): void
-    {
-        self::$methodReferences[strtolower((string) $calling) . '>' . strtolower((string) $target)] = [
-            'calling' => $calling,
-            'target' => $target,
-        ];
-    }
-
     /**
-     * Queue a container construction and the native-signature dependencies of its constructor.
+     * Record a container construction and the native-signature dependencies of its constructor.
      * Laravel resolves constructor dependencies recursively, so stopping at the first edge would
-     * leave valid nested autowired constructors reported as dead.
+     * leave valid nested autowired constructors reported as dead. The caller is that of the entry method, not
+     * the method itself: a class that Psalm only scans may inherit it from a file that Psalm analyses later.
      *
      * @param array<string, bool> $seen
      */
-    private static function queueConstructorReference(
+    private static function recordConstructorReference(
         Codebase $codebase,
-        MethodIdentifier $calling,
+        Context|string $caller,
         MethodIdentifier $target,
         array &$seen = [],
     ): void {
@@ -318,7 +972,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         }
 
         $seen[$targetKey] = true;
-        self::queueMethodReference($calling, $target);
+        IndirectMethodReferenceRecorder::record($codebase, $caller, $target, false);
 
         try {
             $classStorage = $codebase->classlike_storage_provider->get($target->fq_class_name);
@@ -334,14 +988,14 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         foreach ($constructorStorage->params as $parameter) {
             $dependency = self::injectedConstructor($codebase, $parameter);
             if ($dependency instanceof \Psalm\Internal\MethodIdentifier) {
-                self::queueConstructorReference($codebase, $target, $dependency, $seen);
+                self::recordConstructorReference($codebase, $caller, $dependency, $seen);
             }
         }
     }
 
     /**
      * @return iterable<array{
-     *     name: string,
+     *     name: lowercase-string,
      *     appearing: MethodIdentifier,
      *     declaring: MethodIdentifier,
      *     storage: MethodStorage,
@@ -368,12 +1022,18 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                 continue;
             }
 
+            // A `use T { f as protected; }` adaptation is stored on the class that uses the trait,
+            // which for an inherited method is the appearing class (the parent), not this one.
+            $appearingStorage = $appearing->fq_class_name === $storage->name
+                ? $storage
+                : ClassLineage::storage($codebase, $appearing->fq_class_name);
+
             yield [
                 'name' => $name,
                 'appearing' => $appearing,
                 'declaring' => $declaring,
                 'storage' => $method,
-                'visibility' => $storage->trait_visibility_map[$name] ?? $method->visibility,
+                'visibility' => $appearingStorage->trait_visibility_map[$name] ?? $method->visibility,
             ];
         }
     }

@@ -228,6 +228,41 @@ final class ComponentRenderData
     }
 
     /**
+     * The public members that `data()` hands to a view reading the names `$reads`: every one when the names are not
+     * known (null) or an override makes `data()` unknowable, except the names in a literal `$except`.
+     *
+     * @param array<string, true>|null $reads
+     *
+     * @return list<MethodIdentifier|array{0: string, 1: string}> a method, or [declaring class, property]
+     */
+    public static function membersReadBy(Codebase $codebase, ClassLikeStorage $storage, ?array $reads): array
+    {
+        if (self::overridesAny($storage, self::OPENING_OVERRIDES)) {
+            $reads = null;
+        }
+
+        $except = self::exceptedNames($codebase, $storage) ?? [];
+        $isRead = static fn(string $name): bool => ($reads === null || isset($reads[$name])) && !\in_array($name, $except, true);
+        $members = [];
+
+        foreach (ViewClassProperties::publicOf($codebase, $storage, self::ignored(...)) ?? [] as $name => [$declaring, $property]) {
+            if ($property->is_static !== true && $isRead($name)) {
+                $members[] = [$declaring->name, $name];
+            }
+        }
+
+        foreach ($storage->declaring_method_ids as $name => $id) {
+            $method = ViewClassProperties::storage($codebase, $id->fq_class_name)->methods[$id->method_name] ?? null;
+
+            if ($method?->visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC && !self::ignored($name) && $isRead($method->cased_name ?? $name)) {
+                $members[] = $id;
+            }
+        }
+
+        return $members;
+    }
+
+    /**
      * The class whose property node Psalm writes for `$this->name = ...`: the declaring class, or for a
      * trait the farthest class of the hierarchy that uses it. Psalm links no subclass id to an inherited
      * property's node, so the concrete class's `Card::$message` would never be written.

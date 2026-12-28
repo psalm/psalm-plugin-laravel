@@ -19,7 +19,7 @@ use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TNull;
 use Psalm\Type\Union;
 
-// @todo-by https://github.com/vimeo/psalm/issues/11765 re-source the stub taint annotations on override; unpin TaintedHtmlInlineValidate and TaintedHtmlValidatedStringViaVariable
+// @todo-by https://github.com/vimeo/psalm/issues/11765 re-source the stub taint annotations on override; unpin TaintedHtmlValidatedStringViaVariable
 /**
  * Narrows return types of validation methods based on declared rules:
  *
@@ -133,9 +133,10 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
             return null;
         }
 
-        [, $rules] = $resolved;
+        [$rule, $rules] = $resolved;
 
-        return self::resolveFieldType($rules, $event->getCallArgs(), $event);
+        // The field is present, so the default is never returned
+        return $rule->rawType ?? self::resolveFieldType($rules, $event->getCallArgs(), $event);
     }
 
     /**
@@ -435,8 +436,10 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
             }
         }
 
-        // An open rule map may validate a requested key it doesn't list
-        return self::buildArrayShape($filtered, $open && \count($filtered) < \count($keys));
+        // An open rule map may validate a requested key it doesn't list; an unreadable entry lists nothing
+        $listed = \array_filter($filtered, static fn(ResolvedRule $rule): bool => !$rule->unreadable);
+
+        return self::buildArrayShape($filtered, $open && \count($listed) < \count($keys));
     }
 
     /**
@@ -794,7 +797,7 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
 
             // Leaf node — has a rule but no nested children.
             if ($child->children === []) {
-                if ($child->rule === null) {
+                if ($child->rule === null || $child->rule->unreadable) {
                     continue;
                 }
 
@@ -808,10 +811,10 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
             }
 
             // Branch node — recurse into nested children.
-            $nested = self::buildUnionFromTree($child, $open);
+            $nested = self::buildUnionFromTree($child, $open || ($child->rule->returnedWhole ?? false));
 
             if ($nested instanceof Union) {
-                if ($child->rule !== null && !$child->rule->guaranteesPresence()) {
+                if ($child->rule !== null && !$child->rule->unreadable && !$child->rule->guaranteesPresence()) {
                     $nested = $nested->setPossiblyUndefined(true);
                 }
 
@@ -826,7 +829,9 @@ final class ValidatedTypeHandler implements MethodReturnTypeProviderInterface, A
         /** @var non-empty-array<string, Union> $properties */
         return new Union([new TKeyedArray(
             $properties,
-            fallback_params: $open ? [Type::getArrayKey(), Type::getMixed()] : null,
+            fallback_params: $open && !($node->rule?->allowsOnly($properties) ?? false)
+                ? [Type::getArrayKey(), Type::getMixed()]
+                : null,
         )]);
     }
 }

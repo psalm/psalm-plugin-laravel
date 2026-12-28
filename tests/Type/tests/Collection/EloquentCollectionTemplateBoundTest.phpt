@@ -24,10 +24,10 @@ final class BoundBag extends Collection {}
 function eloquent_groups(EloquentCollection $customers): void
 {
     $_split = $customers->split(2);
-    /** @psalm-check-type-exact $_split = Collection<int, EloquentCollection<string, Customer>&static> */
+    /** @psalm-check-type-exact $_split = EloquentCollection<int, EloquentCollection<string, Customer>&static> */
 
     $_splitIn = $customers->splitIn(2);
-    /** @psalm-check-type-exact $_splitIn = Collection<int, EloquentCollection<string, Customer>&static> */
+    /** @psalm-check-type-exact $_splitIn = EloquentCollection<int, EloquentCollection<string, Customer>&static> */
 
     $_sliding = $customers->sliding(2);
     /** @psalm-check-type-exact $_sliding = Collection<int, EloquentCollection<string, Customer>&static> */
@@ -120,7 +120,4 @@ function other_collections_keep_static(BoundBag $bag, LazyCollection $lazy): voi
 }
 ?>
 --EXPECTF--
-InvalidTemplateParam on line %d: Extended template param TModel of BoundCustomerCollection<int, BoundCustomerCollection<int, App\Models\Customer>> expects type App\Models\Customer, type BoundCustomerCollection<int, App\Models\Customer> given
-InvalidTemplateParam on line %d: Extended template param TModel of BoundCustomerCollection<int, BoundCustomerCollection<int, App\Models\Customer>> expects type App\Models\Customer, type BoundCustomerCollection<int, App\Models\Customer> given
-InvalidTemplateParam on line %d: Extended template param TModel of BoundCustomerCollection<int, BoundCustomerCollection<int, App\Models\Customer>> expects type App\Models\Customer, type BoundCustomerCollection<int, App\Models\Customer> given
 MixedArgumentTypeCoercion on line %d: Argument 1 of takes_ids expects list<int>, but parent type list<mixed> provided

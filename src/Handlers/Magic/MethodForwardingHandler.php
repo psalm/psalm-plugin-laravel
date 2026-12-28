@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser\Node\Expr\MethodCall;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
+use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\BuilderScopeHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelMethodHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
@@ -632,6 +633,8 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
      * Resolve a real custom-builder method and apply Relation::forwardDecoratedCallTo
      * semantics to its localized return type.
      *
+     * Not covered for dead code: a first-class callable `$relation->method(...)` asks no return type provider.
+     *
      * @param lowercase-string $methodName
      */
     private static function resolveDeclaredBuilderMethodOnRelation(
@@ -658,6 +661,20 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         if (!$resolved instanceof ResolvedForwardedMethod) {
             return null;
         }
+
+        // Psalm resolves the call on the relation, so the builder method gets no reference as it does through
+        // `query()->method()`. The lookup records that edge; its result is not needed.
+        $context = $event->getContext();
+        // On Psalm 6 only the internal Methods::methodExists() takes all of these arguments.
+        $codebase->methods->methodExists(
+            new MethodIdentifier(ModelMethodHandler::getBuilderClassForModel($modelClass), $methodName),
+            $context->calling_method_id,
+            $codebase->collect_locations ? $event->getCodeLocation() : null,
+            $context->collect_initializations ? null : $source,
+            $source->getFilePath(),
+            false,
+            $context->insideUse(),
+        );
 
         if ($storeParameters) {
             self::storePendingBuilderMethodParams($relationAtomic->value, $methodName, $resolved->parameters);

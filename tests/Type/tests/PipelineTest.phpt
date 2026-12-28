@@ -33,7 +33,7 @@ final class InvokablePayloadPipe
 
 function pipeline_payload_length(mixed $passable): int
 {
-    return \is_string($passable) ? \mb_strlen($passable) : 0;
+    return \is_string($passable) ? \strlen($passable) : 0;
 }
 
 /**

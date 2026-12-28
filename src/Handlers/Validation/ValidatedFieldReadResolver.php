@@ -35,8 +35,8 @@ use Psalm\Type\Union;
  *   - inline-validate variable — a local bound to one of the above, cached by
  *     {@see InlineValidateRulesCollector} (#834 / #840).
  *
- * Whole-bag sources (`validated()` / `validate([...])` / `validateWithBag()` /
- * `safe()` with no key) resolve to source-only, no escape.
+ * Whole-bag reads (`validated()` / `safe()` with no key) get no escape. The array from an inline
+ * `validate([...])` or `validateWithBag()` is sourced per field by {@see ValidationTaintHandler}.
  *
  * @internal
  */
@@ -51,13 +51,6 @@ final class ValidatedFieldReadResolver
      * @internal shared only with {@see InlineValidateRulesCollector}.
      */
     public const KEYED_ACCESSOR_METHODS = ['validated', 'input', 'get', 'string', 'str', 'array', 'collect'];
-
-    /**
-     * Every method name relevant to a validated read — the source names
-     * (validated/validate/validateWithBag/safe/input) unioned with {@see KEYED_ACCESSOR_METHODS}.
-     * Lets {@see fromMethodCall} bail on name before resolving the caller type.
-     */
-    private const ACCESSOR_METHODS = ['validated', 'validate', 'validatewithbag', 'safe', 'input', 'get', 'string', 'str', 'array', 'collect'];
 
     /**
      * Recognise the taint event's expression as a validated read. Null for the
@@ -90,14 +83,14 @@ final class ValidatedFieldReadResolver
     private static function fromMethodCall(AddRemoveTaintsEvent $event, MethodCall $expr, string $method): ?ValidatedFieldRead
     {
         // getArgs() throws on a first-class callable (`$request->input(...)`), which reads no field.
-        if (!\in_array($method, self::ACCESSOR_METHODS, true) || $expr->isFirstClassCallable()) {
+        if (($method !== 'safe' && !\in_array($method, self::KEYED_ACCESSOR_METHODS, true)) || $expr->isFirstClassCallable()) {
             return null;
         }
 
         $formRequest = self::resolveCallerClass($event, \Illuminate\Foundation\Http\FormRequest::class);
         $validatedInput = $formRequest === null ? self::extractFormRequestFromValidatedInput($event) : null;
 
-        $source = self::methodSourcesInput($event, $expr, $method, $formRequest, $validatedInput)
+        $source = self::methodSourcesInput($expr, $method, $formRequest, $validatedInput)
             ? ValidationRuleAnalyzer::allInputTaints()
             : [];
         $escape = self::methodEscape($event, $expr, $method, $formRequest, $validatedInput);
@@ -111,24 +104,17 @@ final class ValidatedFieldReadResolver
 
     /**
      * Source side: the read carries user input whose stub source was dropped by
-     * a type override. validate() lives on Request; validated/safe/input narrow
-     * on a FormRequest; input() also narrows on ValidatedInput<FormRequest>.
+     * a type override. validated/safe/input narrow on a FormRequest; input() also narrows on ValidatedInput<FormRequest>.
      *
      * @param class-string|null $formRequest
      * @param class-string|null $validatedInput
      */
     private static function methodSourcesInput(
-        AddRemoveTaintsEvent $event,
         MethodCall $expr,
         string $method,
         ?string $formRequest,
         ?string $validatedInput,
     ): bool {
-        // `@method` pseudo-methods with no stub source
-        if ($method === 'validate' || $method === 'validatewithbag') {
-            return self::resolveCallerClass($event, \Illuminate\Http\Request::class) !== null;
-        }
-
         if ($formRequest !== null && \in_array($method, ['validated', 'safe', 'input'], true)) {
             return true;
         }
