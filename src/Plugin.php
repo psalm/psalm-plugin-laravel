@@ -681,6 +681,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         $registration->registerHooksFromClass(Handlers\Helpers\LiteralHandler::class);
         require_once __DIR__ . '/Handlers/Helpers/TapHandler.php';
         $registration->registerHooksFromClass(Handlers\Helpers\TapHandler::class);
+        require_once __DIR__ . '/Handlers/Helpers/ValueHandler.php';
+        $registration->registerHooksFromClass(Handlers\Helpers\ValueHandler::class);
 
         // config() helper + Repository::get() narrowing — reflect runtime config
         // values from the booted Laravel app. See

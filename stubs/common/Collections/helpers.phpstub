@@ -96,14 +96,13 @@ function head($array) {}
 function last($array) {}
 
 /**
- * Return the default value of the given value.
+ * Return the default value of the given value. This types a closure argument, ValueHandler the rest.
  *
- * @template TValue
  * @template TClosureReturn
  *
  * @param  mixed|(Closure(): TClosureReturn)  $value
  * @param  mixed  ...$args
- * @return (TValue is Closure ? TClosureReturn : TValue)
+ * @return TClosureReturn
  *
  * @psalm-taint-specialize
  * @psalm-flow ($value, $value()) -> return

@@ -8,7 +8,9 @@ use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TCallable;
 use Psalm\Type\Atomic\TNamedObject;
 use Psalm\Type\Atomic\TObject;
+use Psalm\Type\Atomic\TTemplateIndexedAccess;
 use Psalm\Type\Atomic\TTemplateParam;
+use Psalm\Type\Atomic\TTemplateValueOf;
 use Psalm\Type\Union;
 
 /**
@@ -28,6 +30,8 @@ final class PossibleClosure
         return $atomic instanceof TCallable
             || $atomic instanceof TObject
             || $atomic instanceof TTemplateParam
+            || $atomic instanceof TTemplateIndexedAccess
+            || $atomic instanceof TTemplateValueOf
             || ($atomic instanceof TNamedObject && \strtolower($atomic->value) === 'closure');
     }
 
