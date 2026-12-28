@@ -8,10 +8,10 @@ use Illuminate\Routing\RouteCollectionInterface;
 use Illuminate\Support\Facades\Route as RouteFacade;
 
 // Regression for issue #888: chained calls after Route::middleware(...) must not collapse
-// to the array branch of the (now-removed) conditional return type. The setter form must
-// always return $this so subsequent ->withoutScopedBindings(), ->name(...), or
-// RouteCollectionInterface::add() calls type-check.
-function middleware_setter_variants_return_this(Route $route): void
+// to the array branch of the conditional return type. The setter form must return the route
+// so subsequent ->withoutScopedBindings(), ->name(...), or RouteCollectionInterface::add()
+// calls type-check.
+function middleware_setter_variants_return_this(Route $route, ?string $nullable): void
 {
     $_array = $route->middleware(['web']);
     /** @psalm-check-type-exact $_array = Route */
@@ -23,12 +23,25 @@ function middleware_setter_variants_return_this(Route $route): void
     $_variadic = $route->middleware('auth', 'web');
     /** @psalm-check-type-exact $_variadic = Route */
 
-    // No-arg form: the fix deliberately drops the `array` branch of the original
-    // conditional return, so even `middleware()` resolves to `$this`. Pin this so a
-    // future contributor restoring the conditional (`($middleware is null ? ...)`)
-    // can't silently reintroduce #888.
+    // A nullable argument stays chainable: the branch follows the argument count, not its type.
+    $_nullable = $route->middleware($nullable);
+    /** @psalm-check-type-exact $_nullable = Route */
+
+    // No-arg getter form.
     $_get = $route->middleware();
-    /** @psalm-check-type-exact $_get = Route */
+    /** @psalm-check-type-exact $_get = array<array-key, mixed> */
+
+    $_is_api = in_array('api', $route->middleware(), true);
+}
+
+// A subclass method declared `@return $this` can return the setter call: the branch is `$this`, not `static`.
+class CustomRoute extends Route
+{
+    /** @return $this */
+    public function secure(): static
+    {
+        return $this->middleware('auth');
+    }
 }
 
 // The exact construct from the #888 reproducer title: chaining ->withoutScopedBindings()
