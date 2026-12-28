@@ -42,7 +42,7 @@ reviews:
         - Narrowing must apply only to a receiver resolved to exactly one known class.
     - path: "tests/psalm/*/fixtures/**/*.php"
       instructions: |
-        - Expectations are `// error: IssueType "message part"` markers and `assertType()` calls. A taint fixture belongs in the default-psalm-taint suite and an opt-in-rule fixture in default-psalm-with-optin-custom-issues, otherwise it passes vacuously.
+        - Expectations are `// error: IssueType "message part"` markers and `assertType()` calls. A taint fixture belongs in the default-psalm-taint suite, or in isolated when the other taint fixtures would hide or change its result, and an opt-in-rule fixture in default-psalm-with-optin-custom-issues, otherwise it passes vacuously.
         - Tests for stubs/<version>/ overrides need a `// psalm-tester: requires laravel/framework >=X.Y.Z` line.
     - path: "resources/boost/**"
       instructions: |

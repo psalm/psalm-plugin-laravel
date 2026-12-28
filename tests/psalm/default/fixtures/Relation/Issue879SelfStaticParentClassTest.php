@@ -27,7 +27,7 @@ use function Psalm\Testing\assertType;
  * The supporting fixtures live on disk so the plugin's
  * {@see \Psalm\LaravelPlugin\Handlers\Eloquent\ModelRegistrationHandler}
  * (which guards on `class_exists()` via the autoloader) registers the
- * relation provider for them. Inline-defined models in PHPT bodies are
+ * relation provider for them. Models defined in a fixture are
  * not autoloadable and bypass the registration path, so they cannot
  * exercise the handler under test.
  */

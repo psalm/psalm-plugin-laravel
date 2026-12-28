@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 
 // The MorphTo model type is declared on an autoloadable app model so its return provider is
-// registered; the inline PHPT models are deliberately not enough to exercise that path.
+// registered; models defined in a fixture are deliberately not enough to exercise that path.
 
 use App\Contracts\HasTitle;
 use App\Models\Invoice;

@@ -21,8 +21,8 @@ use function Psalm\Testing\assertType;
  * Not pinnable by this suite: the in-body form `$this->active()`. Per-model providers are keyed
  * on the exact concrete class, so a snippet-local subclass of a registered model is not itself
  * registered (its scopes report UndefinedMagicMethod), and the bodies of the registered fixture
- * models are never analyzed (test:app builds a fresh app without them; PHPT suites analyze only
- * the snippet). The instance-receiver path below exercises the same resolution code.
+ * models are never analyzed (test:app builds a fresh app without them; the type test suites analyze
+ * only their fixtures). The instance-receiver path below exercises the same resolution code.
  */
 
 /** Legacy scope on a model instance resolves to the builder. */

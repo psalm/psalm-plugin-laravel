@@ -27,7 +27,7 @@ use Psalm\Storage\MethodStorage;
  * registering a `params_provider` for a class — even one that returns `null` for
  * non-macro methods — perturbs Psalm's argument-count diagnostics for *real*
  * methods on the same class (regression observed against
- * `Variadic/NegativeTest.php` for `Stringable::trim` / `ltrim` / `rtrim`).
+ * `Variadic/FuncGetArgsDiscardedArgumentsKnownLimitation.php` for `Stringable::trim` / `ltrim` / `rtrim`).
  *
  * Writing into `ClassLikeStorage::$pseudo_methods` and `$pseudo_static_methods` is
  * the same shape Psalm uses for `@method` annotations: methods that exist only when
