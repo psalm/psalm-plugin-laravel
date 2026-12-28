@@ -34,7 +34,7 @@ The template also pins every action to a commit SHA and hardens the runner with 
 The generated file carries inline comments for each knob. The common edits:
 
 * **PHP version.** Set `PSALM_PHP_VERSION` in the `env:` block at the top (8.2+ is supported by the plugin). The `setup-php` step and the cache key both read it, so a bump starts a fresh cache instead of reusing entries serialized by another runtime.
-* **Default-branch baseline.** `add github` sets `push:` to your default branch, taken from `origin/HEAD`, else your only local branch, else `main`. Add your release branches there so Code Scanning builds the baseline it diffs PRs against.
+* **Default-branch baseline.** `add github` sets `push:` to your default branch, taken from `origin/HEAD`, else your only local branch, else `main`. A branch name with unusual characters also falls back to `main`, and the command prints the branch it wrote so you can correct it. Add your release branches there so Code Scanning builds the baseline it diffs PRs against.
 * **Egress allowlist.** Extend `allowed-endpoints` if your build reaches other hosts (private Composer registry, VCS or path repos, extra Psalm plugins). A blocked call shows in the step log. Switch to `egress-policy: audit` to discover endpoints without failing the build.
 
 ### Performance
