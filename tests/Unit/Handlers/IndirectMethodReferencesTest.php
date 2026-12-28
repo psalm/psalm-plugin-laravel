@@ -586,7 +586,7 @@ final class NestedIntoResolved
             '$unreadConstructorFirst', '$unreadService', '$unreadModelLast', '$unreadBeforeOnlyForm', '$unreadBeforeOnlyRequest',
             '$unreadRequest', '$unreadStaticFirst', '$unreadHelperFirst', '$unreadHelperLast', '$unreadPresenterFirst',
             '$unreadTraitLast', '$unreadPlainLast', '$unreadOptionalForm', '$unreadCurrentUserFirst', '$unreadBeforeOnlyCurrentUser',
-            '$unreadCurrentUserLast',
+            '$unreadCurrentUserLast', '$unreadAttributeForm',
         ] as $marker) {
             $this->assertStringContainsString($marker, $params, "Expected {$marker} to remain reportable.");
         }

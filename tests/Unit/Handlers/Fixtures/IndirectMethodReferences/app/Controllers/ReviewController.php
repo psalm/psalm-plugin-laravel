@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace IndirectMethodReferencesFixture\Controllers;
 
+use Illuminate\Container\Attributes\Context;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
@@ -53,6 +54,8 @@ final class ReviewController extends Controller
         string $unreadBeforeOnlyCurrentUser,
         #[CurrentUser]
         ?User $unreadCurrentUserLast,
+        #[Context('draft')]
+        ?StoreReview $unreadAttributeForm,
     ): void {}
 
     public static function staticReview(

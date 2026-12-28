@@ -863,8 +863,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
     /**
      * `ControllerDispatcher` calls the action with `array_values()` of the parameters, so removing a route parameter
      * shifts the later ones. The container makes any other class, which takes no position of the URL.
-     * A contextual attribute (`#[CurrentUser]`) takes no route value. Laravel passes null for a form request with a
-     * default value.
+     * Laravel resolves a parameter with a contextual attribute (`#[CurrentUser]`) from the attribute, so it takes no
+     * route value. Laravel passes null for a form request with a default value.
      */
     private static function recordActionParamUses(
         Codebase $codebase,
@@ -875,15 +875,17 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
     ): void {
         $hasLaterRouteParam = false;
         foreach (\array_reverse($methodStorage->params, true) as $offset => $parameter) {
+            foreach ($parameter->attributes as $attribute) {
+                if (ClassLineage::isA($codebase, $attribute->fq_class_name, ContextualAttribute::class)) {
+                    continue 2;
+                }
+            }
+
             $type = self::nativeClass($parameter);
             $typeStorage = $type === null ? null : ClassLineage::storage($codebase, $type);
-            $isRouteParam = ($type === null
-                    || ($typeStorage->is_enum ?? false)
-                    || ClassLineage::isA($codebase, $type, UrlRoutable::class))
-                && \array_filter(
-                    $parameter->attributes,
-                    static fn(AttributeStorage $attribute): bool => ClassLineage::isA($codebase, $attribute->fq_class_name, ContextualAttribute::class),
-                ) === [];
+            $isRouteParam = $type === null
+                || ($typeStorage->is_enum ?? false)
+                || ClassLineage::isA($codebase, $type, UrlRoutable::class);
             $isFormRequest = !$parameter->is_optional
                 && isset($typeStorage?->parent_classes[\strtolower(FormRequest::class)]);
 
