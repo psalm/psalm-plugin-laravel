@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798466359064,
+  "lastUpdate": 1798467457103,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24525,6 +24525,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 41.48,
             "range": "± 0.21",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "53bb1f19f8abc5807714f6023357f831ae35057f",
+          "message": "refactor(console): mark console classes with `$cli_only_loaded` (#2720)\n\n* refactor(console): mark console classes with `$cli_only_loaded`\n\nPsalm applies it to the subclasses and doesn't report the code calling them, so the CliOnlyCall issues of the marks\nno longer have to be dropped by reading their message. Needs vimeo/psalm#18738.\n\n* build: require Psalm 7.57\n\n* ci: name the required Psalm version in the canary comment",
+          "timestamp": "2026-12-28T15:12:42+01:00",
+          "tree_id": "f76a4151331b1ff1b4657cba22ec9df825334453",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/53bb1f19f8abc5807714f6023357f831ae35057f"
+        },
+        "date": 1798467455233,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 40.22,
+            "range": "± 0.15",
             "unit": "s"
           },
           {
