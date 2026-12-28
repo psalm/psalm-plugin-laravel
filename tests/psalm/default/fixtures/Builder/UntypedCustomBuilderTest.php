@@ -22,7 +22,7 @@ function single_model(): void
     assertType('\App\Models\UntypedBuilderModel|null', UntypedBuilderModel::query()->published()->first());
     assertType('\App\Models\UntypedBuilderModel|null', UntypedBuilderModel::where('id', 1)->first());
 
-    UntypedBuilderModel::query()->publishd(); // error: UndefinedMagicMethod "Magic method App\Builders\UntypedBuilder::publishd does not exist"
+    UntypedBuilderModel::query()->missingMethod(); // error: UndefinedMagicMethod "Magic method App\Builders\UntypedBuilder::missingmethod does not exist"
 }
 
 function shared(): void
