@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798418808238,
+  "lastUpdate": 1798419665985,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24180,6 +24180,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cde5f842bc0dbda368c53f562219737565e04808",
+          "message": "fix(taint): do not report `TaintedShell` on `Process` argument lists with a fixed program (#2637)\n\n* fix(taint): do not report `TaintedShell` on `Process` argument lists with a fixed program\n\n- Laravel passes an array to Symfony Process as an argument list, so no shell parses it; only a string command goes through the shell\n- keep the report for a string, an unknown or tainted program, and a list that makes a shell or interpreter run the value (`['sh', '-c', $input]`)\n- update the agent guidance that asked for a `shell` escape on such lists\n\n* fix(taint): limit the `Process` argument list exemption to `$command`\n\n- a `[Foo::class, 'bar']` callable given as `$output` passed the list rule too\n- prove which call reports when a list is run and then imploded, and cover an unpacked string command\n\n* fix(taint): keep `TaintedShell` on `Process` lists with elements Psalm cannot see\n\n- a spread, a loop or a condition widens the elements of the list, so a pushed `sh -c` was hidden and its finding dropped\n- only a list whose elements are all known and always present is exempt\n\n* test(taint): pin the known limitation of the `Process` argument list exemption\n\n- branches that push the same number of elements merge into plain `string`, which hides an `sh -c` in one of them\n- word the docs by what is still reported: a list of unknown length or with optional elements\n\n* refactor(taint): follow the `proc_open()` policy of Psalm for `Process` argument lists",
+          "timestamp": "2026-12-28T01:56:56+01:00",
+          "tree_id": "de1806d3f922ae0f932c49bd558cddeae0759cd0",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/cde5f842bc0dbda368c53f562219737565e04808"
+        },
+        "date": 1798419663927,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.6,
+            "range": "± 0.55",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
