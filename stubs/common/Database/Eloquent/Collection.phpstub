@@ -316,7 +316,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * the model method of that name, so it carries the same sink as the nested relation names.
      *
      * @param  string  $relation
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relation
@@ -328,7 +328,7 @@ class Collection extends BaseCollection implements QueueableCollection
      * Load a set of relationship counts onto the mixed relationship collection.
      *
      * @param  string  $relation
-     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|\Closure|string>  $relations
+     * @param  array<array-key, array|(callable(\Illuminate\Database\Eloquent\Relations\Relation): mixed)|string>  $relations
      * @return $this
      *
      * @psalm-taint-sink callable $relation
