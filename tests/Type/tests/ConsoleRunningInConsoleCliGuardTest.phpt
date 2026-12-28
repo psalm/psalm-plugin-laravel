@@ -2,9 +2,13 @@
 <?php declare(strict_types=1);
 
 use Illuminate\Foundation\Application;
-use Illuminate\Foundation\Console\AboutCommand;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\ServiceProvider;
+
+final class SyncCommand extends \Illuminate\Console\Command
+{
+    public static function syncAll(): void {}
+}
 
 /**
  * `runningInConsole()` asserts the SAPI is `cli` (or `phpdbg`), so Psalm accepts it as a guard for
@@ -15,7 +19,7 @@ final class GuardedProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
-            AboutCommand::add('Environment', 'Application Version', '1.0.0');
+            SyncCommand::syncAll();
         }
     }
 }
@@ -23,26 +27,26 @@ final class GuardedProvider extends ServiceProvider
 function guarded_by_concrete_application(Application $app): void
 {
     if ($app->runningInConsole()) {
-        AboutCommand::add('Environment', 'Application Version', '1.0.0');
+        SyncCommand::syncAll();
     }
 }
 
 function guarded_by_facade(): void
 {
     if (App::runningInConsole()) {
-        AboutCommand::add('Environment', 'Application Version', '1.0.0');
+        SyncCommand::syncAll();
     }
 }
 
 function unguarded(): void
 {
-    AboutCommand::add('Environment', 'Application Version', '1.0.0');
+    SyncCommand::syncAll();
 }
 
 function the_else_branch_is_not_a_guard(Application $app): void
 {
     if (!$app->runningInConsole()) {
-        AboutCommand::add('Environment', 'Application Version', '1.0.0');
+        SyncCommand::syncAll();
     }
 }
 ?>
