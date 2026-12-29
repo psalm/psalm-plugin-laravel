@@ -881,7 +881,7 @@ final class RelationMethodParser
                 'isTrait' => $isTrait,
                 'private' => $visibility === ClassLikeAnalyzer::VISIBILITY_PRIVATE,
                 'publicInstance' => $visibility === ClassLikeAnalyzer::VISIBILITY_PUBLIC && !$storage->is_static && !$storage->abstract,
-                'relationTyped' => !$returnType instanceof Union || self::declaresRelation($returnType),
+                'relationTyped' => !$returnType instanceof Union || self::declaresRelation($codebase, $returnType),
             ];
         } catch (\InvalidArgumentException|\UnexpectedValueException|UnpopulatedClasslikeException) {
             return null;
@@ -889,12 +889,12 @@ final class RelationMethodParser
     }
 
     /**
-     * @psalm-pure
+     * @psalm-mutation-free
      */
-    private static function declaresRelation(Union $declared): bool
+    private static function declaresRelation(Codebase $codebase, Union $declared): bool
     {
         foreach ($declared->getAtomicTypes() as $atomic) {
-            if ($atomic instanceof TNamedObject && \is_a($atomic->value, Relation::class, true)) {
+            if ($atomic instanceof TNamedObject && ClassLineage::isA($codebase, $atomic->value, Relation::class)) {
                 return true;
             }
         }

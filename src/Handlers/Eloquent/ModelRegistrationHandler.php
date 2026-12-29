@@ -7,14 +7,18 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Attributes\CollectedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Psalm\Codebase;
+use Psalm\Internal\Analyzer\Statements\Expression\PropertyAccessAnalyzer;
 use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\AttributeMutatorInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\CustomTypeDetector;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadata;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistryBuilder;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
+use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelationResolver;
 use Psalm\LaravelPlugin\Internal\AnonymousClassNameDetector;
 use Psalm\LaravelPlugin\Internal\ClassImportClashDetector;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
@@ -146,6 +150,53 @@ final class ModelRegistrationHandler implements AfterCodebasePopulatedInterface
         }
 
         CustomBuilderMethodHandler::bindModelTemplates($codebase);
+        self::registerPivotMixins($codebase);
+    }
+
+    /**
+     * Declares `$pivot` on every model that a many-to-many relation yields, its subclasses included (#2727). A relation
+     * with `->as('membership')` sets no `pivot`.
+     *
+     * - On the model, because most code gets it as a plain `Member` (a parameter, a closure argument, `$this`), where no
+     *   type says which relation loaded it. Accepted: `Member::find(1)->pivot`, null at runtime, is not reported.
+     * - `mixed`: a narrower type makes the guards of correct code redundant (`$member->pivot->role ?? null`).
+     * - By a mixin: Psalm asks it after the exact shape of a relation result (`Member&object{pivot: Pivot}`), a provider
+     *   and a `@property`. Those of a parent or a trait come later, so a `$pivot` that one documents is looked up here.
+     * - After the loop: a relation can delegate to one of a model registered later. A run on some paths knows fewer.
+     */
+    private static function registerPivotMixins(Codebase $codebase): void
+    {
+        $provider = $codebase->classlike_storage_provider;
+        foreach (ModelMetadataRegistry::all() as $model => $_metadata) {
+            foreach ($provider->has($model) ? EloquentModelMethods::appearingMethods($provider->get($model), $provider) : [] as $name => $method) {
+                // A method without a return type can be any relation, its body tells which. A union names no single one.
+                $declared = $method->return_type ?? new Union([new TNamedObject(Relation::class)]);
+                $type = $declared->isSingleAtomic() ? $declared->getSingleAtomic() : null;
+                if (!$type instanceof TNamedObject || !ClassLineage::isA($codebase, $type->value, Relation::class)) {
+                    continue;
+                }
+
+                $name = $method->cased_name ?? $name; // the cache key of the parser
+                $parsed = RelationMethodParser::parse($codebase, $model, $name);
+                if (
+                    ($parsed['accessor'] ?? 'pivot') !== 'pivot'
+                    || !ClassLineage::isA($codebase, $parsed['relationClass'] ?? $type->value, BelongsToMany::class)
+                ) {
+                    continue;
+                }
+
+                // No single model: `Model`, which the registry does not hold. Every model would inherit its mixin.
+                $storage = ClassLineage::storage($codebase, RelationResolver::relatedModel($codebase, $model, $name) ?? Model::class);
+                /** @psalm-var class-string $class */
+                $class = $storage->name ?? Model::class;
+                if (
+                    $storage instanceof ClassLikeStorage && ModelMetadataRegistry::for($class) instanceof ModelMetadata
+                    && PropertyAccessAnalyzer::findMixinWithProperty($codebase, new TNamedObject($class), 'pivot', true) === null
+                ) {
+                    $storage->namedMixins[] = new TNamedObject('Psalm\LaravelPlugin\Internal\HydratedPivot');
+                }
+            }
+        }
     }
 
     private static function registerHandlersForModel(Codebase $codebase, ClassLikeStorage $storage): void
