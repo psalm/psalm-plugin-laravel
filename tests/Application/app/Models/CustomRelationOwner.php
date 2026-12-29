@@ -41,4 +41,10 @@ final class CustomRelationOwner extends Model
     {
         return $this->belongsToMany(WorkOrder::class);
     }
+
+    // No declared type, so only the body tells that this is a many-to-many relation (#2727), the only one to Tool.
+    public function tools()
+    {
+        return $this->belongsToMany(Tool::class);
+    }
 }

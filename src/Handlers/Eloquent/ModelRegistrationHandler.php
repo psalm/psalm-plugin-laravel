@@ -167,7 +167,7 @@ final class ModelRegistrationHandler implements AfterCodebasePopulatedInterface
     {
         $provider = $codebase->classlike_storage_provider;
         foreach (ModelMetadataRegistry::all() as $model => $_metadata) {
-            foreach (EloquentModelMethods::appearingMethods($provider->get($model), $provider) as $name => $method) {
+            foreach ($provider->has($model) ? EloquentModelMethods::appearingMethods($provider->get($model), $provider) : [] as $name => $method) {
                 // A method without a return type can be any relation, its body tells which. A union names no single one.
                 $declared = $method->return_type ?? new Union([new TNamedObject(Relation::class)]);
                 $type = $declared->isSingleAtomic() ? $declared->getSingleAtomic() : null;
@@ -175,7 +175,7 @@ final class ModelRegistrationHandler implements AfterCodebasePopulatedInterface
                     continue;
                 }
 
-                $name = $method->cased_name ?? $name;
+                $name = $method->cased_name ?? $name; // the cache key of the parser
                 $parsed = RelationMethodParser::parse($codebase, $model, $name);
                 if (
                     ($parsed['accessor'] ?? 'pivot') !== 'pivot'
@@ -185,14 +185,14 @@ final class ModelRegistrationHandler implements AfterCodebasePopulatedInterface
                 }
 
                 // No single model: `Model`, which the registry does not hold. Every model would inherit its mixin.
-                $related = RelationResolver::relatedModel($codebase, $model, $name) ?? Model::class;
+                $storage = ClassLineage::storage($codebase, RelationResolver::relatedModel($codebase, $model, $name) ?? Model::class);
                 /** @psalm-var class-string $class */
-                $class = ClassLineage::storage($codebase, $related)->name ?? $related;
+                $class = $storage->name ?? Model::class;
                 if (
-                    ModelMetadataRegistry::for($class) instanceof ModelMetadata
-                    && PropertyAccessAnalyzer::findMixinWithProperty($codebase, new TNamedObject($class), 'pivot', false) === null
+                    $storage instanceof ClassLikeStorage && ModelMetadataRegistry::for($class) instanceof ModelMetadata
+                    && PropertyAccessAnalyzer::findMixinWithProperty($codebase, new TNamedObject($class), 'pivot', true) === null
                 ) {
-                    $provider->get($class)->namedMixins[] = new TNamedObject('Psalm\LaravelPlugin\Internal\HydratedPivot');
+                    $storage->namedMixins[] = new TNamedObject('Psalm\LaravelPlugin\Internal\HydratedPivot');
                 }
             }
         }

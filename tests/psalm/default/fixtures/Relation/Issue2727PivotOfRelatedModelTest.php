@@ -13,6 +13,7 @@ use App\Models\Part;
 use App\Models\Shop;
 use App\Models\SpecializationPivot;
 use App\Models\Supplier;
+use App\Models\Tool;
 use App\Models\Vehicle;
 use App\Models\WorkOrder;
 use Illuminate\Database\Eloquent\Relations\MorphPivot;
@@ -47,6 +48,18 @@ function relation_property(Mechanic $mechanic, Shop $shop, Admin $admin, CustomR
     foreach ($owner->artists as $artist) {
         echo $artist->pivot::class;
     }
+}
+
+/** `tools()` declares no type, so only its body tells the relation. */
+function untyped_relation(CustomRelationOwner $owner): ?Tool
+{
+    foreach ($owner->tools as $tool) {
+        echo $tool->pivot::class;
+
+        return $tool;
+    }
+
+    return null;
 }
 
 /** No type says which relation loaded the model, or that one did, so every guard stays meaningful. */
