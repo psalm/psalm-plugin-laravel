@@ -12,7 +12,7 @@ use Psalm\LaravelPlugin\Bootstrap\ConfigRepositoryProvider;
 
 final class AuthConfigAnalyzer
 {
-    private static ?AuthConfigAnalyzer $instance = null;
+    private static ?self $instance = null;
 
     public static function reset(): void
     {
@@ -39,8 +39,8 @@ final class AuthConfigAnalyzer
 
     public static function instance(): self
     {
-        if (!self::$instance instanceof AuthConfigAnalyzer) {
-            self::$instance = new AuthConfigAnalyzer(ConfigRepositoryProvider::get());
+        if (!self::$instance instanceof self) {
+            self::$instance = new self(ConfigRepositoryProvider::get());
         }
 
         return self::$instance;
