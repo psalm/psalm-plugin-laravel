@@ -15,8 +15,6 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
  *
  * Composes revision relations through nested traits (#1613): revisions() is picked by `insteadof`
  * between two nested declarations, the other HasRevisions relations arrive by a single path.
- *
- * @mixin IdeHelperSupplier
  */
 final class Supplier extends Model
 {

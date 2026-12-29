@@ -80,7 +80,7 @@ function relation_method(Mechanic $mechanic): void
     assertType('Pivot|null', $mechanic->specializations()->firstOrCreate(['name' => 'engine'])->pivot);
 }
 
-/** What the user documents wins, here in the `@mixin` that ide-helper generates. */
+/** What the user documents wins, here in the `@mixin` of a trait of the model. */
 function documented(Supplier $supplier, MorphPivot $pivot): void
 {
     assertType('MorphPivot|null', $supplier->pivot);
