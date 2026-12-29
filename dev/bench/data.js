@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798580214044,
+  "lastUpdate": 1798580850579,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24810,6 +24810,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "56e186af241ffc7bbf11dba1654e51dffc9b4f2b",
+          "message": "fix(validation): keep `null` of a nullable field with nested rules (#2739)\n\nA nullable field with nested rules now keeps `null` in `validated()` and `validate()`, unless an explicit descendant rule requires presence.",
+          "timestamp": "2026-12-29T22:43:27+01:00",
+          "tree_id": "35dded87b4819c2701f404fe0064e9613dd776b5",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/56e186af241ffc7bbf11dba1654e51dffc9b4f2b"
+        },
+        "date": 1798580848459,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.18,
+            "range": "± 0.29",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
