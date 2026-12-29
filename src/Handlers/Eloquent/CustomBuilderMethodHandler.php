@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\Eloquent;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use PhpParser\Node\Expr\MethodCall;
+use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\Plugin\EventHandler\Event\MethodExistenceProviderEvent;
@@ -17,6 +18,8 @@ use Psalm\StatementsSource;
 use Psalm\Storage\FunctionLikeParameter;
 use Psalm\Type\Atomic;
 use Psalm\Type\Atomic\TGenericObject;
+use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Atomic\TTemplateParam;
 use Psalm\Type\Union;
 
 /**
@@ -101,6 +104,60 @@ final class CustomBuilderMethodHandler
         }
 
         self::$builderToModelMap[$builderClass] = $models;
+    }
+
+    /**
+     * A builder without `@extends Builder<X>` fixes `TModel` to `Model`; bind it once every model is registered (#2731).
+     * One model: what `@extends` gives, so a bare `PageBuilder` type has no template to leak. Several models: an own
+     * covariant template defaulting to `Model`, which {@see ModelMethodHandler::builderType()} fills per call.
+     * Limits: only models Psalm scanned count, so a run on single files can see a shared builder as one model's.
+     * A receiver Psalm leaves without type arguments (a property, `app()`) leaks the shared builder's `TModel`:
+     * `ClassTemplateParamCollector::collect()` then binds none of the receiver's own templates.
+     */
+    public static function bindModelTemplates(Codebase $codebase): void
+    {
+        foreach (self::$builderToModelMap as $builderClass => $models) {
+            if (!$codebase->classlike_storage_provider->has($builderClass)) {
+                continue;
+            }
+
+            $storage = $codebase->classlike_storage_provider->get($builderClass);
+            // `from_docblock` marks a user-written `@extends`, here or on an ancestor.
+            if (
+                ($storage->template_types ?? []) !== []
+                || !isset($storage->template_extended_params[Builder::class]['TModel'])
+                || $storage->template_extended_params[Builder::class]['TModel']->from_docblock
+            ) {
+                continue;
+            }
+
+            foreach ($storage->parent_classes as $ancestor) {
+                if ($ancestor !== Builder::class && (!$codebase->classlike_storage_provider->has($ancestor)
+                    || ($codebase->classlike_storage_provider->get($ancestor)->template_types ?? []) !== [])) {
+                    continue 2;
+                }
+            }
+
+            // An inherited `: self` method would otherwise return the parent's model for a subclass builder.
+            foreach (self::$builderToModelMap as $otherClass => $_) {
+                if (\is_subclass_of($otherClass, $builderClass)) {
+                    continue 2;
+                }
+            }
+
+            if (\count($models) === 1) {
+                // The atomic is `from_docblock` for the *GivenDocblockType issues of `@extends`; the union is not, to rebind.
+                $storage->template_extended_params[Builder::class]['TModel'] = (new Union([new TNamedObject($models[0], from_docblock: true)]))
+                    ->setProperties(['from_docblock' => false]);
+                continue;
+            }
+
+            $bound = new Union([new TNamedObject(Model::class)], ['from_docblock' => true]);
+            $storage->template_types = ['TModel' => [$storage->name => $bound]];
+            $storage->template_covariants = [0 => true];
+            $storage->template_defaults['TModel'] = $bound;
+            $storage->template_extended_params[Builder::class]['TModel'] = new Union([new TTemplateParam('TModel', $bound, $storage->name)]);
+        }
     }
 
     /**
@@ -193,12 +250,12 @@ final class CustomBuilderMethodHandler
         /** @var class-string<Builder> $builderClass */
         $builderClass = $event->getFqClasslikeName();
         $methodName = $event->getMethodNameLowercase();
-        $modelClass = self::returnModel($event, static fn(string $model): bool => self::hasTraitMethod($model, $methodName));
-        if ($modelClass === null) {
+        $models = self::returnModel($event, static fn(string $model): bool => self::hasTraitMethod($model, $methodName));
+        if ($models === null) {
             return null;
         }
 
-        return new Union([ModelMethodHandler::builderType($builderClass, $modelClass, $source->getCodebase())]);
+        return new Union([ModelMethodHandler::builderType($builderClass, $models[1], $source->getCodebase())]);
     }
 
     /**
@@ -299,17 +356,19 @@ final class CustomBuilderMethodHandler
         $builderClass = $event->getFqClasslikeName();
         $codebase = $source->getCodebase();
         $methodName = $event->getMethodNameLowercase();
-        $modelClass = self::returnModel(
+        $models = self::returnModel(
             $event,
             static fn(string $model): bool => BuilderScopeHandler::hasScopeMethod($codebase, $model, $methodName),
         );
-        if ($modelClass === null) {
+        if ($models === null) {
             return null;
         }
 
+        [$modelClass, $typeModel] = $models;
+
         // A value-returning scope surfaces its declared return via Laravel's `?? $this` coalesce;
         // a plain void/fluent scope keeps the custom builder type, CustomBuilder<Model> (issue #1053).
-        $scopeFallback = new Union([ModelMethodHandler::builderType($builderClass, $modelClass, $codebase)]);
+        $scopeFallback = new Union([ModelMethodHandler::builderType($builderClass, $typeModel, $codebase)]);
 
         return BuilderScopeHandler::forwardedScopeReturnType(
             $codebase,
@@ -355,12 +414,14 @@ final class CustomBuilderMethodHandler
     /**
      * Model for a return type: the receiver's model when known (a resolved receiver lacking the method
      * declines), else the first declaring model. The model comes from the event's template parameter, or
-     * for magic (`__call`) calls, which carry none, from the single receiver-type arm of this builder class.
+     * when the event carries none (some magic `__call` paths), from the single receiver-type arm of this builder class.
+     * A shared untyped builder without a known model keeps `Model` in the returned builder, not the first model.
      *
      * @param callable(class-string<Model>): bool $declares
-     * @return class-string<Model>|null
+     * @return array{class-string<Model>, class-string<Model>}|null the model to look the method up on, and the
+     *                                                             model of the returned builder
      */
-    private static function returnModel(MethodReturnTypeProviderEvent $event, callable $declares): ?string
+    private static function returnModel(MethodReturnTypeProviderEvent $event, callable $declares): ?array
     {
         /** @var class-string<Builder> $builderClass */
         $builderClass = $event->getFqClasslikeName();
@@ -376,10 +437,21 @@ final class CustomBuilderMethodHandler
         $receiver = ModelPropertyResolver::extractExactlyOneModelFromUnion($event->getTemplateTypeParameters()[0] ?? null, $codebase)
             ?? ModelPropertyResolver::extractExactlyOneModelFromUnion($arm instanceof TGenericObject ? $arm->type_params[0] ?? null : null, $codebase);
 
-        if ($receiver !== null) {
-            return $declares($receiver) ? $receiver : null;
+        // Only the template bindModelTemplates() adds is not `from_docblock`; a user's `@extends Builder<T>` is.
+        $bound = $codebase->classlike_storage_provider->has($builderClass)
+            ? $codebase->classlike_storage_provider->get($builderClass)->template_extended_params[Builder::class]['TModel'] ?? null
+            : null;
+        $shared = $bound !== null && !$bound->from_docblock && $bound->hasTemplate();
+
+        if ($receiver !== null && (!$shared || $receiver !== Model::class)) {
+            return $declares($receiver) ? [$receiver, $receiver] : null;
         }
 
-        return self::declaringModel($builderClass, $declares);
+        $declaring = self::declaringModel($builderClass, $declares);
+        if ($declaring === null) {
+            return null;
+        }
+
+        return [$declaring, $shared ? Model::class : $declaring];
     }
 }

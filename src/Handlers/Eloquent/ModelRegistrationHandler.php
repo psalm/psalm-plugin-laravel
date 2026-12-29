@@ -144,6 +144,8 @@ final class ModelRegistrationHandler implements AfterCodebasePopulatedInterface
             // detection. registerWriteTypesForColumns ran earlier, inside registerHandlersForModel.
             self::registerWriteTypesForMethods($codebase, $storage);
         }
+
+        CustomBuilderMethodHandler::bindModelTemplates($codebase);
     }
 
     private static function registerHandlersForModel(Codebase $codebase, ClassLikeStorage $storage): void
