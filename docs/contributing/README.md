@@ -46,14 +46,15 @@ Which suite a test belongs to: [tests/README.md](../../tests/README.md). Type te
 
 PER Coding Style 3.0. `composer cs` fixes style issues, `composer rector` applies refactorings. Run both before you push.
 
-### Measuring a PR on real apps (`/psalm-delta`)
+### Measuring a PR on real apps (`/ecosystem-diff`)
 
-A maintainer can comment `/psalm-delta` on a PR to compare base and head on the apps in [`bin/ci/test-apps.yml`](../../bin/ci/test-apps.yml). The result is a comment and never fails the PR.
+A maintainer can comment `/ecosystem-diff` on a PR to compare base and head on the apps in [`tests/ecosystem/apps.yml`](../../tests/ecosystem/apps.yml). The result is a comment and never fails the PR. The tool is [psalm/ecosystem-diff](https://github.com/psalm/ecosystem-diff), its README explains the fields of the list and the report.
 
-- `/psalm-delta` runs the `default` group plus the groups that `paths:` in the registry declares for the changed files. `/psalm-delta octane vito` adds groups and apps to it. `/psalm-delta all` runs everything, `/psalm-delta help` lists the names.
-- Flags go to `psalm-laravel analyze` on both sides, e.g. `/psalm-delta blade --blade`. Allowed are the ones under `flags:` in `test-apps.yml` and any `--plugin-option=KEY=VALUE`. A flag that the base does not know yet crashes the base side.
-- A zero delta proves something only if the selected apps use the feature. Search the apps for the changed method and name the ones that call it.
-- Locally (needs `yq`): `bash bin/ci/delta.sh --apps "octane vito" <pr-branch>`.
+- `/ecosystem-diff` runs the `default` group plus what `paths:` in the list declares for the changed files. `/ecosystem-diff octane vito` adds groups and apps to it. `/ecosystem-diff all` runs everything, `/ecosystem-diff help` lists the names.
+- Flags go to `psalm-laravel analyze` on both sides, e.g. `/ecosystem-diff blade --blade`. Allowed are the ones under `flags:` in the list. A flag that the base does not know yet crashes the base side.
+- Both sides run the newest Psalm release that their constraints allow. The report names it, so compare the counts of two reports only when it is the same.
+- No difference proves something only if the selected apps use the feature. Search the apps for the changed method and name the ones that call it.
+- Locally (needs `yq` 4): `tests/ecosystem/run --apps "octane vito" <pr-branch>`. `tests/ecosystem/run --self-check <ref>` runs one commit as both sides and must show no difference.
 
 ## How the plugin works
 

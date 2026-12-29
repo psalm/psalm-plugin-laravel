@@ -6,15 +6,15 @@ name: Benchmark
 #
 # There used to be a second, PR-comment-triggered ("/benchmark") path here that
 # compared PR vs base on Monica alone. It was dropped as redundant:
-# psalm-delta.yml's `/psalm-delta` command already reports a per-app wall-time
+# the `/ecosystem-diff` command already reports a per-app wall-time
 # delta (Monica included, among others) in the same comment thread a reviewer
 # already uses for issue-count deltas — having two slash-commands answer
 # overlapping "is this PR slower" questions was more surface area than value.
-# The one thing that path had and psalm-delta doesn't — repeated hyperfine runs
+# The one thing that path had and `/ecosystem-diff` doesn't — repeated hyperfine runs
 # and peak-memory capture — is a good candidate for a proper continuous-
 # benchmarking service (e.g. Bencher, which has a native `shell_hyperfine`
 # adapter and free-for-public-OSS bare-metal runners, sidestepping the shared-
-# runner jitter psalm-delta's report has to filter out) rather than rebuilding
+# runner jitter that its report has to filter out) rather than rebuilding
 # it here; that's a follow-up, not done in this change.
 
 on:
@@ -173,10 +173,9 @@ jobs:
 
   # ── Publish: compares against history, alerts, pushes to gh-pages ───
   # Separate from the measurement job on purpose: a job holding a write token must
-  # not restore caches or run third-party vendor code. Caches in the default-branch
-  # scope can be written by code running in `/psalm-delta` (fork PR code, via the
-  # runner's cache token), so a poisoned vendor cache restored next to
-  # `contents: write` would execute with that token. Here the only input is the small
+  # not restore caches or run third-party vendor code. Any job that runs vendor code
+  # on the default branch can write its caches, so a poisoned vendor cache restored
+  # next to `contents: write` would execute with that token. Here the only input is the small
   # JSON artifact from `master-benchmark`, consumed as data by the benchmark action.
   publish-benchmark:
     name: Publish benchmark history
