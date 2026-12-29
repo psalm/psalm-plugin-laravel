@@ -126,7 +126,7 @@ Each rule exists because violating it shipped a bug. The pointer holds the full 
 
 Most oversized PRs here guarded shapes no application contains. Settle these two before the first line of `src/` or `stubs/`, and write them into the issue:
 
-1. **Real use.** Name the code in a real application that the change fixes or helps, and count the call sites in the apps of `bin/ci/test-apps.yml`. No occurrence there and no user report: propose to close the issue instead.
+1. **Real use.** Name the code in a real application that the change fixes or helps, and count the call sites in the apps of `tests/ecosystem/apps.yml`. No occurrence there and no user report: propose to close the issue instead.
 2. **Expected size**, in added lines of `src/` plus `stubs/`. Usual sizes: false positive fix 100, narrowing or inference 150, new rule 300.
 
 At 1.5 times the expected size, stop: look for a smaller design (a stub, an existing resolver, declining the rare shape) or ask the maintainer with the reason. Do not guard a shape without an occurrence, let the handler decline it.

@@ -40,7 +40,7 @@ use Psalm\Type\Union;
  */
 final class ConfigKeyResolver
 {
-    private static ?ConfigKeyResolver $instance = null;
+    private static ?self $instance = null;
 
     /**
      * @var array<string, Union|null>
@@ -60,7 +60,7 @@ final class ConfigKeyResolver
      */
     public static function instance(): self
     {
-        if (self::$instance instanceof \Psalm\LaravelPlugin\Handlers\Config\ConfigKeyResolver) {
+        if (self::$instance instanceof self) {
             return self::$instance;
         }
 
