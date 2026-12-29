@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798580850579,
+  "lastUpdate": 1798583630728,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24845,6 +24845,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "92604059045d9880219fe9af24013d5e4668d39a",
+          "message": "fix(eloquent): accept `->pivot` on models of a many-to-many relation (#2743)\n\n* fix(eloquent): accept `->pivot` on models of a many-to-many relation\n\nThe models of `$team->members` carry a pivot at runtime, but most code\ngets them as a plain `Member`, where Psalm reported an undefined\nproperty. Every model that a many-to-many relation yields now has a\nreadable `$pivot` of type `mixed`. An exact pivot shape, a column, an\naccessor, a relation or a documented `$pivot` still wins.\n\nFixes #2727\n\n* fix(eloquent): add `$pivot` only where a relation proves it\n\n- an inherited `->as()` relation counted as one with the default pivot\n- a declared union of relations gave `$pivot` to the wrong model\n- a `$pivot` documented by the mixin of a trait or a parent was hidden\n- a tainted write into one pivot was reported on other models\n\nRefs #2727\n\n* fix(eloquent): skip deleted models when adding `$pivot`\n\n- a long-lived Psalm process crashed after the file of a model on a\n  many-to-many relation was deleted\n- a `@property-write $pivot` on the mixin of a trait or a parent counts\n  as documented too\n\nRefs #2727",
+          "timestamp": "2026-12-29T23:30:13+01:00",
+          "tree_id": "c22722760341eb2d85060e96efbf5bea71d81531",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/92604059045d9880219fe9af24013d5e4668d39a"
+        },
+        "date": 1798583628830,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 36,
+            "range": "± 0.2",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
