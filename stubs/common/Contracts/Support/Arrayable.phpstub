@@ -1,0 +1,16 @@
+<?php
+
+namespace Illuminate\Contracts\Support;
+
+/**
+ * Invariant, a plain `Arrayable` parameter (`Arrayable<array-key, mixed>`) rejects every typed collection.
+ * `toArray()` only returns the templates, so covariance is sound.
+ *
+ * @template-covariant TKey of array-key
+ * @template-covariant TValue
+ */
+interface Arrayable
+{
+    /** @return array<TKey, TValue> */
+    public function toArray();
+}
