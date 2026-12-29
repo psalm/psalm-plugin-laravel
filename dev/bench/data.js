@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798488724791,
+  "lastUpdate": 1798561381998,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24705,6 +24705,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "664a7239b34a43893d02b0af5d5a68f1e12b4b4c",
+          "message": "fix(eloquent): keep the model of a custom builder without `@extends` (#2741)\n\n* fix(eloquent): keep the model of a custom builder without `@extends`\n\n- A builder used by one model is bound to that model, with the same docblock issue types as a written @extends\n- A builder shared by several models gets its own covariant TModel template defaulting to Model, so query() chains and static calls resolve to the model of the call\n- Scopes and SoftDeletes methods on such a shared builder without a known model keep returning a Model builder\n- Builders with @extends or templates, their subclasses, and builders another registered builder extends are unchanged\n- Limitation: a receiver Psalm leaves without type arguments (a property, app()) leaks the unresolved TModel of a shared builder\n\nFixes #2731\n\n* test(eloquent): use an unknown method name that is not a typo",
+          "timestamp": "2026-12-29T17:19:34+01:00",
+          "tree_id": "5aea725013bdb2191a9e453ba5b2fbbe71a5d19d",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/664a7239b34a43893d02b0af5d5a68f1e12b4b4c"
+        },
+        "date": 1798561380298,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.58,
+            "range": "± 0.26",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
