@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798561381998,
+  "lastUpdate": 1798561783593,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24740,6 +24740,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "05eff482d3daaf5b69d6f1a6b9326fa153a07208",
+          "message": "fix(stubs): accept a typed collection where a plain `Arrayable` is expected (#2740)\n\nDeclare the templates of `Arrayable` covariant, so that a `Collection<string, int>` passed to `view()`, `Rule::in()` or `Command::table()` is no longer reported as `InvalidArgument`.",
+          "timestamp": "2026-12-29T17:25:42+01:00",
+          "tree_id": "6beffd6b12e92141b65c069d125078761a50cbad",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/05eff482d3daaf5b69d6f1a6b9326fa153a07208"
+        },
+        "date": 1798561780392,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 39.58,
+            "range": "± 0.22",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
