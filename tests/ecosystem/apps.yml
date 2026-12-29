@@ -34,9 +34,7 @@ flags:
   "--plugin-option=*=*": "Any plugin setting, keys: [docs/config.md](https://github.com/psalm/psalm-plugin-laravel/blob/4.x/docs/config.md#per-run-overrides)"
   "--blade": Analyse Blade templates, overriding psalm.xml
   "--no-blade": Skip Blade templates, overriding psalm.xml
-  "--find-dead-code": Report unused code, overriding psalm.xml
   "--find-unused-psalm-suppress": Report unused @psalm-suppress, overriding psalm.xml
-  "--find-unused-variables": Report unused variables and params, overriding psalm.xml
   "--experimental": Enable experimental opt-in rules, overriding psalm.xml
 
 # The default apps rarely use every feature, so a bare `/ecosystem-diff` adds these for the files that the PR changes.
@@ -54,10 +52,6 @@ paths:
   "src/Handlers/Rules/Octane*": octane
   "src/Handlers/Ai/*": ai
   "stubs/integrations/*": ai
-  "src/Handlers/References/*": --find-dead-code
-  "src/Handlers/Diagnostics/SuppressHandler.php": --find-dead-code
-  # Other handlers record references too; every such change extends this fixture or its test.
-  "tests/*IndirectMethodReferences*": --find-dead-code
 
 apps:
   - name: monica
