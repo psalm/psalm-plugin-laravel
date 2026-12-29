@@ -340,4 +340,56 @@ function testOptionalParentGroupWithChildren(OptionalParentGroupRequest $request
     $_all = $request->validated();
     assertType('array{settings?: array{theme: string}}', $_all);
 }
+
+// --- Edge case: nullable parent with nested rules (#2733) ---
+
+class NullableParentRequest extends FormRequest
+{
+    public function rules(): array
+    {
+        return [
+            'profile' => 'present|nullable|array',
+            'profile.id' => 'integer',
+        ];
+    }
+}
+
+function testNullableParentKeepsNull(NullableParentRequest $request): void
+{
+    $data = $request->validated();
+    assertType('array{profile: array{id?: int|numeric-string}|null}', $data);
+
+    if ($data['profile'] === null) {
+        echo 'no profile';
+    }
+}
+
+function testNullableParentInline(\Illuminate\Http\Request $request): void
+{
+    $_conditional = $request->validate([
+        'profile' => 'present|nullable|array',
+        'profile.id' => 'required_with:profile|integer',
+    ]);
+    assertType('array{profile: array{id?: int|numeric-string}|null}', $_conditional);
+
+    $_deep = $request->validate([
+        'user.profile' => 'present|nullable|array',
+        'user.profile.id' => 'integer',
+    ]);
+    assertType('array{user: array{profile: array{id?: int|numeric-string}|null}}', $_deep);
+
+    // A required descendant fails on a null ancestor, so it cannot be null
+    $_requiredChild = $request->validate([
+        'profile' => 'present|nullable|array',
+        'profile.id' => 'required|integer',
+    ]);
+    assertType('array{profile: array{id: int|numeric-string}}', $_requiredChild);
+
+    $_requiredGrandchild = $request->validate([
+        'profile' => 'present|nullable|array',
+        'profile.owner' => 'nullable|array',
+        'profile.owner.id' => 'required|integer',
+    ]);
+    assertType('array{profile: array{owner?: array{id: int|numeric-string}}}', $_requiredGrandchild);
+}
 ?>
