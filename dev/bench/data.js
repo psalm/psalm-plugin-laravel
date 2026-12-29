@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798583630728,
+  "lastUpdate": 1798587518918,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24875,6 +24875,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 36,
             "range": "± 0.2",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cac21c3d22b42fde35e88f7f452342a633a78082",
+          "message": "feat(rules): report parameters of validation rules that ignore them (#2747)\n\n- add the experimental `UnexpectedValidationRuleParameter` issue for literal rules such as `required:boolean`",
+          "timestamp": "2026-12-30T00:34:16+01:00",
+          "tree_id": "66210e5802fca1d8f8e2d828a573325570923c30",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/cac21c3d22b42fde35e88f7f452342a633a78082"
+        },
+        "date": 1798587517186,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 32.88,
+            "range": "± 0.85",
             "unit": "s"
           },
           {
