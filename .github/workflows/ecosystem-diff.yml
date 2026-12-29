@@ -1,0 +1,31 @@
+name: Ecosystem diff
+
+# Compares the issues on the real projects of tests/ecosystem/apps.yml before and after a pull request, when a
+# maintainer comments `/ecosystem-diff` (`/ecosystem-diff help` lists groups, projects and flags).
+# Who may start it, and which job gets which token: https://github.com/psalm/ecosystem-diff#security
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Number of the pull request
+        type: string
+        required: true
+      args:
+        description: What follows /ecosystem-diff
+        type: string
+
+permissions: {}
+
+jobs:
+  diff:
+    uses: psalm/ecosystem-diff/.github/workflows/ecosystem-diff.yml@41bd2a400a3b1b9ed0b29e11455e6d94ca0cd5d8 # v0.1.0
+    permissions: # the most that a job of the called workflow can get
+      contents: read
+      issues: write # reactions on the comment
+      pull-requests: write # the report
+    with:
+      pr: ${{ inputs.pr }}
+      args: ${{ inputs.args }}

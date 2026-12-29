@@ -286,8 +286,8 @@ final class TranslationKeyHandler implements FunctionReturnTypeProviderInterface
      * translation files share one structure across locales, and a key missing from
      * a locale resolves to the key itself (a string). Declining instead turned the
      * common `trans('a.b', [], $locale)` into `string|array` and reported
-     * `PossiblyInvalidOperand` / `InvalidReturnStatement` on real projects (#1501
-     * psalm-delta). Pinned by `TranslationLocaleArgumentKnownLimitation.php`.
+     * `PossiblyInvalidOperand` / `InvalidReturnStatement` on real projects (#1501).
+     * Pinned by `TranslationLocaleArgumentKnownLimitation.php`.
      *
      * An unpack ANYWHERE in the argument list (not just a leading one) declines
      * entirely: `get('key', ...$rest)` has exactly two AST `Arg` nodes (the literal

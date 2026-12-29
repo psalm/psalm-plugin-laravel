@@ -18,8 +18,8 @@ This branch is `4.x`: Psalm 7, Laravel 12 and 13 (exact constraints: `composer.j
 ## Size
 
 - Compare the added lines in `src/` and `stubs/` with the expected size in the linked issue, or with the usual sizes in `AGENTS.md`, "Before writing code". Above 1.5 times without a stated reason, name the smaller design.
-- Flag a guard or branch for a shape that neither the issue nor an app in `bin/ci/test-apps.yml` contains.
-- A zero `/psalm-delta` is evidence only if the measured apps call the changed feature.
+- Flag a guard or branch for a shape that neither the issue nor an app in `tests/ecosystem/apps.yml` contains.
+- An `/ecosystem-diff` without a difference is evidence only if the measured apps call the changed feature.
 
 ## Stubs
 

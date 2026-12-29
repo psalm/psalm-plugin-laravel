@@ -149,6 +149,7 @@ final class ModelRegistrationHandler implements AfterCodebasePopulatedInterface
             self::registerWriteTypesForMethods($codebase, $storage);
         }
 
+        CustomBuilderMethodHandler::bindModelTemplates($codebase);
         self::registerPivotMixins($codebase);
     }
 

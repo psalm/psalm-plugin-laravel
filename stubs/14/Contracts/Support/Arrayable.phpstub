@@ -1,0 +1,14 @@
+<?php
+
+namespace Illuminate\Contracts\Support;
+
+/**
+ * Laravel 14 replaces the two templates of the `common` stub with one (laravel/framework#60776).
+ *
+ * @template-covariant TReturn of array = array<array-key, mixed>
+ */
+interface Arrayable
+{
+    /** @return TReturn */
+    public function toArray();
+}
