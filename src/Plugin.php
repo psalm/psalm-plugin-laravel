@@ -78,6 +78,7 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         require_once __DIR__ . '/Issues/InvalidViewData.php';
         require_once __DIR__ . '/Issues/PossiblyInvalidViewData.php';
         require_once __DIR__ . '/Issues/UnusedViewData.php';
+        require_once __DIR__ . '/Issues/UnexpectedValidationRuleParameter.php';
         ExperimentalIssuePolicy::apply($pluginConfig->experimental);
 
         // Third gated laravel/ai call site, alongside the stubs and the handler.
@@ -670,6 +671,8 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
         $registration->registerHooksFromClass(Handlers\Validation\ValidationTaintHandler::class);
         require_once __DIR__ . '/Handlers/Validation/ValidatorMakeTaintHandler.php';
         $registration->registerHooksFromClass(Handlers\Validation\ValidatorMakeTaintHandler::class);
+        require_once __DIR__ . '/Handlers/Rules/UnexpectedValidationRuleParameterHandler.php';
+        $registration->registerHooksFromClass(Handlers\Rules\UnexpectedValidationRuleParameterHandler::class);
 
         require_once __DIR__ . '/Handlers/Helpers/CacheHandler.php';
         $registration->registerHooksFromClass(Handlers\Helpers\CacheHandler::class);
