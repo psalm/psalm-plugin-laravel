@@ -20,6 +20,7 @@ final class ExperimentalIssuePolicyTest extends TestCase
         'InvalidViewData',
         'PossiblyInvalidViewData',
         'UnusedViewData',
+        'UnexpectedValidationRuleParameter',
     ];
 
     protected function tearDown(): void

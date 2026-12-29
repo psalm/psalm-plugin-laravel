@@ -1039,7 +1039,7 @@ final class ValidationRuleAnalyzer
      * @return array{string, string|null}
      * @psalm-pure
      */
-    private static function splitRule(string $segment): array
+    public static function splitRule(string $segment): array
     {
         $colonPos = \strpos($segment, ':');
 

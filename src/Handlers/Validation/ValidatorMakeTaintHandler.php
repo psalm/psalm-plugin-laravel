@@ -77,7 +77,7 @@ final class ValidatorMakeTaintHandler implements AfterExpressionAnalysisInterfac
     /**
      * @psalm-assert-if-true Expr\StaticCall|Expr\MethodCall|Expr\FuncCall $expr
      */
-    private static function makesAValidator(StatementsSource $source, Expr $expr): bool
+    public static function makesAValidator(StatementsSource $source, Expr $expr): bool
     {
         if ($expr instanceof Expr\FuncCall) {
             if (!$expr->name instanceof Name || \strtolower($expr->name->toString()) !== 'validator') {

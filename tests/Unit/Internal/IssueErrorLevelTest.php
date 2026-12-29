@@ -17,6 +17,7 @@ use Psalm\LaravelPlugin\Issues\MissingView;
 use Psalm\LaravelPlugin\Issues\MissingViewData;
 use Psalm\LaravelPlugin\Issues\SerializedQueuedModel;
 use Psalm\LaravelPlugin\Issues\UnconfiguredFilesystemDisk;
+use Psalm\LaravelPlugin\Issues\UnexpectedValidationRuleParameter;
 use Psalm\LaravelPlugin\Issues\UnknownModelAttribute;
 use Psalm\StatementsSource;
 
@@ -39,7 +40,7 @@ final class IssueErrorLevelTest extends TestCase
         yield 'MissingViewData at errorLevel 7' => [MissingViewData::class, 7, Config::REPORT_INFO];
         yield 'MissingViewData at errorLevel 6' => [MissingViewData::class, 6, Config::REPORT_ERROR];
 
-        foreach ([MissingView::class, UnconfiguredFilesystemDisk::class, SerializedQueuedModel::class, UnknownModelAttribute::class] as $issueClass) {
+        foreach ([MissingView::class, UnconfiguredFilesystemDisk::class, SerializedQueuedModel::class, UnknownModelAttribute::class, UnexpectedValidationRuleParameter::class] as $issueClass) {
             $name = $issueClass::getIssueType();
             yield "{$name} at errorLevel 5" => [$issueClass, 5, Config::REPORT_INFO];
             yield "{$name} at errorLevel 4" => [$issueClass, 4, Config::REPORT_ERROR];

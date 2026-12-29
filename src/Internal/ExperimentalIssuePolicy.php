@@ -10,6 +10,7 @@ use Psalm\LaravelPlugin\Issues\InvalidViewData;
 use Psalm\LaravelPlugin\Issues\MissingViewData;
 use Psalm\LaravelPlugin\Issues\PossiblyInvalidViewData;
 use Psalm\LaravelPlugin\Issues\UndefinedModelRelation;
+use Psalm\LaravelPlugin\Issues\UnexpectedValidationRuleParameter;
 use Psalm\LaravelPlugin\Issues\UnusedViewData;
 
 /**
@@ -28,6 +29,7 @@ final class ExperimentalIssuePolicy
         InvalidViewData::class,
         PossiblyInvalidViewData::class,
         UnusedViewData::class,
+        UnexpectedValidationRuleParameter::class,
     ];
 
     public static function apply(bool $enforced): void
