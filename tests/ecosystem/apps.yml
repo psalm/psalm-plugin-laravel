@@ -1,50 +1,15 @@
-# Real-world Laravel apps benchmarked by the CI psalm-delta workflow and the
-# local bin/ci/delta.sh orchestrator. Shared, committed source of truth.
-#
-# Each app is pinned to an IMMUTABLE commit so:
-#   * the vendor install is reproducible, and
-#   * CI can cache vendor keyed on (name, ref, php) safely.
-#
-# Every app installs cleanly from its frozen commit against Packagist Psalm (no
-# local fork). Add an entry to grow; delete one to drop a flaky app. The private
-# codebase used by the local /psalm-delta skill is intentionally absent — this
-# file is committed (public).
-#
-# Selection: `/psalm-delta` (and `bin/ci/delta.sh`) runs the `default` group plus
-# what `paths:` below adds for the files the PR changes;
-# `/psalm-delta octane vito` adds a group and an app, `all` runs everything,
-# `help` lists the groups. bin/ci/delta-select-apps.php resolves it from
-# `yq -o=json bin/ci/test-apps.yml`, so tags and names must be [a-z0-9_-] and
-# neither may be `all` or `help`. A token starting with `-` is a flag: it must
-# be a key of `flags:` below, verbatim (`/psalm-delta blade --blade`).
-#
-# Read with mikefarah yq v4 (preinstalled on ubuntu-latest, `brew install yq`
-# locally), e.g. `yq '.apps[] | select(.groups[] == "octane") | .name'`.
-#
-# Fields:
-#   name         display + on-disk key (filename-safe)
-#   repo         public https clone URL
-#   ref          immutable full 40-character commit SHA, quoted (the cache key;
-#                never a moving branch). delta-app.sh fetches only that commit,
-#                and a server takes a fetch by SHA only in full.
-#   php          PHP version the runner sets up for install/analysis. Use 8.4:
-#                modern app deps (e.g. recent symfony/console) ship PHP 8.4
-#                syntax, and --ignore-platform-reqs would otherwise install them
-#                under an older runtime that cannot parse the files.
-#   groups       tags from `groups:` below; [] = reachable only by name or `all`
-#   project_dir  optional explicit Psalm projectFiles root, `*` globs allowed (else
-#                auto-detected: app/ Laravel apps, packages/*/src monorepos, src/ libs)
-#   before_install  optional shell run in the app dir before `composer update`
-#                (one-off install quirks, e.g. bumping a flagged dependency)
-#   psalm_args   optional extra CLI args appended to the Psalm invocation, split
-#                on whitespace (e.g. "--php-version=8.0" to pin the ANALYSIS php
-#                version when the app's composer.json declares a wrong/too-low
-#                minimum). Analysis-time only; does not affect install or caching.
-#   timeout      optional CI job timeout in minutes (default 12) for apps whose
-#                cold install + two analyses take longer
+# Real Laravel projects that `/ecosystem-diff` analyses with the plugin of the base and of the head of a pull request.
+# Fields: https://github.com/psalm/ecosystem-diff#appsyml
+base_branch: 4.x
+# Modern dependencies (e.g. recent symfony/console) ship PHP 8.4 syntax, and platform requirements are ignored, so an
+# older runtime would install files that it cannot parse.
+php: "8.4"
+command: vendor/bin/psalm-laravel analyze
+# Psalm requires `psalm/plugin-laravel: ^4.x`, so Composer has to see the checkout as such a version.
+plugin_version: 4.x-dev
 
 groups:
-  default: Baseline set run by a bare /psalm-delta
+  default: Baseline set run by a bare /ecosystem-diff
   laravel-13: Resolves laravel/framework 13.x (CI resolves versions at install time)
   pest: Primary test suite is Pest (tests/ itself is not analysed)
   phpunit: Primary test suite is PHPUnit classes (tests/ itself is not analysed)
@@ -63,14 +28,10 @@ groups:
   lib: Packages and monorepos rather than full apps
   large: Slow to install or analyse; may need a raised timeout
 
-# Flags a /psalm-delta comment may pass to `vendor/bin/psalm-laravel analyze`,
-# which handles its own options and forwards the rest to Psalm. They apply to
-# both sides of every selected app. The workflow runs PR code with them, so a
-# comment can only use these exact strings: add a line to allow another flag.
-# Any `--plugin-option=KEY=VALUE` is accepted without a line here (delta-select-apps.php).
-# Lowercase `--name`, or `--name=value` with [A-Za-z0-9._=-] in the value. A flag the base plugin predates crashes
-# the base side (the report's Crashed bucket shows it).
+# For `psalm-laravel analyze`, which handles its own options and forwards the rest to Psalm.
+# A flag that the plugin of the base does not know yet crashes the base side.
 flags:
+  "--plugin-option=*=*": "Any plugin setting, keys: [docs/config.md](https://github.com/psalm/psalm-plugin-laravel/blob/4.x/docs/config.md#per-run-overrides)"
   "--blade": Analyse Blade templates, overriding psalm.xml
   "--no-blade": Skip Blade templates, overriding psalm.xml
   "--find-dead-code": Report unused code, overriding psalm.xml
@@ -78,9 +39,8 @@ flags:
   "--find-unused-variables": Report unused variables and params, overriding psalm.xml
   "--experimental": Enable experimental opt-in rules, overriding psalm.xml
 
-# What a `/psalm-delta` without group or app names adds to `default`, because the default apps
-# rarely use every feature: fnmatch() glob over the files the PR changes (`*` also matches `/`)
-# => groups, app names and flags. Every matching line applies. `/psalm-delta default` adds nothing.
+# The default apps rarely use every feature, so a bare `/ecosystem-diff` adds these for the files that the PR changes.
+# Every matching line applies. `/ecosystem-diff default` adds nothing.
 paths:
   "src/Blade/*": blade --blade
   "src/Handlers/Views/*": blade --blade
@@ -103,7 +63,6 @@ apps:
   - name: monica
     repo: https://github.com/monicahq/monica.git
     ref: "e08e91734170b6bbd582cb578532c3948196124e"
-    php: "8.4"
     groups: [default, phpunit, sanctum, inertia]
     # Monica's lock pins laravel-lang/http-statuses at a version Packagist flags
     # as malware; bump that one package (constraint ^3.8) before install.
@@ -112,47 +71,40 @@ apps:
   - name: pixelfed
     repo: https://github.com/pixelfed/pixelfed.git
     ref: "67606eb71bfce87c404ebc36a4542e7bed9115d9"
-    php: "8.4"
     groups: [default, blade, phpunit]
 
   - name: coolify
     repo: https://github.com/coollabsio/coolify.git
     ref: "ffd69c1b545078cc63982effdca81b6d861aada6"
-    php: "8.4"
     groups: [default, blade, pest, sanctum, livewire]
 
   - name: bookstack
     repo: https://source.bookstackapp.com/bookstack.git
     ref: "82ef7356f363bd70611ba0d76d91a18b6623ef7a"
-    php: "8.4"
     groups: [default, blade, phpunit]
 
   - name: solidtime
     repo: https://github.com/solidtime-io/solidtime.git
     ref: "797fddf638838079981fea74acdac416f594c980"
-    php: "8.4"
     groups: [default, octane, filament, phpunit, inertia]
 
   - name: laravel-socialite
     repo: https://github.com/laravel/socialite.git
     ref: "40e0757a75637c7b2dff05d3286b0d8fc25e5c0e"
-    php: "8.4"
     groups: [default, lib, phpunit, laravel-13]
-    project_dir: src
+    dirs: ["src"]
 
   - name: laravel-permission
     repo: https://github.com/spatie/laravel-permission.git
     ref: "ef42ecb781e5534d368a3853fa161e420ad51397"
-    php: "8.4"
     groups: [default, lib, pest, laravel-13]
-    project_dir: src
+    dirs: ["src"]
 
   - name: laravel-excel
     repo: https://github.com/SpartnerNL/Laravel-Excel.git
     ref: "1854739267d81d38eae7d8c623caf523f30f256b"
-    php: "8.4"
     groups: [default, lib, phpunit, laravel-13]
-    project_dir: src
+    dirs: ["src"]
     # composer.json declares a too-low PHP minimum, so Psalm would otherwise
     # analyse against that floor; pin the analysis target explicitly.
     psalm_args: "--php-version=8.0"
@@ -167,18 +119,17 @@ apps:
   - name: bagisto
     repo: https://github.com/bagisto/bagisto.git
     ref: "5b83de2f20b75869e9bfdbebdf704b4a8438ed18"
-    php: "8.4"
     groups: [octane, large, blade, pest, sanctum]
     # app/ is only the skeleton (Http, Providers); the code lives in
-    # packages/Webkul/*/src, which auto-detection skips once app/ exists.
+    # packages/Webkul/*/src.
     # Tests (packages/Webkul/*/tests) excluded, like every other app.
-    project_dir: packages/Webkul/*/src
+    dirs: ["packages/Webkul/*/src"]
 
   - name: filament
     repo: https://github.com/filamentphp/filament.git
     ref: "7e4b8a5b0e96e13cb679533a836ccfecb6089689"
-    php: "8.4"
     groups: [filament, lib, large, blade, pest, laravel-13, livewire]
+    dirs: ["packages/*/src"]
     # 16 packages/*/src (~14.6k issues): a cold run took 4.4 min locally on 16
     # cores; a 4-vCPU runner analyses both sides several times slower.
     timeout: 20
@@ -186,7 +137,6 @@ apps:
   - name: unit3d
     repo: https://github.com/HDInnovations/UNIT3D.git
     ref: "8b88f4c8182eb3d3912ffef425c3224dcfd596f4"
-    php: "8.4"
     groups: [octane, blade, pest, livewire, large, eloquent]
     # config/secure-headers.php parse_url()s env('VITE_ECHO_ADDRESS') at boot, so
     # composer's artisan scripts fatal without the example .env.
@@ -195,43 +145,37 @@ apps:
   - name: vito
     repo: https://github.com/vitodeploy/vito.git
     ref: "07d265ef53389f5e4e64f461992add751c4b342f"
-    php: "8.4"
     groups: [blade, phpunit, sanctum, inertia]
 
   - name: laravel-backup
     repo: https://github.com/spatie/laravel-backup.git
     ref: "23701cf5d6afdb1394618561032dffc0bfa757c1"
-    php: "8.4"
     groups: [lib, pest, laravel-13]
-    project_dir: src
+    dirs: ["src"]
 
   - name: corcel
     repo: https://github.com/corcel/corcel.git
     ref: "83506aa195ddaa4a404ac12a56dbc51b906505fc"
-    php: "8.4"
     groups: [lib, phpunit]
-    project_dir: src
+    dirs: ["src"]
 
   - name: spatie-dashboard
     repo: https://github.com/spatie/dashboard.spatie.be.git
     ref: "2318999b9a69cfee7d32ec9ae7f7b2d5e5ff474c"
-    php: "8.4"
     groups: [phpunit]
 
   - name: unopim
     repo: https://github.com/unopim/unopim.git
     ref: "ab75e4b8b7c9c5c1f0c628c1cc43cd5fec112053"
-    php: "8.4"
     groups: [ai, octane, blade, pest, laravel-13, sanctum, large]
     # Bagisto layout: the code (incl. the laravel/ai usage in AiAgent) lives in
-    # packages/Webkul/*/src, not the app/ skeleton auto-detection would pick.
+    # packages/Webkul/*/src, app/ is only the skeleton.
     # Tests (packages/Webkul/*/tests) excluded, like every other app.
-    project_dir: packages/Webkul/*/src
+    dirs: ["packages/Webkul/*/src"]
 
   - name: m3u-editor
     repo: https://github.com/m3ue/m3u-editor.git
     ref: "3fa58e13a899c8260ad070728310b1abecf6740a"
-    php: "8.4"
     groups: [ai, filament, blade, pest, laravel-13, sanctum, livewire, large, eloquent]
     # The laravel/vet composer plugin refuses every unreviewed package; the
     # dev-main filament-spatie-laravel-backup tip breaks panel boot in the
@@ -247,7 +191,6 @@ apps:
   - name: agent-fleet
     repo: https://github.com/escapeboy/agent-fleet-o.git
     ref: "2493ec6b5e99a8fa113acc09c7c269b930f1f525"
-    php: "8.4"
     groups: [ai, livewire, phpunit, laravel-13, sanctum, large, eloquent]
     # Agent-fleet manager: ~70 files import Laravel\Ai, so it exercises agents,
     # tools and streaming rather than a single prompt call. Its `^1.0` resolves
@@ -264,9 +207,9 @@ apps:
     groups: [ai, filament, blade, pest, laravel-13, sanctum, livewire, large]
     # The densest laravel/ai usage found in public code, on a Filament 5 CRM,
     # so the AI surface is analysed beside a real admin panel. The agents, tools
-    # and prompts live in packages/*/src (47 files, mostly packages/Chat), which
-    # the app/ skeleton auto-detection would miss entirely.
-    project_dir: packages/*/src
+    # and prompts live in packages/*/src (47 files, mostly packages/Chat), not
+    # in the app/ skeleton.
+    dirs: ["packages/*/src"]
     # Same asset-publishing hook as agent-fleet; dropped for the same reason.
     # spatie/laravel-sluggable 4.0.5 adds HasSlug::resolveRouteBindingQuery(),
     # which collides with HasUlids on App\Models\Workspace and fatals the
@@ -278,16 +221,14 @@ apps:
   - name: aureuserp
     repo: https://github.com/aureuserp/aureuserp.git
     ref: "070cacc4ec39939ac3ddbf3f62cbad8bbd0000a9"
-    php: "8.4"
     groups: [filament, blade, pest, laravel-13, sanctum, livewire, large, eloquent]
     # Filament 5 ERP: app/ holds 7 files, the ~2.9k-file code base is 28
     # modules under plugins/webkul/*/src.
-    project_dir: plugins/webkul/*/src
+    dirs: ["plugins/webkul/*/src"]
 
   - name: kanka
     repo: https://github.com/owlchester/kanka.git
     ref: "355c5779d91be399c0775a14b727a1ebc3f00b29"
-    php: "8.4"
     groups: [blade, pest, laravel-13, livewire, large]
     # RPG worldbuilding app with 1,248 Blade templates, the largest classic
     # (controller view) template set in the registry.
@@ -297,6 +238,5 @@ apps:
   - name: skuul
     repo: https://github.com/yungifez/skuul.git
     ref: "795aabe3c8a01ce330a2699ee55d90d4af79d748"
-    php: "8.4"
     groups: [blade, pest, laravel-13, sanctum, livewire, eloquent]
     # School management app: 434 Blade templates, mostly Livewire views.

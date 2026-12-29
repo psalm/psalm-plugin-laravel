@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The ecosystem diff on this machine, with the version of the tool that the workflow pins:
+#   tests/ecosystem/run [--apps "<group|app|--flag> ..."] <branch>
+#   tests/ecosystem/run --self-check <branch>
+set -euo pipefail
+tool=${ECOSYSTEM_DIFF_DIR:-}
+if [ -z "$tool" ]; then
+    workflow=$(dirname "${BASH_SOURCE[0]}")/../../.github/workflows/ecosystem-diff.yml
+    sha=$(sed -nE 's~.*uses: psalm/ecosystem-diff/.*@([0-9a-f]{40}).*~\1~p' "$workflow")
+    tool=${XDG_CACHE_HOME:-$HOME/.cache}/psalm-ecosystem-diff/tool/$sha
+    if [ ! -f "$tool/local.sh" ]; then
+        git init -q "$tool"
+        git -C "$tool" fetch -q --depth 1 https://github.com/psalm/ecosystem-diff "$sha"
+        git -C "$tool" checkout -q FETCH_HEAD
+    fi
+fi
+exec bash "$tool/local.sh" "$@"

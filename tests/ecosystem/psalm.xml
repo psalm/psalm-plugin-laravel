@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- The config of every project of the ecosystem diff. An app with another layout sets `dirs` in apps.yml. -->
+<psalm errorLevel="1" resolveFromConfigFile="true"
+    xmlns="https://getpsalm.org/schema/config"
+    findUnusedCode="false" findUnusedPsalmSuppress="false">
+    <projectFiles allowMissingFiles="true">
+        <directory name="app" />
+        <directory name="bootstrap" />
+        <directory name="config" />
+        <directory name="database" />
+        <directory name="routes" />
+        <ignoreFiles><directory name="vendor" /></ignoreFiles>
+    </projectFiles>
+    <plugins>
+        <pluginClass class="Psalm\LaravelPlugin\Plugin">
+            <failOnInternalError>false</failOnInternalError>
+        </pluginClass>
+    </plugins>
+    <issueHandlers>
+        <PropertyNotSetInConstructor errorLevel="info" />
+        <DeprecatedMethod errorLevel="info" />
+        <DeprecatedClass errorLevel="info" />
+        <MissingOverrideAttribute errorLevel="info" />
+        <MissingImmutableAnnotation errorLevel="info" />
+        <ClassMustBeFinal errorLevel="info" />
+    </issueHandlers>
+</psalm>
