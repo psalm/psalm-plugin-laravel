@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798561783593,
+  "lastUpdate": 1798580214044,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24775,6 +24775,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "48f3d0c7bc2f1b3433746c3420dd4bd1245f06fb",
+          "message": "ci: compare pull requests on real apps with `psalm/ecosystem-diff` (#2744)\n\n* ci: compare pull requests on real apps with psalm/ecosystem-diff\n\n`/ecosystem-diff` replaces `/psalm-delta`. The runner, the comparator and\nthe workflow come from https://github.com/psalm/ecosystem-diff at a\npinned commit. This repository keeps the list of apps, the Psalm config,\nthe local command and the triggers.\n\n- Both sides run the newest Psalm release that their constraints allow,\n  no longer the oldest one.\n- Installed apps are not cached.\n\n* docs: describe /ecosystem-diff in place of /psalm-delta\n\n* style: auto-fix (rector + php-cs-fixer)\n\n* ci(ecosystem-diff): always look for dead code\n\nThe analysis is on by default in Psalm and was off here, so a change of\nthe dead-code handlers showed only when a pull request touched one of\nfour patterns. `--find-dead-code` and `--find-unused-variables` have no\neffect any more and leave the list.\n\n---------\n\nCo-authored-by: GitHub Actions <actions@github.com>",
+          "timestamp": "2026-12-29T22:33:31+01:00",
+          "tree_id": "a499d2bdbe7fc345818cca2f37a21b3ee664d8e1",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/48f3d0c7bc2f1b3433746c3420dd4bd1245f06fb"
+        },
+        "date": 1798580212051,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.77,
+            "range": "± 0.13",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
             "unit": "MB"
           }
         ]
