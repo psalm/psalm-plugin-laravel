@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798638652011,
+  "lastUpdate": 1798640225023,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24950,6 +24950,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6692a8095b7fee96ced9cd24ab522543f6afc4d5",
+          "message": "feat(taint): report user input used as the template of `Blade::render()` (#2752)\n\nfeat(taint): report user input used as a Blade template in Blade::render()\n\n- Add an eval sink on BladeCompiler::render() and forward it to the Blade facade, because the template is compiled to PHP and run, so HTML escaping does not help.",
+          "timestamp": "2026-12-30T15:13:05+01:00",
+          "tree_id": "951fa4e3a7dff5855ae6cda595970265d045c662",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/6692a8095b7fee96ced9cd24ab522543f6afc4d5"
+        },
+        "date": 1798640222831,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 26.26,
+            "range": "± 1.63",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
