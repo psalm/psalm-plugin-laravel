@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Psalm\Codebase;
+use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\RelationInfo;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
@@ -51,7 +53,7 @@ final class ModelRelationshipPropertyHandler
 
     /**
      * Relation classes that return a collection of models when accessed as a property.
-     * All other Relation subclasses return a single nullable model (?TRelatedModel).
+     * All other Relation subclasses return a single model ({@see applyDefault()}).
      */
     private const COLLECTION_RELATIONS = [
         BelongsToMany::class,
@@ -132,9 +134,39 @@ final class ModelRelationshipPropertyHandler
         }
 
         $result = self::resolvePropertyType($codebase, $fq_classlike_name, $property_name, $cacheKey);
+        $result = self::applyDefault($codebase, $fq_classlike_name, $property_name, $result);
         self::$propertyTypeCache[$cacheKey] = $result;
 
         return $result;
+    }
+
+    /**
+     * A single relation whose `withDefault()` surely sets a default is never null. Accepted gap: a `dissociate()`
+     * or `setRelation($name, null)` on the instance caches null, which this type does not track.
+     */
+    private static function applyDefault(Codebase $codebase, string $fq_classlike_name, string $property_name, Union $type): Union
+    {
+        if (!$type->isNullable()) {
+            return $type;
+        }
+
+        // The appearing class holds the body of an inherited or trait-hosted relation.
+        $method = $codebase->methods->getAppearingMethodId(MethodIdentifier::wrap($fq_classlike_name . '::' . $property_name));
+        $parsed = $method instanceof MethodIdentifier
+            ? RelationMethodParser::parse($codebase, $method->fq_class_name, $method->method_name, $fq_classlike_name)
+            : null;
+        if ($parsed === null || !$parsed['hasDefault']) {
+            return $type;
+        }
+
+        $builder = $type->getBuilder();
+        $builder->removeType('null');
+        if ($parsed['relationClass'] !== MorphTo::class) {
+            return $builder->freeze();
+        }
+
+        // With an empty type column, MorphTo's default is an instance of the declaring model.
+        return Type::combineUnionTypes($builder->freeze(), new Union([new TNamedObject($parsed['bindingClass'] ?? $fq_classlike_name)]), $codebase);
     }
 
     /**
