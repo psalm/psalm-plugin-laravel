@@ -15,6 +15,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Seeder;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Notifications\Notification;
@@ -136,6 +137,27 @@ final class HookedProvider extends ServiceProvider
     private function calledByBootConsole(): void {}
 
     private function unusedProviderHelper(): void {}
+}
+
+/** RouteServiceProvider::loadRoutes() calls map() through the container. */
+final class HookedRouteProvider extends RouteServiceProvider
+{
+    public function map(InjectedIntoMap $routes): void
+    {
+        $routes->load();
+        $this->mapWebRoutes();
+    }
+
+    protected function mapWebRoutes(): void {}
+
+    public function unusedRouteHelper(): void {}
+}
+
+final class InjectedIntoMap
+{
+    public function __construct() {}
+
+    public function load(): void {}
 }
 
 abstract class HookedRequestBase extends FormRequest

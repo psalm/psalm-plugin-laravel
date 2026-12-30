@@ -10,6 +10,7 @@ use IndirectMethodReferencesFixture\Controllers\DriverController;
 use IndirectMethodReferencesFixture\Controllers\InvocableController;
 use IndirectMethodReferencesFixture\Conventions\AddHeaderMiddleware;
 use IndirectMethodReferencesFixture\Conventions\BroadcastedEvent;
+use IndirectMethodReferencesFixture\Conventions\DeadCodeRegisteredListener;
 use IndirectMethodReferencesFixture\Conventions\DemotedPipe;
 use IndirectMethodReferencesFixture\Conventions\HookedCommandBase;
 use IndirectMethodReferencesFixture\Conventions\HookedJob;
@@ -20,11 +21,13 @@ use IndirectMethodReferencesFixture\Conventions\HookedNotification;
 use IndirectMethodReferencesFixture\Conventions\HookedProvider;
 use IndirectMethodReferencesFixture\Conventions\HookedQueuedNotification;
 use IndirectMethodReferencesFixture\Conventions\HookedRequest;
+use IndirectMethodReferencesFixture\Conventions\HookedRouteProvider;
 use IndirectMethodReferencesFixture\Conventions\HookedSeeder;
 use IndirectMethodReferencesFixture\Conventions\ImmediateEvent;
 use IndirectMethodReferencesFixture\Conventions\NonUniqueQueuedJob;
 use IndirectMethodReferencesFixture\Conventions\NotAPipe;
 use IndirectMethodReferencesFixture\Conventions\PlainInvokable;
+use IndirectMethodReferencesFixture\Conventions\PlainListener;
 use IndirectMethodReferencesFixture\Conventions\PrivateConstructorEvent;
 use IndirectMethodReferencesFixture\Conventions\PrivateConstructorJob;
 use IndirectMethodReferencesFixture\Conventions\ProtectedBuildMail;
@@ -72,6 +75,8 @@ function consume(): array
         NotAPipe::class,
         new NonUniqueQueuedJob(),
         new QueuedListener(),
+        DeadCodeRegisteredListener::class,
+        PlainListener::class,
         DemotedPipe::class,
         SendReportJob::dispatch('report', 'note'),
         PrivateConstructorJob::dispatch('payload'),
@@ -83,6 +88,7 @@ function consume(): array
         HookedNotification::class,
         HookedQueuedNotification::class,
         HookedProvider::class,
+        HookedRouteProvider::class,
         HookedRequest::class,
         HookedModel::class,
         HookedJob::class,
