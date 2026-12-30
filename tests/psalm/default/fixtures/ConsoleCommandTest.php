@@ -17,6 +17,7 @@ class ExampleCommand extends Command
         {--limit= : Value-accepting option}
         {--format=json : Value-accepting option with default}
         {--ids=* : Array option}
+        {--only=*a,b : Array option with default}
     ';
 
     public function handle(): int
@@ -48,13 +49,17 @@ class ExampleCommand extends Command
         $_format = $this->option('format');
         assertType('null|string', $_limit);
 
-        // Array option → array<int, string>
+        // Array option → array<int, string|null>
         $_ids = $this->option('ids');
         assertType('null|string', $_format);
 
+        // Array option with default → array<int, string|null>: a bare `--only` replaces the default
+        $_only = $this->option('only');
+        assertType('array<int, null|string>', $_ids);
+
         // Inherited global option (--verbose) → bool
         $_verbose = $this->option('verbose');
-        assertType('array<int, string>', $_ids);
+        assertType('array<int, null|string>', $_only);
 
         // Inherited global option (--env) → string|null
         $_env = $this->option('env');
@@ -66,6 +71,16 @@ class ExampleCommand extends Command
         assertType('bool|null', $_ansi);
 
         return 0;
+    }
+
+    public function reportsBareArrayOption(): void
+    {
+        $ids = $this->option('ids');
+
+        // `--ids` without a value puts null into the array
+        if (end($ids) === null) {
+            $this->info('--ids was given without a value');
+        }
     }
 }
 ?>
