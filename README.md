@@ -63,7 +63,7 @@ Psalm 7, and therefore the 4.x plugin line, merged the two: one run reports both
 
 ## Security scanning
 
-Plugin ships Laravel-specific taint stubs that track user input from source to sink across your entire codebase.
+The plugin ships Laravel-specific taint stubs that track user input from source to sink across your entire codebase.
 Unlike pattern-matching tools, Psalm follows dataflow across function boundaries, so input that travels through helper functions, service classes, and any number of call layers is still caught.
 
 | Vulnerability                  | OWASP    | Example sinks                                                                             |
@@ -160,7 +160,7 @@ Treat `vendor/bin/psalm` like `php artisan` or `phpunit`: do not run it on an un
 **Use both.** They solve different problems:
 
 - **Larastan** excels at Laravel-specific type rules: `model-property` validation, `view-string` checks, and 17+ custom rules.
-- **Psalm-Laravel**, in addition to type checks, provides taint-based security analysis that PHPStan structurally [cannot offer](https://github.com/phpstan/phpstan/issues/8038), plus deep type support for Request data, Eloquent attributes, scopes, attributes, etc.
+- **Psalm-Laravel**, in addition to type checks, provides taint-based security analysis that PHPStan structurally [cannot offer](https://github.com/phpstan/phpstan/issues/8038), plus deep type support for Request data, Eloquent attributes, scopes, etc.
 
 | Tool              | PHP types | Laravel types | Taint analysis            | Free      |
 |-------------------|-----------|---------------|---------------------------|-----------|
