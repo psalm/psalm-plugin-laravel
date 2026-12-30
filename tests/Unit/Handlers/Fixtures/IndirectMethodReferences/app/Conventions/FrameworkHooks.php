@@ -125,7 +125,15 @@ final class HookedProvider extends ServiceProvider
         HookedModel::observe(HookedObserver::class);
     }
 
+    public function bootConsole(InjectedIntoBootConsole $dependency): void
+    {
+        $this->calledByBootConsole();
+        $dependency->allows();
+    }
+
     private function calledByBoot(): void {}
+
+    private function calledByBootConsole(): void {}
 
     private function unusedProviderHelper(): void {}
 }
@@ -302,6 +310,16 @@ final class UnreferencedSeeder extends Seeder
 }
 
 final class InjectedIntoAuthorize
+{
+    public function __construct() {}
+
+    public function allows(): bool
+    {
+        return true;
+    }
+}
+
+final class InjectedIntoBootConsole
 {
     public function __construct() {}
 

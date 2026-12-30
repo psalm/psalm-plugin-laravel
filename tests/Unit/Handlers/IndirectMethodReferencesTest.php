@@ -255,6 +255,8 @@ final class NestedIntoResolved
             'ImmediateEvent::broadcastAs',            // ShouldBroadcastNow, without Dispatchable
             'ImmediateEvent::broadcastWith',
             'HookedProvider::calledByBoot',           // boot()
+            'HookedProvider::calledByBootConsole',    // bootConsole()
+            'Conventions\\InjectedIntoBootConsole',  // its injected parameter
             'HookedProvider::__construct',
             'HookedSeeder::calledByRun',              // run()
             'HookedMigrationBase::calledByUp',        // up() on an abstract base
