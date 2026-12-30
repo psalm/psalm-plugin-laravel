@@ -201,8 +201,8 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
      *
      * The database returns the sum of an int column as a string on MySQL and MariaDB, and of a bigint column on
      * PostgreSQL. The type is not `int|numeric-string`: Psalm would report correct arithmetic and int arguments (#1004).
-     * `from_calculation` is Psalm's mark for an int that may not be one, as its `hexdec()` provider uses: `(int)` and
-     * `is_int()` are not reported as redundant, `is_string()` still is.
+     * `from_calculation` marks an int that may not be one, as in Psalm's `hexdec()` provider. `is_string()` is still
+     * reported, `(int)` and `is_int()` are not. Where `is_int()` is false, Psalm sees a float, as after an overflow.
      *
      * @psalm-pure
      */
