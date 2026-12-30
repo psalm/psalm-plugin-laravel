@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798587518918,
+  "lastUpdate": 1798638652011,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24915,6 +24915,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d812c94d09d9a2a1a0af1ebf4bf0112a3e9d07ea",
+          "message": "refactor: adapt to the type inference of Psalm 7.59 (#2751)\n\nfix(psalm): adapt to Psalm 7.59 type inference\n\n- drop WeakMap read guards and a @var that 7.59.0 makes redundant\n- move the wrong-name make()/get() type tests to a >=7.59.0 fixture expecting `object`",
+          "timestamp": "2026-12-30T14:47:18+01:00",
+          "tree_id": "1a08acdb25360d235b1a149ca02b991bc2c563ea",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/d812c94d09d9a2a1a0af1ebf4bf0112a3e9d07ea"
+        },
+        "date": 1798638649984,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.74,
+            "range": "± 0.45",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
