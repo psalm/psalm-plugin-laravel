@@ -204,7 +204,7 @@ final class CommandArgumentHandler implements MethodReturnTypeProviderInterface
      * No-value flag ({--flag})            → bool
      * Negatable flag                      → bool|null
      * Value-accepting ({--opt=})          → string|null
-     * Array option ({--opt=*})            → array<int, string>
+     * Array option ({--opt=*})            → array<int, string|null>
      *
      * Note: Laravel's signature parser always produces VALUE_OPTIONAL for {--opt=} syntax,
      * never VALUE_REQUIRED. At runtime, VALUE_OPTIONAL returns string when provided with
@@ -212,10 +212,10 @@ final class CommandArgumentHandler implements MethodReturnTypeProviderInterface
      */
     private static function optionToType(InputOption $option): Type\Union
     {
-        // Array options always return array<int, string>
+        // The signature parser makes array options VALUE_OPTIONAL, so a bare `--opt` adds a null item
         if ($option->isArray()) {
             return new Type\Union([
-                new Type\Atomic\TArray([Type::getInt(), Type::getString()]),
+                new Type\Atomic\TArray([Type::getInt(), Type::combineUnionTypes(Type::getString(), Type::getNull())]),
             ]);
         }
 
