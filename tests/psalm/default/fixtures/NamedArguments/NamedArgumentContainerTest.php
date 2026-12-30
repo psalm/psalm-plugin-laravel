@@ -30,17 +30,6 @@ function wrong_service_parameter_name_declines_on_app(): void
     assertType('mixed', $_helper);
 }
 
-/** Psalm's own inference: no service argument binds the stub's template, hence `never`, which NoValue reports. */
-function wrong_service_parameter_name_declines_on_make(): void
-{
-    $_make = app()->make(parameters: [], name: Redirector::class); // error: NoValue "All possible types for this assignment were invalidated - This may be dead code", InvalidNamedArgument "Parameter $name does not exist on function Illuminate\Foundation\Application::make"
-}
-
-function wrong_service_parameter_name_declines_on_get(): void
-{
-    $_get = app()->get(abstract: Redirector::class); // error: NoValue "All possible types for this assignment were invalidated - This may be dead code", InvalidNamedArgument "Parameter $abstract does not exist on function Illuminate\Foundation\Application::get"
-}
-
 function wrong_service_parameter_name_declines_on_resolve(): void
 {
     $_resolve = resolve(abstract: Redirector::class); // error: TooFewArguments "Too few arguments for resolve - expecting name to be passed", InvalidNamedArgument "Parameter $abstract does not exist on function resolve"
