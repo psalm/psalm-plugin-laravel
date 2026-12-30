@@ -123,7 +123,7 @@ apps:
     repo: https://github.com/filamentphp/filament.git
     ref: "7e4b8a5b0e96e13cb679533a836ccfecb6089689"
     groups: [filament, lib, large, blade, pest, laravel-13, livewire]
-    dirs: ["packages/*/src"]
+    dirs: ["packages/*/src", "packages/*/routes"]
     # 16 packages/*/src (~14.6k issues): a cold run took 4.4 min locally on 16
     # cores; a 4-vCPU runner analyses both sides several times slower.
     timeout: 20
@@ -165,7 +165,7 @@ apps:
     # Bagisto layout: the code (incl. the laravel/ai usage in AiAgent) lives in
     # packages/Webkul/*/src, app/ is only the skeleton.
     # Tests (packages/Webkul/*/tests) excluded, like every other app.
-    dirs: ["packages/Webkul/*/src"]
+    dirs: ["packages/Webkul/*/src", "packages/Webkul/*/Routes"]
 
   - name: m3u-editor
     repo: https://github.com/m3ue/m3u-editor.git
@@ -203,7 +203,7 @@ apps:
     # so the AI surface is analysed beside a real admin panel. The agents, tools
     # and prompts live in packages/*/src (47 files, mostly packages/Chat), not
     # in the app/ skeleton.
-    dirs: ["packages/*/src"]
+    dirs: ["packages/*/src", "packages/*/routes"]
     # Same asset-publishing hook as agent-fleet; dropped for the same reason.
     # spatie/laravel-sluggable 4.0.5 adds HasSlug::resolveRouteBindingQuery(),
     # which collides with HasUlids on App\Models\Workspace and fatals the
@@ -217,8 +217,8 @@ apps:
     ref: "070cacc4ec39939ac3ddbf3f62cbad8bbd0000a9"
     groups: [filament, blade, pest, laravel-13, sanctum, livewire, large, eloquent]
     # Filament 5 ERP: app/ holds 7 files, the ~2.9k-file code base is 28
-    # modules under plugins/webkul/*/src.
-    dirs: ["plugins/webkul/*/src"]
+    # modules under plugins/webkul/*/src. The routes make their controllers used.
+    dirs: ["plugins/webkul/*/src", "plugins/webkul/*/routes"]
 
   - name: kanka
     repo: https://github.com/owlchester/kanka.git
