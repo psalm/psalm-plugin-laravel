@@ -79,6 +79,7 @@ final class FacadeTaintForwardingHandler implements AfterCodebasePopulatedInterf
         \Illuminate\Support\Facades\Response::class => [\Illuminate\Routing\ResponseFactory::class],
         \Illuminate\Support\Facades\Process::class => [\Illuminate\Process\PendingProcess::class],
         \Illuminate\Support\Facades\View::class => [\Illuminate\View\Factory::class],
+        \Illuminate\Support\Facades\Blade::class => [\Illuminate\View\Compilers\BladeCompiler::class],
         \Illuminate\Support\Facades\Log::class => [
             \Psr\Log\LoggerInterface::class,
             \Illuminate\Log\Logger::class,

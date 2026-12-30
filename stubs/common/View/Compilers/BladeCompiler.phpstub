@@ -1,0 +1,18 @@
+<?php
+
+namespace Illuminate\View\Compilers;
+
+class BladeCompiler extends Compiler implements CompilerInterface
+{
+    /**
+     * Compiles the template to PHP and runs it.
+     *
+     * @param  string  $string
+     * @param  array  $data
+     * @param  bool  $deleteCachedView
+     * @return string
+     *
+     * @psalm-taint-sink eval $string
+     */
+    public static function render($string, $data = [], $deleteCachedView = false) {}
+}

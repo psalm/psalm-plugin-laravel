@@ -35,6 +35,7 @@ Recommendations:
 |-----------------|----------|---------------------------------------------------------------|
 | SQL Injection   | A03:2021 | `DB::statement()`, `DB::unprepared()`, raw query methods      |
 | Shell Injection | A03:2021 | `run()`, `start()` and `command()` on the `Process` facade, on an injected `Process\Factory` and on `PendingProcess`. An argument list with a fixed program (`['git', 'log', $input]`) is reported only when it visibly runs a shell or interpreter (`['sh', '-c', $input]`) |
+| Code Injection (CWE-94) | A03:2021 | User input as the template of `Blade::render()` or `BladeCompiler::render()`, reported as `TaintedEval`. See below the table |
 | XSS             | A03:2021 | `Response::make()` with unescaped content, `HtmlString`, `MailMessage` `greeting()`, `line()`, `salutation()` given an `Htmlable`, `action()` |
 | XSS (Blade templates) | A03:2021 | Opt-in with `<blade />`: unescaped `{!! $userInput !!}` output, view data and class component properties. [`<plainTextView>`](blade.md#plain-text-templates) exempts only the designated template's text output, not explicit HTML sinks. See [Blade coverage](blade.md#security-coverage) |
 | Unsafe reflection (CWE-470) | A03:2021 | Request input used as an Eloquent relation name (`with()`, `load()`, `loadMissing()`, `whereHas()`, `withCount()`, ...) or as a container class (`app()`, `make()`), reported as `TaintedCallable`. See [Relation names](#relation-names-cwe-470) |
@@ -48,6 +49,8 @@ Recommendations:
 | Personal data in logs | A09:2021 | Opt-in: Eloquent attributes marked with `@psalm-taint-source pii $attribute` reaching `Log::info()` and the other `Log` level methods, `Log::withContext()`, `Log::shareContext()`, `Context::add()`, `logger()`, `info()`, a PSR-3 logger or `error_log()`, reported as `TaintedPii` (CWE-532). See [Personal data in logs](#personal-data-in-logs-cwe-532) |
 | Prompt injection | LLM01:2025 | `laravel/ai` prompt sinks: agent prompts, messages, media, documents, reranking, classification, and tool descriptions. See [LLM integration](#llm-integration) |
 | LLM output reuse | LLM01:2025 | `laravel/ai` model-output and tool-result sources: response text, reasoning, structured output, streamed deltas, transcripts, and classification answers |
+
+`Blade::render()` compiles its template to PHP and runs it, so escaping the input with `e()` does not help. Keep the template literal, pass input in the second argument (`$data`) and print it escaped: a value that such a template prints with `{!! !!}` is not reported. If only trusted administrators can edit a template, put `/** @psalm-suppress TaintedEval */` with that reason directly above the statement that calls `render()`.
 
 `UploadedFile::getClientOriginalExtension()` is deliberately not a `file` source: Symfony's `File::getName()` and `UploadedFile::getClientOriginalExtension()` yield a slash-, backslash-, and dot-free extension, which cannot form a traversal segment.
 
