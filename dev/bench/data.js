@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798669787186,
+  "lastUpdate": 1798672195190,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25090,6 +25090,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8e0d45f8e9d77473e89a3677104fc96aba848503",
+          "message": "test(eloquent): pin the known limitations of an int column `sum()` (#2767)",
+          "timestamp": "2026-12-31T00:06:05+01:00",
+          "tree_id": "fedffbd68b42ceb74a6904c8b3b3115b7e7b6433",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8e0d45f8e9d77473e89a3677104fc96aba848503"
+        },
+        "date": 1798672194024,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.96,
+            "range": "± 1.03",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
             "unit": "MB"
           }
         ]
