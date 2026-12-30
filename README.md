@@ -63,7 +63,7 @@ Psalm 7, and therefore the 4.x plugin line, merged the two: one run reports both
 
 ## Security scanning
 
-Plugin ships Laravel-specific taint stubs that track user input from source to sink across your entire codebase.
+The plugin ships Laravel-specific taint stubs that track user input from source to sink across your entire codebase.
 Unlike pattern-matching tools, Psalm follows dataflow across function boundaries, so input that travels through helper functions, service classes, and any number of call layers is still caught.
 
 | Vulnerability                  | OWASP    | Example sinks                                                                             |
@@ -131,7 +131,7 @@ For plugin configuration options, see [docs/config.md](docs/config.md).
 
 Maintained versions:
 
-| Laravel Psalm Plugin                 | PHP  |      Laravel |   Psalm | Plugin Status |
+| Laravel plugin for Psalm             | PHP  |      Laravel |   Psalm | Plugin Status |
 |--------------------------------------|------|-------------:|--------:|---------------|
 | **4.x** (recommended)                | 8.2+ |       12, 13 |       7 | Stable        |
 | 3.x ([upgrade](UPGRADING.md#3x--4x)) | 8.2+ |   11, 12, 13 |       6 | Stable        |
@@ -144,7 +144,7 @@ See [releases](https://github.com/psalm/psalm-plugin-laravel/releases) for more 
 <summary><b>How it works</b></summary>
 
 Under the hood the plugin boots your actual Laravel application (or, when analyzing a package, an [Orchestra Testbench](https://github.com/orchestral/testbench) skeleton: require `orchestra/testbench` in the package's dev dependencies).
-This is not a just a classic static read of your code: config is loaded, facade aliases are resolved via `Illuminate\Foundation\AliasLoader` (including aliases from `config/app.php` and package discovery), and service providers run.
+This is not just a classic static read of your code: config is loaded, facade aliases are resolved via `Illuminate\Foundation\AliasLoader` (including aliases from `config/app.php` and package discovery), and service providers run.
 It also ships hand-crafted stubs for taint analysis and special cases.
 
 For Eloquent model metadata (casts, appended attributes, relations), the plugin goes a step further and instantiates each model class, constructor-less, via reflection, replaying its trait and attribute initializers to read the runtime-computed fields.
@@ -160,7 +160,7 @@ Treat `vendor/bin/psalm` like `php artisan` or `phpunit`: do not run it on an un
 **Use both.** They solve different problems:
 
 - **Larastan** excels at Laravel-specific type rules: `model-property` validation, `view-string` checks, and 17+ custom rules.
-- **Psalm-Laravel** in addition to type checks, it provides taint-based security analysis that PHPStan structurally [cannot offer](https://github.com/phpstan/phpstan/issues/8038), plus deep type support for Request data, Eloquent attributes, scopes, attributes, etc.
+- **Psalm-Laravel**, in addition to type checks, provides taint-based security analysis that PHPStan structurally [cannot offer](https://github.com/phpstan/phpstan/issues/8038), plus deep type support for Request data, Eloquent attributes, scopes, etc.
 
 | Tool              | PHP types | Laravel types | Taint analysis            | Free      |
 |-------------------|-----------|---------------|---------------------------|-----------|
