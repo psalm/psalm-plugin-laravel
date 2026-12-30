@@ -129,7 +129,7 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
         }
 
         return match ($method) {
-            'sum' => self::narrowSum($columnType),
+            'sum' => self::narrowSum($columnType, !\is_a($event->getFqClasslikeName(), Collection::class, true)),
             'avg', 'average' => self::narrowAvg($columnType),
             'min', 'max' => self::narrowMinMax($columnType),
         };
@@ -199,13 +199,18 @@ final class BuilderAggregateHandler implements MethodReturnTypeProviderInterface
      * sum() upstream returns `$result ?: 0` so null is impossible. Pure int or pure float only.
      * A float column also yields `int`: no rows sum to the int `0`, on the query and in `Collection::sum()`.
      *
+     * The database returns the sum of an int column as a string on MySQL and MariaDB, and of a bigint column on
+     * PostgreSQL. The type is not `int|numeric-string`: Psalm would report correct arithmetic and int arguments (#1004).
+     * `from_calculation` is Psalm's mark for an int that may not be one, as its `hexdec()` provider uses: `(int)` and
+     * `is_int()` are not reported as redundant, `is_string()` still is.
+     *
      * @psalm-pure
      */
-    private static function narrowSum(Union $columnType): ?Union
+    private static function narrowSum(Union $columnType, bool $fromDatabase): ?Union
     {
         $shape = self::numericShape($columnType);
         if ($shape === 'int') {
-            return Type::getInt();
+            return Type::getInt(from_calculation: $fromDatabase);
         }
 
         if ($shape === 'float') {

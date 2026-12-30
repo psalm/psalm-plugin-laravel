@@ -524,7 +524,7 @@ final class ModelAggregatePropertyHandler
      * The schema maps DECIMAL to float, yet PDO returns DECIMAL as a string and MySQL's SUM/AVG
      * over exact values is DECIMAL and SQLite returns integral NUMERIC values as int, so min/max/sum
      * over a float column admit int and numeric-string (AVG is always a real or DECIMAL); SUM over an
-     * int column is int on SQLite/PostgreSQL-bigint but DECIMAL (string) on MySQL.
+     * int column is int on SQLite and PostgreSQL, but a string on MySQL, MariaDB and for a PostgreSQL bigint column.
      *
      * @param 'sum'|'min'|'max'|'avg' $function
      * @psalm-external-mutation-free
