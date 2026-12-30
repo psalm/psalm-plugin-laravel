@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798640225023,
+  "lastUpdate": 1798645513857,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -24985,6 +24985,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fd8ed7f861c2f6353543d63c6a475e9f6039c077",
+          "message": "fix(eloquent): do not type a relation with `withDefault()` as nullable (#2755)\n\n* fix(eloquent): do not type a relation with `withDefault()` as nullable\n\n- the property of a single relation is the related model when its body ends in a `withDefault()` that sets a default\n- an argument that may be falsy at runtime keeps `null`; with several returns every one needs a default\n- `morphTo()` also admits the declaring model, its default for an empty type column\n\nRefs #2754\n\n* fix(dead-code): do not report `bootConsole()` of a service provider as unused",
+          "timestamp": "2026-12-30T16:41:46+01:00",
+          "tree_id": "aa4c954800beefbdc23f3f4e15401db9dca1b231",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/fd8ed7f861c2f6353543d63c6a475e9f6039c077"
+        },
+        "date": 1798645512129,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 32.61,
+            "range": "± 0.92",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 954,
             "unit": "MB"
           }
         ]
