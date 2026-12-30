@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798645513857,
+  "lastUpdate": 1798662429628,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25020,6 +25020,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c1f0cf9ba064e263d8f593f33f8738c7b291962b",
+          "message": "fix(references): do not report `RouteServiceProvider::map()` and registered listeners as unused (#2759)\n\n* fix(references): keep `RouteServiceProvider::map()` out of dead code\n\n- `loadRoutes()` calls `map()` through the container and discards the result\n- its injected parameters count as constructed\n\n* fix(references): keep registered listeners' `handle()` out of dead code\n\n- read `X::class` listeners from the `$listen` of an `EventServiceProvider` and from `Event::listen()`\n- the event parameter no longer has to be named `$event`\n- a registration in code that never runs does not count",
+          "timestamp": "2026-12-30T20:23:34Z",
+          "tree_id": "b19f14af8a630723b34b7d218147bc7d5350c347",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/c1f0cf9ba064e263d8f593f33f8738c7b291962b"
+        },
+        "date": 1798662427398,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 32.41,
+            "range": "± 0.88",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 952,
             "unit": "MB"
           }
         ]
