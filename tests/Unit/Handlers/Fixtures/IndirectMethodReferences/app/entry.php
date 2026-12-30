@@ -20,6 +20,7 @@ use IndirectMethodReferencesFixture\Conventions\HookedNotification;
 use IndirectMethodReferencesFixture\Conventions\HookedProvider;
 use IndirectMethodReferencesFixture\Conventions\HookedQueuedNotification;
 use IndirectMethodReferencesFixture\Conventions\HookedRequest;
+use IndirectMethodReferencesFixture\Conventions\HookedRouteProvider;
 use IndirectMethodReferencesFixture\Conventions\HookedSeeder;
 use IndirectMethodReferencesFixture\Conventions\ImmediateEvent;
 use IndirectMethodReferencesFixture\Conventions\NonUniqueQueuedJob;
@@ -83,6 +84,7 @@ function consume(): array
         HookedNotification::class,
         HookedQueuedNotification::class,
         HookedProvider::class,
+        HookedRouteProvider::class,
         HookedRequest::class,
         HookedModel::class,
         HookedJob::class,

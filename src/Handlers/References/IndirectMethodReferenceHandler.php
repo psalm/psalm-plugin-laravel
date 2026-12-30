@@ -19,6 +19,7 @@ use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
 use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider;
+use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Testing\TestCase as LaravelTestCase;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
@@ -194,6 +195,8 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             'entries' => ['__construct' => [false, false], 'boot' => [true, true], 'bootconsole' => [true, true]],
             'properties' => ['bindings', 'singletons'],
         ],
+        // loadRoutes() runs `$this->app->call([$this, 'map'])` and discards the result.
+        RouteServiceProvider::class => ['entries' => ['map' => [false, true]]],
         FormRequest::class => [
             'entries' => ['authorize' => [true, true], 'rules' => [true, true], 'after' => [true, true], 'validator' => [true, true]],
             'selfHooks' => ['withValidator'],

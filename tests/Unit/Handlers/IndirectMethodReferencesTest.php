@@ -258,6 +258,9 @@ final class NestedIntoResolved
             'HookedProvider::calledByBootConsole',    // bootConsole()
             'Conventions\\InjectedIntoBootConsole',  // its injected parameter
             'HookedProvider::__construct',
+            'HookedRouteProvider::map',               // RouteServiceProvider::loadRoutes()
+            'HookedRouteProvider::mapWebRoutes',
+            'Conventions\InjectedIntoMap',            // its injected parameter
             'HookedSeeder::calledByRun',              // run()
             'HookedMigrationBase::calledByUp',        // up() on an abstract base
             'Conventions\InjectedIntoAuthorize',      // parameter of a static authorize()
@@ -445,6 +448,7 @@ final class NestedIntoResolved
             'HookedNotification::unusedNotificationHelper',
             'HookedNotification::viaQueues',                     // read for ShouldQueue only
             'HookedProvider::unusedProviderHelper',
+            'HookedRouteProvider::unusedRouteHelper',
             'HookedObserver::unusedObserverMethod',
             'HookedObserver::$unusedObserverProperty',
             'HookedJob::viaQueues',                              // a notification hook
