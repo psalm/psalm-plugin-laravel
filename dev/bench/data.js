@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798662429628,
+  "lastUpdate": 1798669787186,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25055,6 +25055,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 952,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "648d266ff0211a9ffc91f1add52915a1204d3266",
+          "message": "fix(console): add `null` to the items of an array option read with `option()` (#2765)\n\nfix(console): add `null` to the items of an optional array option\n\n- the signature parser declares `{--opt=*}` as `VALUE_OPTIONAL | VALUE_IS_ARRAY`, so a bare `--opt` puts `null` into the array\n- Refs #2763",
+          "timestamp": "2026-12-30T23:26:38+01:00",
+          "tree_id": "fd98d4b0f7c0ce4a8cdbc45df9cba9dd5d715408",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/648d266ff0211a9ffc91f1add52915a1204d3266"
+        },
+        "date": 1798669785510,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 26.91,
+            "range": "± 0.98",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
