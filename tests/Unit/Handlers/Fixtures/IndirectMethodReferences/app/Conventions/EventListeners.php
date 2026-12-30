@@ -62,7 +62,7 @@ final class SyncJobWithQueueName
     public function handle(): void {}
 }
 
-/** Any class may have a public handle(). */
+/** Registered by Event::listen() only: no parameter is named $event. */
 final class ListenerWithoutEventName
 {
     public function handle(ListenedEvent $payload): void
@@ -76,5 +76,81 @@ final class UnregisteredListener
     public function handle(ListenedEvent $event): void
     {
         \assert($event->name !== '');
+    }
+}
+
+/** Registered through `$listen` of ListeningProvider only. */
+final class PropertyRegisteredListener
+{
+    public function __construct(private readonly InjectedIntoPropertyListener $readByHandle) {}
+
+    public function handle(ListenedEvent $payload): void
+    {
+        $this->calledByHandle($payload);
+    }
+
+    private function calledByHandle(ListenedEvent $payload): void
+    {
+        $this->readByHandle->accept($payload);
+    }
+}
+
+final class InjectedIntoPropertyListener
+{
+    public function __construct() {}
+
+    public function accept(ListenedEvent $event): void
+    {
+        \assert($event->name !== '');
+    }
+}
+
+/** Registered as `[self::class, 'other']`, so handle() is never called. */
+final class CallableRegisteredListener
+{
+    public function handle(ListenedEvent $payload): void
+    {
+        \assert($payload->name !== '');
+    }
+
+    public function other(ListenedEvent $payload): void
+    {
+        \assert($payload->name !== '');
+    }
+}
+
+/** Registered by a provider's boot(), with reordered named arguments. */
+final class NamedArgumentListener
+{
+    public function handle(ListenedEvent $payload): void
+    {
+        \assert($payload->name !== '');
+    }
+}
+
+/** Listed in the `$listen` property of a class that is no EventServiceProvider. */
+final class ListenerOfPlainProperty
+{
+    public function handle(ListenedEvent $payload): void
+    {
+        \assert($payload->name !== '');
+    }
+}
+
+/** Passed to a `listen()` that is not of the Event facade. */
+final class ListenerOfOtherListen
+{
+    public function handle(ListenedEvent $payload): void
+    {
+        \assert($payload->name !== '');
+    }
+}
+
+/** Registered in a method that never runs. */
+final class DeadCodeRegisteredListener
+{
+    public function handle(ListenedEvent $payload): void
+    {
+        \assert($payload->name !== '');
     }
 }

@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Seeder;
+use Illuminate\Events\Dispatcher;
 use Illuminate\Foundation\Bus\Dispatchable as BusDispatchable;
 use Illuminate\Foundation\Events\Dispatchable as EventsDispatchable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,12 +39,16 @@ use Psalm\LaravelPlugin\Handlers\Eloquent\ModelFactoryMethodTypeProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\RelationMethodParser;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\EloquentModelMethods;
 use Psalm\LaravelPlugin\Handlers\Views\ComponentRenderData;
+use Psalm\LaravelPlugin\Internal\Arg;
 use Psalm\LaravelPlugin\Internal\Ast\ClassMethodResolver;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
+use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\Plugin\EventHandler\AfterCodebasePopulatedInterface;
 use Psalm\Plugin\EventHandler\AfterFileAnalysisInterface;
 use Psalm\Plugin\EventHandler\Event\AfterCodebasePopulatedEvent;
 use Psalm\Plugin\EventHandler\Event\AfterFileAnalysisEvent;
+use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
+use Psalm\Plugin\EventHandler\MethodReturnTypeProviderInterface;
 use Psalm\Storage\AttributeStorage;
 use Psalm\Storage\ClassLikeStorage;
 use Psalm\Storage\FunctionLikeParameter;
@@ -74,7 +79,8 @@ use Psalm\Type\Union;
  * registration, because doing so would broadly hide genuine dead-code findings. Registrations Psalm cannot see
  * are read from the source: in every analyzed file a `Fully\Qualified\Class@method` string literal and a string
  * naming a public method of `X` inside `->group()` after `controller(X::class)`, and in the file of an
- * `EventServiceProvider` the class-name strings (edges from that provider). Every other
+ * `EventServiceProvider` the class-name strings and `$listen` (edges from that provider). `Event::listen(X::class, Y::class)`
+ * is read too, `listen()` on an injected dispatcher is not. Every other
  * convention is a class-conditional edge (alive class => hook) from {@see self::RULES} or from a
  * derived method name, so an unreferenced class stays dead. Migrations and seeders are the exception:
  * Laravel finds them by name (`db:seed --class` takes any seeder), so the file that declares them uses them.
@@ -112,7 +118,7 @@ use Psalm\Type\Union;
  * @see https://github.com/psalm/psalm-plugin-laravel/issues/1779
  * @internal
  */
-final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInterface, AfterFileAnalysisInterface
+final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInterface, AfterFileAnalysisInterface, MethodReturnTypeProviderInterface
 {
     /**
      * Convention rules, applied in order for every class that extends or implements the key, or whose
@@ -279,11 +285,35 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
                             IndirectMethodReferenceRecorder::recordClass($codebase, new Context($storage->name), $named->name);
                         }
                     }
+                    $start = ($storage->properties['listen'] ?? null)?->location?->raw_file_start;
+                    $listen = (new NodeFinder())->findFirst($event->getStmts(), static fn(Node $node): bool => $node instanceof Node\PropertyItem && $node->name->getStartFilePos() === $start);
+                    foreach ($listen instanceof Node\PropertyItem && $listen->default instanceof Node\Expr\Array_ ? $listen->default->items : [] as $listened) {
+                        foreach ($listened->value instanceof Node\Expr\Array_ ? $listened->value->items : [] as $item) {
+                            self::recordListener($codebase, new Context($storage->name), $file->file_path, $item->value);
+                        }
+                    }
                 }
             }
         }
 
         self::recordRouteReferences($codebase, $event->getStmts(), $file->file_path);
+    }
+
+    #[\Override]
+    public static function getClassLikeNames(): array
+    {
+        return FacadeMapProvider::getFacadeClasses(Dispatcher::class);
+    }
+
+    #[\Override]
+    public static function getMethodReturnType(MethodReturnTypeProviderEvent $event): ?Union
+    {
+        $source = $event->getSource();
+        if ($event->getMethodNameLowercase() === 'listen' && $source->getCodebase()->find_unused_code !== null) {
+            self::recordListener($source->getCodebase(), $event->getContext(), $source->getFilePath(), Arg::byNameOrPosition($event->getCallArgs(), 1, 'listener')?->value);
+        }
+
+        return null;
     }
 
     /**
@@ -302,12 +332,27 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
             return;
         }
 
-        $isTopLevel = $context->calling_method_id === null && $context->calling_function_id === null && $context->self === null;
         foreach ($resolved->getAtomicTypes() as $atomic) {
             $constructor = $atomic instanceof TNamedObject ? self::containerConstructor($codebase, $atomic) : null;
             if ($constructor instanceof MethodIdentifier) {
-                self::recordConstructorReference($codebase, $isTopLevel ? $filePath : $context, $constructor);
+                self::recordConstructorReference($codebase, self::callerOf($context, $filePath), $constructor);
             }
+        }
+    }
+
+    /** @psalm-mutation-free */
+    private static function callerOf(Context $context, string $filePath): Context|string
+    {
+        return ($context->calling_method_id ?? $context->calling_function_id ?? $context->self) === null ? $filePath : $context;
+    }
+
+    /** The dispatcher builds the listener and passes the event to handle(): no parameter of it is autowired. */
+    private static function recordListener(Codebase $codebase, Context $context, string $filePath, ?Node\Expr $listener): void
+    {
+        $storage = ClassLineage::storage($codebase, self::fetchedClassName($listener) ?? '');
+        if ($storage instanceof ClassLikeStorage && ($handle = self::publicMethod($codebase, $storage, 'handle')) instanceof MethodIdentifier) {
+            IndirectMethodReferenceRecorder::record($codebase, self::callerOf($context, $filePath), $handle, true);
+            self::recordContainerResolution($codebase, $context, $filePath, new Union([new TNamedObject($storage->name)]));
         }
     }
 
@@ -357,20 +402,20 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         while ($call instanceof Node\Expr\MethodCall || $call instanceof Node\Expr\StaticCall) {
             if ($call->name instanceof Node\Identifier && $call->name->toLowerString() === 'controller') {
                 $argument = $call->args[0] ?? null;
-                $value = $argument instanceof Node\Arg ? $argument->value : null;
-
-                return $value instanceof Node\Expr\ClassConstFetch
-                    && $value->class instanceof Node\Name
-                    && $value->name instanceof Node\Identifier
-                    && $value->name->toLowerString() === 'class'
-                    ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString())
-                    : null;
+                return self::fetchedClassName($argument instanceof Node\Arg ? $argument->value : null);
             }
 
             $call = $call instanceof Node\Expr\MethodCall ? $call->var : null;
         }
 
         return null;
+    }
+
+    private static function fetchedClassName(?Node\Expr $value): ?string
+    {
+        return $value instanceof Node\Expr\ClassConstFetch && $value->class instanceof Node\Name
+            && $value->name instanceof Node\Identifier && $value->name->toLowerString() === 'class'
+            ? (string) ($value->class->getAttribute('resolvedName') ?? $value->class->toString()) : null;
     }
 
     /**

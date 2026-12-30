@@ -236,6 +236,10 @@ final class NestedIntoResolved
             'PlainListener::$afterCommit',
             'Conventions\InjectedIntoListener',
             'ListenerWithQueueName::$queue',
+            'ListenerWithoutEventName::handle',       // Event::listen()
+            'NamedArgumentListener::handle',          // `listener:` named first
+            'Conventions\PropertyRegisteredListener', // `$listen`: handle() and what it calls
+            'Conventions\InjectedIntoPropertyListener',
             // Framework base classes: what only a hook uses is alive with the hook.
             'HookedMail::$readByBuild',               // build()
             'HookedMail::$readByEnvelope',            // protected envelope(), called on $this
@@ -440,7 +444,10 @@ final class NestedIntoResolved
             'PlainListener::unusedListenerHelper',
             'PlainListener::$queue',                             // read for ShouldQueue only
             'SyncJobWithQueueName::$queue',
-            'ListenerWithoutEventName::handle',                  // no parameter named $event
+            'ListenerOfPlainProperty::handle',                   // `$listen` of no EventServiceProvider
+            'ListenerOfOtherListen::handle',                     // `listen()` of no Event facade
+            'DeadCodeRegisteredListener::handle',                // Event::listen() that never runs
+            'CallableRegisteredListener::handle',                // `[X::class, 'other']` registers other()
             'HookedMail::$unusedMailProperty',
             'PassedToMail::__construct',                         // a typed constructor parameter of a mailable is not injected
             'ProtectedBuildMail::build',                         // the container calls build() from outside
