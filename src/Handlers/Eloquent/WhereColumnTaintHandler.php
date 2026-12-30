@@ -192,9 +192,9 @@ final class WhereColumnTaintHandler implements
      * the class docblock). A stale record would wrongly STRIP taint, so the weak keying described in
      * the class docblock is load-bearing; the per-file flush only caps the footprint.
      *
-     * The receiver is wrapped in a shape rather than stored bare, because `WeakMap::offsetExists()`
-     * is `isset`-shaped: a bare `null` value (the already-verified `StaticCall` path) would read back
-     * as absent.
+     * The receiver is wrapped in a shape rather than stored bare, because the `??` read treats a
+     * stored `null` as absent: a bare `null` value (the already-verified `StaticCall` path) would
+     * look unrecorded.
      *
      * @psalm-var \WeakMap<object, array{receiver: Expr|null}>|null
      */
@@ -489,11 +489,11 @@ final class WhereColumnTaintHandler implements
         }
 
         // The load-bearing scoping check #1218 lacked. The recorded value is a shape rather than a
-        // bare `Expr|null` because `WeakMap::offsetExists()` is isset-shaped, and a recorded
+        // bare `Expr|null` because `??` reads a stored `null` as absent, and a recorded
         // StaticCall argument carries a `null` receiver — see the property docblock.
-        $recorded = self::$whereColumnArguments;
+        $recordedArgument = self::$whereColumnArguments[$expr] ?? null;
 
-        if (!$recorded instanceof \WeakMap || !$recorded->offsetExists($expr)) {
+        if ($recordedArgument === null) {
             return 0;
         }
 
@@ -506,12 +506,6 @@ final class WhereColumnTaintHandler implements
         $type = $statements_source->node_data->getType($expr);
 
         if (!$type instanceof Union || !self::isBoundValueMap($type)) {
-            return 0;
-        }
-
-        $recordedArgument = $recorded->offsetGet($expr);
-
-        if ($recordedArgument === null) {
             return 0;
         }
 
@@ -531,14 +525,7 @@ final class WhereColumnTaintHandler implements
      */
     private static function removeElementTaints(ArrayItem $item, AddRemoveTaintsEvent $event): int
     {
-        // offsetGet throws on an absent key, so presence is checked before the read.
-        $positions = self::$boundValuePositions;
-
-        if (!$positions instanceof \WeakMap || !$positions->offsetExists($item)) {
-            return 0;
-        }
-
-        $position = $positions->offsetGet($item);
+        $position = self::$boundValuePositions[$item] ?? null;
 
         if ($position === null) {
             return 0;
