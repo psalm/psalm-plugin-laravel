@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin\Handlers\References;
 use Psalm\Codebase;
 use Psalm\Context;
 use Psalm\Internal\MethodIdentifier;
+use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
 
 /**
  * Writes Laravel's statically-proven indirect calls into Psalm's code-use graph via
@@ -16,8 +17,9 @@ use Psalm\Internal\MethodIdentifier;
  * Keeping this mutation in one small collaborator makes it difficult for handlers to mutate Psalm's
  * method storage instead of its supported reference graph.
  *
- * Call it when Psalm analyses the file of the caller (AfterFileAnalysis): Psalm drops the edges of a file before it
- * analyses it, also those recorded in AfterCodebasePopulated.
+ * Call it while Psalm analyses the caller: from the return type provider of a call that Psalm analyses, otherwise in
+ * AfterFileAnalysis of the caller's file. Psalm drops the edges of a file before it analyses it, also those recorded in
+ * AfterCodebasePopulated.
  *
  * @internal
  */
@@ -44,6 +46,30 @@ final class IndirectMethodReferenceRecorder
         } else {
             $codebase->addReferenceToProperty(\strtolower($target[0]), $target[1], true, null, $context, $filePath);
         }
+    }
+
+    /**
+     * Record that Laravel forwards the analysed call to a method of another class. Psalm's own lookup writes the edges,
+     * so they are those of a direct call: also to the interface and overridden methods, and with the use of the result.
+     *
+     * @param lowercase-string $method
+     * @return bool whether the class has the method
+     */
+    public static function recordForwardedCall(MethodReturnTypeProviderEvent $event, string $class, string $method): bool
+    {
+        $source = $event->getSource();
+        $codebase = $source->getCodebase();
+        $context = $event->getContext();
+
+        return $codebase->methodExists(
+            new MethodIdentifier($class, $method),
+            $context->calling_method_id,
+            $codebase->collect_locations ? $event->getCodeLocation() : null,
+            $context->collect_initializations ? null : $source,
+            $source->getFilePath(),
+            false,
+            $context->insideUse(),
+        );
     }
 
     /**

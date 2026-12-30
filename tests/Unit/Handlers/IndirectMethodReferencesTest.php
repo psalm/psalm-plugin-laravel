@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Handlers\Eloquent\BuilderFluentReturnHandler;
+use Psalm\LaravelPlugin\Handlers\Facades\FacadeMethodHandler;
 use Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceHandler;
 use Symfony\Component\Process\Process;
 use Tests\Psalm\LaravelPlugin\Unit\Concerns\CopiesFixtureDirectories;
@@ -27,6 +28,7 @@ use Tests\Psalm\LaravelPlugin\Unit\Concerns\CopiesFixtureDirectories;
  */
 #[CoversClass(IndirectMethodReferenceHandler::class)]
 #[CoversClass(BuilderFluentReturnHandler::class)]
+#[CoversClass(FacadeMethodHandler::class)]
 #[Group('subprocess')]
 final class IndirectMethodReferencesTest extends TestCase
 {
@@ -82,7 +84,7 @@ final class NestedIntoResolved
                 (string) \file_get_contents($services),
             )));
 
-            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Policies/BasePolicy.php', '/app/Policies/ServerAbilities.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php', '/app/Controllers/ReviewController.php', '/app/Controllers/ActionTrait.php', '/app/Factories/ProductFactory.php'] as $changed) {
+            foreach (['/app/Dependencies/Dependencies.php', '/app/Models/User.php', '/app/Conventions/QueuedJob.php', '/app/Conventions/FrameworkHooks.php', '/app/Conventions/TestHooks.php', '/app/Controllers/PlainResourceController.php', '/app/Policies/PostPolicy.php', '/app/Policies/BasePolicy.php', '/app/Policies/ServerAbilities.php', '/app/Models/Blog/Comment.php', '/app/Seeders/CommandLineSeeders.php', '/app/Models/Mentionable.php', '/app/Events/ArticleEvents.php', '/app/Conventions/NotificationChannels.php', '/app/Controllers/ReviewController.php', '/app/Controllers/ActionTrait.php', '/app/Factories/ProductFactory.php', '/app/Facades/Services.php', '/app/Facades/Facades.php', '/app/facades.php'] as $changed) {
                 $this->assertNotFalse(
                     \file_put_contents($fixtureDir . $changed, "\n// incremental change\n", \FILE_APPEND),
                 );
@@ -95,6 +97,7 @@ final class NestedIntoResolved
             $this->assertPolicyParams($findings);
             $this->assertActionParams($findings);
             $this->assertModelFactories($findings);
+            $this->assertFacadeCalls($findings);
 
             $this->assertStringContainsString(
                 'Models\User::privateTeam',
@@ -585,6 +588,51 @@ final class NestedIntoResolved
         $this->assertPolicyParams($findings);
         $this->assertActionParams($findings);
         $this->assertModelFactories($findings);
+        $this->assertFacadeCalls($findings);
+    }
+
+    /**
+     * A call through a facade of the application runs the method on the service (#2756).
+     *
+     * @param list<array{type: string, message: string, snippet: string}> $findings
+     */
+    private function assertFacadeCalls(array $findings): void
+    {
+        $deadCode = $this->report($findings, self::DEAD_CODE);
+        // First: a reported method proves that its class is not folded into one UnusedClass, which would hide the others.
+        foreach ([
+            'Facades\Clock::neverCalled',
+            'Facades\TaggedClock::neverCalled',
+            'Facades\TaggedClock::fromChildFacade',   // the root of the parent facade, only the child is called
+            'Facades\ChildClock::neverCalled',
+            'Facades\StringClock::neverCalled',
+            'Facades\BoundClock::neverCalled',
+            'Facades\MagicClock::neverCalled',
+            'Facades\Clock::fromDeadMethod',
+            'Facades\Clock::declaredByFacade',        // PHP runs the method of the facade
+        ] as $marker) {
+            $this->assertStringContainsString($marker, $deadCode, "Expected {$marker} to remain reportable.");
+        }
+
+        foreach ([
+            'Facades\Clock::current',
+            'Facades\Clock::fromLiveMethod',
+            'Facades\Clock::dropped',                 // and droppedOnce()
+            'Facades\Clock::__construct',             // built by the container
+            'Facades\ClockDependency',                // its constructor parameter
+            'Facades\TaggedClock::current',           // `@method` on the facade
+            'Facades\ChildClock::fromChildFacade',    // `@method` on the parent facade
+            'Facades\StringClock::current',           // a string accessor
+            'Facades\ClockContract::current',         // an interface accessor
+            'Facades\BoundClock::__construct',        // the class bound to it
+            'Facades\MagicClock::__call',
+        ] as $marker) {
+            $this->assertStringNotContainsString($marker, $deadCode, "Expected {$marker} to be called through the facade.");
+        }
+
+        $deadReturns = $this->report($findings, self::DEAD_RETURNS);
+        $this->assertStringContainsString('function dropped(', $deadReturns, 'Expected a result that every facade call discards to remain reportable.');
+        $this->assertStringNotContainsString('function droppedOnce(', $deadReturns, 'Expected a result that one facade call uses to read as used.');
     }
 
     /**

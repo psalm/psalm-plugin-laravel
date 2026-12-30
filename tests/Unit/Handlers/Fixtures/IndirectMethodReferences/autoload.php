@@ -19,4 +19,9 @@ declare(strict_types=1);
     if (\str_starts_with($class, 'IndirectMethodReferencesFixture\\Dependencies\\')) {
         require_once __DIR__ . '/app/Dependencies/Dependencies.php';
     }
+
+    if (\str_starts_with($class, 'IndirectMethodReferencesFixture\\Facades\\')) {
+        require_once __DIR__ . '/app/Facades/Services.php';
+        require_once __DIR__ . '/app/Facades/Facades.php';
+    }
 });

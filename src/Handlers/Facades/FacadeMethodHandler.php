@@ -8,6 +8,8 @@ use Psalm\Codebase;
 use Psalm\Internal\Analyzer\ClassLikeAnalyzer;
 use Psalm\Internal\Analyzer\Statements\Expression\Call\Method\MissingMethodCallHandler;
 use Psalm\Internal\Type\TypeExpander;
+use Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceHandler;
+use Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceRecorder;
 use Psalm\Plugin\EventHandler\Event\MethodExistenceProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
 use Psalm\Plugin\EventHandler\Event\MethodReturnTypeProviderEvent;
@@ -36,6 +38,10 @@ use Psalm\Type\Union;
  *   is called while the Testbench app is known alive; the resolved class is bound into
  *   per-facade provider closures registered with Psalm. Public methods present on that class,
  *   or documented by its instance `@method` tags, are forwarded to the facade.
+ *
+ * For dead code detection a call through the facade is a call of the root's method, also when `@method` types it.
+ * Not covered: a first-class callable `F::method(...)`, for which Psalm asks no return type provider, and a facade
+ * whose root cannot be resolved. A facade that overrides `__callStatic()` counts as forwarding too.
  *
  * @internal
  */
@@ -106,8 +112,14 @@ final class FacadeMethodHandler
     /** @param class-string $rootClass */
     public static function getReturnType(MethodReturnTypeProviderEvent $event, string $rootClass): ?Union
     {
+        $codebase = $event->getSource()->getCodebase();
+
+        if ($codebase->find_unused_code !== null) {
+            self::recordRootCall($codebase, $event, $rootClass);
+        }
+
         $storage = self::resolveMethod(
-            $event->getSource()->getCodebase(),
+            $codebase,
             $event->getFqClasslikeName(),
             $event->getMethodNameLowercase(),
             $rootClass,
@@ -123,6 +135,38 @@ final class FacadeMethodHandler
         // existence_provider claimed the method. Default to mixed so the call
         // succeeds — users can narrow via `@method` on the facade when needed.
         return $storage->return_type ?? Type::getMixed();
+    }
+
+    /**
+     * The call runs the method on the root, which the container builds.
+     *
+     * @param class-string $rootClass
+     */
+    private static function recordRootCall(Codebase $codebase, MethodReturnTypeProviderEvent $event, string $rootClass): void
+    {
+        // For an inherited `@method` Psalm also asks the parent facade that declares it. The call runs on the child's root.
+        if ($event->getCalledFqClasslikeName() !== null) {
+            return;
+        }
+
+        $methodName = $event->getMethodNameLowercase();
+        $facade = $codebase->classlike_storage_provider->get($event->getFqClasslikeName());
+
+        // PHP runs an accessible method of the facade itself; a protected one goes through `__callStatic()`.
+        if (isset($facade->declaring_method_ids[$methodName])) {
+            return;
+        }
+
+        if (!IndirectMethodReferenceRecorder::recordForwardedCall($event, $rootClass, $methodName)) {
+            IndirectMethodReferenceRecorder::recordForwardedCall($event, $rootClass, '__call');
+        }
+
+        IndirectMethodReferenceHandler::recordContainerResolution(
+            $codebase,
+            $event->getContext(),
+            $event->getSource()->getFilePath(),
+            new Union([new TNamedObject($rootClass)]),
+        );
     }
 
     /**

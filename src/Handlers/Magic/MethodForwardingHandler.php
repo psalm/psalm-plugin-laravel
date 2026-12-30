@@ -11,13 +11,13 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use PhpParser\Node\Expr\MethodCall;
 use Psalm\Codebase;
 use Psalm\Internal\Analyzer\StatementsAnalyzer;
-use Psalm\Internal\MethodIdentifier;
 use Psalm\LaravelPlugin\Handlers\Eloquent\BuilderScopeHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\ModelMethodHandler;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\DynamicWhereResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ModelPropertyResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\RelatedBuilderMethodResolver;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Support\ResolvedForwardedMethod;
+use Psalm\LaravelPlugin\Handlers\References\IndirectMethodReferenceRecorder;
 use Psalm\LaravelPlugin\Internal\ClassLineage;
 use Psalm\LaravelPlugin\Internal\GenericReceiver;
 use Psalm\Plugin\EventHandler\Event\MethodParamsProviderEvent;
@@ -504,16 +504,11 @@ final class MethodForwardingHandler implements MethodReturnTypeProviderInterface
         }
 
         // Psalm resolves the call on the relation, so the builder method gets no reference as it does through
-        // `query()->method()`. The lookup records that edge; its result is not needed.
-        $context = $event->getContext();
-        $codebase->methodExists(
-            new MethodIdentifier(ModelMethodHandler::getBuilderClassForModel($modelClass), $methodName),
-            $context->calling_method_id,
-            $codebase->collect_locations ? $event->getCodeLocation() : null,
-            $context->collect_initializations ? null : $source,
-            $source->getFilePath(),
-            false,
-            $context->insideUse(),
+        // `query()->method()`.
+        IndirectMethodReferenceRecorder::recordForwardedCall(
+            $event,
+            ModelMethodHandler::getBuilderClassForModel($modelClass),
+            $methodName,
         );
 
         self::storePendingBuilderMethodParams($relationAtomic->value, $methodName, $resolved->parameters);
