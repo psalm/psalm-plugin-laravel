@@ -45,10 +45,10 @@ function test_morphOne_without_generics(Shop $shop): ?DamageReport
     return $report;
 }
 
-function test_belongsTo_chained_withDefault(Shop $shop): ?Customer
+function test_belongsTo_chained_withDefault(Shop $shop): Customer
 {
     $customer = $shop->defaultCustomer;
-    assertType('Customer|null', $customer);
+    assertType('Customer', $customer);
     return $customer;
 }
 

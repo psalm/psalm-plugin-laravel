@@ -69,7 +69,7 @@ use Psalm\Type\Union;
  *   Only under the conditions of {@see parseDelegation()} (#1613)
  * - Delegation through a typed model property retains the target relation's owner (#2532).
  *
- * @psalm-type ParsedRelation = array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, proof: array{receiver: bool, pivot: ?bool, accessor: bool, propertyTargets?: array<class-string<Model>, true>}, nullable: bool, bindingClass?: string}
+ * @psalm-type ParsedRelation = array{relationClass: class-string<Relation>, relatedModel: ?string, intermediateModel: ?string, pivotModel: ?string, accessor: ?string, pivotColumns: list<string>, pivotTable: string|false|null, pivotVisible: bool, proof: array{receiver: bool, pivot: ?bool, accessor: bool, propertyTargets?: array<class-string<Model>, true>}, nullable: bool, hasDefault: bool, bindingClass?: string}
  * @psalm-type LocatedRelationMethod = array{declaring: MethodIdentifier, appearingClass: string, isTrait: bool, private: bool, publicInstance: bool, relationTyped: bool}
  * @internal
  */
@@ -176,7 +176,8 @@ final class RelationMethodParser
     {
         // A delegated `$this->other()` dispatches on the receiver, so one body can resolve per receiver.
         $receiverClass ??= $className;
-        $cacheKey = $receiverClass . '>' . $className . '::' . $methodName;
+        // Warm-up passes the cased method name, lookups the lowercase one.
+        $cacheKey = $receiverClass . '>' . $className . '::' . \strtolower($methodName);
 
         if (\array_key_exists($cacheKey, self::$cache)) {
             return self::$cache[$cacheKey];
@@ -290,7 +291,7 @@ final class RelationMethodParser
                 return null;
             }
 
-            // Returns that differ only in their pivot shape still build the same relation, without one.
+            // Returns that differ only in their pivot shape or default still build the same relation.
             $result = $result === null || $parsed === $result ? $parsed : self::mergePivotShapes($result, $parsed);
         }
 
@@ -313,6 +314,7 @@ final class RelationMethodParser
         $parsed['pivotColumns'] = [];
         $parsed['pivotTable'] = null;
         $parsed['pivotVisible'] = false;
+        $parsed['hasDefault'] = false;
         $parsed['proof'] = ['receiver' => false, 'pivot' => false, 'accessor' => false];
 
         return $parsed;
@@ -321,6 +323,7 @@ final class RelationMethodParser
     /**
      * Two returns that differ only in their pivot shape: no columns, but a refusal on either one stands and the
      * chain is visible only when both are, so a delegating `->withTimestamps()` cannot undo either.
+     * A default holds only when both set one.
      *
      * @param ParsedRelation $first
      * @param ParsedRelation $second
@@ -337,6 +340,8 @@ final class RelationMethodParser
         ];
         // A difference in diagnostic proof alone must not change the inferred shape.
         $second['proof'] = $first['proof'];
+        $hasDefault = $first['hasDefault'] && $second['hasDefault'];
+        $second['hasDefault'] = $first['hasDefault'];
         if ($first !== $second) {
             $first['pivotColumns'] = [];
             $first['pivotTable'] = $first['pivotTable'] === false || $second['pivotTable'] === false ? false : null;
@@ -344,6 +349,7 @@ final class RelationMethodParser
         }
 
         $first['proof'] = $proof;
+        $first['hasDefault'] = $hasDefault;
 
         return $first;
     }
@@ -375,17 +381,52 @@ final class RelationMethodParser
         if ($parsed !== null) {
             $parsed = self::collectPivotColumns($codebase, $parsed, $expr, $scopeClass, $parentClass, $receiverClass);
 
-            return self::applyDirectChain($codebase, $parsed, $chain, $methodStorage->return_type, $methodStorage->signature_return_type);
+            return self::withChainDefault(
+                self::applyDirectChain($codebase, $parsed, $chain, $methodStorage->return_type, $methodStorage->signature_return_type),
+                $expr,
+            );
         }
 
-        return self::parseDelegation(
+        return self::withChainDefault(self::parseDelegation(
             $codebase,
             $expr,
             $methodStorage->return_type ?? $methodStorage->signature_return_type,
             $scopeClass,
             $parentClass,
             $receiverClass,
-        );
+        ), $expr);
+    }
+
+    /**
+     * Set `hasDefault` from the last `withDefault()` of the chain; without one a delegated relation keeps its own.
+     * An argument that may be falsy at runtime sets no default.
+     *
+     * @param ?ParsedRelation $parsed
+     * @return ?ParsedRelation
+     */
+    private static function withChainDefault(?array $parsed, PhpParser\Node\Expr $expr): ?array
+    {
+        while ($expr instanceof PhpParser\Node\Expr\MethodCall
+            && (!$expr->name instanceof PhpParser\Node\Identifier || $expr->name->toLowerString() !== 'withdefault')
+        ) {
+            $expr = $expr->var;
+        }
+
+        if ($parsed === null || !$expr instanceof PhpParser\Node\Expr\MethodCall) {
+            return $parsed;
+        }
+
+        $arg = $expr->args[0] ?? null;
+        $value = $arg instanceof PhpParser\Node\Arg && !$arg->unpack ? $arg->value : null;
+        // No argument means `true`; `withDefault(...)` only creates a closure.
+        $parsed['hasDefault'] = $arg === null
+            || ($value instanceof PhpParser\Node\Expr\Array_ && isset($value->items[0]) && !$value->items[0]->unpack)
+            || $value instanceof PhpParser\Node\Expr\Closure
+            || $value instanceof PhpParser\Node\Expr\ArrowFunction
+            || ($value instanceof PhpParser\Node\Expr\CallLike && $value->isFirstClassCallable())
+            || ($value instanceof PhpParser\Node\Expr\ConstFetch && $value->name->toLowerString() === 'true');
+
+        return $parsed;
     }
 
     /**
@@ -980,6 +1021,7 @@ final class RelationMethodParser
                     'accessor' => $pivotProof['as'] ?? true,
                 ],
                 'nullable' => false,
+                'hasDefault' => false,
             ];
         }
 

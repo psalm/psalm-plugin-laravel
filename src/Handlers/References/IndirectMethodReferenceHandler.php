@@ -191,7 +191,7 @@ final class IndirectMethodReferenceHandler implements AfterCodebasePopulatedInte
         // SeedCommand::getSeeder() and Seeder::resolve() build it with the container.
         Seeder::class => ['entries' => ['run' => [true, true]], 'container' => true],
         ServiceProvider::class => [
-            'entries' => ['__construct' => [false, false], 'boot' => [true, true]],
+            'entries' => ['__construct' => [false, false], 'boot' => [true, true], 'bootconsole' => [true, true]],
             'properties' => ['bindings', 'singletons'],
         ],
         FormRequest::class => [
