@@ -45,8 +45,7 @@ final class DefaultIssueLevels
             $installedDefaults = self::$installedDefaults;
         }
 
-        /** @var array<string, IssueHandler> $installedForConfig */
-        $installedForConfig = isset($installedDefaults[$config]) ? $installedDefaults[$config] : [];
+        $installedForConfig = $installedDefaults[$config] ?? [];
 
         foreach ($issueTypes as $issueType) {
             $currentHandler = $config->getIssueHandlers()[$issueType] ?? null;
