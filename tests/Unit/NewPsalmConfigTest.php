@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Cli\InitCommand;
 use Psalm\LaravelPlugin\Config\NewPsalmConfig;
+use Psalm\Plugin\InitConfig;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -54,7 +55,7 @@ final class NewPsalmConfigTest extends TestCase
         $expected = new \SimpleXMLElement((string) \file_get_contents($this->dir . '/psalm.xml'));
 
         $psalmXml = new \SimpleXMLElement(self::PSALM_DEFAULT);
-        NewPsalmConfig::configure($psalmXml, $this->dir);
+        NewPsalmConfig::configure(new InitConfig($psalmXml, $this->dir));
 
         $this->assertSame($this->settings($expected), $this->settings($psalmXml));
     }
@@ -63,7 +64,7 @@ final class NewPsalmConfigTest extends TestCase
     public function leaves_the_config_of_other_projects_as_it_is(): void
     {
         $psalmXml = new \SimpleXMLElement(self::PSALM_DEFAULT);
-        NewPsalmConfig::configure($psalmXml, $this->dir);
+        NewPsalmConfig::configure(new InitConfig($psalmXml, $this->dir));
 
         $this->assertXmlStringEqualsXmlString(self::PSALM_DEFAULT, (string) $psalmXml->asXML());
     }

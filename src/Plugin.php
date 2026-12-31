@@ -25,24 +25,25 @@ use Psalm\LaravelPlugin\Stubs\AliasStubProvider;
 use Psalm\LaravelPlugin\Stubs\CarbonStubProvider;
 use Psalm\LaravelPlugin\Stubs\FacadeMapProvider;
 use Psalm\LaravelPlugin\Stubs\StubFileFinder;
+use Psalm\Plugin\InitConfig;
 use Psalm\Plugin\PluginEntryPointInterface;
 use Psalm\Plugin\PluginFileReads;
 use Psalm\Plugin\PluginFileReadsInterface;
 use Psalm\Plugin\PluginFixableIssuesInterface;
-use Psalm\Plugin\PluginInitInterface;
+use Psalm\Plugin\PluginInitConfigInterface;
 use Psalm\Plugin\RegistrationInterface;
 
 /**
  * @psalm-api
  * @internal
  */
-final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterface, PluginFixableIssuesInterface, PluginInitInterface
+final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterface, PluginFixableIssuesInterface, PluginInitConfigInterface
 {
     /** @inheritDoc */
     #[\Override]
-    public function configureInit(\SimpleXMLElement $psalmXml, string $projectDir): void
+    public function configureInit(InitConfig $init): void
     {
-        NewPsalmConfig::configure($psalmXml, $projectDir);
+        NewPsalmConfig::configure($init);
     }
 
     /**
