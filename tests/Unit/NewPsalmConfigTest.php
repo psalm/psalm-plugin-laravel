@@ -7,10 +7,8 @@ namespace Tests\Psalm\LaravelPlugin\Unit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use Psalm\LaravelPlugin\Cli\InitCommand;
 use Psalm\LaravelPlugin\Config\NewPsalmConfig;
 use Psalm\Plugin\InitConfig;
-use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 
 #[CoversClass(NewPsalmConfig::class)]
@@ -48,61 +46,100 @@ final class NewPsalmConfigTest extends TestCase
     }
 
     #[Test]
-    public function configures_an_app_like_the_init_command(): void
+    public function configures_an_app(): void
     {
         \touch($this->dir . '/artisan');
-        (new CommandTester(new InitCommand($this->dir)))->execute([]);
-        $expected = new \SimpleXMLElement((string) \file_get_contents($this->dir . '/psalm.xml'));
-
         $psalmXml = new \SimpleXMLElement(self::PSALM_DEFAULT);
         NewPsalmConfig::configure(new InitConfig($psalmXml, $this->dir));
 
-        $this->assertSame($this->settings($expected), $this->settings($psalmXml));
+        $this->assertXmlStringEqualsXmlString(<<<'XML'
+            <psalm xmlns="https://getpsalm.org/schema/config" errorLevel="4" findUnusedCode="true">
+                <projectFiles>
+                    <directory name="app" />
+                    <ignoreFiles allowMissingFiles="true">
+                        <directory name="vendor" />
+                        <directory name="bootstrap/cache" />
+                        <directory name="storage" />
+                    </ignoreFiles>
+                    <directory name="bootstrap" />
+                    <directory name="config" />
+                    <file name="public/index.php" />
+                    <file name="artisan" />
+                </projectFiles>
+                <issueHandlers>
+                    <ClassMustBeFinal errorLevel="info" />
+                    <ImplicitToStringCast errorLevel="info" />
+                    <MissingClosureReturnType errorLevel="info" />
+                    <MissingAbstractPureAnnotation errorLevel="info" />
+                    <MissingImmutableAnnotation errorLevel="info" />
+                    <MissingInterfaceImmutableAnnotation errorLevel="info" />
+                    <MissingPureAnnotation errorLevel="info" />
+                    <RedundantCast errorLevel="info" />
+                    <RedundantCondition errorLevel="info" />
+                    <UnnecessaryVarAnnotation errorLevel="info" />
+                </issueHandlers>
+                <forbiddenFunctions>
+                    <function name="var_dump" />
+                    <function name="dd" />
+                </forbiddenFunctions>
+            </psalm>
+            XML, (string) $psalmXml->asXML());
     }
 
     #[Test]
-    public function leaves_the_config_of_other_projects_as_it_is(): void
+    public function configures_a_package(): void
     {
+        \file_put_contents($this->dir . '/composer.json', '{"require": {"illuminate/support": "^13"}}');
         $psalmXml = new \SimpleXMLElement(self::PSALM_DEFAULT);
         NewPsalmConfig::configure(new InitConfig($psalmXml, $this->dir));
 
-        $this->assertXmlStringEqualsXmlString(self::PSALM_DEFAULT, (string) $psalmXml->asXML());
+        $this->assertSame('info', (string) $psalmXml->issueHandlers->RedundantCast['errorLevel']);
+        $this->assertContains('config', $this->directories($psalmXml));
+        // an app has these, not a package
+        $this->assertStringNotContainsString('storage', (string) $psalmXml->asXML());
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    private function settings(\SimpleXMLElement $psalmXml): array
+    #[Test]
+    public function adds_the_autoload_directories(): void
     {
-        $levels = [];
-        foreach ($psalmXml->issueHandlers->children() ?? [] as $handler) {
-            $levels[$handler->getName()] = (string) $handler['errorLevel'];
-        }
+        \touch($this->dir . '/artisan');
+        \mkdir($this->dir . '/modules');
+        \mkdir($this->dir . '/packages/pay/src', recursive: true);
+        \mkdir($this->dir . '/tests');
+        \file_put_contents($this->dir . '/composer.json', <<<'JSON'
+            {"autoload": {"psr-4": {
+                "App\\": "app/",
+                "Modules\\": ["./modules/", "missing/"],
+                "Acme\\Pay\\": "packages/pay/src",
+                "Tests\\": "tests/"
+            }}}
+            JSON);
+        $psalmXml = new \SimpleXMLElement(self::PSALM_DEFAULT);
+        NewPsalmConfig::configure(new InitConfig($psalmXml, $this->dir));
 
-        return [
-            'findUnusedCode' => (string) $psalmXml['findUnusedCode'],
-            'ensureOverrideAttribute' => (string) $psalmXml['ensureOverrideAttribute'],
-            'allowMissingFiles' => (string) $psalmXml->projectFiles->ignoreFiles['allowMissingFiles'],
-            'directories' => $this->names($psalmXml->projectFiles->directory),
-            'files' => $this->names($psalmXml->projectFiles->file),
-            'ignored' => $this->names($psalmXml->projectFiles->ignoreFiles->directory),
-            'levels' => $levels,
-            'forbidden' => $this->names($psalmXml->forbiddenFunctions->function),
-        ];
+        $this->assertSame(['app', 'modules', 'packages/pay/src', 'bootstrap', 'config'], $this->directories($psalmXml));
     }
 
     /**
      * @return list<string>
      */
-    private function names(\SimpleXMLElement $elements): array
+    private function directories(\SimpleXMLElement $psalmXml): array
     {
         $names = [];
-        foreach ($elements as $element) {
-            $names[] = (string) $element['name'];
+        foreach ($psalmXml->projectFiles->directory as $directory) {
+            $names[] = (string) $directory['name'];
         }
 
-        \sort($names);
-
         return $names;
+    }
+
+    #[Test]
+    public function leaves_the_config_of_other_projects_as_it_is(): void
+    {
+        \file_put_contents($this->dir . '/composer.json', '{"require": {"symfony/console": "^8"}}');
+        $psalmXml = new \SimpleXMLElement(self::PSALM_DEFAULT);
+        NewPsalmConfig::configure(new InitConfig($psalmXml, $this->dir));
+
+        $this->assertXmlStringEqualsXmlString(self::PSALM_DEFAULT, (string) $psalmXml->asXML());
     }
 }
