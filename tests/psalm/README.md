@@ -41,7 +41,7 @@ use function Psalm\Testing\assertType;
 function first_of_items(Collection $items): void
 {
     assertType('null|string', $items->first());
-    $items->take('two'); // error: InvalidArgument "expects int, but 'two' provided"
+    $items->take('two'); // error: InvalidArgument "expects int"
 }
 ```
 
@@ -62,7 +62,10 @@ function first_of_items(Collection $items): void
 - The second exception is a test about whether a type variable is still open, as after `collect()`: `assertType()`
   resolves it first, while the same list trace prints it (`` `_0:T ``).
 - A marker holds one part of the message, also of its second line. To expect two parts that are not next to each other,
-  repeat the call and expect the other part there. Quote the whole message where it is the same on every version.
+  repeat the call and expect the other part there.
+- Quote only the part of a message that the fixture proves, such as the expected type of a parameter or a name: Psalm
+  rewords messages and prints types differently in minor releases. Stop before `, but ... provided` unless the
+  provided type is the subject. For an incidental issue, fix the code or give the issue name only.
 - All fixtures of a suite share one symbol table. Use a namespace of your own, and no declaration of another fixture.
 - Reuse the models in `tests/Application/app/Models/`. A model declared in a fixture is not registered, and scope calls
   on it misbehave.

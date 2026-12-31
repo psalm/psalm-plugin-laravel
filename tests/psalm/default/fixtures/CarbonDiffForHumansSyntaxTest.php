@@ -33,7 +33,7 @@ function accepted(Carbon $c, CarbonImmutable $i): string
 function rejected(Carbon $c, CarbonImmutable $i): string
 {
     return $c->diffForHumans(null, true) // error: InvalidArgument "Argument 2 of Illuminate\Support\Carbon::diffForHumans expects 0|1|2|3|array<array-key, mixed>|null, but true provided"
-        . $c->diffForHumans(null, false) // error: InvalidArgument "Argument 2 of Illuminate\Support\Carbon::diffForHumans cannot be false, false value provided to parameter with type 0|1|2|3|array<array-key, mixed>|null"
+        . $c->diffForHumans(null, false) // error: InvalidArgument "Argument 2 of Illuminate\Support\Carbon::diffForHumans cannot be false"
         . $c->diffForHumans(null, 5) // error: InvalidArgument "Argument 2 of Illuminate\Support\Carbon::diffForHumans expects 0|1|2|3|array<array-key, mixed>|null, but 5 provided"
         . $i->diffForHumans(null, true) // error: InvalidArgument "Argument 2 of Carbon\CarbonImmutable::diffForHumans expects 0|1|2|3|array<array-key, mixed>|null, but true provided"
         . $i->diffForHumans(null, 5) // error: InvalidArgument "Argument 2 of Carbon\CarbonImmutable::diffForHumans expects 0|1|2|3|array<array-key, mixed>|null, but 5 provided"

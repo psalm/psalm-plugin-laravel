@@ -34,7 +34,7 @@ function test_wider_builder_hint_accepted(): void
 
 function test_unrelated_builder_hint_reported(): void
 {
-    Customer::query()->whereHas('vehicles', /** @param Builder<Part> $q */ fn (Builder $q): Builder => $q->where('name', 'x')); // error: InvalidArgument "Argument 2 of Illuminate\Database\Eloquent\Builder::whereHas expects Closure[impure](App\Builders\VehicleBuilder<App\Models\Vehicle>):mixed, but Closure[write-props|read-globals|write-globals|write-refs|io|time](Illuminate\Database\Eloquent\Builder<App\Models\Part>):Illuminate\Database\Eloquent\Builder<App\Models\Part> provided"
+    Customer::query()->whereHas('vehicles', /** @param Builder<Part> $q */ fn (Builder $q): Builder => $q->where('name', 'x')); // error: InvalidArgument "Argument 2 of Illuminate\Database\Eloquent\Builder::whereHas expects Closure[impure](App\Builders\VehicleBuilder<App\Models\Vehicle>):mixed"
 }
 
 function test_eager_load_closure_is_builder_or_relation(): void
@@ -60,7 +60,7 @@ function test_with_where_has_strips_column_suffix(): void
 
 function test_eager_load_builder_only_hint_reported(): void
 {
-    Customer::query()->withWhereHas('vehicles', fn (VehicleBuilder $q) => $q->whereElectric()); // error: InvalidArgument "Argument 2 of Illuminate\Database\Eloquent\Builder::withWhereHas expects Closure[impure](App\Builders\VehicleBuilder<App\Models\Vehicle>|Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed, but Closure[write-props|read-globals|write-globals|write-refs|io|time](App\Builders\VehicleBuilder):App\Builders\VehicleBuilder<Illuminate\Database\Eloquent\Model> provided"
+    Customer::query()->withWhereHas('vehicles', fn (VehicleBuilder $q) => $q->whereElectric()); // error: InvalidArgument "Argument 2 of Illuminate\Database\Eloquent\Builder::withWhereHas expects Closure[impure](App\Builders\VehicleBuilder<App\Models\Vehicle>|Illuminate\Database\Eloquent\Relations\HasMany<App\Models\Vehicle, App\Models\Customer>):mixed"
 }
 
 function test_eager_load_union_hint_accepted(): void

@@ -158,9 +158,9 @@ function receiver_matrix(
  */
 function direct_key_by_and_group_by(Collection $collection): void
 {
-    $_keyBy = $collection->keyBy(static fn (mixed $item): mixed => $item); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](mixed, int):(UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided"
+    $_keyBy = $collection->keyBy(static fn (mixed $item): mixed => $item); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](mixed, int):(UnitEnum|array-key)|string"
 
-    $_groupBy = $collection->groupBy(static fn (mixed $item): mixed => $item); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::groupBy expects array<array-key, mixed>|callable[impure](mixed, int):(Stringable[impure]|UnitEnum|array-key)|string, but parent type Closure[pure](mixed):mixed provided"
+    $_groupBy = $collection->groupBy(static fn (mixed $item): mixed => $item); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::groupBy expects array<array-key, mixed>|callable[impure](mixed, int):"
     assertType('Collection<array-key, *>', $_keyBy);
     assertType('Collection<array-key, Collection<int, *>>', $_groupBy);
 }

@@ -167,7 +167,7 @@ function test_root_alias_disk_rejects_non_string_non_enum_argument(): void
  */
 function test_put_with_unchecked_fopen_is_flagged(): void
 {
-    Storage::disk('s3')->put('foo.mp3', fopen('/tmp/foo', 'r')); // error: PossiblyFalseArgument "Argument 2 of Illuminate\Filesystem\FilesystemAdapter::put cannot be false, possibly false value provided"
+    Storage::disk('s3')->put('foo.mp3', fopen('/tmp/foo', 'r')); // error: PossiblyFalseArgument "Argument 2 of Illuminate\Filesystem\FilesystemAdapter::put cannot be false"
 }
 
 /** The guarded form is accepted — no diagnostic. */

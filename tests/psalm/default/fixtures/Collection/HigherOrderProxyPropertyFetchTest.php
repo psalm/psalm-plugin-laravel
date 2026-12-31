@@ -289,18 +289,18 @@ final class HigherOrderProxyPropertyFetchTest
      */
     public function evaluatedFetchesInsideIssetAndCoalesce(Collection $p, Collection $parents): void
     {
-        $_all = $p->map->id->all() ?? []; // error: RedundantConditionGivenDocblockType "Docblock-defined type array<int, int> for $p->map->id->all() is never null", DocblockTypeContradiction "Cannot resolve types for $p->map->id->all() - docblock-defined type array<int, int> does not contain null"
+        $_all = $p->map->id->all() ?? []; // error: RedundantConditionGivenDocblockType "array<int, int>", DocblockTypeContradiction "array<int, int>"
         $_first = $p->map->n->first() ?? 0;
         assertType('array<int, int>', $_all);
         $_empty = empty($p->keyBy->name->all());
         assertType('int', $_first);
         $_after = $p->keyBy->name;
-        $_number = $parents->map->child[0]->number() ?? 0; // error: RedundantCondition "Type int for $parents->map->child[0]->number() is never null", TypeDoesNotContainNull "Cannot resolve types for $parents->map->child[0]->number() - int does not contain null"
+        $_number = $parents->map->child[0]->number() ?? 0; // error: RedundantCondition "Type int", TypeDoesNotContainNull "int does not contain null"
         assertType('Collection<array-key, PropFetchItem>', $_after);
         unset($p->filter->n->all()[0]);
         assertType('int', $_number);
         $_afterUnset = $p->filter->n;
-        $_coalesce = $p->sortBy->parent ?? 'x'; // error: RedundantCondition "Type Illuminate\Support\Collection<int, PropFetchItem> for $p->sortBy->parent is always isset", TypeDoesNotContainType "Cannot resolve types for $p->sortBy->parent with type Illuminate\Support\Collection<int, PropFetchItem> and !isset assertion"
+        $_coalesce = $p->sortBy->parent ?? 'x'; // error: RedundantCondition "Illuminate\Support\Collection<int, PropFetchItem>", TypeDoesNotContainType "Illuminate\Support\Collection<int, PropFetchItem>"
         assertType('Collection<int, PropFetchItem>', $_afterUnset);
         assertType('\'x\'|Collection<int, PropFetchItem>', $_coalesce);
     }
@@ -329,7 +329,7 @@ final class HigherOrderProxyPropertyFetchTest
      */
     public function nullsafeOuterFetch(Collection $p): void
     {
-        $_parent = $p->map?->parent; // error: RedundantCondition "Type Illuminate\Support\HigherOrderCollectionProxy<'map', PropFetchItem, Illuminate\Support\Collection<int, PropFetchItem>> for $p->map is never null", TypeDoesNotContainNull "Illuminate\Support\HigherOrderCollectionProxy<'map', PropFetchItem, Illuminate\Support\Collection<int, PropFetchItem>> does not contain null"
+        $_parent = $p->map?->parent; // error: RedundantCondition "Type Illuminate\Support\HigherOrderCollectionProxy<", TypeDoesNotContainNull "Illuminate\Support\HigherOrderCollectionProxy<"
         assertType('Collection<int, PropFetchItem|null>', $_parent);
     }
 }
