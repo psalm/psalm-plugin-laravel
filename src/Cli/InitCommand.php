@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Cli;
 
+use Psalm\LaravelPlugin\Config\NewPsalmConfig;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -35,12 +36,6 @@ final class InitCommand extends Command
      * `psalm.xml.dist` when both are present.
      */
     private const PSALM_CONFIG_FILENAMES = ['psalm.xml', 'psalm.xml.dist'];
-
-    /** Conventional Laravel app directories. Only emitted if present on disk. */
-    private const LARAVEL_APP_DIRS = ['app', 'bootstrap', 'config', 'database', 'lang', 'routes'];
-
-    /** Conventional Laravel entry-point files. Only emitted if present. */
-    private const LARAVEL_APP_FILES = ['public/index.php', 'artisan'];
 
     /**
      * Ignore-target candidates. Only emitted if present on disk.
@@ -317,8 +312,8 @@ final class InitCommand extends Command
 
         // Ultimate fallback so the template still validates.
         if ($directories === [] && $files === []) {
-            $directories = self::LARAVEL_APP_DIRS;
-            $files = self::LARAVEL_APP_FILES;
+            $directories = NewPsalmConfig::APP_DIRS;
+            $files = NewPsalmConfig::APP_FILES;
         }
 
         // Scanning tests/ without the matching test-support plugin floods output with
@@ -339,14 +334,14 @@ final class InitCommand extends Command
     private function detectLaravelAppRoots(string $cwd): array
     {
         $directories = [];
-        foreach (self::LARAVEL_APP_DIRS as $dir) {
+        foreach (NewPsalmConfig::APP_DIRS as $dir) {
             if (\is_dir($cwd . \DIRECTORY_SEPARATOR . $dir)) {
                 $directories[] = $dir;
             }
         }
 
         $files = [];
-        foreach (self::LARAVEL_APP_FILES as $file) {
+        foreach (NewPsalmConfig::APP_FILES as $file) {
             if (\is_file($cwd . \DIRECTORY_SEPARATOR . $file)) {
                 $files[] = $file;
             }
