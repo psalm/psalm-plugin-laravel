@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798735660116,
+  "lastUpdate": 1798737252919,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25160,6 +25160,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 953,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "19cd5b39807525ff3e619efb2e8c2aa140e705a4",
+          "message": "feat(cli): tailor psalm --init for Laravel apps and packages (#2774)\n\n* feat(cli): tailor psalm --init for Laravel apps\n\n* refactor(cli): use InitConfig of psalm --init\n\n* build: require Psalm 7.61 for `PluginInitConfigInterface`\n\n* feat(cli): configure packages and autoload directories, keep dead code and override checks",
+          "timestamp": "2026-12-31T18:10:28+01:00",
+          "tree_id": "d749945a54380f709d8f6212994adb257e74724c",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/19cd5b39807525ff3e619efb2e8c2aa140e705a4"
+        },
+        "date": 1798737250777,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 32.01,
+            "range": "± 0.26",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 985,
             "unit": "MB"
           }
         ]
