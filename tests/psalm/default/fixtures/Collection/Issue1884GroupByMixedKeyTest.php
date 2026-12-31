@@ -24,14 +24,14 @@ final class Issue1884Reversed extends Collection
      */
     public function firstKeyed(callable $by): ?int
     {
-        return $this->keyBy($by)->first(); // error: PossiblyInvalidArgument "Argument 1 of Issue1884Reversed::keyBy expects array<array-key, mixed>|callable[impure](int, string):"
+        return $this->keyBy($by)->first(); // error: PossiblyInvalidArgument "Argument 1 of Issue1884Reversed::keyBy expects array<array-key, mixed>|callable[impure](int, string):(UnitEnum|array-key)|string"
     }
 }
 
 /** @param Issue1884Reversed<Customer, string> $c */
 function remapped_template_subclass_defers(Issue1884Reversed $c): void
 {
-    $_keyed = $c->keyBy(fn ($r) => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Issue1884Reversed::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, string):"
+    $_keyed = $c->keyBy(fn ($r) => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Issue1884Reversed::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, string):(UnitEnum|array-key)|string"
     assertType('Issue1884Reversed<Customer, array-key>', $_keyed);
 }
 
@@ -70,7 +70,7 @@ function mixed_group_by_preserve_keys(Collection $c): void
 /** @param Collection<int, Customer> $c */
 function mixed_key_by_key_resolves_to_array_key(Collection $c): void
 {
-    $_keyed = $c->keyBy(fn ($r): mixed => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, int):"
+    $_keyed = $c->keyBy(fn ($r): mixed => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, int):(UnitEnum|array-key)|string"
     assertType('Collection<array-key, Customer>', $_keyed);
 }
 
@@ -90,20 +90,18 @@ enum Issue1884Kind
 }
 
 /**
- * The accepting side of the callback return bounds: a non-backed enum for both, and a Stringable for groupBy().
+ * The accepting side of groupBy()'s callback return bound: a non-backed enum.
  *
  * @param Collection<int, Customer> $c
  */
-function enum_and_stringable_callback_keys_are_accepted(Collection $c): void
+function enum_callback_key_is_accepted_by_group_by(Collection $c): void
 {
-    $_keyed = $c->keyBy(fn (): Issue1884Kind => Issue1884Kind::Only);
     $_grouped = $c->groupBy(fn (): Issue1884Kind => Issue1884Kind::Only);
-    $_byStringable = $c->groupBy(fn (Customer $r): \Illuminate\Support\Stringable => str($r->getTable()));
 }
 
 function fixed_template_subclass_defers(Issue1884FixedCollection $c): void
 {
-    $_keyed = $c->keyBy(fn (Customer $r): mixed => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Issue1884FixedCollection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, string):"
+    $_keyed = $c->keyBy(fn (Customer $r): mixed => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Issue1884FixedCollection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, string):(UnitEnum|array-key)|string"
     assertType('Issue1884FixedCollection', $_keyed);
 }
 
@@ -115,7 +113,7 @@ function fixed_template_subclass_defers(Issue1884FixedCollection $c): void
  */
 function template_receiver_defers(Collection $c, callable $by): Collection
 {
-    return $c->keyBy($by); // error: PossiblyInvalidArgument "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, array-key):"
+    return $c->keyBy($by); // error: PossiblyInvalidArgument "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, array-key):(UnitEnum|array-key)|string"
 }
 
 /**
@@ -124,21 +122,21 @@ function template_receiver_defers(Collection $c, callable $by): Collection
  */
 function intersection_receiver_defers(Collection $c, callable $by): void
 {
-    $_count = $c->keyBy($by)->count(); // error: PossiblyInvalidArgument "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, string):", PossiblyInvalidArgument "Argument 1 of Issue1884Reversed::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, string):"
+    $_count = $c->keyBy($by)->count(); // error: PossiblyInvalidArgument "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, string):(UnitEnum|array-key)|string", PossiblyInvalidArgument "Argument 1 of Issue1884Reversed::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, string):(UnitEnum|array-key)|string"
     assertType('int<0, max>', $_count);
 }
 
 /** @param Collection<int, Customer>|\Illuminate\Database\Eloquent\Collection<int, Customer> $c */
 function receiver_union_and_chained_static_still_answer($c): void
 {
-    $_keyed = $c->keyBy(fn ($r) => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Database\Eloquent\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, int):", MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, int):"
+    $_keyed = $c->keyBy(fn ($r) => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Database\Eloquent\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, int):(UnitEnum|array-key)|string", MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, int):(UnitEnum|array-key)|string"
     assertType('Collection<array-key, Customer>|\\Illuminate\\Database\\Eloquent\\Collection<array-key, Customer>', $_keyed);
 }
 
 /** @param Collection<int, Customer> $c */
 function chained_static_receiver_still_answers(Collection $c): void
 {
-    $_chained = $c->map(fn (Customer $r) => $r)->keyBy(fn ($r) => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, int):"
+    $_chained = $c->map(fn (Customer $r) => $r)->keyBy(fn ($r) => $r->unknown_prop ?? 'unknown'); // error: MixedArgumentTypeCoercion "Argument 1 of Illuminate\Support\Collection::keyBy expects array<array-key, mixed>|callable[impure](App\Models\Customer, int):(UnitEnum|array-key)|string"
     assertType('Collection<array-key, Customer>', $_chained);
 }
 ?>

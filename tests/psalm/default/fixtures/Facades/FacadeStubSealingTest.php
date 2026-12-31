@@ -40,5 +40,6 @@ function test_sealed_facades_still_accept_real_methods(): void
     DB::table('users');
     App::environment();
     Context::when(true, static fn(): int => 1);
+    Context::unless(false, static fn(): int => 1);
 }
 ?>

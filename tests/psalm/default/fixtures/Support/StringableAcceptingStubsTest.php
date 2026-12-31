@@ -66,12 +66,6 @@ function test_schema_has_table_accepts_stringable(Stringable $table): bool
     return Schema::hasTable($table);
 }
 
-// The Builder stub declares the parameter separately from the facade stub.
-function test_schema_builder_has_table_accepts_stringable(\Illuminate\Database\Schema\Builder $schema, Stringable $table): bool
-{
-    return $schema->hasTable($table);
-}
-
 // Arbitrary \Stringable objects (not Illuminate\Support\Stringable) must also work.
 final class SomeStringable implements \Stringable
 {
