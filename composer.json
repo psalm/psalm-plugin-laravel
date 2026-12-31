@@ -33,10 +33,10 @@
         "ext-simplexml": "*",
         "ext-tokenizer": "*",
         "nikic/php-parser": "^5.0",
-        "psalm/psalm-plugin-api": "^0.4.5 || ^0.5",
+        "psalm/psalm-plugin-api": "^0.5.11",
         "sebastian/diff": "^4.0 || ^5.0 || ^6.0 || ^7.0 || ^8.0 || ^9.0",
         "symfony/console": "^6.4 || ^7.0 || ^8.0",
-        "vimeo/psalm": "^7.57.0@stable"
+        "vimeo/psalm": "^7.61.0@stable"
     },
     "require-dev": {
         "boundwize/structarmed": "^0.24",
