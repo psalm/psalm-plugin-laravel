@@ -1,7 +1,7 @@
 name: Install smoke test
 
 # Executes the README quickstart verbatim on each supported OS: install the
-# plugin from this checkout, then `psalm-laravel init`, `analyze`, and
+# plugin from this checkout, then `psalm --init`, `psalm-laravel analyze` and
 # `diagnose`. Runs against two target kinds (matrix `kind`): a fresh Laravel
 # `app`, and a real Laravel `package` (socialite) whose src/-autoload config path
 # and Testbench plugin-boot fallback the app flow never exercises (#1198).

@@ -36,7 +36,7 @@ Real output on a fresh Laravel app, tracing the two lines above from source to s
 
 ```bash
 composer require --dev psalm/plugin-laravel
-./vendor/bin/psalm-laravel init
+./vendor/bin/psalm --init
 ./vendor/bin/psalm-laravel analyze
 ./vendor/bin/psalm-laravel add github # check every pull request in CI
 ```
@@ -46,13 +46,13 @@ Full matrix under [Versions & Dependencies](#versions--dependencies).
 
 * Requires [Psalm 7](https://github.com/vimeo/psalm/releases).
 * For Laravel 11 support, use `composer require --dev psalm/plugin-laravel:^3`; the 3.x line provides the same security checks.
-* `init` writes a `psalm.xml` at the project root with the plugin enabled, `errorLevel="4"` by default (`--level 1` is strictest, `--level 8` the most lenient), Laravel-friendly issue handler defaults, and `runTaintAnalysis="true"`. Pass `--force` to overwrite an existing `psalm.xml` without prompting.
-* `./vendor/bin/psalm --init` also configures a Laravel app or package. It reports dead code too, and picks the `errorLevel` from the issues it finds.
+* `psalm --init` writes a `psalm.xml` for a Laravel app or package. It analyzes the project to pick the `errorLevel`; `--error-level=4` sets it without the analysis (`1` is strictest, `8` the most lenient). `--force` replaces an existing `psalm.xml`.
+* `psalm-laravel init` is deprecated and will be removed in v5.
 * `analyze` delegates to `vendor/bin/psalm` and passes the exit code through, so you can invoke `./vendor/bin/psalm` directly instead.
 * `analyze --plugin-option=KEY=VALUE` (repeatable) overrides a bool or enum plugin setting for one run. See [per-run overrides](docs/config.md#per-run-overrides).
 
-On the 3.x line (Psalm 6) security scanning is a separate mode rather than an extra check: enabling it makes Psalm report `Tainted...` issues and suppress every type issue.
-Keep `runTaintAnalysis` out of your `psalm.xml` there, which is why `init` on 3.x omits it, and pass the flag only for the security pass.
+On the 3.x line (Psalm 6), create the config with `./vendor/bin/psalm-laravel init`. Security scanning is a separate mode there rather than an extra check: enabling it makes Psalm report `Tainted...` issues and suppress every type issue.
+Keep `runTaintAnalysis` out of your `psalm.xml` there, and pass the flag only for the security pass.
 Putting it in the config turns every run taint-only, including the `--set-baseline` run below.
 
 ```bash
