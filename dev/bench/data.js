@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798672195190,
+  "lastUpdate": 1798735660116,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25125,6 +25125,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 954,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "71dc5858520874d13bc1b5a9d182f41b41313295",
+          "message": "fix(facades): report unknown methods on `Http` and `Context` with Laravel 13.x-dev (#2773)\n\n* test: keep type tests green on Psalm 7.60\n\n- allow the deliberate private `static::` calls that 7.60 reports as `UnsafeStaticAccess`\n- 7.60 stops losing the taint of a reused `Stringable` variable; fresh receivers make older versions check the same lines\n\n* fix(facades): keep `Context` and `Http` sealed on Laravel 13.x-dev\n\n- unreadable `when()`/`unless()` tags there stop Psalm from reporting misspelled facade methods\n\n* test: shorten expected messages to what the fixtures prove\n\n- Psalm rewords messages and prints types differently in minor releases\n- prove the dropped `keyBy()`, `groupBy()` and `hasTable()` parameter types with calls that report nothing\n\n* test: keep the parameter types that our stubs decide in the markers\n\n- `keyBy()` and `hasTable()` parameter types come from our stubs, so the markers show them again\n- call `unless()` on `Context` and `Http` next to `when()`",
+          "timestamp": "2026-12-31T17:44:57+01:00",
+          "tree_id": "6cf277960a4bb0806f6b7bd443c246aa8f7b1fb3",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/71dc5858520874d13bc1b5a9d182f41b41313295"
+        },
+        "date": 1798735658689,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 25.41,
+            "range": "± 0.31",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 953,
             "unit": "MB"
           }
         ]
