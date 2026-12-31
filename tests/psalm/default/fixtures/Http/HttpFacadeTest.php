@@ -62,6 +62,9 @@ function test_http_facade_chains(string $u): void
 
     $_headers = Http::withHeaders(['a' => 'b'])->acceptJson()->get($u);
     assertType('Response', $_headers);
+
+    Http::when(true, static fn(PendingRequest $request): PendingRequest => $request->acceptJson());
+    Http::unless(false, static fn(PendingRequest $request): PendingRequest => $request->acceptJson());
 }
 
 /** Factory-owned methods keep the facade root's types; the mixin does not reach them. */

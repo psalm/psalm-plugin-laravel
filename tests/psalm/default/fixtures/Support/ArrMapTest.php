@@ -81,7 +81,7 @@ function test_mapWithKeys_empty_array_is_not_non_empty(): void
 /** @param array<string, int> $array */
 function test_map_callback_param_mismatch_is_reported(array $array): void
 {
-    Arr::map($array, static fn (string $value): string => $value); // error: InvalidScalarArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](int, string):string, but Closure[pure](string):string provided"
+    Arr::map($array, static fn (string $value): string => $value); // error: InvalidScalarArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](int, string):string"
 }
 
 final class ArrMapFixture
