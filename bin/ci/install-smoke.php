@@ -5,16 +5,16 @@ declare(strict_types=1);
 /**
  * Cross-OS install/configuration smoke test. Follows the README quickstart
  * verbatim, installing the plugin from the current checkout and then running
- * `psalm-laravel init`, `analyze`, `diagnose` against a target project.
+ * `psalm --init`, `psalm-laravel analyze` and `diagnose` against a target project.
  *
  * Two target-project modes, selected by PROJECT_KIND (default `app`):
  *   - `app`     — a fresh `laravel/laravel` project. Exercises the Laravel-app
- *                 config path (`InitCommand::detectLaravelAppRoots()` and a
- *                 `bootstrap/app.php` plugin boot).
+ *                 config path (`NewPsalmConfig`) and a
+ *                 `bootstrap/app.php` plugin boot.
  *   - `package` — a real Laravel *package* checkout (default: laravel/socialite),
  *                 which autoloads from `src/` and ships no `artisan`. Exercises the
- *                 package config path (`InitCommand::detectPackageRoots()` and the
- *                 Orchestra Testbench plugin-boot fallback) that the app flow never
+ *                 package config path (`NewPsalmConfig`) and the
+ *                 Orchestra Testbench plugin-boot fallback that the app flow never
  *                 touches (#1198).
  *
  * PHP (not Bash) so the exact same script runs on Ubuntu, Windows, and macOS.
@@ -325,38 +325,38 @@ foreach ($configSteps as $configArgs) {
 $requireCommand = ['composer', 'require', '--dev', '--no-interaction', '--no-ansi', '--no-blocking', 'psalm/plugin-laravel:*@dev'];
 runStep('composer require psalm/plugin-laravel', $requireCommand, $appDir, ['COMPOSER_MEMORY_LIMIT' => '-1'], $verbose, $appDir);
 
-// --- Step 4: psalm-laravel init, and assert the generated config -----------
+// --- Step 4: psalm --init, and assert the generated config -----------------
 
-$initCommand = [\PHP_BINARY, $psalmLaravelBin($appDir), 'init', '--no-interaction'];
-runStep('psalm-laravel init', $initCommand, $appDir, [], $verbose, $appDir);
+$initCommand = [\PHP_BINARY, \dirname($psalmLaravelBin($appDir)) . \DIRECTORY_SEPARATOR . 'psalm', '--init', '--error-level=4'];
+runStep('psalm --init', $initCommand, $appDir, [], $verbose, $appDir);
 
 $psalmXmlPath = $appDir . \DIRECTORY_SEPARATOR . 'psalm.xml';
 if (!\is_file($psalmXmlPath)) {
-    reportFailure('assert psalm.xml exists', [], null, $appDir, '', \sprintf('Expected %s to exist after `psalm-laravel init`.', $psalmXmlPath), $appDir);
+    reportFailure('assert psalm.xml exists', [], null, $appDir, '', \sprintf('Expected %s to exist after `psalm --init`.', $psalmXmlPath), $appDir);
 }
 
 $psalmXmlContents = \file_get_contents($psalmXmlPath);
-if ($psalmXmlContents === false || !\str_contains($psalmXmlContents, 'Psalm\\LaravelPlugin\\Plugin')) {
-    reportFailure('assert psalm.xml registers the plugin', [], null, $appDir, (string) $psalmXmlContents, 'Expected psalm.xml to reference Psalm\\LaravelPlugin\\Plugin.', $appDir);
+if ($psalmXmlContents === false || !\str_contains($psalmXmlContents, '<RedundantCast errorLevel="info" />')) {
+    // Psalm enables the plugin itself, so the config doesn't name it.
+    reportFailure('assert the plugin configured psalm.xml', [], null, $appDir, (string) $psalmXmlContents, 'Expected psalm.xml to have the issue levels of NewPsalmConfig.', $appDir);
 }
 
-// Package mode only: prove `init` took the package branch (detectPackageRoots),
-// not the Laravel-app branch. A package autoloads from its own root(s) — `src` for
+// Package mode only: prove the config is that of a package, not of an app. A package autoloads from its own root(s) — `src` for
 // socialite, or whatever PACKAGE_EXPECTED_ROOTS names — and ships no artisan, so a
 // correct package config scans each expected <directory name="..."/> and emits none
 // of the app-only <file name="artisan"/> / <directory name="app"/> entries.
-// Whitespace in the generated markup is fixed by InitCommand's template, so
+// Psalm fixes the whitespace in the generated markup, so
 // exact-substring matching is safe here.
 if ($projectKind === 'package') {
     $contents = $psalmXmlContents;
     foreach ($expectedRoots as $root) {
-        $marker = \sprintf('<directory name="%s"/>', $root);
+        $marker = \sprintf('<directory name="%s" />', $root);
         if (!\str_contains($contents, $marker)) {
             reportFailure('assert psalm.xml scans the package root', [], null, $appDir, $contents, \sprintf('Expected package-mode psalm.xml to scan %s.', $marker), $appDir);
         }
     }
 
-    foreach (['<file name="artisan"/>', '<directory name="app"/>'] as $appOnlyMarker) {
+    foreach (['<file name="artisan" />', '<directory name="app" />'] as $appOnlyMarker) {
         if (\str_contains($contents, $appOnlyMarker)) {
             reportFailure('assert psalm.xml used the package (not Laravel-app) layout', [], null, $appDir, $contents, \sprintf('Package-mode psalm.xml unexpectedly contains the app-only marker %s.', $appOnlyMarker), $appDir);
         }
@@ -366,12 +366,10 @@ if ($projectKind === 'package') {
 // --- Step 5: psalm-laravel analyze ------------------------------------------
 
 $analyzeCommand = [\PHP_BINARY, $psalmLaravelBin($appDir), 'analyze', '--no-cache', '--no-progress', '--output-format=compact'];
-// app mode analyzes a pristine skeleton and must be issue-free (exit 0). package
-// mode analyzes a real third-party package we do not own: Psalm exiting 2 means it
-// ran to completion but found issues in *that package's* own code, which is not a
-// plugin install failure — accept it, while still failing on 1 (a Psalm/launcher
-// error, the #1189 class this smoke test exists to catch).
-$analyzeAllowedExitCodes = $projectKind === 'package' ? [0, 2] : [0];
+// Psalm exiting 2 means it ran to completion but found issues in the code of the target (a new app has
+// unused closure params, for example), which is not a plugin install failure. Accept it, while still failing
+// on 1 (a Psalm/launcher error, the #1189 class this smoke test exists to catch).
+$analyzeAllowedExitCodes = [0, 2];
 runStep('psalm-laravel analyze', $analyzeCommand, $appDir, [], $verbose, $appDir, $analyzeAllowedExitCodes);
 
 // --- Step 6: psalm-laravel diagnose -----------------------------------------

@@ -29,9 +29,9 @@ On the 3.x line (Psalm 6) there is a second trap here. Taint analysis is an excl
 
 ## 3. Raise strictness gradually
 
-Start at `errorLevel="4"`, work toward `1`, and shrink the baseline as you go. Each step down surfaces a new class of issue, so moving one level at a time keeps each batch reviewable.
+Start at the `errorLevel` that `psalm --init` picks, work toward `1`, and shrink the baseline as you go. Each step down surfaces a new class of issue, so moving one level at a time keeps each batch reviewable.
 
-Psalm's levels run from `1` (strictest) to `8` (most lenient). `psalm-laravel init` writes `4` by default.
+Psalm's levels run from `1` (strictest) to `8` (most lenient). `psalm --init --error-level=4` sets the level instead of picking it.
 
 ## Turning down the noise
 

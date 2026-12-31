@@ -15,6 +15,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Writes a Laravel-tailored psalm.xml into the current working directory.
  *
+ * Deprecated: `psalm --init` asks the plugin for the same (see NewPsalmConfig). To be removed in v5.
+ *
  * Deliberately does NOT boot Psalm or Laravel: it must stay safe to run when
  * psalm.xml is broken or missing, which is exactly when users reach for it.
  *
@@ -25,7 +27,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *     config?: array{'vendor-dir'?: string},
  * }
  */
-#[AsCommand(name: 'init', description: 'Generate a Laravel-tailored psalm.xml in the current directory.')]
+#[AsCommand(name: 'init', description: 'Deprecated, use `psalm --init`. Generate a Laravel-tailored psalm.xml in the current directory.')]
 final class InitCommand extends Command
 {
     private const DEFAULT_ERROR_LEVEL = '4';
@@ -123,6 +125,7 @@ final class InitCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $io = new SymfonyStyle($input, $output);
+        $io->getErrorStyle()->warning('`psalm-laravel init` is deprecated and will be removed in v5. Use `vendor/bin/psalm --init` instead.');
 
         $level = $this->validateLevel($input, $io);
         if ($level === null) {

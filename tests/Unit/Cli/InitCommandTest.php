@@ -95,6 +95,17 @@ final class InitCommandTest extends TestCase
     }
 
     #[Test]
+    public function warns_on_stderr_that_it_is_deprecated(): void
+    {
+        $tester = $this->makeTester();
+
+        $tester->execute([], ['capture_stderr_separately' => true]);
+
+        $this->assertStringContainsString('vendor/bin/psalm --init', $tester->getErrorOutput());
+        $this->assertStringNotContainsString('deprecated', $tester->getDisplay());
+    }
+
+    #[Test]
     public function closing_output_leads_to_the_ci_command(): void
     {
         $tester = $this->makeTester();

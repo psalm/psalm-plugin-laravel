@@ -42,10 +42,7 @@ $application = new Application('psalm-laravel');
 // autoloader (above) may pull any version from the consuming project.
 $application->addCommands([new InitCommand(), new AnalyzeCommand(), new AddCommand(), new DiagnoseCommand(), new AnnotateCommand()]);
 
-// When invoked with no command, pick one based on workspace state: `init` if
-// psalm.xml is missing (first-run setup), otherwise `analyze` (everyday use).
-$cwd = getcwd();
-$hasPsalmConfig = is_string($cwd) && file_exists($cwd . DIRECTORY_SEPARATOR . 'psalm.xml');
-$application->setDefaultCommand($hasPsalmConfig ? 'analyze' : 'init');
+// Without a psalm.xml, Psalm says to run `psalm --init`.
+$application->setDefaultCommand('analyze');
 
 $application->run();
