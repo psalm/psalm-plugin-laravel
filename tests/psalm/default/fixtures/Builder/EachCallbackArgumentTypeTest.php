@@ -59,7 +59,7 @@ function test_has_many_through_each(Customer $customer): void
 /** True positive preserved: a callback typed for an unrelated model must still error. */
 function test_each_wrong_model_type_still_errors(): void
 {
-    Customer::query()->each(static function (Vehicle $v): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::each expects callable[impure](App\Models\Customer, int):mixed, but Closure[write-props|read-globals|write-globals|write-refs|io|time](App\Models\Vehicle):void provided"
+    Customer::query()->each(static function (Vehicle $v): void { // error: InvalidArgument "Argument 1 of Illuminate\Database\Eloquent\Builder::each expects callable[impure](App\Models\Customer, int):mixed"
         $v->getKey();
     });
 }

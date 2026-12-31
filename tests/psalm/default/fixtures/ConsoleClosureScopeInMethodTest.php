@@ -39,7 +39,7 @@ class ConsoleSelfArgProvider extends ServiceProvider
         });
     }
 
-    private static function sig(): string
+    protected static function sig(): string
     {
         return 'do:thing';
     }

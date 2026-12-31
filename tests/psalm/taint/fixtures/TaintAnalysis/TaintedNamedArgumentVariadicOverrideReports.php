@@ -27,6 +27,12 @@ class Base
         static::s(sink: tainted());
     }
 
+    /**
+     * Calling a private method through `static::` is the case itself. Psalm reports it since 7.60.0;
+     * older versions report the suppression as unused.
+     *
+     * @psalm-suppress UnsafeStaticAccess, UnusedPsalmSuppress
+     */
     public static function viaStaticPrivate(): void
     {
         static::p(sink: tainted());
