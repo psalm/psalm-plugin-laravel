@@ -7,6 +7,7 @@ namespace Psalm\LaravelPlugin;
 use Illuminate\Foundation\Application;
 use Psalm\Internal\Analyzer\ProjectAnalyzer;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
+use Psalm\LaravelPlugin\Config\NewPsalmConfig;
 use Psalm\LaravelPlugin\Config\PluginConfig;
 use Psalm\LaravelPlugin\Config\PluginOverrides;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Metadata\ModelMetadataRegistry;
@@ -28,14 +29,22 @@ use Psalm\Plugin\PluginEntryPointInterface;
 use Psalm\Plugin\PluginFileReads;
 use Psalm\Plugin\PluginFileReadsInterface;
 use Psalm\Plugin\PluginFixableIssuesInterface;
+use Psalm\Plugin\PluginInitInterface;
 use Psalm\Plugin\RegistrationInterface;
 
 /**
  * @psalm-api
  * @internal
  */
-final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterface, PluginFixableIssuesInterface
+final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterface, PluginFixableIssuesInterface, PluginInitInterface
 {
+    /** @inheritDoc */
+    #[\Override]
+    public function configureInit(\SimpleXMLElement $psalmXml, string $projectDir): void
+    {
+        NewPsalmConfig::configure($psalmXml, $projectDir);
+    }
+
     /**
      * psalm-mcp loads the project again when one of these files changes. It already watches every file that booting
      * Laravel includes (`config/`, `bootstrap/`, providers), but migrations and schema dumps are parsed, not included.
