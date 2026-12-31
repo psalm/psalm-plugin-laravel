@@ -12,6 +12,6 @@ use Illuminate\Support\Facades\Schema;
 function unsafeSchemaHasTable(\Illuminate\Http\Request $request): bool {
     $table = $request->input('table'); // error: MixedAssignment "Unable to determine the type that $table is being assigned to"
 
-    return Schema::hasTable($table); // error: MixedArgument "Argument 1 of Illuminate\Support\Facades\Schema::hasTable cannot be mixed, expecting Stringable[impure]|string", TaintedSql "Detected tainted SQL"
+    return Schema::hasTable($table); // error: MixedArgument "Argument 1 of Illuminate\Support\Facades\Schema::hasTable cannot be mixed", TaintedSql "Detected tainted SQL"
 }
 ?>

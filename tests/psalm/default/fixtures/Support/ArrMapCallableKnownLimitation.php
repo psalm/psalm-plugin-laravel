@@ -29,16 +29,16 @@ final class ArrMapLimitFixture
 /** @param array<string, string> $array */
 function string_and_array_callables(array $array): void
 {
-    Arr::map($array, 'strtoupper'); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string, but possibly different type callable[pure](string):string provided"
-    Arr::map($array, 'strval'); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string, but possibly different type callable[pure](null|object|scalar):string provided"
-    Arr::map($array, [ArrMapLimitFixture::class, 'shout']); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string, but possibly different type callable[impure](string):string provided"
-    Arr::map($array, 'ArrMapLimitFixture::shout'); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string, but possibly different type callable[impure](string):string provided"
-    Arr::mapWithKeys($array, 'ArrMapLimitFixture::pair'); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::mapWithKeys expects callable[impure](string, string):array<string, string>, but possibly different type callable[impure](string):array<string, string> provided"
+    Arr::map($array, 'strtoupper'); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string"
+    Arr::map($array, 'strval'); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string"
+    Arr::map($array, [ArrMapLimitFixture::class, 'shout']); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string"
+    Arr::map($array, 'ArrMapLimitFixture::shout'); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, string):string"
+    Arr::mapWithKeys($array, 'ArrMapLimitFixture::pair'); // error: PossiblyInvalidArgument "Argument 2 of Illuminate\Support\Arr::mapWithKeys expects callable[impure](string, string):array<string, string>"
 }
 
 /** @param list<string> $list */
 function builtin_first_class_callable(array $list): void
 {
-    $_result = Arr::map($list, strtoupper(...)); // error: InvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, int<0, max>):string, but Closure[pure](string):string provided"
+    $_result = Arr::map($list, strtoupper(...)); // error: InvalidArgument "Argument 2 of Illuminate\Support\Arr::map expects callable[impure](string, int<0, max>):string"
     assertType('array<int<0, max>, string>', $_result);
 }

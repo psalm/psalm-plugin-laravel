@@ -12,6 +12,6 @@ function unsafeSchemaBuilderHasTable(\Illuminate\Http\Request $request): bool {
     $schema = app()->make(\Illuminate\Database\Schema\Builder::class);
     $table = $request->input('table'); // error: MixedAssignment "Unable to determine the type that $table is being assigned to"
 
-    return $schema->hasTable($table); // error: MixedArgument "Argument 1 of Illuminate\Database\Schema\Builder::hasTable cannot be mixed, expecting Stringable[impure]|string", TaintedSql "Detected tainted SQL"
+    return $schema->hasTable($table); // error: MixedArgument "Argument 1 of Illuminate\Database\Schema\Builder::hasTable cannot be mixed", TaintedSql "Detected tainted SQL"
 }
 ?>

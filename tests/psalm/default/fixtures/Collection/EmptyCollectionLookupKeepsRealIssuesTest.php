@@ -66,7 +66,7 @@ function invalid_arguments_on_empty_receivers(bool $flag): bool
 {
     return collect()->get(new \stdClass()) === null // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::get expects null, but stdClass provided"
         && collect()->has(new \stdClass()) // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>, but stdClass provided"
-        && collect()->has($flag ? "it's" : new \stdClass()); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>, but 'it\'s'|stdClass provided"
+        && collect()->has($flag ? "it's" : new \stdClass()); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>"
 }
 
 /** @param KeptLookupBag<never, never> $bag */

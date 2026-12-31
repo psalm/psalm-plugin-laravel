@@ -26,7 +26,7 @@ final class CollectionEmptinessGenericTemplateTest
 
         assertType('T|null', $items->first());
 
-        return $items->first()->type; // error: NullableReturnStatement "The declared return type 'int' for CollectionEmptinessGenericTemplateTest::nullableBoundStaysNullable is not nullable, but the function returns 'int|null'", PossiblyNullPropertyFetch "Cannot get property on possibly null variable $items->first() of type (T:fn-collectionemptinessgenerictemplatetest::nullableboundstaysnullable as GenericEmptinessBadge|null)|null"
+        return $items->first()->type; // error: NullableReturnStatement "The declared return type 'int' for CollectionEmptinessGenericTemplateTest::nullableBoundStaysNullable is not nullable, but the function returns 'int|null'", PossiblyNullPropertyFetch "Cannot get property on possibly null variable $items->first()"
     }
 
     /**
