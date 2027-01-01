@@ -399,10 +399,13 @@ final class ApplicationProvider
 
         /** @psalm-suppress MixedAssignment */
         $app = require $path;
-        assert(
-            $app instanceof LaravelApplication,
-            'bootstrap/app.php did not return an Application instance: ' . $path,
-        );
+
+        if (!$app instanceof LaravelApplication) {
+            require_once __DIR__ . '/TestbenchMissingException.php';
+            throw new TestbenchMissingException(
+                $path . ' does not return a Laravel application (' . LaravelApplication::class . ')',
+            );
+        }
 
         self::$bootMode = 'bootstrap';
         self::$bootPath = $path;
