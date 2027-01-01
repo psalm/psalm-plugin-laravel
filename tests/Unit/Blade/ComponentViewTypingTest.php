@@ -168,11 +168,13 @@ final class ComponentViewTypingTest extends TestCase
         yield 'a method closure with @param-out self' => ['toolbar.blade.php', []];
         // #1935: `$this->save()` and the boot-time macro `flash()` resolve, the `__get()` read
         // `$this->total` (a `#[Computed]` property) and a guard on the possibly uninitialized `$post`
-        // stay silent; what the classes lack reports, `$this` in a template-declared class included.
+        // stay silent; what the classes lack reports, `$this` in a template-declared class and a read
+        // through a copy of `$this` included.
         yield 'Livewire: a member typo on a property and on $this' => ['livewire/show-post.blade.php', [
             'UndefinedMethod: Method App\Models\Post::typo does not exist',
             'UndefinedMagicMethod: Magic method App\Livewire\ShowPost::publish does not exist',
             'UndefinedThisPropertyFetch: Instance property LocalProbe::$missing is not defined',
+            'UndefinedMagicPropertyFetch: Magic instance property App\Livewire\ShowPost::$total is not defined',
         ]];
     }
 
