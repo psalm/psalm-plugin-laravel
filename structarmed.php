@@ -15,6 +15,7 @@ return Architecture::define()
     ->layer('Bootstrap', 'src/Bootstrap/')
     ->layer('Cli', 'src/Cli/')
     ->layer('Config', 'src/Config/')
+    ->layer('ErrorReporting', 'src/ErrorReporting/')
     ->layer('Handlers', 'src/Handlers/')
     ->layer('Internal', 'src/Internal/')
     ->layer('Issues', 'src/Issues/')
@@ -26,20 +27,17 @@ return Architecture::define()
 
         'Bootstrap' => ['Internal'],
         'Stubs' => ['Internal'],
-        'Internal' => ['Blade', 'Bootstrap', 'Config', 'Issues'],
+        'Internal' => ['Issues'],
         'Blade' => ['Handlers', 'Internal', 'Issues'],
         'Handlers' => ['Blade', 'Bootstrap', 'Internal', 'Issues', 'Stubs'],
+        'ErrorReporting' => ['Blade', 'Bootstrap', 'Config', 'Internal'],
 
         // entry points
-        'Plugin' => ['+Handlers', 'Config'],
+        'Plugin' => ['+Handlers', 'Config', 'ErrorReporting'],
         'Cli' => ['Plugin', 'Blade', 'Bootstrap', 'Config'],
     ])
-    ->forbidCircularDependencies(except: [
-        // Blade reads the view-data facts the Views handlers collect, which in turn drive Blade analysis
-        'Blade' => ['Handlers', 'Internal'],
-        // InternalErrorClassifier recognises the Blade and Bootstrap exceptions it classifies
-        'Bootstrap' => 'Internal',
-    ])
+    // Blade uses the view-call and view-data helpers of Handlers/Views, whose handlers in turn use Blade's contracts and registries (one feature in two directories)
+    ->forbidCircularDependencies(except: ['Blade' => 'Handlers'])
     ->rule('classes.must_be_final', new MustBeFinalRule(Psr4Preset::SOURCE_LAYER))
     ->skip([
         '*/tests/Application',

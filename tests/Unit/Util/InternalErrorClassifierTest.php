@@ -10,7 +10,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Blade\BladeDisabledException;
 use Psalm\LaravelPlugin\Bootstrap\TestbenchMissingException;
-use Psalm\LaravelPlugin\Internal\InternalErrorClassifier;
+use Psalm\LaravelPlugin\ErrorReporting\InternalErrorClassifier;
+use Psalm\LaravelPlugin\ErrorReporting\InternalErrorReporter;
 
 #[CoversClass(InternalErrorClassifier::class)]
 final class InternalErrorClassifierTest extends TestCase
@@ -66,8 +67,13 @@ final class InternalErrorClassifierTest extends TestCase
     #[Test]
     public function it_skips_internal_error_machinery_frames(): void
     {
-        $this->assertNull(InternalErrorClassifier::hintForFile('/x/src/Internal/InternalErrorReporter.php'));
-        $this->assertNull(InternalErrorClassifier::hintForFile('/x/src/Internal/InternalErrorClassifier.php'));
+        // The real files, so the skip list cannot silently lag behind a move of either class.
+        foreach ([InternalErrorReporter::class, InternalErrorClassifier::class] as $class) {
+            $file = (new \ReflectionClass($class))->getFileName();
+
+            $this->assertIsString($file);
+            $this->assertNull(InternalErrorClassifier::hintForFile($file), $file);
+        }
     }
 
     #[Test]

@@ -46,7 +46,7 @@ This branch is `4.x`: Psalm 7, Laravel 12 and 13 (exact constraints: `composer.j
 
 ## Error handling
 
-- Failed stub generation, Laravel app boot, or model and facade discovery must produce a visible warning through `src/Internal/InternalErrorReporter.php`, never silent degradation.
+- Failed stub generation, Laravel app boot, or model and facade discovery must produce a visible warning through `src/ErrorReporting/InternalErrorReporter.php`, never silent degradation.
 - Flag `catch (\Throwable)` or `catch (\Exception)` broader than the failure mode it guards.
 
 ## Do not flag
