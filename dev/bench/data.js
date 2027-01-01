@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798814395721,
+  "lastUpdate": 1798844914110,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25335,6 +25335,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 986,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "orklah@users.noreply.github.com",
+            "name": "orklah",
+            "username": "orklah"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "229cebd5e12aece28f17be64d9b1f7b063406d5a",
+          "message": "fix(blade): keep computed Livewire properties silent when Psalm reports `UndefinedMagicPropertyFetch` (#2781)\n\n* fix(blade): keep computed Livewire properties silent under Psalm's renamed issue\n\nvimeo/psalm#19236 reports an undefined property read through `$this` in a class\nwith `__get()` as `UndefinedMagicPropertyFetch`, which the Blade relocator did\nnot recognise. Only a read through `$this` is dropped, as before.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n\n* test: expect `mixed|null` for the defaulted FormRequest reads\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n\n* refactor: mark the receiver check mutation-free\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\n\n---------\n\nCo-authored-by: Claude Opus 5.6 <noreply@anthropic.com>",
+          "timestamp": "2027-01-02T00:05:21+01:00",
+          "tree_id": "669480e249b2f04e88e8617930532b4b1a2a4721",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/229cebd5e12aece28f17be64d9b1f7b063406d5a"
+        },
+        "date": 1798844912803,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 31.68,
+            "range": "± 0.18",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 984,
             "unit": "MB"
           }
         ]
