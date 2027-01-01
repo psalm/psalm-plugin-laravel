@@ -10,7 +10,7 @@ use PHPUnit\Framework\Attributes\IgnoreDeprecations;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Config\PluginConfig;
-use Psalm\LaravelPlugin\Internal\IssueUrlGenerator;
+use Psalm\LaravelPlugin\ErrorReporting\IssueUrlGenerator;
 
 #[CoversClass(IssueUrlGenerator::class)]
 final class IssueUrlGeneratorTest extends TestCase

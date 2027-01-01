@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Psalm\LaravelPlugin\Internal;
+namespace Psalm\LaravelPlugin\ErrorReporting;
 
 use Composer\InstalledVersions;
 use Psalm\LaravelPlugin\Config\PluginConfig;
+use Psalm\LaravelPlugin\Internal\LaravelAiIntegration;
 
 /** @internal */
 final class IssueUrlGenerator

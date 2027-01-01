@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Psalm\LaravelPlugin\Internal;
+namespace Psalm\LaravelPlugin\ErrorReporting;
 
 use Psalm\LaravelPlugin\Blade\BladeDisabledException;
 use Psalm\LaravelPlugin\Bootstrap\TestbenchMissingException;
@@ -79,8 +79,8 @@ final class InternalErrorClassifier
         // Skip plugin-internal error reporting frames — they appear on every
         // failure path and would otherwise classify every error as "plugin bug"
         if (
-            \str_contains($normalized, '/Internal/InternalErrorReporter.php')
-            || \str_contains($normalized, '/Internal/InternalErrorClassifier.php')
+            \str_contains($normalized, '/ErrorReporting/InternalErrorReporter.php')
+            || \str_contains($normalized, '/ErrorReporting/InternalErrorClassifier.php')
         ) {
             return null;
         }

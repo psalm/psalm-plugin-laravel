@@ -9,7 +9,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Config\PluginConfig;
-use Psalm\LaravelPlugin\Internal\InternalErrorReporter;
+use Psalm\LaravelPlugin\ErrorReporting\InternalErrorReporter;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Symfony\Component\Process\Process;
 use Tests\Psalm\LaravelPlugin\Unit\Fixtures\CollectingProgress;
@@ -73,8 +73,8 @@ final class InternalErrorReporterTest extends TestCase
             require $argv[1];
             $output = new Psalm\Progress\VoidProgress();
             $config = Psalm\LaravelPlugin\Config\PluginConfig::fromXml(null);
-            Psalm\LaravelPlugin\Internal\InternalErrorReporter::report(new RuntimeException('init boom'), $output, $config);
-            Psalm\LaravelPlugin\Internal\InternalErrorReporter::reportDegradedBoot(new RuntimeException('boot boom'), $output, $config);
+            Psalm\LaravelPlugin\ErrorReporting\InternalErrorReporter::report(new RuntimeException('init boom'), $output, $config);
+            Psalm\LaravelPlugin\ErrorReporting\InternalErrorReporter::reportDegradedBoot(new RuntimeException('boot boom'), $output, $config);
             PHP;
 
         $process = new Process([\PHP_BINARY, '-r', $script, \dirname(__DIR__, 3) . '/vendor/autoload.php']);

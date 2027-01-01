@@ -149,6 +149,7 @@ Pattern catalog: `docs/contributing/code-patterns.md`. Non-negotiables:
 - `src/Handlers/<Feature>/`: Psalm hook handlers, one directory per feature area.
 - `src/Handlers/Eloquent/Metadata/`: `ModelMetadataRegistry`, the per-model metadata store; completeness-gating semantics are in code-patterns.md.
 - `src/Bootstrap/`: Laravel app boot. `ApplicationProvider::doGetApp()` holds the resolution logic.
+- `src/ErrorReporting/`: reports plugin boot failures (hint, issue URL). Only `Plugin.php` uses it.
 - `src/Stubs/` providers plus `stubs/` files. Layout and merging rules: contributing README.
 - `src/Cli/`: the `psalm-laravel` binary (init, add GitHub, diagnose, analyze). `<ignoreFiles>` skips analysis, not scanning: a dir listed in `<projectFiles>` under an ignored parent gets scanned but never analyzed and silently reports zero issues.
 - `src/Issues/`: custom issue classes, each paired with `docs/issues/<Name>.md` via `DOCUMENTATION_URL`.
