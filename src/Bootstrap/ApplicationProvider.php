@@ -93,20 +93,25 @@ final class ApplicationProvider
         self::$runtimeDeclaredFunctionIds = [];
         self::$runtimeDeclaredConstants = [];
 
-        // Without the application class nothing was booted, and the classes below may not be installed either.
-        if (!\class_exists(LaravelApplication::class)) {
-            return;
+        // Only loaded classes have state. Loading one that is not installed, or lacks a package, throws, and here
+        // nothing catches it. Without a Laravel application the container belongs to the project, for example to Lumen.
+        if (\class_exists(LaravelApplication::class, false)) {
+            \Illuminate\Support\Facades\Facade::clearResolvedInstances();
+            \Illuminate\Support\Facades\Facade::setFacadeApplication(null);
+            Container::setInstance();
         }
 
-        \Illuminate\Support\Facades\Facade::clearResolvedInstances();
-        \Illuminate\Support\Facades\Facade::setFacadeApplication(null);
         // Keep the one registered loader and clear its aliases. Replacing the
         // singleton leaves its bound load() closure on PHP's autoload stack, so a
         // name that belonged only to the previous application could still resolve.
-        \Illuminate\Foundation\AliasLoader::getInstance()->setAliases([]);
-        \Illuminate\Container\Container::setInstance();
+        if (\class_exists(\Illuminate\Foundation\AliasLoader::class, false)) {
+            \Illuminate\Foundation\AliasLoader::getInstance()->setAliases([]);
+        }
+
         // `Date::use()` state is a static the app's own boot sets again; it must not outlive its application.
-        \Illuminate\Support\DateFactory::useDefault();
+        if (\class_exists(\Illuminate\Support\DateFactory::class, false)) {
+            \Illuminate\Support\DateFactory::useDefault();
+        }
     }
 
     /**

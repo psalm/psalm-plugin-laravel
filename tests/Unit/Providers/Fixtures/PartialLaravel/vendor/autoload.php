@@ -18,6 +18,11 @@ if (isset($classMap[HttpKernelInterface::class])) {
     \file_put_contents($classMap[Application::class], \str_replace(', HttpKernelInterface', '', $source));
 }
 
+if (isset($classMap[Application::class]) && $classMap[Application::class] === false) {
+    // Without the framework any version of illuminate/database can be installed: 10 has no flushState().
+    require_once __DIR__ . '/Factory.php';
+}
+
 $loader->addClassMap($classMap);
 
 return $loader;
