@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Blade;
 
+use Composer\Autoload\ClassLoader;
 use Illuminate\Container\Container;
 use Illuminate\Events\Dispatcher;
 use Illuminate\Filesystem\Filesystem;
@@ -229,7 +230,15 @@ final class BladeBootstrapperTest extends TestCase
         $app->instance('view.finder', $finder);
 
         $registrar = new RecordingShadowRegistrar();
-        (new BladeBootstrapper($app, $registrar, $this->progress, $this->shadowDir, vendorDirOverride: $fakeVendor))->boot();
+        // A second Composer installation, like the project's own next to tools/psalm/vendor.
+        $loader = new ClassLoader($fakeVendor);
+        $loader->register();
+
+        try {
+            $this->bootstrapper($app, $registrar)->boot();
+        } finally {
+            $loader->unregister();
+        }
 
         $this->assertNull(ContractRegistry::contractFor('pkg::widget'), 'the filtered vendor root still owns the name');
         $this->assertSame([$local], $registrar->reportableTemplates, 'the local template is still analyzed');

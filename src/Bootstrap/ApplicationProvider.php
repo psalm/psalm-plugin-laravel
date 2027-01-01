@@ -351,10 +351,8 @@ final class ApplicationProvider
     {
         // Vendor helpers are deliberately excluded. Their types come from this plugin's stubs,
         // which a file-storage read would silently outrank, and force-scanning every framework
-        // helper file the boot touched costs a scan on every run for nothing. A vendor directory
-        // that cannot be located skips the filter rather than guessing at it, same as the view-hint
-        // filter in BladeBootstrapper.
-        $vendorDir = VendorDirectory::path();
+        // helper file the boot touched costs a scan on every run for nothing.
+        $vendorDirs = VendorDirectory::all();
         $files = [];
 
         foreach ($functionNames as $functionName) {
@@ -364,11 +362,9 @@ final class ApplicationProvider
                 continue;
             }
 
-            if ($file === false || ($vendorDir !== null && VendorDirectory::contains($file, $vendorDir))) {
-                continue;
+            if ($file !== false && !VendorDirectory::anyContains($vendorDirs, $file)) {
+                $files[$file] = true;
             }
-
-            $files[$file] = true;
         }
 
         return \array_keys($files);

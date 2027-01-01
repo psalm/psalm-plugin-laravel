@@ -21,8 +21,7 @@ final class VendorDirectory
     /**
      * Derived from where Composer installed laravel/framework — every booted Laravel app has one.
      * Null when it cannot be determined (`composer/composer` runtime API missing, or
-     * laravel/framework not resolvable), in which case callers skip their vendor filter rather
-     * than guess at it.
+     * laravel/framework not resolvable).
      */
     public static function path(): ?string
     {
@@ -38,6 +37,29 @@ final class VendorDirectory
 
         // vendor/laravel/framework -> vendor
         return $installPath === null ? null : \dirname($installPath, 2);
+    }
+
+    /**
+     * The vendor directory of every Composer autoloader in this process. With Psalm in a directory of its own
+     * (docs/illuminate-components.md) the project has one and Psalm has another.
+     *
+     * @return list<string>
+     */
+    public static function all(): array
+    {
+        return \array_keys(\Composer\Autoload\ClassLoader::getRegisteredLoaders());
+    }
+
+    /** @param list<string> $vendorDirs */
+    public static function anyContains(array $vendorDirs, string $path): bool
+    {
+        foreach ($vendorDirs as $vendorDir) {
+            if (self::contains($path, $vendorDir)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
