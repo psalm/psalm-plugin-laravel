@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798790114665,
+  "lastUpdate": 1798798925821,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25265,6 +25265,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 984,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0da3a0ba7e7c5787b841c249d9daee3c27e97942",
+          "message": "refactor: move error reporting out of the `Internal` layer (#2777)\n\nrefactor: move error reporting out of the Internal layer",
+          "timestamp": "2027-01-01T11:18:45+01:00",
+          "tree_id": "a76781d68a4d2968818324c17fd982807f75daec",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/0da3a0ba7e7c5787b841c249d9daee3c27e97942"
+        },
+        "date": 1798798922893,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 30.57,
+            "range": "± 0.21",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 986,
             "unit": "MB"
           }
         ]
