@@ -72,3 +72,5 @@ The plugin reads column types from migrations and SQL dumps. A project without m
 
 - The helpers of `laravel/framework`, such as `app()`, `config()` and `view()`, look defined, because the framework is installed next to Psalm. At run time they are not, and Psalm does not report a call to them.
 - The plugin boots a `bootstrap/app.php` in the root of the project if there is one. If that file belongs to another framework, the plugin disables itself with a warning.
+
+If this setup does not work for your project, comment on [#2513](https://github.com/psalm/psalm-plugin-laravel/issues/2513) and name the `illuminate/*` packages it uses. This shows which of them need better support.
