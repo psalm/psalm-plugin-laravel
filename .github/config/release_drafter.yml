@@ -75,7 +75,7 @@ replacers:
     replace: '\u$1'
 
 category-template: '### $TITLE'
-change-template: '* $TITLE by @$AUTHOR in #$NUMBER'
+change-template: '* $CHANGE_TITLE by @$CHANGE_AUTHOR in $CHANGE_REFERENCE'
 template: |
   ## What's Changed
 
