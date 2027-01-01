@@ -38,6 +38,7 @@ use Psalm\Issue\ReferenceReusedFromConfusingScope;
 use Psalm\Issue\TooManyArguments;
 use Psalm\Issue\TypeDoesNotContainNull;
 use Psalm\Issue\TypeDoesNotContainType;
+use Psalm\Issue\UndefinedMagicPropertyFetch;
 use Psalm\Issue\UndefinedMethod;
 use Psalm\Issue\UndefinedThisPropertyAssignment;
 use Psalm\Issue\UndefinedThisPropertyFetch;
@@ -45,10 +46,13 @@ use Psalm\Issue\UndefinedVariable;
 use Psalm\Issue\UnevaluatedCode;
 use Psalm\Issue\UnusedFunctionCall;
 use Psalm\Issue\UnusedVariable;
+use Psalm\LaravelPlugin\Blade\ComponentViewRegistry;
 use Psalm\LaravelPlugin\Blade\MarkerComment;
 use Psalm\LaravelPlugin\Blade\ShadowEntry;
 use Psalm\LaravelPlugin\Blade\ShadowIssueRelocator;
 use Psalm\LaravelPlugin\Blade\ShadowTarget;
+use Psalm\Type\Atomic\TNamedObject;
+use Psalm\Type\Union;
 
 #[CoversClass(ShadowIssueRelocator::class)]
 final class ShadowIssueRelocatorTest extends TestCase
@@ -313,6 +317,40 @@ final class ShadowIssueRelocatorTest extends TestCase
         $issue = new UndefinedThisPropertyAssignment('Instance property Foo::$bar is not defined', $this->positionlessLocation(), 'Foo::$bar');
 
         $this->assertNull($this->relocate($issue, $this->entry([2 => 0])));
+    }
+
+    /** @param class-string<UndefinedThisPropertyFetch|UndefinedMagicPropertyFetch> $issueClass */
+    #[Test]
+    #[DataProvider('livewirePropertyReads')]
+    public function an_undefined_property_is_dropped_only_when_read_through_the_livewire_this(
+        string $issueClass,
+        string $fetch,
+        string $propertyId,
+        bool $dropped,
+    ): void {
+        $issue = new $issueClass('Property ' . $propertyId . ' is not defined', self::selectionLocation($fetch, \strlen($fetch), $fetch . ';'), $propertyId);
+        $seeds = new \ReflectionProperty(ComponentViewRegistry::class, 'seeds');
+        $seeds->setValue(null, [self::SHADOW => ['this' => new Union([new TNamedObject('App\Livewire\ShowPost')])]]);
+
+        try {
+            $relocated = $this->relocate($issue, $this->entry([9 => 3]));
+        } finally {
+            $seeds->setValue(null, []);
+        }
+
+        $dropped ? $this->assertFalse($relocated) : $this->assertInstanceOf($issueClass, $relocated);
+    }
+
+    /** @return iterable<string, array{class-string<UndefinedThisPropertyFetch|UndefinedMagicPropertyFetch>, string, string, bool}> */
+    public static function livewirePropertyReads(): iterable
+    {
+        yield 'before vimeo/psalm#19236' => [UndefinedThisPropertyFetch::class, '$this->total', 'App\Livewire\ShowPost::$total', true];
+        yield 'since vimeo/psalm#19236' => [UndefinedMagicPropertyFetch::class, '$this->total', 'App\Livewire\ShowPost::$total', true];
+        yield 'nullsafe' => [UndefinedMagicPropertyFetch::class, '$this?->total', 'App\Livewire\ShowPost::$total', true];
+        yield 'quoted name' => [UndefinedMagicPropertyFetch::class, "\$this->{'total'}", 'App\Livewire\ShowPost::$total', true];
+        yield 'another variable of the same class' => [UndefinedMagicPropertyFetch::class, '$copy->total', 'App\Livewire\ShowPost::$total', false];
+        yield 'a property of the same class' => [UndefinedMagicPropertyFetch::class, '$this->parent->total', 'App\Livewire\ShowPost::$total', false];
+        yield '$this of a class the template declares' => [UndefinedMagicPropertyFetch::class, '$this->total', 'LocalProbe::$total', false];
     }
 
     /**

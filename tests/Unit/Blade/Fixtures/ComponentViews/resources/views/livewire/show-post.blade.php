@@ -7,3 +7,5 @@
 {{ $this->flash('ok') }}
 @if ($post) @endif
 @php class LocalProbe { public function f(): mixed { return $this->missing; } } @endphp
+@php $copy = $this; @endphp
+{{ $copy->total }}

@@ -35,6 +35,7 @@ use Psalm\Issue\RedundantConditionGivenDocblockType;
 use Psalm\Issue\TooManyArguments;
 use Psalm\Issue\TypeDoesNotContainNull;
 use Psalm\Issue\TypeDoesNotContainType;
+use Psalm\Issue\UndefinedMagicPropertyFetch;
 use Psalm\Issue\UndefinedThisPropertyFetch;
 use Psalm\Issue\UnevaluatedCode;
 use Psalm\Issue\UnusedVariable;
@@ -192,8 +193,16 @@ final class ShadowIssueRelocator
         // A Livewire view's `$this` is its component (#1935), whose `__get()` answers `#[Computed]`,
         // `getXProperty()` and Filament `$this->form` reads that Psalm 7's sealed magic properties
         // would newly report. Scoped to the component: `$this` in a template-declared class keeps
-        // reporting. Methods need no drop: `__call()` serves only macros, which MacroHandler declares.
-        if ($issue instanceof UndefinedThisPropertyFetch && self::isComponentProperty($issue)) {
+        // reporting, and so does a read through another variable of the component's class.
+        // Methods need no drop: `__call()` serves only macros, which MacroHandler declares.
+        //
+        // Psalm names the read `UndefinedMagicPropertyFetch` since vimeo/psalm#19236 and
+        // `UndefinedThisPropertyFetch` before; only the former also covers other receivers.
+        if (
+            ($issue instanceof UndefinedThisPropertyFetch
+                || ($issue instanceof UndefinedMagicPropertyFetch && self::isReadThroughThis($issue)))
+            && self::isComponentProperty($issue)
+        ) {
             return false;
         }
 
@@ -479,6 +488,8 @@ final class ShadowIssueRelocator
             // receiver, none of which suppressed it — and maps normally once #1544 gives
             // `@php`/raw-PHP body lines their own markers, so an unmapped instance of this class is
             // always the synthesized duplicate, never a genuine `$this` fetch (#1545).
+            // Since vimeo/psalm#19236 the duplicate is an `UndefinedMagicPropertyFetch` too, which the
+            // positionless check below declines.
             if ($issue instanceof UndefinedThisPropertyFetch) {
                 return false;
             }
@@ -522,11 +533,22 @@ final class ShadowIssueRelocator
     }
 
     /** An undefined property of the Livewire component the issue's view is bound to (its seed's `$this`). */
-    private static function isComponentProperty(UndefinedThisPropertyFetch $issue): bool
+    private static function isComponentProperty(UndefinedThisPropertyFetch|UndefinedMagicPropertyFetch $issue): bool
     {
         $component = ComponentViewRegistry::seedFor($issue->getFilePath())['this'] ?? null;
 
         return $component !== null && \str_starts_with(\strtolower($issue->property_id), \strtolower($component->getId()) . '::');
+    }
+
+    /**
+     * Whether the fetch the issue selects has `$this` itself as its receiver: `$this->child->total`
+     * reads `total` from another object, maybe of the same class.
+     *
+     * @psalm-mutation-free
+     */
+    private static function isReadThroughThis(UndefinedMagicPropertyFetch $issue): bool
+    {
+        return \preg_match('/^\$this\s*\??->(?!.*->)/s', self::selectedText($issue->code_location) ?? '') === 1;
     }
 
     /**
