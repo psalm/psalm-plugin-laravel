@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798737648124,
+  "lastUpdate": 1798790114665,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25230,6 +25230,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Peak memory",
             "value": 982,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "samsonasik@gmail.com",
+            "name": "Abdul Malik Ikhsan",
+            "username": "samsonasik"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1b0ba3001a1e0f183c1c2f326c51a9708cd1be18",
+          "message": "chore: bump StructArmed to ^0.25 and enable forbidCircularDependencies() on structarmed config (#2776)\n\nBump StructArmed to ^0.25 and enable forbidCircularDependencies() on structarmed config",
+          "timestamp": "2027-01-01T08:52:14+01:00",
+          "tree_id": "b61b651934081516436ce8e0e715cc5454733e00",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/1b0ba3001a1e0f183c1c2f326c51a9708cd1be18"
+        },
+        "date": 1798790112680,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 27.92,
+            "range": "± 0.63",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 984,
             "unit": "MB"
           }
         ]
