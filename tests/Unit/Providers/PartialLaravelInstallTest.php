@@ -14,6 +14,7 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Plugin;
+use Symfony\Component\HttpKernel\HttpKernelInterface;
 use Symfony\Component\Process\Process;
 use Tests\Psalm\LaravelPlugin\Unit\Concerns\CopiesFixtureDirectories;
 
@@ -46,7 +47,7 @@ final class PartialLaravelInstallTest extends TestCase
     {
         [$issues, $stderr] = $this->analyzeWithout(Application::class, AliasLoader::class, Facade::class);
 
-        $this->assertSame(['MixedArgument'], $issues, $stderr);
+        $this->assertSame(['UndefinedClass', 'UnanalyzedCode'], $issues, $stderr);
         $this->assertStringContainsString('composer install', $stderr);
         $this->assertStringContainsString('psalm.github.io/psalm-plugin-laravel/illuminate-components', $stderr);
         $this->assertStringContainsString('Laravel plugin has been disabled for this run', $stderr);
@@ -55,11 +56,11 @@ final class PartialLaravelInstallTest extends TestCase
         $this->assertStringNotContainsString('bootstrap/app.php included', $stderr);
     }
 
-    /** Laravel Zero boots an application, and illuminate/database is an optional component there. */
+    /** Laravel Zero boots an application, but illuminate/database is optional there and symfony/http-kernel absent. */
     #[Test]
-    public function without_the_database_component_the_plugin_stays_enabled(): void
+    public function without_the_database_and_http_components_the_plugin_stays_enabled(): void
     {
-        [$issues, $stderr] = $this->analyzeWithout(Builder::class);
+        [$issues, $stderr] = $this->analyzeWithout(Builder::class, HttpKernelInterface::class);
 
         $this->assertSame(['InvalidArgument'], $issues, $stderr);
         $this->assertStringContainsString('bootstrap/app.php included', $stderr);

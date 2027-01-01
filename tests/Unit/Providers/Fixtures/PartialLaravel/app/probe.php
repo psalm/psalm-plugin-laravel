@@ -2,5 +2,8 @@
 
 declare(strict_types=1);
 
-// Only the plugin knows the class of the service: InvalidArgument with it, MixedArgument without it.
-echo \strlen(app('files'));
+// The plugin knows the class of the service, so with it strlen() gets an InvalidArgument.
+function probe(\Illuminate\Foundation\Application $app): int
+{
+    return \strlen($app->make('files'));
+}

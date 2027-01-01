@@ -332,6 +332,11 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
             StubFileFinder::stubsForLaravelVersion($stubsRoot, Application::VERSION, $output),
             // Re-declares common methods, so it must load after them and the version dirs (#2382).
             MailAddressGuard::isGuarded() ? [] : StubFileFinder::gatedStubs($stubsRoot, 'mail-address-sinks', $output),
+            // Laravel Zero does not install symfony/http-kernel. The Application stub implements its interface, and
+            // Psalm does not analyze code that uses a class with a missing interface.
+            \interface_exists(\Symfony\Component\HttpKernel\HttpKernelInterface::class)
+                ? []
+                : StubFileFinder::gatedStubs($stubsRoot, 'http-kernel', $output),
             $this->optionalIntegrationStubs($stubsRoot, $output),
         );
 
