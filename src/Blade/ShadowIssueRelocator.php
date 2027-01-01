@@ -544,7 +544,7 @@ final class ShadowIssueRelocator
      * Whether the fetch the issue selects has `$this` itself as its receiver: `$this->child->total`
      * reads `total` from another object, maybe of the same class.
      *
-     * @psalm-pure
+     * @psalm-mutation-free
      */
     private static function isReadThroughThis(UndefinedMagicPropertyFetch $issue): bool
     {
