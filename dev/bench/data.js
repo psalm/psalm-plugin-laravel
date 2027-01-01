@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798798925821,
+  "lastUpdate": 1798814395721,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25295,6 +25295,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 30.57,
             "range": "± 0.21",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 986,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "15713f00d035dede913fafef792f4ba19dd88c83",
+          "message": "ci: bump step-security/harden-runner from 2.23.0 to 2.24.1 (#2780)\n\nBumps [step-security/harden-runner](https://github.com/step-security/harden-runner) from 2.23.0 to 2.24.1.\n- [Release notes](https://github.com/step-security/harden-runner/releases)\n- [Commits](https://github.com/step-security/harden-runner/compare/v2.23.0...2729a7c62761011636927c1fdd6ae297c79cf96c)\n\n---\nupdated-dependencies:\n- dependency-name: step-security/harden-runner\n  dependency-version: 2.24.1\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2027-01-01T15:35:58+01:00",
+          "tree_id": "a9bb30dff1c281c3b73bf2fdd905c745ad2399be",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/15713f00d035dede913fafef792f4ba19dd88c83"
+        },
+        "date": 1798814394479,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 40.94,
+            "range": "± 0.15",
             "unit": "s"
           },
           {
