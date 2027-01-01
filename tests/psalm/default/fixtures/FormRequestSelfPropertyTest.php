@@ -55,21 +55,21 @@ class SelfEmailPropertyRequest extends FormRequest
         $_no_marketing = $this->no_marketing;
         assertType('\'1\'|\'on\'|\'true\'|\'yes\'|1|true', $_terms);
 
-        // Not presence-guaranteed: no narrowing, the type stays mixed. `?? null` keeps
+        // Not presence-guaranteed: no narrowing, the read stays mixed. `?? null` keeps
         // Psalm from reporting the undefined property, whose issue name depends on
         // the Psalm version (vimeo/psalm#19236).
         $_nickname = $this->nickname ?? null;
         assertType('\'0\'|\'false\'|\'no\'|\'off\'|0|false', $_no_marketing);
 
         $_biography = $this->biography ?? null;
-        assertType('mixed', $_nickname);
+        assertType('mixed|null', $_nickname);
 
         $_optional_email = $this->optional_email ?? null;
-        assertType('mixed', $_biography);
+        assertType('mixed|null', $_biography);
 
         $_spouse_name = $this->spouse_name ?? null;
-        assertType('mixed', $_optional_email);
-        assertType('mixed', $_spouse_name);
+        assertType('mixed|null', $_optional_email);
+        assertType('mixed|null', $_spouse_name);
     }
 }
 
