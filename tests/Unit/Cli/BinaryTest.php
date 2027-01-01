@@ -16,19 +16,25 @@ final class BinaryTest extends TestCase
 {
     /** The layout of docs/illuminate-components.md: Psalm is not in the vendor/ of the project. */
     #[Test]
-    public function it_starts_when_the_vendor_directory_of_the_project_has_no_plugin(): void
+    public function diagnose_reports_a_foreign_bootstrap_file_when_the_vendor_directory_of_the_project_has_no_plugin(): void
     {
         $root = \sys_get_temp_dir() . '/' . \uniqid('psalm-laravel-binary-', true);
         \mkdir($root . '/vendor', recursive: true);
         \file_put_contents($root . '/vendor/autoload.php', '<?php');
+        \mkdir($root . '/bootstrap');
+        // Booting twice would declare the function twice.
+        \file_put_contents($root . '/bootstrap/app.php', "<?php\nfunction foreign(): void {}\n");
 
-        $process = new Process([\PHP_BINARY, \dirname(__DIR__, 3) . '/bin/psalm-laravel', 'list', '--raw'], $root);
+        $process = new Process([\PHP_BINARY, \dirname(__DIR__, 3) . '/bin/psalm-laravel', 'diagnose'], $root);
         $process->run();
 
+        \unlink($root . '/bootstrap/app.php');
+        \rmdir($root . '/bootstrap');
         \unlink($root . '/vendor/autoload.php');
         \rmdir($root . '/vendor');
         \rmdir($root);
 
-        $this->assertStringContainsString('diagnose', $process->getOutput(), $process->getErrorOutput());
+        $this->assertSame(1, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('does not return a Laravel application', $process->getOutput());
     }
 }
