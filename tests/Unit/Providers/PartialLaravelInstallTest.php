@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Providers;
 
+use Illuminate\Database\Schema\Builder;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Facade;
@@ -12,6 +13,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
+use Psalm\LaravelPlugin\Plugin;
 use Symfony\Component\Process\Process;
 use Tests\Psalm\LaravelPlugin\Unit\Concerns\CopiesFixtureDirectories;
 
@@ -20,6 +22,7 @@ use Tests\Psalm\LaravelPlugin\Unit\Concerns\CopiesFixtureDirectories;
  * own process has loaded.
  */
 #[CoversClass(ApplicationProvider::class)]
+#[CoversClass(Plugin::class)]
 #[Group('subprocess')]
 final class PartialLaravelInstallTest extends TestCase
 {
@@ -50,6 +53,17 @@ final class PartialLaravelInstallTest extends TestCase
         $this->assertStringNotContainsString('github.com/psalm/psalm-plugin-laravel/issues', $stderr);
         // Without the framework the file may belong to another one.
         $this->assertStringNotContainsString('bootstrap/app.php included', $stderr);
+    }
+
+    /** Laravel Zero boots an application, and illuminate/database is an optional component there. */
+    #[Test]
+    public function without_the_database_component_the_plugin_stays_enabled(): void
+    {
+        [$issues, $stderr] = $this->analyzeWithout(Builder::class);
+
+        $this->assertSame(['InvalidArgument'], $issues, $stderr);
+        $this->assertStringContainsString('bootstrap/app.php included', $stderr);
+        $this->assertStringNotContainsString('disabled for this run', $stderr);
     }
 
     /**

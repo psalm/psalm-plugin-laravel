@@ -69,7 +69,7 @@ The plugin boots a Laravel application, then changes Psalm's inference through s
 1. Parse the config and set the default levels of experimental issues.
 2. Reset all static state of a previous run (`resetInvocationState()`).
 3. Boot the application.
-4. Build the database schema from migrations, unless `columnFallback` turns it off.
+4. Build the database schema from migrations, unless `columnFallback` turns it off or `illuminate/database` is not installed (Laravel Zero).
 5. Build the facade map and initialize the handlers that read the application (translations, views, storage).
 6. Compile Blade templates, with `<blade />` only. See [Blade Analysis Internals](blade.md).
 7. Register handlers, then stubs.

@@ -1250,6 +1250,11 @@ final class Plugin implements PluginEntryPointInterface, PluginFileReadsInterfac
 
     private function buildSchema(PluginConfig $pluginConfig): void
     {
+        // Laravel Zero boots an application, and illuminate/database is optional there.
+        if (!\class_exists(\Illuminate\Database\Schema\Builder::class)) {
+            return;
+        }
+
         $app = ApplicationProvider::getApp();
 
         // Defensive guard: getApp() is typed as Illuminate\Foundation\Application, but
