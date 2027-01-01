@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psalm\LaravelPlugin\Bootstrap\TestbenchMissingException;
 use Psalm\LaravelPlugin\Config\PluginConfig;
 use Psalm\LaravelPlugin\ErrorReporting\InternalErrorReporter;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
@@ -61,6 +62,30 @@ final class InternalErrorReporterTest extends TestCase
         $this->assertSame([], $progress->warnings, 'Escalation path must not double-report warnings');
     }
 
+    /** A setup error is for the user to fix, so nothing asks to report it. */
+    #[Test]
+    public function a_setup_error_is_not_reportable_and_still_fails_the_run_when_asked(): void
+    {
+        $progress = new CollectingProgress();
+        $config = PluginConfig::fromXml(
+            new \SimpleXMLElement('<pluginClass><failOnInternalError value="true" /></pluginClass>'),
+        );
+        $setupError = new TestbenchMissingException('no application');
+
+        try {
+            InternalErrorReporter::report($setupError, $progress, $config);
+            $this->fail('Expected the setup error to be rethrown');
+        } catch (TestbenchMissingException $testbenchMissingException) {
+            $this->assertSame($setupError, $testbenchMissingException);
+        }
+
+        $warnings = \implode("\n", $progress->warnings);
+        $this->assertStringContainsString('no application', $warnings);
+        $this->assertStringContainsString('has been disabled for this run', $warnings);
+        $this->assertStringNotContainsString('report about this issue', $warnings);
+        $this->assertStringNotContainsString('github.com', $warnings);
+    }
+
     /**
      * #1636: `--no-progress` installs VoidProgress, which drops every warning, so the disabled and
      * degraded notices must also reach STDERR; only a subprocess can observe that write.
@@ -84,7 +109,7 @@ final class InternalErrorReporterTest extends TestCase
         // stdout carries machine-readable reports (--output-format=json), so it must stay clean.
         $this->assertSame('', $process->getOutput());
         $this->assertSame(1, \substr_count($stderr, 'Warning: Laravel plugin error on initialisation: init boom'), $stderr);
-        $this->assertStringContainsString('Warning: Laravel plugin has been disabled for this run', $stderr);
+        $this->assertStringContainsString('Warning: Laravel plugin has been disabled for this run, please report about this issue: https://github.com/', $stderr);
         $this->assertStringContainsString('Warning: Laravel plugin: application bootstrap failed partway: boot boom', $stderr);
         $this->assertStringContainsString('Warning: Laravel plugin is running in degraded mode', $stderr);
     }

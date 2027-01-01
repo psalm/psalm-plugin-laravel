@@ -42,8 +42,7 @@ final class InternalErrorClassifier
         }
 
         if ($throwable instanceof TestbenchMissingException) {
-            return 'The project has neither a bootstrap/app.php nor Orchestra Testbench installed, so there is no '
-                . 'Laravel application to boot. This is a project setup issue, not a plugin bug.';
+            return 'There is no Laravel application to boot. This is a project setup issue, not a plugin bug.';
         }
 
         foreach (self::frameFiles($throwable) as $file) {

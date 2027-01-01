@@ -93,6 +93,11 @@ final class ApplicationProvider
         self::$runtimeDeclaredFunctionIds = [];
         self::$runtimeDeclaredConstants = [];
 
+        // Without the application class nothing was booted, and the classes below may not be installed either.
+        if (!\class_exists(LaravelApplication::class)) {
+            return;
+        }
+
         \Illuminate\Support\Facades\Facade::clearResolvedInstances();
         \Illuminate\Support\Facades\Facade::setFacadeApplication(null);
         // Keep the one registered loader and clear its aliases. Replacing the
@@ -170,6 +175,16 @@ final class ApplicationProvider
      */
     private function doGetApp(): LaravelApplication
     {
+        // Before any bootstrap/app.php runs: without laravel/framework that file may belong to another framework.
+        if (!\class_exists(LaravelApplication::class)) {
+            require_once __DIR__ . '/TestbenchMissingException.php';
+            throw new TestbenchMissingException(
+                'laravel/framework is not installed. If the project requires it, run `composer install`.'
+                . ' If the project uses only illuminate/* packages, install Psalm with orchestra/testbench as described'
+                . ' in https://psalm.github.io/psalm-plugin-laravel/illuminate-components/',
+            );
+        }
+
         if (!\defined('LARAVEL_START')) {
             \define('LARAVEL_START', \microtime(true));
         }
