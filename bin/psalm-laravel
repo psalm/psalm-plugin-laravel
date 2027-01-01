@@ -27,6 +27,10 @@ $autoloadCandidates = [
 foreach ($autoloadCandidates as $candidate) {
     if (file_exists($candidate)) {
         require_once $candidate;
+    }
+
+    // With Psalm in a directory of its own, the vendor/ of the project does not have the plugin.
+    if (class_exists(InitCommand::class)) {
         break;
     }
 }

@@ -75,10 +75,7 @@ final class AnnotateCommand extends Command
             return Command::FAILURE;
         }
 
-        $psalmBin = \rtrim($cwd, \DIRECTORY_SEPARATOR)
-            . \DIRECTORY_SEPARATOR . 'vendor'
-            . \DIRECTORY_SEPARATOR . 'bin'
-            . \DIRECTORY_SEPARATOR . 'psalm';
+        $psalmBin = PsalmProcess::binary($cwd);
 
         $pathLimiting = $this->pathLimitingArguments();
 

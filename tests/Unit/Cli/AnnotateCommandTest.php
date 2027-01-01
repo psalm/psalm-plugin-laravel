@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Cli;
 
+use PHPUnit\Framework\Attributes\BackupGlobals;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -39,8 +40,11 @@ final class AnnotateCommandTest extends TestCase
     }
 
     #[Test]
+    #[BackupGlobals(true)]
     public function fails_cleanly_when_the_psalm_binary_is_missing(): void
     {
+        unset($GLOBALS['_composer_bin_dir']);
+
         $application = new Application();
         $application->addCommand(new AnnotateCommand($this->tempDir, ['psalm-laravel', 'blade:annotate']));
 
