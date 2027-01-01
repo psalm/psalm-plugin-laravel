@@ -165,13 +165,34 @@ final class ApplicationProvider
             return self::$app;
         }
 
+        $exceptionHandler = self::exceptionHandler();
+
         // Psalm's ErrorHandler converts PHP warnings/notices to RuntimeException.
         // Laravel's bootstrap process may emit warnings during service provider loading
         // (e.g., deprecated features, missing extensions). We suppress exception-throwing
         // during boot to prevent these from crashing the plugin.
-        return self::withErrorExceptionsSuppressed(static function (): LaravelApplication {
-            return (new self())->doGetApp();
-        });
+        try {
+            return self::withErrorExceptionsSuppressed(static function (): LaravelApplication {
+                return (new self())->doGetApp();
+            });
+        } finally {
+            // Laravel's handler, if the boot installed it, would end a crash of Psalm with exit code 0.
+            while (!\in_array(self::exceptionHandler(), [$exceptionHandler, null], true)) {
+                \restore_exception_handler();
+            }
+        }
+    }
+
+    /**
+     * PHP has get_exception_handler() since 8.5 only. Not `callable`: the handler can be a private method, which is
+     * callable only from its own class.
+     */
+    private static function exceptionHandler(): array|object|string|null
+    {
+        $handler = \set_exception_handler(null);
+        \restore_exception_handler();
+
+        return $handler;
     }
 
     /**
