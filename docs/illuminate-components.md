@@ -44,19 +44,28 @@ To use the plugin in such a project, install Psalm together with [Orchestra Test
 
 Commit `tools/psalm/composer.json` and `tools/psalm/composer.lock`, ignore `tools/psalm/vendor/`. In CI, run `composer install --working-dir=tools/psalm` after the `composer install` of the project.
 
-## Column types of Eloquent models
+## Column types and views
 
-The plugin reads column types from migrations and SQL dumps. A project without migrations can give it a dump:
+Testbench does not know the directories of your project, so the plugin finds neither its database columns nor its Blade views. A project that has one of them needs these files:
 
-1. Put the dump (`mysqldump --no-data`, `pg_dump --schema-only`) in `database/schema/`, with the extension `.sql`.
+1. Only without migrations: put an SQL dump (`mysqldump --no-data`, `pg_dump --schema-only`) in `database/schema/`, with the extension `.sql`. The plugin reads column types from it.
 2. Add a `bootstrap/app.php` that points the application to the directories of the project. Only the plugin reads this file:
 
    ```php
    <?php
 
-   return Orchestra\Testbench\Foundation\Application::create()
-       ->useDatabasePath(dirname(__DIR__) . '/database')
-       ->useConfigPath(dirname(__DIR__) . '/config');
+   $root = dirname(__DIR__);
+
+   $app = Orchestra\Testbench\Foundation\Application::create()
+       ->useDatabasePath($root . '/database')
+       ->useConfigPath($root . '/config');
+
+   // Only for a project with Blade views
+   $finder = $app->make('view')->getFinder();
+   assert($finder instanceof Illuminate\View\FileViewFinder);
+   $finder->setPaths([$root . '/resources/views']);
+
+   return $app;
    ```
 
 3. Turn off [`resolveConfigReturnTypes`](config.md#resolveconfigreturntypes) and [`findUnconfiguredFilesystemDisks`](config.md#findunconfiguredfilesystemdisks) in `psalm.xml`. With a `bootstrap/app.php` both are on, and here they would read the config values and the disks of Testbench, not yours:
