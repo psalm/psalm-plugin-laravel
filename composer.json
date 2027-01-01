@@ -39,7 +39,7 @@
         "vimeo/psalm": "^7.61.0@stable"
     },
     "require-dev": {
-        "boundwize/structarmed": "^0.24",
+        "boundwize/structarmed": "^0.25",
         "brianium/paratest": "^7.7",
         "friendsofphp/php-cs-fixer": "^3.94",
         "laravel/framework": "^12.27 || ^13.20",

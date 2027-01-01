@@ -34,6 +34,12 @@ return Architecture::define()
         'Plugin' => ['+Handlers', 'Config'],
         'Cli' => ['Plugin', 'Blade', 'Bootstrap', 'Config'],
     ])
+    ->forbidCircularDependencies(except: [
+        // Blade reads the view-data facts the Views handlers collect, which in turn drive Blade analysis
+        'Blade' => ['Handlers', 'Internal'],
+        // InternalErrorClassifier recognises the Blade and Bootstrap exceptions it classifies
+        'Bootstrap' => 'Internal',
+    ])
     ->rule('classes.must_be_final', new MustBeFinalRule(Psr4Preset::SOURCE_LAYER))
     ->skip([
         '*/tests/Application',
