@@ -31,6 +31,8 @@ To use the plugin in such a project, install Psalm together with [Orchestra Test
    | 13.x           | `^11.0`               |
    | 12.x           | `^10.0`               |
 
+   Older components, for example those of Lumen, do not work: the plugin needs Laravel 12.27 or later, or 13.20 or later.
+
 3. Run Psalm from the root of the project:
 
    ```bash
@@ -47,13 +49,23 @@ Commit `tools/psalm/composer.json` and `tools/psalm/composer.lock`, ignore `tool
 The plugin reads column types from migrations and SQL dumps. A project without migrations can give it a dump:
 
 1. Put the dump (`mysqldump --no-data`, `pg_dump --schema-only`) in `database/schema/`, with the extension `.sql`.
-2. Add a `bootstrap/app.php` that points the application to `database/`. Only the plugin reads this file:
+2. Add a `bootstrap/app.php` that points the application to the directories of the project. Only the plugin reads this file:
 
    ```php
    <?php
 
    return Orchestra\Testbench\Foundation\Application::create()
-       ->useDatabasePath(dirname(__DIR__) . '/database');
+       ->useDatabasePath(dirname(__DIR__) . '/database')
+       ->useConfigPath(dirname(__DIR__) . '/config');
+   ```
+
+3. Turn off [`resolveConfigReturnTypes`](config.md#resolveconfigreturntypes) and [`findUnconfiguredFilesystemDisks`](config.md#findunconfiguredfilesystemdisks) in `psalm.xml`. With a `bootstrap/app.php` both are on, and here they would read the config values and the disks of Testbench, not yours:
+
+   ```xml
+   <pluginClass class="Psalm\LaravelPlugin\Plugin">
+       <resolveConfigReturnTypes value="false" />
+       <findUnconfiguredFilesystemDisks value="false" />
+   </pluginClass>
    ```
 
 ## Limits
