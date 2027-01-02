@@ -4,16 +4,15 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\Handlers\Auth;
 
-use PhpParser\Node\Expr\ConstFetch;
-use PhpParser\Node\Scalar\String_;
+use Psalm\LaravelPlugin\Handlers\Auth\Concerns\ExtractsGuardNameFromCallLike;
 use Psalm\Plugin\EventHandler\Event\FunctionReturnTypeProviderEvent;
 use Psalm\Plugin\EventHandler\FunctionReturnTypeProviderInterface;
 use Psalm\Type;
 
 /**
  * Narrows the return type of the global `auth($guard)` helper to the concrete guard
- * class when the guard name is a known string literal and its driver maps to a standard
- * Laravel guard class (session/token).
+ * class when the guard name is a known string literal or string-backed enum case and its
+ * driver maps to a standard Laravel guard class (session/token).
  *
  * Without this narrowing, `auth('web')->logout()` fails with `UndefinedInterfaceMethod`
  * because the stub return type is the union `Guard|StatefulGuard` and `logout()` is
@@ -38,6 +37,8 @@ use Psalm\Type;
  */
 final class AuthFunctionHandler implements FunctionReturnTypeProviderInterface
 {
+    use ExtractsGuardNameFromCallLike;
+
     /**
      * @inheritDoc
      * @psalm-pure
@@ -52,25 +53,15 @@ final class AuthFunctionHandler implements FunctionReturnTypeProviderInterface
     #[\Override]
     public static function getFunctionReturnType(FunctionReturnTypeProviderEvent $event): ?Type\Union
     {
-        $call_args = $event->getCallArgs();
-
         // No-arg and literal-null cases resolve to AuthManager via the stub.
         // AuthManager's @mixin StatefulGuard covers logout/onceUsingId/viaRemember,
         // and narrowing here would shadow the manager-only methods.
-        if ($call_args === []) {
+        if (self::isDefaultGuardArgument($event->getCallArgs()[0]->value ?? null)) {
             return null;
         }
 
-        $first_arg = $call_args[0]->value;
-        if ($first_arg instanceof ConstFetch && $first_arg->name->toLowerString() === 'null') {
-            return null;
-        }
+        $guard_name = self::getGuardNameFromFirstArgument($event->getStmt(), '', $event->getStatementsSource());
 
-        // Only narrow when the guard name is a literal string we can resolve.
-        if (!$first_arg instanceof String_) {
-            return null;
-        }
-
-        return GuardClassResolver::resolve($first_arg->value);
+        return $guard_name === null ? null : GuardClassResolver::resolve($guard_name);
     }
 }

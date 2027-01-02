@@ -60,13 +60,17 @@ function eloquent_wrong_key(EloquentCollection $customers): bool
 
 /**
  * Emptiness proves no entries exist, not that the argument is usable: array_key_exists() throws a
- * TypeError for an object key even on an empty collection.
+ * TypeError for an object key even on an empty collection. The receiver is declared because since
+ * Psalm 7.63 (vimeo/psalm#19238) a bare `collect()` keeps its templates open, so a wrong key there no
+ * longer reaches the handler.
+ *
+ * @param Collection<never, never> $empty
  */
-function invalid_arguments_on_empty_receivers(bool $flag): bool
+function invalid_arguments_on_empty_receivers(Collection $empty, bool $flag): bool
 {
-    return collect()->get(new \stdClass()) === null // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::get expects null, but stdClass provided"
-        && collect()->has(new \stdClass()) // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>, but stdClass provided"
-        && collect()->has($flag ? "it's" : new \stdClass()); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>"
+    return $empty->get(new \stdClass()) === null // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::get expects null"
+        && $empty->has(new \stdClass()) // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>"
+        && $empty->has($flag ? "it's" : new \stdClass()); // error: InvalidArgument "Argument 1 of Illuminate\Support\Collection::has expects array<array-key, never>"
 }
 
 /** @param KeptLookupBag<never, never> $bag */

@@ -1,0 +1,14 @@
+<?php
+
+// Enum guards work since Laravel 13.5 (laravel/framework#59646); on Laravel 12 they throw a TypeError.
+/**
+ * Get the available auth instance.
+ *
+ * @param  \UnitEnum|string|null  $guard
+ * @return (
+ *  $guard is null
+ *  ? \Illuminate\Auth\AuthManager
+ *  : (\Illuminate\Contracts\Auth\Guard|\Illuminate\Contracts\Auth\StatefulGuard)
+ * )
+ */
+function auth($guard = null) {}
