@@ -1,4 +1,4 @@
-# Real Laravel projects that `/ecosystem-diff` analyses with the plugin of the base and of the head of a pull request.
+# Real Laravel projects that the ecosystem diff analyses with the plugin of the base and of the head of a pull request.
 # Fields: https://github.com/psalm/ecosystem-diff#appsyml
 base_branch: 4.x
 # Modern dependencies (e.g. recent symfony/console) ship PHP 8.4 syntax, and platform requirements are ignored, so an
@@ -9,7 +9,7 @@ command: vendor/bin/psalm-laravel analyze
 plugin_version: 4.x-dev
 
 groups:
-  default: Baseline set run by a bare /ecosystem-diff
+  default: Runs on every pull request that changes the plugin, and with every /ecosystem-diff comment
   laravel-13: Resolves laravel/framework 13.x (CI resolves versions at install time)
   pest: Primary test suite is Pest (tests/ itself is not analysed)
   phpunit: Primary test suite is PHPUnit classes (tests/ itself is not analysed)
@@ -38,7 +38,7 @@ flags:
   "--experimental": Enable experimental opt-in rules, overriding psalm.xml
 
 # The default apps rarely use every feature, so a bare `/ecosystem-diff` adds these for the files that the PR changes.
-# Every matching line applies. `/ecosystem-diff default` adds nothing.
+# Every matching line applies. The automatic run and `/ecosystem-diff default` add nothing.
 paths:
   "src/Blade/*": blade --blade
   "src/Handlers/Views/*": blade --blade
