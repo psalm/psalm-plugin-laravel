@@ -37,7 +37,7 @@ final class AdminRequest extends FormRequest
 
 trait AdminUserAlias
 {
-    /** @param string|null $guard */
+    /** @param \UnitEnum|string|null $guard */
     public function currentUser($guard = null): ?Admin
     {
         return Admin::query()->first();
@@ -55,7 +55,7 @@ final class AliasedAdminRequest extends FormRequest
 trait DocAdminUserAlias
 {
     /**
-     * @param string|null $guard
+     * @param \UnitEnum|string|null $guard
      * @return Admin|null
      */
     public function documentedUser($guard = null)
@@ -75,12 +75,12 @@ class ParentAliasRequest extends FormRequest
 trait UntypedUserAlias
 {
     /**
-     * @param string|null $guard
+     * @param \UnitEnum|string|null $guard
      * @psalm-suppress MissingReturnType
      */
     public function other($guard = null)
     {
-        return parent::user($guard);
+        return parent::user();
     }
 }
 
@@ -94,10 +94,7 @@ final class ChildAliasRequest extends ParentAliasRequest
 /** Documents `user()` in a docblock only; a child's `: mixed` signature stays documented by it. */
 class DocAdminParentRequest extends FormRequest
 {
-    /**
-     * @param string|null $guard
-     * @return Admin|null
-     */
+    /** @return Admin|null */
     #[\Override]
     public function user($guard = null)
     {
@@ -120,10 +117,7 @@ final class PlainFormRequest extends FormRequest
 
 trait ForwardsUserGuard
 {
-    /**
-     * @param string|null $guard
-     * @return mixed
-     */
+    /** @return mixed */
     public function user($guard = null)
     {
         return parent::user($guard);

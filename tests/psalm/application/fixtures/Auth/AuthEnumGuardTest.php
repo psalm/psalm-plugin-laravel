@@ -64,4 +64,10 @@ assertType('Guard|StatefulGuard', $_guardIntEnum);
 $_guardClassConstant = Auth::guard(GuardsWithConstant::DEFAULT);
 assertType('Guard|StatefulGuard', $_guardPureEnum);
 assertType('Guard|StatefulGuard', $_guardClassConstant);
+
+// The `auth()` helper resolves enum cases like `Auth::guard()` does.
+auth(Guards::Web)->logout();
+assertType('TokenGuard', auth(Guards::Api));
+assertType('Guard|StatefulGuard', auth(IntGuards::Web));
+assertType('Guard|StatefulGuard', auth(PureGuards::Web));
 ?>
