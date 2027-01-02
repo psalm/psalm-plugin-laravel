@@ -9,7 +9,7 @@ command: vendor/bin/psalm-laravel analyze
 plugin_version: 4.x-dev
 
 groups:
-  default: Runs on every pull request that changes the plugin, and with every /ecosystem-diff comment
+  default: Runs on every pull request that changes the plugin, and in every requested run
   laravel-13: Resolves laravel/framework 13.x (CI resolves versions at install time)
   pest: Primary test suite is Pest (tests/ itself is not analysed)
   phpunit: Primary test suite is PHPUnit classes (tests/ itself is not analysed)
