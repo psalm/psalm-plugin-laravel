@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798844914110,
+  "lastUpdate": 1798891789714,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25364,6 +25364,41 @@ window.BENCHMARK_DATA = {
           {
             "name": "Wall time",
             "value": 31.68,
+            "range": "± 0.18",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 984,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8b77ef37262b87bd5423238d79a3858c753944d2",
+          "message": "fix: warn instead of crashing without `laravel/framework` (#2782)\n\n* fix: warn instead of crashing without laravel/framework\n\nProjects with only illuminate/* packages, Lumen, and projects whose\nframework is declared but not installed have no application class, and\nresetting the plugin state crashed Psalm before its own error handling.\n\nThe plugin now disables itself for the run. bootstrap/app.php is not\nincluded then, because it may belong to another framework, and setup\nerrors no longer ask the user to report an issue.\n\nRefs #2513\n\n* fix: keep the plugin enabled without illuminate/database\n\nLaravel Zero boots an application, but the database component is\noptional there. The schema step failed on the missing schema builder\nand disabled the plugin for the run.\n\nRefs #2513\n\n* docs: describe the setup for projects without laravel/framework\n\nRefs #2513\n\n* fix: analyze code that uses the Laravel Zero application\n\nLaravel Zero does not install symfony/http-kernel, whose interface the\nApplication stub implements. Psalm then reported MissingDependency and\nskipped the functions that use the class.\n\nRefs #2513\n\n* fix: report a foreign bootstrap/app.php as a setup error\n\nThe file of another framework was called a plugin bug, with a link to\nreport it.\n\nRefs #2513\n\n* fix(cli): start `psalm-laravel` from a separate Psalm directory\n\nThe vendor/autoload.php of the project was the only one tried, and it\ndoes not have the plugin when Psalm is installed in tools/psalm.\n\nRefs #2513\n\n* docs: keep the config of the project in the bootstrap file for Psalm\n\nWith a bootstrap/app.php the plugin trusts the application, so it took\nthe config directory and the config values of Testbench for the\nproject's own.\n\nRefs #2513\n\n* docs: ask which illuminate packages need better support\n\n* fix: reset the plugin state in incomplete installs\n\nThe reset runs before the error handling of the plugin, so it crashed\nPsalm with illuminate/database 10, whose Factory has no flushState(),\nand when a package that the application class needs is missing.\n\nRefs #2513\n\n* fix: keep the exception handler of Psalm after the boot\n\nA bootstrap/app.php that boots its application itself installs the\nhandler of Laravel. A later crash of Psalm then ended with exit code 0.\n\nRefs #2513\n\n* fix(blade): leave out the vendor directory of the project\n\nWith Psalm in a directory of its own only the vendor/ next to Psalm was\nrecognised, so `blade:annotate` wrote into the dependencies of the\nproject. Every Composer vendor directory of the process counts now.\n\nRefs #2513\n\n* fix(cli): load two vendor directories in `psalm-laravel` as Psalm does\n\nWith Psalm in a directory of its own, the vendor/ of the project and the\none of Psalm can declare the same function, for example with two majors\nof amphp/amp or a global view() of the project. Psalm's own loader skips\nthe conflicting files and reads `vendor-dir`.\n\nRefs #2513\n\n* docs: show how the plugin finds Blade views without laravel/framework\n\nRefs #2513\n\n* fix(cli): boot the application once in `psalm-laravel diagnose`\n\nAfter a failed boot the provider list booted again. A second require of\na bootstrap/app.php that declares a function is a fatal error, so the\nreport of the first failure was lost.\n\nRefs #2513",
+          "timestamp": "2027-01-02T13:06:41+01:00",
+          "tree_id": "21888738d87228cf8b9effca83f4c953e202bf51",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/8b77ef37262b87bd5423238d79a3858c753944d2"
+        },
+        "date": 1798891788605,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 29.5,
             "range": "± 0.18",
             "unit": "s"
           },
