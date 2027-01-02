@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798891789714,
+  "lastUpdate": 1798893987400,
   "repoUrl": "https://github.com/psalm/psalm-plugin-laravel",
   "entries": {
     "Plugin Performance": [
@@ -25400,6 +25400,41 @@ window.BENCHMARK_DATA = {
             "name": "Wall time",
             "value": 29.5,
             "range": "± 0.18",
+            "unit": "s"
+          },
+          {
+            "name": "Peak memory",
+            "value": 984,
+            "unit": "MB"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "5278175+alies-dev@users.noreply.github.com",
+            "name": "Alies Lapatsin",
+            "username": "alies-dev"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3e0394b0a159b79c6fbc825313c0b132af84454d",
+          "message": "refactor(stubs): drop the `when()` and `unless()` tags of `Context` and `Http` (#2787)",
+          "timestamp": "2027-01-02T13:42:36+01:00",
+          "tree_id": "f9862f3a2f4ed6bee896b3a90145d0ba522ee600",
+          "url": "https://github.com/psalm/psalm-plugin-laravel/commit/3e0394b0a159b79c6fbc825313c0b132af84454d"
+        },
+        "date": 1798893985188,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Wall time",
+            "value": 40.17,
+            "range": "± 0.13",
             "unit": "s"
           },
           {
