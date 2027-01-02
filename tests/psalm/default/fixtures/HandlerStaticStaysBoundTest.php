@@ -13,7 +13,11 @@ use function Psalm\Testing\assertType;
 // Left unbound, the `&static` of the answer binds again to the receiver of every later call once the value
 // sits in a template argument, and the type doubles per call.
 
-/** @template T */
+/**
+ * Covariant, so that Psalm never opens T as a type variable: a `static` in one does not bind again, and would hide the bug.
+ *
+ * @template-covariant T
+ */
 final class Box
 {
     /** @return self<T> */
