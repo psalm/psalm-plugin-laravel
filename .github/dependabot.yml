@@ -13,3 +13,7 @@ updates:
     # Hold back action releases younger than a week: compromised releases are usually pulled within days.
     cooldown:
       default-days: 7
+    # Both workflows of psalm/ecosystem-diff must pin the same commit, but Dependabot sees two dependencies.
+    groups:
+      ecosystem-diff:
+        patterns: [psalm/ecosystem-diff/*]

@@ -48,9 +48,9 @@ PER Coding Style 3.0. `composer cs` fixes style issues, `composer rector` applie
 
 ### Measuring a PR on real apps (`/ecosystem-diff`)
 
-A maintainer can comment `/ecosystem-diff` on a PR to compare base and head on the apps in [`tests/ecosystem/apps.yml`](../../tests/ecosystem/apps.yml). The result is a comment and never fails the PR. The tool is [psalm/ecosystem-diff](https://github.com/psalm/ecosystem-diff), its README explains the fields of the list and the report.
+A PR that changes the plugin (`src/`, `stubs/` or `composer.json`) is compared with its base automatically, on the `default` group of [`tests/ecosystem/apps.yml`](../../tests/ecosystem/apps.yml). A maintainer can comment `/ecosystem-diff` to run more apps. The result is one comment and never fails the PR. The tool is [psalm/ecosystem-diff](https://github.com/psalm/ecosystem-diff), its README explains the fields of the list and the report.
 
-- `/ecosystem-diff` runs the `default` group plus what `paths:` in the list declares for the changed files. `/ecosystem-diff octane vito` adds groups and apps to it. `/ecosystem-diff all` runs everything, `/ecosystem-diff help` lists the names.
+- `/ecosystem-diff` runs the `default` group plus what `paths:` in the list declares for the changed files. The automatic run skips `paths:` and so also Blade templates (`--blade`). Comment when the PR changes Blade or a feature that the default apps rarely use. `/ecosystem-diff octane vito` adds groups and apps to it. `/ecosystem-diff all` runs everything, `/ecosystem-diff help` lists the names.
 - Flags go to `psalm-laravel analyze` on both sides, e.g. `/ecosystem-diff blade --blade`. Allowed are the ones under `flags:` in the list. A flag that the base does not know yet crashes the base side.
 - Both sides run the newest Psalm release that their constraints allow. The report names it, so compare the counts of two reports only when it is the same.
 - No difference proves something only if the selected apps use the feature. Search the apps for the changed method and name the ones that call it.

@@ -1,10 +1,16 @@
 name: Ecosystem diff
 
-# Compares the issues on the real projects of tests/ecosystem/apps.yml before and after a pull request, when a
-# maintainer comments `/ecosystem-diff` (`/ecosystem-diff help` lists groups, projects and flags).
+# Compares the issues on the real projects of tests/ecosystem/apps.yml before and after a pull request: the group
+# `default` for every change of the plugin, others after a comment like `/ecosystem-diff all` (`help` lists them).
 # Who may start it, and which job gets which token: https://github.com/psalm/ecosystem-diff#security
 
 on:
+  pull_request:
+    paths:
+      - src/**
+      - stubs/**
+      - composer.json
+      - .github/workflows/ecosystem-diff.yml # a new version of the tool tries itself
   issue_comment:
     types: [created]
   workflow_dispatch:
@@ -28,4 +34,6 @@ jobs:
       pull-requests: write # the report
     with:
       pr: ${{ inputs.pr }}
-      args: ${{ inputs.args }}
+      # The runners of the organisation are shared, so an automatic run takes only `default`. The `paths` of apps.yml
+      # are for a bare `/ecosystem-diff` comment.
+      args: ${{ github.event_name == 'pull_request' && 'default' || inputs.args }}

@@ -1,0 +1,18 @@
+name: Ecosystem diff comment
+
+# Posts the report of ecosystem-diff.yml on a pull request from a fork or from Dependabot, whose own run has a read-only
+# token. All other runs post their report themselves, and this workflow is skipped.
+
+on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] it never checks out or runs code of a pull request
+    workflows: [Ecosystem diff] # the `name` of ecosystem-diff.yml
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  comment:
+    uses: psalm/ecosystem-diff/.github/workflows/comment.yml@169d4cebae23e0fce3ee9d2bf881c806cb29f463 # v0.1.2
+    permissions:
+      actions: read # the report, an artifact of the first workflow
+      pull-requests: write # the comment
