@@ -2,14 +2,6 @@
 
 namespace Illuminate\Support\Facades;
 
-/**
- * Laravel 13.x-dev's own tags for these two are unreadable, so Psalm would leave the facade unsealed.
- *
- * @todo-by https://github.com/laravel/facade-documenter/pull/12 remove these tags once Laravel's are readable
- *
- * @method static \Illuminate\Log\Context\Repository|mixed when(\Closure|mixed|null $value = null, callable|null $callback = null, callable|null $default = null)
- * @method static \Illuminate\Log\Context\Repository|mixed unless(\Closure|mixed|null $value = null, callable|null $callback = null, callable|null $default = null)
- */
 class Context extends Facade
 {
     /**

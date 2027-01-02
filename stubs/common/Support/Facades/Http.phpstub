@@ -17,13 +17,6 @@ namespace Illuminate\Support\Facades;
  * Caveat: the mixin must stay non-generic (`@mixin PendingRequest<bool>` makes Psalm resolve `$this` to
  * the facade).
  *
- * Laravel 13.x-dev's own `when()`/`unless()` tags are unreadable, so Psalm would leave the facade unsealed.
- *
- * @todo-by https://github.com/laravel/facade-documenter/pull/12 remove the two tags below once Laravel's are readable
- *
- * @method static \Illuminate\Http\Client\PendingRequest|mixed when(\Closure|mixed|null $value = null, callable|null $callback = null, callable|null $default = null)
- * @method static \Illuminate\Http\Client\PendingRequest|mixed unless(\Closure|mixed|null $value = null, callable|null $callback = null, callable|null $default = null)
- *
  * @mixin \Illuminate\Http\Client\PendingRequest
  */
 class Http extends Facade
