@@ -42,6 +42,24 @@ function bare_empty_receivers(string $key): bool
     );
 }
 
+/** @param Collection<never, never> $empty */
+function declared_empty_receiver(Collection $empty, string $key): bool
+{
+    return consume(
+        $empty->get($key),
+        $empty->get($key, 'default'),
+        $empty->has($key),
+        $empty->hasAny($key),
+        $empty->contains(1),
+        $empty->containsStrict(new \stdClass()),
+        $empty->doesntContain(new \stdClass()),
+        $empty->doesntContainStrict(new \stdClass()),
+        $empty->search(1),
+        isset($empty['k']),
+        isset($empty[$key]),
+    );
+}
+
 function named_arguments(string $key, string $default): bool
 {
     // Psalm numbers `Argument N` by call-site position, so these compare against the wrong parameter.

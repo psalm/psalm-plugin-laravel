@@ -24,8 +24,8 @@ use Psalm\Type\Union;
 
 /**
  * Drops the argument issues Psalm raises when a read-only lookup (`get`, `has`, `contains`, ...) is
- * called on an EMPTY collection (`Collection<never, never>`, from bare `collect()`, `Collection::empty()`,
- * or one side of a ternary / if-else merge).
+ * called on an EMPTY collection (`Collection<never, never>`: `Collection::empty()`, a declared
+ * `Collection<never, never>`, and, below Psalm 7.63, also bare `collect()` and merges with it).
  *
  * Psalm checks arguments per receiver atomic with the class templates substituted, so the empty atomic
  * expects `never` (`array<array-key, never>`, `callable(never, never): bool|string`, ...) and rejects any
