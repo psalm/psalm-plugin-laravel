@@ -54,7 +54,9 @@ final class FactoryModelBindingHandler implements AfterCodebasePopulatedInterfac
         // Flush Laravel's process-global factory resolver state so a prior app's
         // guessModelNamesUsing()/useNamespace() registrations cannot leak into
         // the next invocation's runtime path (repeated plugin initialization).
-        if (\class_exists(Factory::class)) {
+        // Only a loaded class has state, and nothing here catches a failed load (see ApplicationProvider::reset()).
+        // illuminate/database 10, which may be installed without an application, has no flushState().
+        if (\class_exists(Factory::class, false) && \method_exists(Factory::class, 'flushState')) {
             Factory::flushState();
         }
     }

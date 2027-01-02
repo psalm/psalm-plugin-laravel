@@ -16,10 +16,9 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 /**
  * Runs Psalm on the current project by delegating to the `psalm` binary.
  *
- * Locates `vendor/bin/psalm` relative to the current working directory and
- * execs it, forwarding any extra flags/arguments verbatim and passing the
- * child's exit code through. Does not boot Psalm or Laravel itself — the child
- * process owns analysis.
+ * Locates the binary with {@see PsalmProcess::binary()} and execs it, forwarding
+ * any extra flags/arguments verbatim and passing the child's exit code through.
+ * Does not boot Psalm or Laravel itself — the child process owns analysis.
  *
  * The passthrough is what lets the curated CLI cover the whole Psalm surface,
  * e.g. `psalm-laravel analyze --set-baseline=psalm-baseline.xml`, instead of
@@ -101,10 +100,7 @@ final class AnalyzeCommand extends Command
             return Command::FAILURE;
         }
 
-        $psalmBin = \rtrim($cwd, \DIRECTORY_SEPARATOR)
-            . \DIRECTORY_SEPARATOR . 'vendor'
-            . \DIRECTORY_SEPARATOR . 'bin'
-            . \DIRECTORY_SEPARATOR . 'psalm';
+        $psalmBin = PsalmProcess::binary($cwd);
 
         if (!\is_file($psalmBin)) {
             $io->error(\sprintf('Could not find %s. Install Psalm with `composer require --dev vimeo/psalm`.', $psalmBin));

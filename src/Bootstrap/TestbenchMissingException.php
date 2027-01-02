@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Psalm\LaravelPlugin\Bootstrap;
 
 /**
- * The project has no `bootstrap/app.php` to boot Laravel from, and Orchestra Testbench, the fallback for Laravel
- * packages, is not installed.
+ * There is no Laravel application to boot: its class is not installed, `bootstrap/app.php` returns something else, or
+ * the project has no such file and Orchestra Testbench, the fallback for Laravel packages, is not installed.
  *
  * @internal
  */

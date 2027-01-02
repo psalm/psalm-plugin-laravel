@@ -43,11 +43,6 @@ final class BladeBootstrapper
         private readonly bool $collectDataIncludes = false,
         /** The caller escalates a disable, so the warning is left to that one report. */
         private readonly bool $failOnInternalError = false,
-        /**
-         * Test seam: vendor dir for the hint-root filter and the project root of listed inputs. Null derives it from
-         * laravel/framework's install path (the plugin's own vendor, in a unit test).
-         */
-        private readonly ?string $vendorDirOverride = null,
     ) {}
 
     /** Kept for name-ownership checks against namespaces that lost a root to the vendor filter. */
@@ -666,7 +661,7 @@ final class BladeBootstrapper
             $roots[] = [PathCaseCanonicalizer::canonicalize($path), null];
         }
 
-        $vendorDir = $this->vendorDirectory();
+        $vendorDirs = \array_map(self::canonicalDirectory(...), VendorDirectory::all());
 
         // FileViewFinder's own docblock says only `array<string, array>`, but addNamespace()
         // casts to a string list; narrowed here because Psalm cannot see through the cast.
@@ -681,7 +676,7 @@ final class BladeBootstrapper
                 // filesystem.
                 $hint = PathCaseCanonicalizer::canonicalize($hint);
 
-                if ($vendorDir !== null && $this->isUnderVendorDirectory($hint, $vendorDir)) {
+                if (VendorDirectory::anyContains($vendorDirs, $hint)) {
                     continue;
                 }
 
@@ -723,28 +718,14 @@ final class BladeBootstrapper
     }
 
     /**
-     * The analyzed project's Composer vendor directory, or the test override. Null when it
-     * cannot be determined — the vendor filter above is then skipped. {@see VendorDirectory} for
-     * why the boundary is the install root, not the substring `vendor`.
+     * Must match the hints' canonicalization (realpath-then-canonicalize) or a vendor path
+     * whose spelling differs from the on-disk casing fails the prefix test against every hint.
      */
-    private function vendorDirectory(): ?string
+    private static function canonicalDirectory(string $dir): string
     {
-        $vendorDir = $this->vendorDirOverride ?? VendorDirectory::path();
+        $resolved = \realpath($dir);
 
-        if ($vendorDir === null) {
-            return null;
-        }
-
-        // Must match the hints' canonicalization (realpath-then-canonicalize) or a vendor path
-        // whose spelling differs from the on-disk casing fails the prefix test against every hint.
-        $resolved = \realpath($vendorDir);
-
-        return $resolved === false ? $vendorDir : PathCaseCanonicalizer::canonicalize($resolved);
-    }
-
-    private function isUnderVendorDirectory(string $path, string $vendorDir): bool
-    {
-        return VendorDirectory::contains($path, $vendorDir);
+        return $resolved === false ? $dir : PathCaseCanonicalizer::canonicalize($resolved);
     }
 
     /**
@@ -937,7 +918,8 @@ final class BladeBootstrapper
      */
     private function reportUntrustedEnvironment(array $inputs): void
     {
-        $vendorDir = $this->vendorDirectory();
+        $vendorDir = VendorDirectory::path();
+        $projectRoot = $vendorDir === null ? null : \dirname(self::canonicalDirectory($vendorDir));
         $count = \count($inputs);
         $message = 'Laravel plugin: Blade shadow cache checks compiled output for this run ('
             . ($count === 0
@@ -947,7 +929,7 @@ final class BladeBootstrapper
             . 'Slower only; analysis results are unaffected.';
 
         foreach ($inputs as ['input' => $input, 'file' => $file]) {
-            $message .= "\n  - {$input}" . ($file === null ? '' : ' in ' . self::displayPath($file, $vendorDir === null ? null : \dirname($vendorDir)));
+            $message .= "\n  - {$input}" . ($file === null ? '' : ' in ' . self::displayPath($file, $projectRoot));
         }
 
         if ($count > 0) {

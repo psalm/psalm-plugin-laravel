@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Psalm\LaravelPlugin\Unit\Cli;
 
+use PHPUnit\Framework\Attributes\BackupGlobals;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -77,8 +78,25 @@ final class AnalyzeCommandTest extends TestCase
     }
 
     #[Test]
+    #[BackupGlobals(true)]
+    public function runs_the_psalm_installed_next_to_it_only_when_the_project_has_none(): void
+    {
+        $GLOBALS['_composer_bin_dir'] = $this->tempDir . '/tools/psalm/vendor/bin';
+        \mkdir($this->tempDir . '/tools/psalm/vendor/bin', recursive: true);
+        \file_put_contents($this->tempDir . '/tools/psalm/vendor/bin/psalm', '<?php exit(42);');
+        $_SERVER['argv'] = ['psalm-laravel', 'analyze'];
+
+        $this->assertSame(42, (new CommandTester(new AnalyzeCommand($this->tempDir)))->execute([]));
+
+        $this->assertRan($this->runAgainstFakePsalm(['psalm-laravel', 'analyze']));
+    }
+
+    #[Test]
+    #[BackupGlobals(true)]
     public function fails_cleanly_when_psalm_binary_is_missing(): void
     {
+        unset($GLOBALS['_composer_bin_dir']);
+
         $command = new AnalyzeCommand($this->tempDir);
         $application = new Application();
         $application->addCommand($command);

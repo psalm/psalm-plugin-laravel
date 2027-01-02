@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Psalm\LaravelPlugin\ErrorReporting;
 
+use Psalm\LaravelPlugin\Bootstrap\TestbenchMissingException;
 use Psalm\LaravelPlugin\Config\PluginConfig;
 use Psalm\LaravelPlugin\Internal\PluginWarning;
 use Psalm\Progress\Progress;
@@ -31,6 +32,17 @@ final class InternalErrorReporter
         $hint = InternalErrorClassifier::hint($throwable);
         if ($hint !== null) {
             PluginWarning::emit($output, "Laravel plugin: {$hint}");
+        }
+
+        // The user has to fix the setup, a report would not help.
+        if ($throwable instanceof TestbenchMissingException) {
+            PluginWarning::emit($output, 'Laravel plugin has been disabled for this run.');
+
+            if ($pluginConfig->failOnInternalError) {
+                throw $throwable;
+            }
+
+            return;
         }
 
         // URL generation is best-effort — a secondary failure here (e.g. a

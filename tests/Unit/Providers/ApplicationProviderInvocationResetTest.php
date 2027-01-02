@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Psalm\LaravelPlugin\Unit\Providers;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psalm\Codebase;
@@ -12,6 +13,7 @@ use Psalm\Internal\Codebase\ClassLikes;
 use Psalm\Internal\Provider\ClassLikeStorageProvider;
 use Psalm\LaravelPlugin\Bootstrap\ApplicationProvider;
 use Psalm\LaravelPlugin\Handlers\Eloquent\Schema\CastResolver;
+use Symfony\Component\Process\Process;
 
 #[CoversClass(ApplicationProvider::class)]
 final class ApplicationProviderInvocationResetTest extends TestCase
@@ -37,6 +39,34 @@ final class ApplicationProviderInvocationResetTest extends TestCase
         ApplicationProvider::bootApp();
 
         $this->assertNotSame($first, ApplicationProvider::getApp());
+    }
+
+    /** It runs outside the error handling of the plugin, where loading a class of an incomplete install crashes Psalm. */
+    #[Test]
+    #[Group('subprocess')]
+    public function the_first_reset_loads_no_class_of_laravel_and_keeps_the_container_of_the_project(): void
+    {
+        $script = <<<'PHP'
+            require $argv[1];
+            Psalm\LaravelPlugin\Bootstrap\ApplicationProvider::reset();
+            Psalm\LaravelPlugin\Handlers\Eloquent\FactoryModelBindingHandler::reset();
+            echo implode(', ', array_filter([
+                Illuminate\Database\Eloquent\Factories\Factory::class,
+                Illuminate\Support\Facades\Facade::class,
+                Illuminate\Foundation\AliasLoader::class,
+                Illuminate\Container\Container::class,
+                Illuminate\Support\DateFactory::class,
+            ], static fn(string $class): bool => class_exists($class, false)));
+
+            // Lumen, for one, has its own application class.
+            Illuminate\Container\Container::setInstance($container = new Illuminate\Container\Container());
+            Psalm\LaravelPlugin\Bootstrap\ApplicationProvider::reset();
+            echo Illuminate\Container\Container::getInstance() === $container ? '' : 'container lost';
+            PHP;
+        $process = new Process([\PHP_BINARY, '-r', $script, \dirname(__DIR__, 3) . '/vendor/autoload.php']);
+        $process->mustRun();
+
+        $this->assertSame('', $process->getOutput());
     }
 
     #[Test]

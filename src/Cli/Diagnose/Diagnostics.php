@@ -66,7 +66,7 @@ class Diagnostics
             bootPath: ApplicationProvider::getBootPath(),
             bootstrapErrors: $bootstrapErrors,
             hardFailures: $hardFailures,
-            loadedProviders: $this->collectLoadedProviders(),
+            loadedProviders: $hardFailures === [] ? $this->collectLoadedProviders() : [],
             blade: $projectRoot === null ? 'off' : $this->bladeStatus($projectRoot),
         );
     }
@@ -142,19 +142,14 @@ class Diagnostics
      *
      * Includes framework core providers plus anything package discovery (and, in
      * package-source boots, {@see ApplicationProvider::registerDiscoveredVendorProviders()})
-     * registered. Returns an empty list when the app never resolved — `getApp()`
-     * throws in that case, and a failed boot has no providers to report.
+     * registered. Not for a failed boot: `getApp()` would boot again, and a second `require` of a
+     * `bootstrap/app.php` that declares a function is a fatal error.
      *
      * @return list<string>
      */
     private function collectLoadedProviders(): array
     {
-        try {
-            $providers = \array_keys(ApplicationProvider::getApp()->getLoadedProviders());
-        } catch (\Throwable) {
-            return [];
-        }
-
+        $providers = \array_keys(ApplicationProvider::getApp()->getLoadedProviders());
         \sort($providers);
 
         return $providers;

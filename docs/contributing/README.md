@@ -69,7 +69,7 @@ The plugin boots a Laravel application, then changes Psalm's inference through s
 1. Parse the config and set the default levels of experimental issues.
 2. Reset all static state of a previous run (`resetInvocationState()`).
 3. Boot the application.
-4. Build the database schema from migrations, unless `columnFallback` turns it off.
+4. Build the database schema from migrations, unless `columnFallback` turns it off or `illuminate/database` is not installed (Laravel Zero).
 5. Build the facade map and initialize the handlers that read the application (translations, views, storage).
 6. Compile Blade templates, with `<blade />` only. See [Blade Analysis Internals](blade.md).
 7. Register handlers, then stubs.
@@ -78,6 +78,7 @@ The plugin boots a Laravel application, then changes Psalm's inference through s
 Failures:
 
 - An internal error disables the plugin for the run with a warning, or is rethrown under [`failOnInternalError`](../config.md#failoninternalerror) (`InternalErrorReporter`).
+- Without an application to boot the same happens with a setup hint instead of the issue link (`TestbenchMissingException`): the class `Illuminate\Foundation\Application` does not exist, `bootstrap/app.php` returns something else, or there is no such file and no Testbench. The plugin does not include `bootstrap/app.php` when the class is missing: the file may belong to another framework.
 - An application that fails to bootstrap does not disable the plugin. The run continues in degraded mode with a warning, or stops under `failOnInternalError`.
 - `--no-progress` hides warnings sent only through Psalm's `Progress`. Do not rely on them for anything a user must see.
 

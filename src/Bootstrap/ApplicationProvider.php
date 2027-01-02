@@ -93,15 +93,25 @@ final class ApplicationProvider
         self::$runtimeDeclaredFunctionIds = [];
         self::$runtimeDeclaredConstants = [];
 
-        \Illuminate\Support\Facades\Facade::clearResolvedInstances();
-        \Illuminate\Support\Facades\Facade::setFacadeApplication(null);
+        // Only loaded classes have state. Loading one that is not installed, or lacks a package, throws, and here
+        // nothing catches it. Without a Laravel application the container belongs to the project, for example to Lumen.
+        if (\class_exists(LaravelApplication::class, false)) {
+            \Illuminate\Support\Facades\Facade::clearResolvedInstances();
+            \Illuminate\Support\Facades\Facade::setFacadeApplication(null);
+            Container::setInstance();
+        }
+
         // Keep the one registered loader and clear its aliases. Replacing the
         // singleton leaves its bound load() closure on PHP's autoload stack, so a
         // name that belonged only to the previous application could still resolve.
-        \Illuminate\Foundation\AliasLoader::getInstance()->setAliases([]);
-        \Illuminate\Container\Container::setInstance();
+        if (\class_exists(\Illuminate\Foundation\AliasLoader::class, false)) {
+            \Illuminate\Foundation\AliasLoader::getInstance()->setAliases([]);
+        }
+
         // `Date::use()` state is a static the app's own boot sets again; it must not outlive its application.
-        \Illuminate\Support\DateFactory::useDefault();
+        if (\class_exists(\Illuminate\Support\DateFactory::class, false)) {
+            \Illuminate\Support\DateFactory::useDefault();
+        }
     }
 
     /**
@@ -155,13 +165,34 @@ final class ApplicationProvider
             return self::$app;
         }
 
+        $exceptionHandler = self::exceptionHandler();
+
         // Psalm's ErrorHandler converts PHP warnings/notices to RuntimeException.
         // Laravel's bootstrap process may emit warnings during service provider loading
         // (e.g., deprecated features, missing extensions). We suppress exception-throwing
         // during boot to prevent these from crashing the plugin.
-        return self::withErrorExceptionsSuppressed(static function (): LaravelApplication {
-            return (new self())->doGetApp();
-        });
+        try {
+            return self::withErrorExceptionsSuppressed(static function (): LaravelApplication {
+                return (new self())->doGetApp();
+            });
+        } finally {
+            // Laravel's handler, if the boot installed it, would end a crash of Psalm with exit code 0.
+            while (!\in_array(self::exceptionHandler(), [$exceptionHandler, null], true)) {
+                \restore_exception_handler();
+            }
+        }
+    }
+
+    /**
+     * PHP has get_exception_handler() since 8.5 only. Not `callable`: the handler can be a private method, which is
+     * callable only from its own class.
+     */
+    private static function exceptionHandler(): array|object|string|null
+    {
+        $handler = \set_exception_handler(null);
+        \restore_exception_handler();
+
+        return $handler;
     }
 
     /**
@@ -170,6 +201,16 @@ final class ApplicationProvider
      */
     private function doGetApp(): LaravelApplication
     {
+        // Before any bootstrap/app.php runs: without laravel/framework that file may belong to another framework.
+        if (!\class_exists(LaravelApplication::class)) {
+            require_once __DIR__ . '/TestbenchMissingException.php';
+            throw new TestbenchMissingException(
+                'laravel/framework is not installed. If the project requires it, run `composer install`.'
+                . ' If the project uses only illuminate/* packages, install Psalm with orchestra/testbench as described'
+                . ' in https://psalm.github.io/psalm-plugin-laravel/illuminate-components/',
+            );
+        }
+
         if (!\defined('LARAVEL_START')) {
             \define('LARAVEL_START', \microtime(true));
         }
@@ -310,10 +351,8 @@ final class ApplicationProvider
     {
         // Vendor helpers are deliberately excluded. Their types come from this plugin's stubs,
         // which a file-storage read would silently outrank, and force-scanning every framework
-        // helper file the boot touched costs a scan on every run for nothing. A vendor directory
-        // that cannot be located skips the filter rather than guessing at it, same as the view-hint
-        // filter in BladeBootstrapper.
-        $vendorDir = VendorDirectory::path();
+        // helper file the boot touched costs a scan on every run for nothing.
+        $vendorDirs = VendorDirectory::all();
         $files = [];
 
         foreach ($functionNames as $functionName) {
@@ -323,11 +362,9 @@ final class ApplicationProvider
                 continue;
             }
 
-            if ($file === false || ($vendorDir !== null && VendorDirectory::contains($file, $vendorDir))) {
-                continue;
+            if ($file !== false && !VendorDirectory::anyContains($vendorDirs, $file)) {
+                $files[$file] = true;
             }
-
-            $files[$file] = true;
         }
 
         return \array_keys($files);
@@ -384,10 +421,13 @@ final class ApplicationProvider
 
         /** @psalm-suppress MixedAssignment */
         $app = require $path;
-        assert(
-            $app instanceof LaravelApplication,
-            'bootstrap/app.php did not return an Application instance: ' . $path,
-        );
+
+        if (!$app instanceof LaravelApplication) {
+            require_once __DIR__ . '/TestbenchMissingException.php';
+            throw new TestbenchMissingException(
+                $path . ' does not return a Laravel application (' . LaravelApplication::class . ')',
+            );
+        }
 
         self::$bootMode = 'bootstrap';
         self::$bootPath = $path;

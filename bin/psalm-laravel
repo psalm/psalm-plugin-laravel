@@ -3,6 +3,9 @@
 
 declare(strict_types=1);
 
+namespace Psalm\LaravelPlugin;
+
+use Psalm\Internal\CliUtils;
 use Psalm\LaravelPlugin\Cli\AddCommand;
 use Psalm\LaravelPlugin\Cli\AnalyzeCommand;
 use Psalm\LaravelPlugin\Cli\AnnotateCommand;
@@ -10,23 +13,44 @@ use Psalm\LaravelPlugin\Cli\DiagnoseCommand;
 use Psalm\LaravelPlugin\Cli\InitCommand;
 use Symfony\Component\Console\Application;
 
-// IMPORTANT: try the cwd-relative project autoload FIRST so symlinked plugin
+/** @psalm-var string|null $ownAutoloader set by the script that Composer puts in vendor/bin */
+$ownAutoloader = $GLOBALS['_composer_autoload_path'] ?? null;
+$cwd = getcwd() ?: '.';
+
+// Psalm in a directory of its own (docs/illuminate-components.md): load the vendor/ of the project and then this one as
+// Psalm does, because both may declare the same function.
+if ($ownAutoloader !== null && dirname((string) realpath($ownAutoloader), 2) !== realpath($cwd)) {
+    foreach (['CliUtils', 'ErrorHandler', 'Composer'] as $class) {
+        /** @psalm-suppress UnresolvableInclude the path is known only at run time */
+        require_once dirname($ownAutoloader) . "/vimeo/psalm/src/Psalm/Internal/{$class}.php";
+    }
+
+    CliUtils::requireAutoloaders($cwd, false, CliUtils::getVendorDir($cwd), false);
+}
+
+// IMPORTANT: try the autoloader of the vendor/bin this was started from, then the
+// cwd-relative project autoload, BEFORE the __DIR__-based paths, so symlinked plugin
 // installations (Composer path repository with `symlink: true`) don't load
 // the plugin's own dev autoloader. PHP's __DIR__ resolves through symlinks,
 // so falling back to __DIR__-based paths first would pick up the plugin
 // source's vendor/, hiding the consuming project's classes (issue #952).
-$autoloadCandidates = [
+$autoloadCandidates = array_filter([
+    $ownAutoloader,
     // Project root vendor: works when invoked from the consuming project root.
-    (getcwd() ?: '.') . '/vendor/autoload.php',
+    $cwd . '/vendor/autoload.php',
     // Installed as a dependency: vendor/psalm/plugin-laravel/bin/psalm-laravel
     __DIR__ . '/../../../autoload.php',
     // Running from a clone of this repo
     __DIR__ . '/../vendor/autoload.php',
-];
+]);
 
 foreach ($autoloadCandidates as $candidate) {
     if (file_exists($candidate)) {
         require_once $candidate;
+    }
+
+    // With Psalm in a directory of its own, the vendor/ of the project does not have the plugin.
+    if (class_exists(InitCommand::class)) {
         break;
     }
 }
